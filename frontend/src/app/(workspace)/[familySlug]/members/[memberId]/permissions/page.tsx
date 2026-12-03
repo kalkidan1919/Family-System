@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Shield, Check, Loader2, AlertCircle } from "lucide-react";
+import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
 
 export default function MemberPermissionsPage() {
   const router = useRouter();
@@ -43,6 +44,7 @@ export default function MemberPermissionsPage() {
   };
 
   return (
+    <WorkspacePermissionGuard familySlug={familySlug} required="members.manage">
     <div className="max-w-2xl mx-auto space-y-6">
       <Link
         href={`/${familySlug}/members`}
@@ -138,5 +140,6 @@ export default function MemberPermissionsPage() {
         </div>
       </div>
     </div>
+    </WorkspacePermissionGuard>
   );
 }

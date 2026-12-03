@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Check, X, Shield, Save } from "lucide-react";
+import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
 
 interface PermissionRow {
   key: string;
@@ -117,6 +118,7 @@ export default function RolesPermissionsPage() {
   };
 
   return (
+    <WorkspacePermissionGuard familySlug={slug} required="members.manage">
     <div className="space-y-6 pb-12">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-4 border-b border-[#EAE3D6] gap-4">
@@ -235,5 +237,6 @@ export default function RolesPermissionsPage() {
         </div>
       </div>
     </div>
+    </WorkspacePermissionGuard>
   );
 }

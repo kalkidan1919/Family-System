@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
-from apps.families.permissions import IsFamilyMember, IsFamilyAdmin
+from apps.families.permissions import IsFamilyBillingAdmin
 from apps.common.responses import success_response
 from apps.subscriptions.models import Plan
 from apps.payments.models import PaymentTransaction
@@ -24,9 +24,9 @@ class CheckoutInitiateView(APIView):
     """
     Initializes a payment transaction and returns a secure hosted checkout URL
     for Telebirr, Chapa, or Stripe.
-    Protected by family admin permissions.
+    Restricted to Family Owner or explicitly authorized billing administrators.
     """
-    permission_classes = [IsFamilyAdmin]
+    permission_classes = [IsFamilyBillingAdmin]
 
     @extend_schema(request=CheckoutInitiateSerializer)
     def post(self, request, id=None, slug=None):
@@ -65,8 +65,9 @@ class CheckoutInitiateView(APIView):
 class PaymentTransactionListView(APIView):
     """
     Lists ledger history of all payment transactions for the family workspace.
+    Restricted to Family Owner or explicitly authorized billing administrators.
     """
-    permission_classes = [IsFamilyMember]
+    permission_classes = [IsFamilyBillingAdmin]
 
     @extend_schema(responses={200: PaymentTransactionSerializer(many=True)})
     def get(self, request, id=None, slug=None):
@@ -118,8 +119,9 @@ class VerifyPaymentStatusView(APIView):
     """
     Invoked when customer returns from payment redirect to verify real-time status.
     Performs server-side status inquiry and activates subscription upon verification.
+    Restricted to Family Owner or explicitly authorized billing administrators.
     """
-    permission_classes = [IsFamilyMember]
+    permission_classes = [IsFamilyBillingAdmin]
 
     def post(self, request, id=None, slug=None):
         family = request.family

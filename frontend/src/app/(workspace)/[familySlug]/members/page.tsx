@@ -16,6 +16,8 @@ import {
   Clock,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
+import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
 
 interface MemberItem {
   id: string;
@@ -31,6 +33,7 @@ interface MemberItem {
 export default function FamilyMembersPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "bekele-family";
+  const access = useWorkspaceAccess();
 
   const [activeTab, setActiveTab] = useState<"all" | "invitations" | "requests">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -51,9 +54,12 @@ export default function FamilyMembersPage() {
   };
 
   async function loadMembersAndInvitations() {
+    if (access.loading || !access.canViewMembers) return;
     const [membersRes, invRes] = await Promise.all([
       apiRequest(`/api/v1/families/by-slug/${slug}/members`),
-      apiRequest(`/api/v1/families/by-slug/${slug}/invitations`),
+      access.canManageMembers
+        ? apiRequest(`/api/v1/families/by-slug/${slug}/invitations`)
+        : Promise.resolve({ success: false, data: [] } as any),
     ]);
 
     if (membersRes.success && Array.isArray(membersRes.data)) {
@@ -98,7 +104,7 @@ export default function FamilyMembersPage() {
 
   useEffect(() => {
     loadMembersAndInvitations();
-  }, [slug]);
+  }, [slug, access.loading, access.canViewMembers, access.canManageMembers]);
 
   const handleResendInvite = async (inv: MemberItem) => {
     setInviteFeedback(null);
@@ -139,6 +145,7 @@ export default function FamilyMembersPage() {
   });
 
   return (
+    <WorkspacePermissionGuard familySlug={slug} required="members.view">
     <div className="space-y-6 pb-12">
       {/* Header (Figma ui_part2 Page 2) */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-[#EAE3D6] gap-4">
@@ -150,26 +157,33 @@ export default function FamilyMembersPage() {
             Family Members
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            {members.length} {members.length === 1 ? "relative" : "relatives"} active · {pendingInvitations.length}{" "}
-            {pendingInvitations.length === 1 ? "invitation" : "invitations"} pending
+            {members.length} {members.length === 1 ? "relative" : "relatives"} active
+            {access.canManageMembers && (
+              <>
+                {" "}· {pendingInvitations.length}{" "}
+                {pendingInvitations.length === 1 ? "invitation" : "invitations"} pending
+              </>
+            )}
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
-          <Link
-            href={`/${slug}/members/permissions`}
-            className="px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:bg-[#F6F1E9] transition-colors"
-          >
-            Roles & Permissions
-          </Link>
-          <Link
-            href={`/${slug}/members/invite`}
-            className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Invite Member</span>
-          </Link>
-        </div>
+        {access.canManageMembers && (
+          <div className="flex items-center space-x-3">
+            <Link
+              href={`/${slug}/members/permissions`}
+              className="px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:bg-[#F6F1E9] transition-colors"
+            >
+              Roles & Permissions
+            </Link>
+            <Link
+              href={`/${slug}/members/invite`}
+              className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Invite Member</span>
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
@@ -184,16 +198,18 @@ export default function FamilyMembersPage() {
         >
           All Members ({members.length})
         </button>
-        <button
-          onClick={() => setActiveTab("invitations")}
-          className={`pb-3 transition-colors relative ${
-            activeTab === "invitations"
-              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
-          }`}
-        >
-          Pending Invitations ({pendingInvitations.length})
-        </button>
+        {access.canManageMembers && (
+          <button
+            onClick={() => setActiveTab("invitations")}
+            className={`pb-3 transition-colors relative ${
+              activeTab === "invitations"
+                ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
+                : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+            }`}
+          >
+            Pending Invitations ({pendingInvitations.length})
+          </button>
+        )}
         <button
           onClick={() => setActiveTab("requests")}
           className={`pb-3 transition-colors relative ${
@@ -308,12 +324,16 @@ export default function FamilyMembersPage() {
 
                     {/* Actions */}
                     <td className="py-3.5 px-6 text-right">
-                      <Link
-                        href={`/${slug}/members/permissions`}
-                        className="text-xs text-[#C18B58] hover:underline font-medium"
-                      >
-                        Edit permissions
-                      </Link>
+                      {access.canManageMembers ? (
+                        <Link
+                          href={`/${slug}/members/permissions`}
+                          className="text-xs text-[#C18B58] hover:underline font-medium"
+                        >
+                          Edit permissions
+                        </Link>
+                      ) : (
+                        <span className="text-[11px] text-[#7A7A7A]">View only</span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -404,5 +424,6 @@ export default function FamilyMembersPage() {
         </div>
       )}
     </div>
+    </WorkspacePermissionGuard>
   );
 }

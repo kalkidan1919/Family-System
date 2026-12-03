@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from apps.accounts.models import User
-from apps.families.models import Family, FamilyRole, FamilyMembership
+from apps.families.models import Family, FamilyRole, FamilyMembership, Permission, RolePermission
 from apps.subscriptions.models import Plan, FamilySubscription, Invoice
 from apps.subscriptions.services import seed_default_plans
 from apps.payments.models import PaymentTransaction
@@ -138,3 +138,84 @@ class PaymentAndCheckoutTests(TestCase):
         self.assertTrue(success2)
         self.assertIn("idempotently", msg2)
         self.assertEqual(self.family.invoices.count(), 1) # Still exactly 1 invoice!
+
+    def test_billing_and_payment_endpoints_restricted_to_owner_or_billing_admin(self):
+        """
+        Proves Account A (Owner) manages subscription & billing, while Account B
+        (invited Viewer or Admin) keeps workspace access with read-only plan status
+        and gets 403 FORBIDDEN on billing/payment endpoints unless explicitly granted billing.manage.
+        """
+        plan = Plan.objects.get(slug='family-roots')
+        now = timezone.now()
+        FamilySubscription.objects.create(
+            family=self.family,
+            plan=plan,
+            status=FamilySubscription.SubscriptionStatus.ACTIVE,
+            current_period_start=now,
+            current_period_end=now + timezone.timedelta(days=30),
+        )
+
+        # Invited member (initially FAMILY_ADMIN to verify even Admin cannot access owner billing by default)
+        invited = User.objects.create_user(
+            email='invitedmember@kinkeep.com',
+            password='SecurePassword123!',
+            full_name='Kal Unknown',
+            status=User.AccountStatus.ACTIVE,
+        )
+        admin_role, _ = FamilyRole.objects.get_or_create(
+            code=FamilyRole.SystemRole.ADMIN,
+            defaults={'name': 'Family Administrator', 'is_system': True},
+        )
+        invited_membership = FamilyMembership.objects.create(
+            family=self.family,
+            user=invited,
+            role=admin_role,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        )
+
+        # Owner accesses billing endpoints cleanly
+        self.client.force_authenticate(user=self.owner)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/invoices/").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/payments/transactions/").status_code, 200)
+        owner_sub = self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/subscription/")
+        self.assertEqual(owner_sub.status_code, 200)
+        self.assertIn('currency', owner_sub.data['data'])
+
+        # Invited member is blocked from all private billing & payment mutations/reads
+        self.client.force_authenticate(user=invited)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/invoices/").status_code, 403)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/payments/transactions/").status_code, 403)
+        self.assertEqual(
+            self.client.post(f"/api/v1/families/by-slug/{self.family.slug}/payments/checkout/", {
+                "plan_slug": "dynasty-legacy",
+                "provider": "CHAPA",
+            }, format='json').status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(f"/api/v1/families/by-slug/{self.family.slug}/payments/verify/", {
+                "reference": "KK-TX-NONEXISTENT",
+            }, format='json').status_code,
+            403,
+        )
+        self.assertEqual(self.client.post(f"/api/v1/families/by-slug/{self.family.slug}/subscription/cancel/").status_code, 403)
+
+        # Invited member retains read-only plan status (no billing/pricing details) & shared workspace access
+        member_sub = self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/subscription/")
+        self.assertEqual(member_sub.status_code, 200)
+        self.assertEqual(member_sub.data['data']['plan']['name'], 'Family Roots')
+        self.assertTrue(member_sub.data['data']['is_active_subscription'])
+        self.assertNotIn('currency', member_sub.data['data'])
+        self.assertNotIn('price_etb', member_sub.data['data']['plan'])
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/storage/").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/dashboard-summary").status_code, 200)
+
+        # Explicit billing.manage permission grants billing access to delegated billing admin
+        billing_role = FamilyRole.objects.create(code='FAMILY_BILLING_ADMIN', name='Billing Admin', is_system=False)
+        billing_perm = Permission.objects.create(code='billing.manage', name='Manage Billing', module='billing')
+        RolePermission.objects.create(role=billing_role, permission=billing_perm)
+        invited_membership.role = billing_role
+        invited_membership.save(update_fields=['role'])
+
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/invoices/").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/payments/transactions/").status_code, 200)

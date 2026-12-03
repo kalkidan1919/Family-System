@@ -15,9 +15,11 @@ import {
   Bell,
   CreditCard,
   Settings,
+  User as UserIcon,
   ChevronRight,
   ShieldCheck,
 } from "lucide-react";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
 interface WorkspaceSidebarProps {
   familySlug: string;
@@ -26,21 +28,24 @@ interface WorkspaceSidebarProps {
 
 export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }: WorkspaceSidebarProps) {
   const pathname = usePathname();
+  const access = useWorkspaceAccess();
+  const displayFamilyName = access.familyName || familyName;
 
   const navigation = [
-    { name: "Dashboard", href: `/${familySlug}/dashboard`, icon: LayoutDashboard },
-    { name: "Family Tree", href: `/${familySlug}/tree`, icon: GitFork },
-    { name: "Members", href: `/${familySlug}/members`, icon: Users },
-    { name: "Heritage", href: `/${familySlug}/heritage`, icon: Scroll },
-    { name: "Stories", href: `/${familySlug}/stories`, icon: BookOpen },
-    { name: "Timeline", href: `/${familySlug}/timeline`, icon: Clock },
-    { name: "Events", href: `/${familySlug}/events`, icon: Calendar },
-    { name: "Memories", href: `/${familySlug}/memories`, icon: ImageIcon },
-    { name: "Albums", href: `/${familySlug}/albums`, icon: FolderArchive },
-    { name: "Notifications", href: `/${familySlug}/notifications`, icon: Bell },
-    { name: "Subscription", href: `/${familySlug}/billing`, icon: CreditCard },
-    { name: "Settings", href: `/${familySlug}/settings`, icon: Settings },
-  ];
+    { name: "Dashboard", href: `/${familySlug}/dashboard`, icon: LayoutDashboard, visible: true },
+    { name: "Family Tree", href: `/${familySlug}/tree`, icon: GitFork, visible: true },
+    { name: "Members", href: `/${familySlug}/members`, icon: Users, visible: !access.loading && access.canViewMembers },
+    { name: "Heritage", href: `/${familySlug}/heritage`, icon: Scroll, visible: true },
+    { name: "Stories", href: `/${familySlug}/stories`, icon: BookOpen, visible: true },
+    { name: "Timeline", href: `/${familySlug}/timeline`, icon: Clock, visible: true },
+    { name: "Events", href: `/${familySlug}/events`, icon: Calendar, visible: true },
+    { name: "Memories", href: `/${familySlug}/memories`, icon: ImageIcon, visible: true },
+    { name: "Albums", href: `/${familySlug}/albums`, icon: FolderArchive, visible: true },
+    { name: "Notifications", href: `/${familySlug}/notifications`, icon: Bell, visible: true },
+    { name: "Subscription", href: `/${familySlug}/billing`, icon: CreditCard, visible: !access.loading && access.canManageBilling },
+    { name: "Settings", href: `/${familySlug}/settings`, icon: Settings, visible: !access.loading && access.canManageSettings },
+    { name: "My Account", href: "/profile", icon: UserIcon, visible: !access.loading && !access.isOwner },
+  ].filter((item) => item.visible);
 
   return (
     <aside className="w-64 bg-white border-r border-border flex flex-col justify-between shrink-0 min-h-screen">
@@ -68,8 +73,16 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
             Active Workspace
           </div>
           <div className="font-serif font-bold text-sm text-charcoal-900 truncate mt-0.5">
-            {familyName}
+            {displayFamilyName}
           </div>
+          {access.subscriptionStatus && (
+            <div className="text-[10px] text-charcoal-500 mt-0.5 truncate">
+              {access.subscriptionStatus.plan_name} &middot;{" "}
+              {access.subscriptionStatus.is_active_subscription
+                ? "Active"
+                : access.subscriptionStatus.status}
+            </div>
+          )}
           <Link
             href="/families"
             className="text-[11px] text-gold-600 hover:text-gold-700 font-medium mt-1 inline-flex items-center"

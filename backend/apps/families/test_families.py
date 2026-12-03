@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 from rest_framework import status
 from apps.accounts.models import User
 from apps.accounts.services import generate_access_token
-from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInvitation
+from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInvitation, Permission, RolePermission
 from apps.families.services import create_family_workspace, create_family_invitation
 
 class MultiTenantWorkspaceTests(TestCase):
@@ -289,6 +289,8 @@ class MultiTenantWorkspaceTests(TestCase):
                 status=FamilyMembership.MembershipStatus.ACTIVE,
             ).exists()
         )
+        # Owner checks members list and sees the accepted member
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
         members_resp = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/members")
         self.assertEqual(members_resp.status_code, status.HTTP_200_OK)
         member_emails = [m['user']['email'] for m in members_resp.data['data']]
@@ -308,5 +310,51 @@ class MultiTenantWorkspaceTests(TestCase):
             "origin_country": "Ethiopia",
         }, format='json')
         self.assertEqual(resp_noslash.status_code, status.HTTP_201_CREATED)
+
+    def test_owner_vs_invited_member_access_payload_and_directory_rbac(self):
+        """Account A (Owner) and Account B (Invited Viewer/Admin) receive distinct RBAC access and directory permissions."""
+        viewer_role = FamilyRole.objects.get(code=FamilyRole.SystemRole.VIEWER)
+        FamilyMembership.objects.create(
+            family=self.family_a,
+            user=self.user_b,
+            role=viewer_role,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        )
+
+        # Owner check
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        owner_detail = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}")
+        self.assertEqual(owner_detail.status_code, status.HTTP_200_OK)
+        self.assertTrue(owner_detail.data['data']['my_access']['is_owner'])
+        self.assertTrue(owner_detail.data['data']['my_access']['can_manage_billing'])
+        self.assertTrue(owner_detail.data['data']['my_access']['can_view_members'])
+        self.assertTrue(owner_detail.data['data']['my_access']['can_manage_settings'])
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/members").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/invitations").status_code, status.HTTP_200_OK)
+
+        # Invited Viewer check: keeps workspace access, hides billing/members/settings
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_b}')
+        viewer_detail = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}")
+        self.assertEqual(viewer_detail.status_code, status.HTTP_200_OK)
+        self.assertFalse(viewer_detail.data['data']['my_access']['is_owner'])
+        self.assertFalse(viewer_detail.data['data']['my_access']['can_manage_billing'])
+        self.assertFalse(viewer_detail.data['data']['my_access']['can_view_members'])
+        self.assertFalse(viewer_detail.data['data']['my_access']['can_manage_settings'])
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/dashboard-summary").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/members").status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/invitations").status_code, status.HTTP_403_FORBIDDEN)
+
+        # Custom RolePermission grant adds members.view without promoting to owner or billing admin
+        custom_role = FamilyRole.objects.create(code='FAMILY_CUSTOM_CURATOR', name='Curator', is_system=False)
+        perm_view_members = Permission.objects.create(code='members.view', name='View Members', module='members')
+        RolePermission.objects.create(role=custom_role, permission=perm_view_members)
+        membership_b = FamilyMembership.objects.get(family=self.family_a, user=self.user_b)
+        membership_b.role = custom_role
+        membership_b.save(update_fields=['role'])
+
+        custom_detail = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}")
+        self.assertTrue(custom_detail.data['data']['my_access']['can_view_members'])
+        self.assertFalse(custom_detail.data['data']['my_access']['can_manage_billing'])
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/members").status_code, status.HTTP_200_OK)
 
 

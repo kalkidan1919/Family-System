@@ -3,7 +3,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
-from apps.families.permissions import IsFamilyMember, IsFamilyAdmin
+from apps.families.permissions import IsFamilyMember, IsFamilyBillingAdmin, has_family_permission
 from apps.common.responses import success_response
 from apps.subscriptions.models import Plan, FamilySubscription, Invoice
 from apps.subscriptions.serializers import (
@@ -40,6 +40,10 @@ class FamilySubscriptionDetailView(APIView):
     def get(self, request, id=None, slug=None):
         family = request.family
         subscription = getattr(family, 'subscription', None)
+        can_view_billing = (
+            has_family_permission(request.family_membership, 'billing.manage')
+            or has_family_permission(request.family_membership, 'billing.view')
+        )
 
         if not subscription:
             # Fall back to Free Heritage tier
@@ -47,6 +51,21 @@ class FamilySubscriptionDetailView(APIView):
             if not free_plan:
                 seed_default_plans()
                 free_plan = Plan.objects.filter(slug='free-heritage').first()
+
+            if not can_view_billing:
+                return success_response(data={
+                    "family_id": str(family.id),
+                    "plan": {
+                        "name": free_plan.name if free_plan else "Free Heritage",
+                        "slug": free_plan.slug if free_plan else "free-heritage",
+                        "storage_limit_gb": free_plan.storage_limit_gb if free_plan else 1.0,
+                        "member_limit": free_plan.member_limit if free_plan else 5,
+                        "features": free_plan.features if free_plan else {},
+                    },
+                    "status": "ACTIVE",
+                    "days_remaining": 365,
+                    "is_active_subscription": True,
+                })
 
             return success_response(data={
                 "id": None,
@@ -57,6 +76,22 @@ class FamilySubscriptionDetailView(APIView):
                 "days_remaining": 365,
                 "is_active_subscription": True,
                 "cancel_at_period_end": False
+            })
+
+        if not can_view_billing:
+            plan = subscription.plan
+            return success_response(data={
+                "family_id": str(family.id),
+                "plan": {
+                    "name": plan.name,
+                    "slug": plan.slug,
+                    "storage_limit_gb": plan.storage_limit_gb,
+                    "member_limit": plan.member_limit,
+                    "features": plan.features,
+                },
+                "status": subscription.status,
+                "days_remaining": subscription.days_remaining,
+                "is_active_subscription": subscription.is_active_subscription,
             })
 
         return success_response(data=FamilySubscriptionSerializer(subscription).data)
@@ -78,8 +113,9 @@ class FamilyStorageUsageView(APIView):
 class FamilyInvoiceListView(APIView):
     """
     Returns historical billing statements and paid invoices for the family workspace.
+    Restricted to Family Owner or explicitly authorized billing administrators.
     """
-    permission_classes = [IsFamilyMember]
+    permission_classes = [IsFamilyBillingAdmin]
 
     @extend_schema(responses={200: InvoiceSerializer(many=True)})
     def get(self, request, id=None, slug=None):
@@ -92,8 +128,9 @@ class FamilyCancelSubscriptionView(APIView):
     """
     Cancels workspace subscription renewal at the end of the current billing cycle.
     Does not delete existing data or cut off access immediately.
+    Restricted to Family Owner or explicitly authorized billing administrators.
     """
-    permission_classes = [IsFamilyAdmin]
+    permission_classes = [IsFamilyBillingAdmin]
 
     def post(self, request, id=None, slug=None):
         family = request.family

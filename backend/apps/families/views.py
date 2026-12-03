@@ -8,7 +8,10 @@ from drf_spectacular.utils import extend_schema, OpenApiResponse
 from apps.common.responses import success_response
 from apps.accounts.services import EmailDeliveryError
 from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInvitation
-from apps.families.permissions import IsFamilyMember, IsFamilyAdmin, IsFamilyOwner
+from apps.families.permissions import (
+    IsFamilyMember, IsFamilyAdmin, IsFamilyOwner,
+    IsFamilyMemberDirectoryAllowed, get_membership_permission_codes,
+)
 from apps.families.serializers import (
     FamilySerializer, FamilyMembershipSerializer, CreateFamilySerializer,
     InviteMemberSerializer, UpdateMemberRoleSerializer, InvitationDetailSerializer,
@@ -58,13 +61,51 @@ class FamilyListCreateView(APIView):
             status_code=status.HTTP_201_CREATED
         )
 
+def build_member_access_payload(membership: FamilyMembership) -> dict:
+    perms = get_membership_permission_codes(membership)
+    is_owner = membership.role.code == FamilyRole.SystemRole.OWNER
+    return {
+        "role_code": membership.role.code,
+        "role_name": membership.role.name,
+        "is_owner": is_owner,
+        "can_manage_billing": is_owner or ('billing.manage' in perms),
+        "can_view_members": 'members.view' in perms,
+        "can_manage_members": 'members.manage' in perms,
+        "can_manage_settings": 'settings.manage' in perms,
+        "permissions": sorted(perms),
+    }
+
+
+def build_subscription_status_summary(family: Family) -> dict:
+    """Returns non-billing read-only subscription status for shared workspace visibility."""
+    subscription = getattr(family, 'subscription', None)
+    if subscription:
+        return {
+            "plan_name": subscription.plan.name,
+            "plan_slug": subscription.plan.slug,
+            "status": subscription.status,
+            "is_active_subscription": subscription.is_active_subscription,
+        }
+    from apps.subscriptions.models import Plan
+    free_plan = Plan.objects.filter(slug='free-heritage').first()
+    return {
+        "plan_name": free_plan.name if free_plan else "Free Heritage",
+        "plan_slug": free_plan.slug if free_plan else "free-heritage",
+        "status": "ACTIVE",
+        "is_active_subscription": True,
+    }
+
+
 class FamilyDetailView(APIView):
     permission_classes = [IsFamilyMember]
 
     @extend_schema(responses={200: FamilySerializer})
     def get(self, request, *args, **kwargs):
-        """Fetches family workspace profile and configuration."""
-        return success_response(data=FamilySerializer(request.family).data)
+        """Fetches family workspace profile, configuration, and current user's role access."""
+        data = FamilySerializer(request.family).data
+        data['my_access'] = build_member_access_payload(request.family_membership)
+        data['subscription_status'] = build_subscription_status_summary(request.family)
+        return success_response(data=data)
 
     @extend_schema(request=CreateFamilySerializer, responses={200: FamilySerializer})
     def patch(self, request, *args, **kwargs):
@@ -147,7 +188,13 @@ class FamilyMemberListView(APIView):
 
     @extend_schema(responses={200: FamilyMembershipSerializer(many=True)})
     def get(self, request, *args, **kwargs):
-        """Lists active members of this family workspace."""
+        """Lists active members of this family workspace (requires members.view permission)."""
+        if not IsFamilyMemberDirectoryAllowed().has_permission(request, self):
+            return Response({
+                "success": False,
+                "error": {"code": "FORBIDDEN", "message": IsFamilyMemberDirectoryAllowed.message}
+            }, status=status.HTTP_403_FORBIDDEN)
+
         members = FamilyMembership.objects.filter(
             family=request.family,
             status=FamilyMembership.MembershipStatus.ACTIVE
@@ -167,7 +214,7 @@ class FamilyMemberListView(APIView):
 
 
 class FamilyInvitationListCreateView(APIView):
-    permission_classes = [IsFamilyMember]
+    permission_classes = [IsFamilyAdmin]
 
     @extend_schema(responses={200: FamilyInvitationListSerializer(many=True)})
     def get(self, request, *args, **kwargs):
@@ -182,12 +229,6 @@ class FamilyInvitationListCreateView(APIView):
     @extend_schema(request=InviteMemberSerializer)
     def post(self, request, *args, **kwargs):
         """Creates and emails a new family invitation (Admin or Owner only)."""
-        if not IsFamilyAdmin().has_permission(request, self):
-            return Response({
-                "success": False,
-                "error": {"code": "FORBIDDEN", "message": "Only administrators can invite new members."}
-            }, status=status.HTTP_403_FORBIDDEN)
-
         return _create_and_send_invitation(request)
 
 
@@ -342,5 +383,7 @@ class FamilyDashboardSummaryView(APIView):
             "events_count": 0,      # Dynamic in Phase 5
             "storage_used_bytes": 0,
             "storage_limit_bytes": 2 * 1024 * 1024 * 1024, # 2 GB default
+            "my_access": build_member_access_payload(request.family_membership),
+            "subscription_status": build_subscription_status_summary(family),
         })
 

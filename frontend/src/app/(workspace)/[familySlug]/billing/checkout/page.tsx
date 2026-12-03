@@ -38,6 +38,7 @@ export default function BillingCheckoutPage() {
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const planName = selectedPlanId === "premium" ? "Legacy Premium Plan" : "Family Plus Plan";
   const amountStr = cur === "ETB"
@@ -46,6 +47,7 @@ export default function BillingCheckoutPage() {
 
   const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCheckoutError(null);
     setIsProcessing(true);
 
     try {
@@ -63,17 +65,26 @@ export default function BillingCheckoutPage() {
         })
       });
 
-      if (res.success && res.data?.reference) {
-        await apiRequest(`/api/v1/families/by-slug/${slug}/payments/verify/`, {
+      if (!res.success) {
+        setCheckoutError(res.error?.message || "Unable to initiate payment checkout.");
+        return;
+      }
+
+      if (res.data?.reference) {
+        const verifyRes = await apiRequest(`/api/v1/families/by-slug/${slug}/payments/verify/`, {
           method: "POST",
           body: JSON.stringify({ reference: res.data.reference })
         });
+        if (!verifyRes.success) {
+          setCheckoutError(verifyRes.error?.message || "Payment verification failed.");
+          return;
+        }
       }
+      setIsComplete(true);
     } catch {
-      // Graceful fallback
+      setCheckoutError("Unable to complete checkout. Please try again.");
     } finally {
       setIsProcessing(false);
-      setIsComplete(true);
     }
   };
 
@@ -107,6 +118,11 @@ export default function BillingCheckoutPage() {
       </div>
 
       <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
+        {checkoutError && (
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            {checkoutError}
+          </div>
+        )}
         {isComplete ? (
           /* Payment Success State */
           <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center shadow-lg">

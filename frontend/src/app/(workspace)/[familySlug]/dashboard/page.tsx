@@ -19,6 +19,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
 interface DashboardSummary {
   family_id: string;
@@ -37,6 +38,7 @@ interface DashboardSummary {
 export default function FamilyDashboardPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "bekele-family";
+  const access = useWorkspaceAccess();
 
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -99,13 +101,15 @@ export default function FamilyDashboardPage() {
               <GitFork className="w-3.5 h-3.5" />
               <span>Explore Family Tree</span>
             </Link>
-            <Link
-              href={`/${slug}/members/invite`}
-              className="inline-flex items-center px-4 py-2 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium border border-white/20 transition-colors space-x-1.5"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Invite Relative</span>
-            </Link>
+            {!access.loading && access.canManageMembers && (
+              <Link
+                href={`/${slug}/members/invite`}
+                className="inline-flex items-center px-4 py-2 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium border border-white/20 transition-colors space-x-1.5"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Invite Relative</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>

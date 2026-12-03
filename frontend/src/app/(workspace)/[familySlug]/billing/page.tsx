@@ -54,7 +54,7 @@ export default function SubscriptionBillingPage() {
 
   const [subData, setSubData] = useState<any>(null);
   const [storageData, setStorageData] = useState<any>(null);
-  const [invoices, setInvoices] = useState<Invoice[]>(MOCK_INVOICES);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -74,7 +74,7 @@ export default function SubscriptionBillingPage() {
       if (storRes.success && storRes.data) {
         setStorageData(storRes.data);
       }
-      if (invRes.success && Array.isArray(invRes.data) && invRes.data.length > 0) {
+      if (invRes.success && Array.isArray(invRes.data)) {
         const live: Invoice[] = invRes.data.map((inv: any) => ({
           id: inv.invoice_number,
           date: new Date(inv.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),

@@ -1,5 +1,68 @@
 from rest_framework import permissions
-from apps.families.models import FamilyMembership, FamilyRole
+from apps.families.models import FamilyMembership, FamilyRole, RolePermission
+
+
+DEFAULT_ROLE_PERMISSIONS = {
+    FamilyRole.SystemRole.OWNER: {
+        'tree.view', 'tree.edit', 'tree.approve',
+        'stories.view', 'stories.create',
+        'timeline.view', 'heritage.view', 'events.view',
+        'memories.view', 'memories.upload', 'albums.view',
+        'notifications.view',
+        'members.view', 'members.manage',
+        'settings.view', 'settings.manage',
+        'billing.view', 'billing.manage',
+    },
+    FamilyRole.SystemRole.ADMIN: {
+        'tree.view', 'tree.edit', 'tree.approve',
+        'stories.view', 'stories.create',
+        'timeline.view', 'heritage.view', 'events.view',
+        'memories.view', 'memories.upload', 'albums.view',
+        'notifications.view',
+        'members.view', 'members.manage',
+        'settings.view', 'settings.manage',
+    },
+    FamilyRole.SystemRole.EDITOR: {
+        'tree.view', 'tree.edit',
+        'stories.view', 'stories.create',
+        'timeline.view', 'heritage.view', 'events.view',
+        'memories.view', 'memories.upload', 'albums.view',
+        'notifications.view',
+    },
+    FamilyRole.SystemRole.REVIEWER: {
+        'tree.view', 'tree.approve',
+        'stories.view',
+        'timeline.view', 'heritage.view', 'events.view',
+        'memories.view', 'albums.view',
+        'notifications.view',
+    },
+    FamilyRole.SystemRole.VIEWER: {
+        'tree.view',
+        'stories.view',
+        'timeline.view', 'heritage.view', 'events.view',
+        'memories.view', 'albums.view',
+        'notifications.view',
+    },
+}
+
+
+def get_membership_permission_codes(membership: FamilyMembership) -> set[str]:
+    """
+    Resolves effective permissions from the membership's role defaults plus any
+    explicit RolePermission grants attached to that role.
+    """
+    role = membership.role
+    perms = set(DEFAULT_ROLE_PERMISSIONS.get(role.code, set()))
+    custom_codes = RolePermission.objects.filter(role=role).values_list(
+        'permission__code', flat=True
+    )
+    perms.update(custom_codes)
+    return perms
+
+
+def has_family_permission(membership: FamilyMembership, permission_code: str) -> bool:
+    return permission_code in get_membership_permission_codes(membership)
+
 
 class IsFamilyMember(permissions.BasePermission):
     """Verifies the authenticated user is an active member of the family."""
@@ -30,6 +93,7 @@ class IsFamilyMember(permissions.BasePermission):
         request.family = membership.family
         return True
 
+
 class IsFamilyAdmin(IsFamilyMember):
     """Requires role to be FAMILY_OWNER or FAMILY_ADMIN."""
     def has_permission(self, request, view):
@@ -40,9 +104,36 @@ class IsFamilyAdmin(IsFamilyMember):
             FamilyRole.SystemRole.ADMIN,
         ]
 
+
 class IsFamilyOwner(IsFamilyMember):
     """Requires role to be FAMILY_OWNER."""
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
         return request.family_membership.role.code == FamilyRole.SystemRole.OWNER
+
+
+class IsFamilyBillingAdmin(IsFamilyMember):
+    """Requires FAMILY_OWNER or explicit 'billing.manage' / 'billing.view' role permission."""
+    message = "Only the Family Owner or an authorized billing administrator can access subscription billing and payment controls."
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        membership = request.family_membership
+        if membership.role.code == FamilyRole.SystemRole.OWNER:
+            return True
+        perms = get_membership_permission_codes(membership)
+        if request.method in permissions.SAFE_METHODS:
+            return 'billing.manage' in perms or 'billing.view' in perms
+        return 'billing.manage' in perms
+
+
+class IsFamilyMemberDirectoryAllowed(IsFamilyMember):
+    """Requires 'members.view' permission (Owner, Admin, or custom role grant)."""
+    message = "You do not have permission to view the member directory for this family space."
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        return has_family_permission(request.family_membership, 'members.view')

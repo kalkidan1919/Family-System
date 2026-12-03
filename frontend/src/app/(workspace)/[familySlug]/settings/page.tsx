@@ -5,11 +5,14 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Shield, Save, Check, AlertTriangle, Trash2, MapPin, Globe, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
+import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
 
 export default function WorkspaceSettingsPage() {
   const params = useParams();
   const router = useRouter();
   const slug = (params?.familySlug as string) || "bekele-family";
+  const access = useWorkspaceAccess();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -90,6 +93,7 @@ export default function WorkspaceSettingsPage() {
   };
 
   return (
+    <WorkspacePermissionGuard familySlug={slug} required="settings.manage">
     <div className="max-w-4xl mx-auto space-y-8 pb-16">
       {/* Header (Figma ui_part2 Page 5) */}
       <div className="pb-4 border-b border-[#EAE3D6]">
@@ -294,36 +298,39 @@ export default function WorkspaceSettingsPage() {
           </button>
         </div>
 
-        {/* 5. DANGER ZONE */}
-        <div className="bg-red-50/50 rounded-xl p-6 border border-red-200 space-y-4">
-          <div className="flex items-center space-x-2 text-red-800">
-            <AlertTriangle className="w-4 h-4 text-red-600" />
-            <h3 className="font-serif text-sm font-bold uppercase tracking-wider">
-              Danger Zone
-            </h3>
-          </div>
-          <p className="text-xs text-red-700 font-light">
-            Actions performed here cannot be easily undone. Only the workspace Owner can initiate these actions.
-          </p>
+        {/* 5. DANGER ZONE (Family Owner Only) */}
+        {access.isOwner && (
+          <div className="bg-red-50/50 rounded-xl p-6 border border-red-200 space-y-4">
+            <div className="flex items-center space-x-2 text-red-800">
+              <AlertTriangle className="w-4 h-4 text-red-600" />
+              <h3 className="font-serif text-sm font-bold uppercase tracking-wider">
+                Danger Zone
+              </h3>
+            </div>
+            <p className="text-xs text-red-700 font-light">
+              Actions performed here cannot be easily undone. Only the workspace Owner can initiate these actions.
+            </p>
 
-          <div className="pt-2 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => alert("Ownership transfer dialog opened")}
-              className="px-3.5 py-2 rounded-md border border-red-300 text-xs font-medium text-red-800 bg-white hover:bg-red-50 transition-colors"
-            >
-              Transfer Workspace Ownership
-            </button>
-            <button
-              type="button"
-              onClick={handleArchive}
-              className="px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition-colors"
-            >
-              Archive Family Workspace
-            </button>
+            <div className="pt-2 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => alert("Ownership transfer dialog opened")}
+                className="px-3.5 py-2 rounded-md border border-red-300 text-xs font-medium text-red-800 bg-white hover:bg-red-50 transition-colors"
+              >
+                Transfer Workspace Ownership
+              </button>
+              <button
+                type="button"
+                onClick={handleArchive}
+                className="px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition-colors"
+              >
+                Archive Family Workspace
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </form>
     </div>
+    </WorkspacePermissionGuard>
   );
 }
