@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from apps.families.models import Family, FamilyRole, FamilyMembership, FamilyInvitation
+from apps.accounts.models import User
 from apps.accounts.serializers import UserSerializer
 
 class FamilyRoleSerializer(serializers.ModelSerializer):
@@ -86,7 +87,15 @@ class InvitationDetailSerializer(serializers.ModelSerializer):
     origin_country = serializers.CharField(source='family.origin_country', read_only=True)
     role_name = serializers.CharField(source='role.name', read_only=True)
     inviter_name = serializers.CharField(source='invited_by.full_name', read_only=True)
+    has_account = serializers.SerializerMethodField()
 
     class Meta:
         model = FamilyInvitation
-        fields = ['id', 'email', 'family_name', 'origin_city', 'origin_country', 'role_name', 'inviter_name', 'status', 'expires_at']
+        fields = ['id', 'email', 'family_name', 'origin_city', 'origin_country', 'role_name', 'inviter_name', 'status', 'expires_at', 'has_account']
+
+    def get_has_account(self, obj):
+        return User.objects.filter(
+            email__iexact=obj.email,
+            deleted_at__isnull=True,
+            status=User.AccountStatus.ACTIVE,
+        ).exists()

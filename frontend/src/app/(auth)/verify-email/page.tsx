@@ -19,6 +19,11 @@ function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawEmailParam = searchParams.get("email");
+  const rawNextParam = searchParams.get("next");
+  const safeNext =
+    rawNextParam && rawNextParam.startsWith("/") && !rawNextParam.startsWith("//")
+      ? rawNextParam
+      : null;
   const tokenParam = searchParams.get("token");
   const emailParam = rawEmailParam || "selam.bekele@gmail.com";
 
@@ -170,10 +175,10 @@ function VerifyEmailContent() {
 
           <div className="space-y-3 pt-2">
             <Link
-              href="/workspaces"
+              href={safeNext || "/workspaces"}
               className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
-              Continue to KinKeep
+              {safeNext ? "Continue to Your Invitation" : "Continue to KinKeep"}
             </Link>
             <div>
               <Link

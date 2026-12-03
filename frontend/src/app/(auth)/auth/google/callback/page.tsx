@@ -5,7 +5,11 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
-import { clearStoredGoogleOAuthState, getStoredGoogleOAuthState } from "@/services/googleAuth";
+import {
+  clearStoredGoogleOAuthState,
+  getStoredGoogleOAuthNext,
+  getStoredGoogleOAuthState,
+} from "@/services/googleAuth";
 
 function GoogleCallbackContent() {
   const router = useRouter();
@@ -56,6 +60,7 @@ function GoogleCallbackContent() {
         }),
       });
 
+      const nextPath = getStoredGoogleOAuthNext();
       clearStoredGoogleOAuthState();
 
       if (!res.success || !res.data?.access_token) {
@@ -69,7 +74,7 @@ function GoogleCallbackContent() {
       localStorage.setItem("kinkeep_refresh_token", res.data.refresh_token);
       localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
 
-      router.push("/workspaces");
+      router.push(nextPath || "/workspaces");
     };
 
     handleCallback();

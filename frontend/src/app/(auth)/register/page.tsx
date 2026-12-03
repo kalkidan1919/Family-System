@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle, Check, X } from "lucide-react";
 import { apiRequest } from "@/services/api";
@@ -21,6 +21,20 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [nextPath, setNextPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const nextParam = params.get("next");
+    if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
+      setNextPath(nextParam);
+    }
+    const emailParam = params.get("email");
+    if (emailParam) {
+      setEmail((prev) => prev || emailParam);
+    }
+  }, []);
 
   // Live Password Criteria (Figma Page 2 & 25)
   const hasMinLen = password.length >= 12;
@@ -82,13 +96,14 @@ export default function RegisterPage() {
     }
 
     // Redirect to Email Verification page
-    router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+    const nextQuery = nextPath ? `&next=${encodeURIComponent(nextPath)}` : "";
+    router.push(`/verify-email?email=${encodeURIComponent(email)}${nextQuery}`);
   };
 
   const handleGoogleRegister = async () => {
     setErrorMsg(null);
     setGoogleLoading(true);
-    const err = await startGoogleOAuth("register");
+    const err = await startGoogleOAuth("register", nextPath);
     if (err) {
       setGoogleLoading(false);
       setErrorMsg(err);
@@ -313,7 +328,17 @@ export default function RegisterPage() {
         <div className="pt-4 text-center">
           <p className="text-xs text-[#5A5A5A]">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-[#C18B58] hover:underline">
+            <Link
+              href={
+                nextPath || email
+                  ? `/login?${new URLSearchParams({
+                      ...(nextPath ? { next: nextPath } : {}),
+                      ...(email ? { email } : {}),
+                    }).toString()}`
+                  : "/login"
+              }
+              className="font-medium text-[#C18B58] hover:underline"
+            >
               Login
             </Link>
           </p>

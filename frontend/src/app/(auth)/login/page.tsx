@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle } from "lucide-react";
 import { apiRequest } from "@/services/api";
@@ -18,6 +18,20 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [nextPath, setNextPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const nextParam = params.get("next");
+    if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
+      setNextPath(nextParam);
+    }
+    const emailParam = params.get("email");
+    if (emailParam) {
+      setEmail((prev) => prev || emailParam);
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,7 +47,8 @@ export default function LoginPage() {
 
     if (!res.success) {
       if (res.error?.code === "EMAIL_NOT_VERIFIED") {
-        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+        const nextQuery = nextPath ? `&next=${encodeURIComponent(nextPath)}` : "";
+        router.push(`/verify-email?email=${encodeURIComponent(email)}${nextQuery}`);
         return;
       }
       setErrorMsg(res.error?.message || "Incorrect email or password. Please try again.");
@@ -48,20 +63,13 @@ export default function LoginPage() {
     }
 
     // Redirect back to requested invitation/page if safe, otherwise Family Workspace Dashboard
-    let targetPath = "/workspaces";
-    if (typeof window !== "undefined") {
-      const nextParam = new URLSearchParams(window.location.search).get("next");
-      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
-        targetPath = nextParam;
-      }
-    }
-    router.push(targetPath);
+    router.push(nextPath || "/workspaces");
   };
 
   const handleGoogleLogin = async () => {
     setErrorMsg(null);
     setGoogleLoading(true);
-    const err = await startGoogleOAuth("login");
+    const err = await startGoogleOAuth("login", nextPath);
     if (err) {
       setGoogleLoading(false);
       setErrorMsg(err);
@@ -204,7 +212,17 @@ export default function LoginPage() {
         <div className="pt-4 text-center">
           <p className="text-xs text-[#5A5A5A]">
             New to KinKeep?{" "}
-            <Link href="/register" className="font-medium text-[#C18B58] hover:underline">
+            <Link
+              href={
+                nextPath || email
+                  ? `/register?${new URLSearchParams({
+                      ...(nextPath ? { next: nextPath } : {}),
+                      ...(email ? { email } : {}),
+                    }).toString()}`
+                  : "/register"
+              }
+              className="font-medium text-[#C18B58] hover:underline"
+            >
               Create Account
             </Link>
           </p>

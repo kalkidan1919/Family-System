@@ -262,6 +262,7 @@ class MultiTenantWorkspaceTests(TestCase):
         self.assertEqual(inspect_resp.data['data']['family_name'], self.family_a.name)
         self.assertEqual(inspect_resp.data['data']['origin_city'], self.family_a.origin_city)
         self.assertEqual(inspect_resp.data['data']['origin_country'], self.family_a.origin_country)
+        self.assertTrue(inspect_resp.data['data']['has_account'])
 
         # Unauthenticated accept returns JSON 401 so frontend can redirect to /login?next=...
         unauth_accept = self.client.post(f"/api/v1/invitations/{raw_token}/accept")

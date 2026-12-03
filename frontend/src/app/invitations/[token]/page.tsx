@@ -16,6 +16,7 @@ interface InvitationData {
   inviter_name: string;
   status: string;
   expires_at: string;
+  has_account?: boolean;
 }
 
 export default function AcceptInvitationPage() {
@@ -80,7 +81,20 @@ export default function AcceptInvitationPage() {
     router.push(`/login?next=/invitations/${token}`);
   };
 
+  const buildAuthQuery = () => {
+    const params = new URLSearchParams({ next: `/invitations/${token}` });
+    if (invitation?.email) {
+      params.set("email", invitation.email);
+    }
+    return params.toString();
+  };
+
   const handleAccept = async () => {
+    if (!signedInEmail && invitation?.has_account === false) {
+      router.push(`/register?${buildAuthQuery()}`);
+      return;
+    }
+
     setActionLoading(true);
     setErrorMessage("");
     setEmailMismatch(false);
@@ -100,7 +114,8 @@ export default function AcceptInvitationPage() {
         res.error?.code === "NOT_AUTHENTICATED" ||
         res.error?.code === "AUTHENTICATION_FAILED"
       ) {
-        router.push(`/login?next=/invitations/${token}`);
+        const targetRoute = invitation?.has_account === false ? "/register" : "/login";
+        router.push(`${targetRoute}?${buildAuthQuery()}`);
       } else if (res.error?.code === "INVITATION_EMAIL_MISMATCH") {
         setEmailMismatch(true);
         setErrorMessage(
@@ -274,6 +289,14 @@ export default function AcceptInvitationPage() {
 
           {/* Action Buttons */}
           <div className="pt-2 space-y-3">
+            {!signedInEmail && invitation?.has_account === false && (
+              <div className="p-3 rounded-lg bg-[#F6F1E9] border border-[#EAE3D6] text-[11px] text-[#5A5A5A] leading-relaxed">
+                No KinKeep account exists for{" "}
+                <span className="font-semibold text-[#2B2B2B]">{invitation.email}</span> yet.
+                Create your account (choose your own password or continue with Google) to join{" "}
+                <span className="font-semibold text-[#2B2B2B]">{invitation.family_name}</span>.
+              </div>
+            )}
             <button
               onClick={handleAccept}
               disabled={actionLoading}
@@ -283,7 +306,11 @@ export default function AcceptInvitationPage() {
                 <Loader2 className="w-4 h-4 animate-spin text-white" />
               ) : (
                 <>
-                  <span>Accept Invitation & Join Space</span>
+                  <span>
+                    {!signedInEmail && invitation?.has_account === false
+                      ? "Create Account & Join Space"
+                      : "Accept Invitation & Join Space"}
+                  </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </>
               )}
@@ -295,6 +322,17 @@ export default function AcceptInvitationPage() {
             >
               Decline Invitation
             </button>
+            {!signedInEmail && invitation?.has_account === false && (
+              <p className="text-center text-[11px] text-[#7A7A7A] pt-1">
+                Already registered?{" "}
+                <Link
+                  href={`/login?${buildAuthQuery()}`}
+                  className="font-semibold text-[#C18B58] hover:underline"
+                >
+                  Sign In Instead
+                </Link>
+              </p>
+            )}
           </div>
         </div>
       </main>
