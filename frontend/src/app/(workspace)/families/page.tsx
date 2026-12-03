@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Plus, UserPlus, Shield, MapPin, ChevronDown, Bell, Users, Clock, Sparkles } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
@@ -10,72 +11,99 @@ interface FamilySpace {
   name: string;
   slug: string;
   role: string;
-  ownerName: string;
   origin: string;
   memberCount: number;
   recentActivity: string;
   coverImage?: string;
 }
 
+interface CurrentUser {
+  id: string;
+  email: string;
+  full_name: string;
+}
+
 export default function FamilySelectionPage() {
-  const [filterSort, setFilterSort] = useState("recently_opened");
-  const [viewState, setViewState] = useState<"active" | "empty" | "loading">("active");
-
-  const DEFAULT_FAMILIES: FamilySpace[] = [
-    {
-      id: "fam-1",
-      name: "Bekele Family",
-      slug: "bekele-family",
-      role: "Owner (you)",
-      ownerName: "Selam Bekele",
-      origin: "Gondar & Addis Ababa",
-      memberCount: 18,
-      recentActivity: "2 new stories added yesterday",
-    },
-    {
-      id: "fam-2",
-      name: "Mekonnen Family",
-      slug: "mekonnen-family",
-      role: "Admin",
-      ownerName: "Hana Mekonnen",
-      origin: "Harar, Ethiopia",
-      memberCount: 24,
-      recentActivity: "Wedding photo album created 3 days ago",
-    },
-    {
-      id: "fam-3",
-      name: "Tesfaye Family",
-      slug: "tesfaye-family",
-      role: "Contributor",
-      ownerName: "Dawit Tesfaye",
-      origin: "Dire Dawa & Hawassa",
-      memberCount: 11,
-      recentActivity: "Oral history recording shared last week",
-    },
-  ];
-
-  const [familySpaces, setFamilySpaces] = useState<FamilySpace[]>(DEFAULT_FAMILIES);
+  const router = useRouter();
+  const [filterSort, setFilterSort] = useState<"recently_opened" | "name_az">("recently_opened");
+  const [viewState, setViewState] = useState<"active" | "empty" | "loading">("loading");
+  const [familySpaces, setFamilySpaces] = useState<FamilySpace[]>([]);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
 
   useEffect(() => {
-    async function fetchUserFamilies() {
-      const res = await apiRequest("/api/v1/families/");
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const liveSpaces: FamilySpace[] = res.data.map((f: any) => ({
+    // Hydrate cached user immediately to avoid flicker while verifying with backend
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("kinkeep_user");
+        if (cached) {
+          setCurrentUser(JSON.parse(cached));
+        }
+      } catch {
+        // Ignore invalid JSON in storage
+      }
+    }
+
+    async function loadWorkspaceHub() {
+      const [meRes, famRes] = await Promise.all([
+        apiRequest<{ user: CurrentUser }>("/api/v1/auth/me"),
+        apiRequest<any[]>("/api/v1/families/"),
+      ]);
+
+      if (
+        (!meRes.success &&
+          (meRes.error?.code === "UNAUTHORIZED" ||
+            meRes.error?.code === "AUTHENTICATION_FAILED")) ||
+        (!famRes.success &&
+          (famRes.error?.code === "UNAUTHORIZED" ||
+            famRes.error?.code === "AUTHENTICATION_FAILED"))
+      ) {
+        router.push("/login");
+        return;
+      }
+
+      if (meRes.success && meRes.data?.user) {
+        setCurrentUser(meRes.data.user);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("kinkeep_user", JSON.stringify(meRes.data.user));
+        }
+      }
+
+      if (famRes.success && Array.isArray(famRes.data)) {
+        if (famRes.data.length === 0) {
+          setFamilySpaces([]);
+          setViewState("empty");
+          return;
+        }
+
+        const liveSpaces: FamilySpace[] = famRes.data.map((f: any) => ({
           id: f.id,
           name: f.name,
           slug: f.slug,
-          role: "Owner (you)",
-          ownerName: "You",
-          origin: `${f.origin_city || "Addis Ababa"}, ${f.origin_country || "Ethiopia"}`,
+          role: f.my_role || "Member",
+          origin: [f.origin_city, f.origin_country].filter(Boolean).join(", ") || "Ethiopia",
           memberCount: f.member_count || 1,
           recentActivity: "Active family archive",
         }));
         setFamilySpaces(liveSpaces);
+        setViewState("active");
+        return;
       }
-    }
-    fetchUserFamilies();
-  }, []);
 
+      setFamilySpaces([]);
+      setViewState("empty");
+    }
+
+    loadWorkspaceHub();
+  }, [router]);
+
+  const displayName = currentUser?.full_name?.trim() || "Member";
+  const firstName = displayName.split(/\s+/)[0] || "Member";
+  const initialLetter = displayName.charAt(0).toUpperCase() || "K";
+
+  const displayedSpaces =
+    filterSort === "name_az"
+      ? [...familySpaces].sort((a, b) => a.name.localeCompare(b.name))
+      : familySpaces;
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] flex flex-col">
@@ -95,9 +123,6 @@ export default function FamilySelectionPage() {
             className="relative p-2 text-[#5A5A5A] hover:text-[#2B2B2B] transition-colors"
           >
             <Bell className="w-5 h-5" />
-            <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#C18B58] text-white text-[10px] font-bold flex items-center justify-center">
-              2
-            </span>
           </Link>
 
           <Link
@@ -105,10 +130,10 @@ export default function FamilySelectionPage() {
             className="flex items-center space-x-3 py-1.5 px-3 rounded-full hover:bg-[#F6F1E9] transition-colors border border-transparent hover:border-[#EAE3D6]"
           >
             <div className="w-8 h-8 rounded-full bg-[#C18B58] text-white font-serif font-bold text-sm flex items-center justify-center shadow-xs">
-              S
+              {initialLetter}
             </div>
             <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-semibold text-[#2B2B2B]">Selam Bekele</span>
+              <span className="text-xs font-semibold text-[#2B2B2B]">{displayName}</span>
               <span className="text-[10px] text-[#7A7A7A]">Personal account ⌄</span>
             </div>
           </Link>
@@ -117,40 +142,11 @@ export default function FamilySelectionPage() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-6 sm:px-10 py-12">
-        {/* State Toggle for Review (Active / Empty / Loading) */}
-        <div className="mb-8 flex items-center justify-end space-x-2 text-xs">
-          <span className="text-[#7A7A7A]">Figma State Preview:</span>
-          <button
-            onClick={() => setViewState("active")}
-            className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-              viewState === "active" ? "bg-[#C18B58] text-white" : "bg-white text-[#5A5A5A] border border-[#EAE3D6]"
-            }`}
-          >
-            With Families (P.32)
-          </button>
-          <button
-            onClick={() => setViewState("empty")}
-            className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-              viewState === "empty" ? "bg-[#C18B58] text-white" : "bg-white text-[#5A5A5A] border border-[#EAE3D6]"
-            }`}
-          >
-            Empty (P.33)
-          </button>
-          <button
-            onClick={() => setViewState("loading")}
-            className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-              viewState === "loading" ? "bg-[#C18B58] text-white" : "bg-white text-[#5A5A5A] border border-[#EAE3D6]"
-            }`}
-          >
-            Loading (P.34)
-          </button>
-        </div>
-
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 pb-8 border-b border-[#EAE3D6] gap-6">
           <div>
             <p className="text-[11px] uppercase tracking-[0.25em] text-[#7A7A7A] font-semibold mb-2">
-              WELCOME BACK, SELAM
+              WELCOME BACK, {firstName.toUpperCase()}
             </p>
             <h1 className="font-serif text-3xl sm:text-4xl text-[#2B2B2B] font-normal tracking-tight">
               Choose Your Family Space
@@ -241,16 +237,21 @@ export default function FamilySelectionPage() {
                   Your Family Spaces
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-white border border-[#EAE3D6] text-[11px] font-medium text-[#7A7A7A]">
-                  {familySpaces.length} spaces
+                  {displayedSpaces.length} {displayedSpaces.length === 1 ? "space" : "spaces"}
                 </span>
               </div>
 
               <div className="relative">
                 <button
                   type="button"
+                  onClick={() =>
+                    setFilterSort((prev) =>
+                      prev === "recently_opened" ? "name_az" : "recently_opened"
+                    )
+                  }
                   className="inline-flex items-center text-xs text-[#5A5A5A] bg-white px-3 py-1.5 rounded-md border border-[#EAE3D6] hover:text-[#2B2B2B]"
                 >
-                  Recently opened
+                  {filterSort === "recently_opened" ? "Recently opened" : "Name (A–Z)"}
                   <ChevronDown className="w-3.5 h-3.5 ml-1 text-[#7A7A7A]" />
                 </button>
               </div>
@@ -258,7 +259,7 @@ export default function FamilySelectionPage() {
 
             {/* Family Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {familySpaces.map((fam) => (
+              {displayedSpaces.map((fam) => (
                 <div
                   key={fam.id}
                   className="bg-white rounded-xl p-6 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.06)] transition-all flex flex-col justify-between group"
@@ -290,7 +291,9 @@ export default function FamilySelectionPage() {
                           <Users className="w-3.5 h-3.5 mr-1.5" />
                           Members
                         </span>
-                        <span className="font-medium text-[#2B2B2B]">{fam.memberCount} relatives</span>
+                        <span className="font-medium text-[#2B2B2B]">
+                          {fam.memberCount} {fam.memberCount === 1 ? "relative" : "relatives"}
+                        </span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="flex items-center text-[#7A7A7A]">

@@ -9,6 +9,8 @@ import { apiRequest } from "@/services/api";
 interface InvitationData {
   id: string;
   family_name: string;
+  origin_city?: string;
+  origin_country?: string;
   role_name: string;
   inviter_name: string;
   status: string;
@@ -56,7 +58,11 @@ export default function AcceptInvitationPage() {
     if (res.success && res.data) {
       router.push(`/${res.data.family_slug}/dashboard`);
     } else {
-      if (res.error?.code === "UNAUTHORIZED" || res.error?.code === "NOT_AUTHENTICATED") {
+      if (
+        res.error?.code === "UNAUTHORIZED" ||
+        res.error?.code === "NOT_AUTHENTICATED" ||
+        res.error?.code === "AUTHENTICATION_FAILED"
+      ) {
         router.push(`/login?next=/invitations/${token}`);
       } else {
         setErrorMessage(res.error?.message || "Failed to accept invitation.");
@@ -162,7 +168,9 @@ export default function AcceptInvitationPage() {
               <span className="text-[10px] uppercase tracking-wider text-[#C18B58] font-bold">
                 PRIVATE FAMILY SPACE
               </span>
-              <span className="text-xs text-[#7A7A7A]">Ethiopia</span>
+              <span className="text-xs text-[#7A7A7A]">
+                {[invitation?.origin_city, invitation?.origin_country].filter(Boolean).join(", ") || "Ethiopia"}
+              </span>
             </div>
             <h3 className="font-serif text-2xl font-bold text-[#2B2B2B]">
               {invitation?.family_name}
@@ -177,7 +185,7 @@ export default function AcceptInvitationPage() {
                 INVITATION NOTE
               </p>
               <p className="text-xs font-serif italic text-[#343434] leading-relaxed">
-                “Selam, come help us keep our family’s stories, photos, and traditions together. It wouldn’t be the same without you.”
+                “Come help us keep our family’s stories, photos, and traditions together. It wouldn’t be the same without you.”
               </p>
             </div>
           </div>

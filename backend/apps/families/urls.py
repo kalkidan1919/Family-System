@@ -1,7 +1,8 @@
 from django.urls import path
 from apps.families.views import (
     FamilyListCreateView, FamilyDetailView, FamilyMemberListView,
-    FamilyMemberDetailView, InvitationInspectView, InvitationAcceptView,
+    FamilyMemberDetailView, FamilyInvitationListCreateView,
+    FamilyInvitationActionView, InvitationInspectView, InvitationAcceptView,
     InvitationDeclineView, FamilyDashboardSummaryView
 )
 
@@ -11,15 +12,24 @@ urlpatterns = [
     path('<uuid:id>/dashboard-summary', FamilyDashboardSummaryView.as_view(), name='family-dashboard-summary'),
     path('<uuid:id>/members', FamilyMemberListView.as_view(), name='family-members'),
     path('<uuid:id>/members/<uuid:member_id>', FamilyMemberDetailView.as_view(), name='family-member-detail'),
-    path('<uuid:id>/invitations', FamilyMemberListView.as_view(), name='family-invitations'),
+    path('<uuid:id>/invitations', FamilyInvitationListCreateView.as_view(), name='family-invitations'),
+    path('<uuid:id>/invitations/<uuid:invitation_id>', FamilyInvitationActionView.as_view(), name='family-invitation-detail'),
+    path('<uuid:id>/invitations/<uuid:invitation_id>/resend', FamilyInvitationActionView.as_view(), name='family-invitation-resend'),
     # Slug-based routes for frontend URL matching
     path('by-slug/<str:slug>', FamilyDetailView.as_view(), name='family-detail-by-slug'),
     path('by-slug/<str:slug>/dashboard-summary', FamilyDashboardSummaryView.as_view(), name='family-dashboard-summary-by-slug'),
     path('by-slug/<str:slug>/members', FamilyMemberListView.as_view(), name='family-members-by-slug'),
-    path('by-slug/<str:slug>/invitations', FamilyMemberListView.as_view(), name='family-invitations-by-slug'),
+    path('by-slug/<str:slug>/invitations', FamilyInvitationListCreateView.as_view(), name='family-invitations-by-slug'),
+    path('by-slug/<str:slug>/invitations/<uuid:invitation_id>', FamilyInvitationActionView.as_view(), name='family-invitation-detail-by-slug'),
+    path('by-slug/<str:slug>/invitations/<uuid:invitation_id>/resend', FamilyInvitationActionView.as_view(), name='family-invitation-resend-by-slug'),
     # Invitations endpoints
     path('invitations/<str:token>', InvitationInspectView.as_view(), name='invitation-inspect'),
     path('invitations/<str:token>/accept', InvitationAcceptView.as_view(), name='invitation-accept'),
     path('invitations/<str:token>/decline', InvitationDeclineView.as_view(), name='invitation-decline'),
 ]
 
+invitation_urlpatterns = [
+    path('<str:token>', InvitationInspectView.as_view(), name='public-invitation-inspect'),
+    path('<str:token>/accept', InvitationAcceptView.as_view(), name='public-invitation-accept'),
+    path('<str:token>/decline', InvitationDeclineView.as_view(), name='public-invitation-decline'),
+]

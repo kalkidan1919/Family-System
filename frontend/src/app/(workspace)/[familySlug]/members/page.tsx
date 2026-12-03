@@ -36,106 +36,99 @@ export default function FamilyMembersPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
 
-  const DEFAULT_MEMBERS: MemberItem[] = [
-    {
-      id: "m-1",
-      name: "Selam Bekele",
-      email: "selam.bekele@gmail.com",
-      role: "OWNER",
-      kinship: "You",
-      status: "ACTIVE",
-      joinedDate: "Nov 15, 2026",
-      isCurrentUser: true,
-    },
-    {
-      id: "m-2",
-      name: "Dawit Bekele",
-      email: "dawit.bekele@gmail.com",
-      role: "ADMIN",
-      kinship: "Brother",
-      status: "ACTIVE",
-      joinedDate: "Nov 16, 2026",
-    },
-    {
-      id: "m-3",
-      name: "Almaz Tesfaye",
-      email: "almaz.tesfaye@gmail.com",
-      role: "EDITOR",
-      kinship: "Grandmother",
-      status: "ACTIVE",
-      joinedDate: "Nov 16, 2026",
-    },
-    {
-      id: "m-4",
-      name: "Hana Mekonnen",
-      email: "hana.m@gmail.com",
-      role: "EDITOR",
-      kinship: "Aunt",
-      status: "ACTIVE",
-      joinedDate: "Nov 17, 2026",
-    },
-    {
-      id: "m-5",
-      name: "Yonas Haile",
-      email: "yonas.haile@gmail.com",
-      role: "CONTRIBUTOR",
-      kinship: "Uncle",
-      status: "ACTIVE",
-      joinedDate: "Nov 18, 2026",
-    },
-    {
-      id: "m-6",
-      name: "Tigist Bekele",
-      email: "tigist.b@gmail.com",
-      role: "MEMBER",
-      kinship: "Cousin",
-      status: "ACTIVE",
-      joinedDate: "Nov 19, 2026",
-    },
-  ];
+  const [members, setMembers] = useState<MemberItem[]>([]);
+  const [pendingInvitations, setPendingInvitations] = useState<MemberItem[]>([]);
+  const [inviteFeedback, setInviteFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
 
-  const [members, setMembers] = useState<MemberItem[]>(DEFAULT_MEMBERS);
+  const mapRoleCode = (code?: string, name?: string): MemberItem["role"] => {
+    const c = (code || name || "").toUpperCase();
+    if (c.includes("OWNER")) return "OWNER";
+    if (c.includes("ADMIN")) return "ADMIN";
+    if (c.includes("EDITOR")) return "EDITOR";
+    if (c.includes("REVIEWER") || c.includes("CONTRIBUTOR")) return "CONTRIBUTOR";
+    return "MEMBER";
+  };
+
+  async function loadMembersAndInvitations() {
+    const [membersRes, invRes] = await Promise.all([
+      apiRequest(`/api/v1/families/by-slug/${slug}/members`),
+      apiRequest(`/api/v1/families/by-slug/${slug}/invitations`),
+    ]);
+
+    if (membersRes.success && Array.isArray(membersRes.data)) {
+      let currentEmail = "";
+      if (typeof window !== "undefined") {
+        try {
+          currentEmail = JSON.parse(localStorage.getItem("kinkeep_user") || "{}").email || "";
+        } catch {
+          currentEmail = "";
+        }
+      }
+      const liveMembers: MemberItem[] = membersRes.data.map((m: any) => ({
+        id: m.id,
+        name: m.user?.full_name || m.nickname || m.user?.email || "Family Relative",
+        email: m.user?.email || "",
+        role: mapRoleCode(m.role?.code, m.role?.name),
+        kinship: m.nickname || "Relative",
+        status: m.status || "ACTIVE",
+        joinedDate: m.joined_at
+          ? new Date(m.joined_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+          : "Active",
+        isCurrentUser: Boolean(currentEmail && m.user?.email?.toLowerCase() === currentEmail.toLowerCase()),
+      }));
+      setMembers(liveMembers);
+    }
+
+    if (invRes.success && Array.isArray(invRes.data)) {
+      const liveInvites: MemberItem[] = invRes.data.map((inv: any) => ({
+        id: inv.id,
+        name: inv.email,
+        email: inv.email,
+        role: mapRoleCode(inv.role_code, inv.role_name),
+        kinship: inv.role_name || "Invited",
+        status: "INVITED",
+        joinedDate: inv.created_at
+          ? `Sent ${new Date(inv.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+          : "Pending",
+      }));
+      setPendingInvitations(liveInvites);
+    }
+  }
 
   useEffect(() => {
-    async function fetchLiveMembers() {
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/members`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const liveMembers: MemberItem[] = res.data.map((m: any) => ({
-          id: m.id,
-          name: m.user?.full_name || m.nickname || "Family Relative",
-          email: m.user?.email || "",
-          role: (m.role?.name?.toUpperCase().includes("ADMIN") ? "ADMIN" : m.role?.name?.toUpperCase().includes("OWNER") ? "OWNER" : "MEMBER") as any,
-          kinship: m.nickname || "Relative",
-          status: m.status || "ACTIVE",
-          joinedDate: new Date(m.joined_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-          isCurrentUser: false,
-        }));
-        setMembers(liveMembers);
-      }
-    }
-    fetchLiveMembers();
+    loadMembersAndInvitations();
   }, [slug]);
 
-  const pendingInvitations: MemberItem[] = [
-    {
-      id: "inv-1",
-      name: "Kalkidan Bekele",
-      email: "kalkalpro19@gmail.com",
-      role: "EDITOR",
-      kinship: "Cousin",
-      status: "INVITED",
-      joinedDate: "Dispatched 2 days ago",
-    },
-    {
-      id: "inv-2",
-      name: "Berhanu Wolde",
-      email: "berhanu.w@gmail.com",
-      role: "CONTRIBUTOR",
-      kinship: "Granduncle",
-      status: "INVITED",
-      joinedDate: "Dispatched 4 days ago",
-    },
-  ];
+  const handleResendInvite = async (inv: MemberItem) => {
+    setInviteFeedback(null);
+    setActionBusyId(inv.id);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/invitations/${inv.id}/resend`, {
+      method: "POST",
+    });
+    setActionBusyId(null);
+    if (res.success) {
+      setInviteFeedback({ type: "success", text: res.message || `Invitation email resent to ${inv.email}.` });
+      loadMembersAndInvitations();
+    } else {
+      setInviteFeedback({ type: "error", text: res.error?.message || `Failed to resend invitation to ${inv.email}.` });
+    }
+  };
+
+  const handleRevokeInvite = async (inv: MemberItem) => {
+    setInviteFeedback(null);
+    setActionBusyId(inv.id);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/invitations/${inv.id}`, {
+      method: "DELETE",
+    });
+    setActionBusyId(null);
+    if (res.success) {
+      setInviteFeedback({ type: "success", text: res.message || `Invitation to ${inv.email} revoked.` });
+      setPendingInvitations((prev) => prev.filter((item) => item.id !== inv.id));
+    } else {
+      setInviteFeedback({ type: "error", text: res.error?.message || "Failed to revoke invitation." });
+    }
+  };
 
   const filteredMembers = members.filter((m) => {
     const matchesSearch =
@@ -157,7 +150,8 @@ export default function FamilyMembersPage() {
             Family Members
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            24 relatives in this space · 22 active · 2 invitations pending
+            {members.length} {members.length === 1 ? "relative" : "relatives"} active · {pendingInvitations.length}{" "}
+            {pendingInvitations.length === 1 ? "invitation" : "invitations"} pending
           </p>
         </div>
 
@@ -344,39 +338,61 @@ export default function FamilyMembersPage() {
             </Link>
           </div>
 
-          <div className="divide-y divide-[#F6F1E9]">
-            {pendingInvitations.map((inv) => (
-              <div key={inv.id} className="py-3.5 flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 rounded-full bg-[#EAE3D6] text-[#7A7A7A] flex items-center justify-center font-bold text-xs">
-                    {inv.name.charAt(0)}
-                  </div>
-                  <div>
-                    <h5 className="font-semibold text-xs text-[#2B2B2B]">{inv.name}</h5>
-                    <p className="text-[11px] text-[#7A7A7A]">{inv.email} · Role: {inv.role}</p>
-                  </div>
-                </div>
+          {inviteFeedback && (
+            <div
+              className={`p-3 rounded-lg text-xs border ${
+                inviteFeedback.type === "success"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                  : "bg-red-50 border-red-200 text-red-700"
+              }`}
+            >
+              {inviteFeedback.text}
+            </div>
+          )}
 
-                <div className="flex items-center space-x-3 text-xs">
-                  <span className="text-[#7A7A7A] text-[11px] flex items-center">
-                    <Clock className="w-3.5 h-3.5 mr-1 text-[#C18B58]" />
-                    {inv.joinedDate}
-                  </span>
-                  <button
-                    onClick={() => alert(`Resent invitation code to ${inv.email}`)}
-                    className="px-2.5 py-1 rounded border border-[#D5C9B8] text-[11px] text-[#2B2B2B] hover:bg-[#F6F1E9]"
-                  >
-                    Resend
-                  </button>
-                  <button
-                    onClick={() => alert("Invitation revoked")}
-                    className="text-red-500 hover:text-red-700 text-[11px]"
-                  >
-                    Revoke
-                  </button>
+          <div className="divide-y divide-[#F6F1E9]">
+            {pendingInvitations.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[#7A7A7A]">
+                No pending invitations for this family space.
+              </p>
+            ) : (
+              pendingInvitations.map((inv) => (
+                <div key={inv.id} className="py-3.5 flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 rounded-full bg-[#EAE3D6] text-[#7A7A7A] flex items-center justify-center font-bold text-xs uppercase">
+                      {inv.name.charAt(0)}
+                    </div>
+                    <div>
+                      <h5 className="font-semibold text-xs text-[#2B2B2B]">{inv.name}</h5>
+                      <p className="text-[11px] text-[#7A7A7A]">{inv.email} · Role: {inv.role}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-3 text-xs">
+                    <span className="text-[#7A7A7A] text-[11px] flex items-center">
+                      <Clock className="w-3.5 h-3.5 mr-1 text-[#C18B58]" />
+                      {inv.joinedDate}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={actionBusyId === inv.id}
+                      onClick={() => handleResendInvite(inv)}
+                      className="px-2.5 py-1 rounded border border-[#D5C9B8] text-[11px] text-[#2B2B2B] hover:bg-[#F6F1E9] disabled:opacity-60"
+                    >
+                      {actionBusyId === inv.id ? "Sending..." : "Resend"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusyId === inv.id}
+                      onClick={() => handleRevokeInvite(inv)}
+                      className="text-red-500 hover:text-red-700 text-[11px] disabled:opacity-60"
+                    >
+                      Revoke
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}

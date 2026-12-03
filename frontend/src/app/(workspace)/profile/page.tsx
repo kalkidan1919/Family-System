@@ -31,11 +31,7 @@ export default function UserProfilePage() {
         setBio(u.profile?.bio || "");
         setLanguage(u.preferred_language || "en");
       } else {
-        // Fallback for demonstration
-        setFullName("Dawit Bekele");
-        setEmail("dawit.bekele@example.com");
-        setPhone("+251 91 123 4567");
-        setBio("Preserving the Bekele family living archive.");
+        setErrorMsg(res.error?.message || "Please sign in to view your profile.");
       }
     }
     loadUser();

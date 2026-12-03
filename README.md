@@ -1,5 +1,7 @@
 # KinKeep — Digital Family Heritage & Memory Preservation Platform
 
+> **Collaborators & AI Assistants:** Before modifying code, setting up PostgreSQL, or pushing changes, read [AI_HANDOFF_AND_SETUP.md](AI_HANDOFF_AND_SETUP.md) for the GitHub sync rules, `.env` setup, PostgreSQL database setup/restore steps, and Windows dev server instructions.
+
 KinKeep is a secure, multi-tenant family heritage and memory preservation platform designed to preserve multi-generational family trees, biographical stories, historical timelines, family events, and curated multimedia collections with cultural warmth, particularly tailored for Ethiopian and East African diaspora and homeland traditions.
 
 ---

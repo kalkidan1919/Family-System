@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle, Check, X } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { startGoogleOAuth } from "@/services/googleAuth";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -18,6 +19,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Live Password Criteria (Figma Page 2 & 25)
@@ -65,12 +67,32 @@ export default function RegisterPage() {
     setLoading(false);
 
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Registration failed. This email may already be in use.");
+      const details = res.error?.details;
+      let detailMessage: string | null = null;
+      if (details && typeof details === "object") {
+        const firstVal = Object.values(details)[0];
+        if (Array.isArray(firstVal) && firstVal.length > 0) {
+          detailMessage = String(firstVal[0]);
+        } else if (typeof firstVal === "string") {
+          detailMessage = firstVal;
+        }
+      }
+      setErrorMsg(detailMessage || res.error?.message || "Registration failed. This email may already be in use.");
       return;
     }
 
     // Redirect to Email Verification page
     router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+  };
+
+  const handleGoogleRegister = async () => {
+    setErrorMsg(null);
+    setGoogleLoading(true);
+    const err = await startGoogleOAuth("register");
+    if (err) {
+      setGoogleLoading(false);
+      setErrorMsg(err);
+    }
   };
 
   return (
@@ -262,10 +284,9 @@ export default function RegisterPage() {
         {/* Google OAuth Button */}
         <button
           type="button"
-          onClick={() => {
-            alert("Google Sign-In will connect to your Google Account.");
-          }}
-          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-medium hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-2.5"
+          disabled={loading || googleLoading}
+          onClick={handleGoogleRegister}
+          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-medium hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-2.5 disabled:opacity-70"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
             <path

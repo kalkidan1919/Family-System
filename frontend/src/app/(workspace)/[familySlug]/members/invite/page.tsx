@@ -14,9 +14,9 @@ export default function InviteMemberPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [kinship, setKinship] = useState("Cousin");
-  const [role, setRole] = useState("EDITOR");
+  const [role, setRole] = useState("FAMILY_EDITOR");
   const [message, setMessage] = useState(
-    "Selam! Come help us keep our family’s stories, photos, and traditions together on KinKeep."
+    "Come help us keep our family’s stories, photos, and traditions together on KinKeep."
   );
 
   const [loading, setLoading] = useState(false);
@@ -25,7 +25,7 @@ export default function InviteMemberPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [generatedInviteLink, setGeneratedInviteLink] = useState("");
 
-  const inviteLink = generatedInviteLink || (typeof window !== "undefined" ? `${window.location.origin}/invitations/inv-${slug}-preview` : "");
+  const inviteLink = generatedInviteLink;
 
   const handleCopyLink = () => {
     if (inviteLink) {
@@ -47,6 +47,9 @@ export default function InviteMemberPage() {
       body: JSON.stringify({
         email,
         role,
+        full_name: fullName,
+        kinship,
+        personal_message: message,
       }),
     });
 
@@ -58,7 +61,17 @@ export default function InviteMemberPage() {
       }
       setSentSuccess(true);
     } else {
-      setErrorMessage(res.error?.message || "Failed to dispatch invitation.");
+      const details = res.error?.details;
+      let detailMessage: string | null = null;
+      if (details && typeof details === "object") {
+        const firstVal = Object.values(details)[0];
+        if (Array.isArray(firstVal) && firstVal.length > 0) {
+          detailMessage = String(firstVal[0]);
+        } else if (typeof firstVal === "string") {
+          detailMessage = firstVal;
+        }
+      }
+      setErrorMessage(detailMessage || res.error?.message || "Failed to dispatch invitation.");
     }
   };
 
@@ -201,9 +214,9 @@ export default function InviteMemberPage() {
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label
-                  onClick={() => setRole("ADMIN")}
+                  onClick={() => setRole("FAMILY_ADMIN")}
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
-                    role === "ADMIN"
+                    role === "FAMILY_ADMIN"
                       ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
                       : "border-[#D5C9B8] hover:bg-[#F6F1E9]/30"
                   }`}
@@ -213,8 +226,8 @@ export default function InviteMemberPage() {
                     <input
                       type="radio"
                       name="role"
-                      checked={role === "ADMIN"}
-                      onChange={() => setRole("ADMIN")}
+                      checked={role === "FAMILY_ADMIN"}
+                      onChange={() => setRole("FAMILY_ADMIN")}
                       className="text-[#C18B58]"
                     />
                   </div>
@@ -224,9 +237,9 @@ export default function InviteMemberPage() {
                 </label>
 
                 <label
-                  onClick={() => setRole("EDITOR")}
+                  onClick={() => setRole("FAMILY_EDITOR")}
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
-                    role === "EDITOR"
+                    role === "FAMILY_EDITOR"
                       ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
                       : "border-[#D5C9B8] hover:bg-[#F6F1E9]/30"
                   }`}
@@ -236,8 +249,8 @@ export default function InviteMemberPage() {
                     <input
                       type="radio"
                       name="role"
-                      checked={role === "EDITOR"}
-                      onChange={() => setRole("EDITOR")}
+                      checked={role === "FAMILY_EDITOR"}
+                      onChange={() => setRole("FAMILY_EDITOR")}
                       className="text-[#C18B58]"
                     />
                   </div>
@@ -247,9 +260,9 @@ export default function InviteMemberPage() {
                 </label>
 
                 <label
-                  onClick={() => setRole("CONTRIBUTOR")}
+                  onClick={() => setRole("FAMILY_REVIEWER")}
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
-                    role === "CONTRIBUTOR"
+                    role === "FAMILY_REVIEWER"
                       ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
                       : "border-[#D5C9B8] hover:bg-[#F6F1E9]/30"
                   }`}
@@ -259,8 +272,8 @@ export default function InviteMemberPage() {
                     <input
                       type="radio"
                       name="role"
-                      checked={role === "CONTRIBUTOR"}
-                      onChange={() => setRole("CONTRIBUTOR")}
+                      checked={role === "FAMILY_REVIEWER"}
+                      onChange={() => setRole("FAMILY_REVIEWER")}
                       className="text-[#C18B58]"
                     />
                   </div>
@@ -270,9 +283,9 @@ export default function InviteMemberPage() {
                 </label>
 
                 <label
-                  onClick={() => setRole("MEMBER")}
+                  onClick={() => setRole("FAMILY_VIEWER")}
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
-                    role === "MEMBER"
+                    role === "FAMILY_VIEWER"
                       ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
                       : "border-[#D5C9B8] hover:bg-[#F6F1E9]/30"
                   }`}
@@ -282,8 +295,8 @@ export default function InviteMemberPage() {
                     <input
                       type="radio"
                       name="role"
-                      checked={role === "MEMBER"}
-                      onChange={() => setRole("MEMBER")}
+                      checked={role === "FAMILY_VIEWER"}
+                      onChange={() => setRole("FAMILY_VIEWER")}
                       className="text-[#C18B58]"
                     />
                   </div>
@@ -314,17 +327,19 @@ export default function InviteMemberPage() {
                   Or share invite link directly
                 </p>
                 <p className="text-xs font-mono text-[#2B2B2B] truncate max-w-sm">
-                  {inviteLink}
+                  {inviteLink || "Generated securely once you send the invitation email."}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="px-3 py-1.5 rounded bg-white border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:bg-[#F6F1E9] flex items-center space-x-1"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? "Copied!" : "Copy"}</span>
-              </button>
+              {inviteLink && (
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="px-3 py-1.5 rounded bg-white border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:bg-[#F6F1E9] flex items-center space-x-1"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? "Copied!" : "Copy"}</span>
+                </button>
+              )}
             </div>
 
             {/* Submit Actions */}

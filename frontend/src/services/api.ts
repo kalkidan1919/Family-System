@@ -20,6 +20,7 @@ export async function apiRequest<T = any>(
     endpoint.includes("/auth/login") ||
     endpoint.includes("/auth/refresh") ||
     endpoint.includes("/auth/verify-email") ||
+    endpoint.includes("/auth/google") ||
     endpoint.includes("/auth/password-reset") ||
     endpoint.includes("/public/");
 
@@ -46,7 +47,22 @@ export async function apiRequest<T = any>(
       credentials: "include", // Include cookies for HTTP-only JWTs
     });
 
-    const data = await res.json();
+    const rawText = await res.text();
+    let data: ApiResponse<T>;
+    try {
+      data = rawText ? JSON.parse(rawText) : ({ success: res.ok } as ApiResponse<T>);
+    } catch {
+      return {
+        success: false,
+        error: {
+          code: `HTTP_${res.status}`,
+          message:
+            res.status >= 500
+              ? "Server error occurred. Please try again later."
+              : "Unexpected response from server.",
+        },
+      };
+    }
 
     // Auto-clean stale or expired tokens from local storage
     if (

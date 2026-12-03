@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { startGoogleOAuth } from "@/services/googleAuth";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -30,6 +32,10 @@ export default function LoginPage() {
     setLoading(false);
 
     if (!res.success) {
+      if (res.error?.code === "EMAIL_NOT_VERIFIED") {
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+        return;
+      }
       setErrorMsg(res.error?.message || "Incorrect email or password. Please try again.");
       return;
     }
@@ -41,8 +47,25 @@ export default function LoginPage() {
       localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
     }
 
-    // Redirect to Family Workspace Dashboard
-    router.push("/workspaces");
+    // Redirect back to requested invitation/page if safe, otherwise Family Workspace Dashboard
+    let targetPath = "/workspaces";
+    if (typeof window !== "undefined") {
+      const nextParam = new URLSearchParams(window.location.search).get("next");
+      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
+        targetPath = nextParam;
+      }
+    }
+    router.push(targetPath);
+  };
+
+  const handleGoogleLogin = async () => {
+    setErrorMsg(null);
+    setGoogleLoading(true);
+    const err = await startGoogleOAuth("login");
+    if (err) {
+      setGoogleLoading(false);
+      setErrorMsg(err);
+    }
   };
 
   return (
@@ -152,10 +175,9 @@ export default function LoginPage() {
         {/* Google OAuth Button */}
         <button
           type="button"
-          onClick={() => {
-            alert("Google Sign-In will connect to your Google Account.");
-          }}
-          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-medium hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-2.5"
+          disabled={loading || googleLoading}
+          onClick={handleGoogleLogin}
+          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-medium hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-2.5 disabled:opacity-70"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
             <path

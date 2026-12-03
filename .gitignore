@@ -32,6 +32,8 @@ share/python-wheels/
 MANIFEST
 *.sqlite3
 *.db
+*.dump
+*.sql
 local_settings.py
 db.sqlite3
 db.sqlite3-journal

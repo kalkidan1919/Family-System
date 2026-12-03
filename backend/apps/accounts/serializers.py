@@ -58,6 +58,23 @@ class TokenRefreshSerializer(serializers.Serializer):
 
 class EmailVerificationSerializer(serializers.Serializer):
     token_or_code = serializers.CharField(max_length=255)
+    email = serializers.EmailField(required=False, allow_blank=True)
+
+class ResendVerificationSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+class GoogleOAuthCallbackSerializer(serializers.Serializer):
+    code = serializers.CharField(required=False, allow_blank=False)
+    state = serializers.CharField(required=False, allow_blank=False)
+    redirect_uri = serializers.URLField(required=False, allow_blank=True)
+    id_token = serializers.CharField(required=False, allow_blank=False)
+
+    def validate(self, data):
+        if not data.get('code') and not data.get('id_token'):
+            raise serializers.ValidationError("Either 'code' or 'id_token' must be provided.")
+        if data.get('code') and not data.get('state'):
+            raise serializers.ValidationError({"state": "OAuth state parameter is required."})
+        return data
 
 class PasswordResetRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()

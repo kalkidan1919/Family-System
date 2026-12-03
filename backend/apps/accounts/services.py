@@ -1,20 +1,48 @@
 import os
 import secrets
 import hashlib
+import logging
+import smtplib
+import time
 from datetime import timedelta
+from urllib.parse import urlencode, quote, urlparse
 import jwt
+import requests as http_requests
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_auth_requests
 from django.conf import settings
+from django.core.mail import EmailMultiAlternatives
+from django.db import transaction
 from django.utils import timezone
+from django.utils.html import escape
 from apps.accounts.models import User, UserProfile, UserSession, EmailVerificationToken, PasswordResetToken
+
+logger = logging.getLogger(__name__)
 
 JWT_SECRET = getattr(settings, 'SECRET_KEY', 'dev_jwt_secret')
 JWT_ALGORITHM = getattr(settings, 'JWT_ALGORITHM', 'HS256')
 ACCESS_LIFETIME = timedelta(minutes=int(os.getenv('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', 15)))
 REFRESH_LIFETIME = timedelta(days=int(os.getenv('JWT_REFRESH_TOKEN_LIFETIME_DAYS', 7)))
+GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth'
+GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
+
+
+class EmailDeliveryError(Exception):
+    """Raised when the email delivery service rejects or fails to send a message."""
+
+
+class GoogleAuthError(Exception):
+    """Raised when Google OAuth configuration, state, or token verification fails."""
+    def __init__(self, message: str, code: str = 'GOOGLE_AUTH_FAILED', status_code: int = 400):
+        super().__init__(message)
+        self.code = code
+        self.status_code = status_code
+
 
 def hash_token(token: str) -> str:
     """Computes SHA-256 hash of a raw token string for secure database storage."""
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
+
 
 def generate_access_token(user: User) -> str:
     """Issues a short-lived signed JWT access token containing user claims."""
@@ -30,6 +58,7 @@ def generate_access_token(user: User) -> str:
         'token_type': 'access',
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
 
 def create_user_session(user: User, ip_address=None, user_agent=None) -> tuple[str, str]:
     """
@@ -51,6 +80,7 @@ def create_user_session(user: User, ip_address=None, user_agent=None) -> tuple[s
 
     access_token = generate_access_token(user)
     return raw_refresh_token, access_token
+
 
 def rotate_refresh_token(raw_refresh_token: str, ip_address=None, user_agent=None) -> tuple[str, str]:
     """
@@ -80,18 +110,27 @@ def rotate_refresh_token(raw_refresh_token: str, ip_address=None, user_agent=Non
     # Issue new session
     return create_user_session(session.user, ip_address=ip_address, user_agent=user_agent)
 
+
 def revoke_session(raw_refresh_token: str) -> bool:
     """Revokes a session by refresh token hash (used on logout)."""
     token_hash = hash_token(raw_refresh_token)
     updated = UserSession.objects.filter(refresh_token_hash=token_hash).update(is_revoked=True)
     return updated > 0
 
+
 def create_email_verification_token(user: User) -> tuple[str, str]:
-    """Generates a secure verification link token and a 6-digit OTP code."""
+    """
+    Generates a secure verification link token and a 6-digit OTP code.
+    Invalidates any previously issued unused tokens for the same user.
+    """
+    now = timezone.now()
+    EmailVerificationToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
+
     raw_token = secrets.token_urlsafe(32)
-    otp_code = f"{secrets.randbelow(900000) + 100000}" # 6-digit number
+    otp_code = f"{secrets.randbelow(900000) + 100000}"  # 6-digit number
     token_hash = hash_token(raw_token)
-    expires_at = timezone.now() + timedelta(hours=24)
+    expiry_minutes = int(getattr(settings, 'EMAIL_VERIFICATION_EXPIRY_MINUTES', 10))
+    expires_at = now + timedelta(minutes=expiry_minutes)
 
     EmailVerificationToken.objects.create(
         user=user,
@@ -101,57 +140,407 @@ def create_email_verification_token(user: User) -> tuple[str, str]:
     )
     return raw_token, otp_code
 
-def verify_email_token_or_code(token_or_code: str) -> User:
-    """Verifies user email via OTP code or URL token string."""
+
+def _deliver_email(to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    """
+    Validates email configuration and delivers a multipart email via Django's configured backend,
+    retrying once on transient network timeouts. Raises EmailDeliveryError on failure.
+    """
+    backend = getattr(settings, 'EMAIL_BACKEND', '')
+    if backend in (
+        'django.core.mail.backends.console.EmailBackend',
+        'django.core.mail.backends.dummy.EmailBackend',
+    ):
+        raise EmailDeliveryError(
+            "Email delivery is not configured for real inbox delivery. "
+            "Configure SMTP settings (EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend, "
+            "EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD) in your environment."
+        )
+
+    if backend == 'django.core.mail.backends.smtp.EmailBackend':
+        email_host = getattr(settings, 'EMAIL_HOST', '').strip()
+        if not email_host:
+            raise EmailDeliveryError(
+                "SMTP server is not configured (EMAIL_HOST is missing). Please configure SMTP settings in .env."
+            )
+        if email_host not in ('localhost', '127.0.0.1'):
+            email_user = getattr(settings, 'EMAIL_HOST_USER', '').strip()
+            email_password = getattr(settings, 'EMAIL_HOST_PASSWORD', '').strip()
+            if not email_user or not email_password:
+                raise EmailDeliveryError(
+                    "SMTP credentials are not configured (EMAIL_HOST_USER / EMAIL_HOST_PASSWORD missing). "
+                    "Please configure SMTP credentials in .env."
+                )
+
+    msg = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'KinKeep <no-reply@kinkeep.com>'),
+        to=[to_email],
+    )
+    msg.attach_alternative(html_body, "text/html")
+
+    last_exc = None
+    sent_count = 0
+    for attempt in range(2):
+        try:
+            sent_count = msg.send(fail_silently=False)
+            last_exc = None
+            break
+        except smtplib.SMTPAuthenticationError as exc:
+            logger.error("SMTP authentication failed when sending email to %s: %s", to_email, exc)
+            raise EmailDeliveryError(
+                "Email service authentication failed. Please verify EMAIL_HOST_USER and EMAIL_HOST_PASSWORD."
+            ) from exc
+        except (TimeoutError, smtplib.SMTPServerDisconnected, OSError) as exc:
+            last_exc = exc
+            logger.warning("Transient SMTP delivery error (attempt %d/2) for %s: %s", attempt + 1, to_email, exc)
+            if attempt == 0:
+                time.sleep(0.5)
+        except smtplib.SMTPException as exc:
+            logger.error("Email delivery failed for %s: %s", to_email, exc)
+            raise EmailDeliveryError(
+                "Unable to deliver email through the configured email server. Please try again later."
+            ) from exc
+
+    if last_exc is not None:
+        logger.error("Email delivery failed for %s: %s", to_email, last_exc)
+        raise EmailDeliveryError(
+            "Unable to deliver email through the configured email server. Please try again later."
+        ) from last_exc
+
+    if not sent_count or sent_count < 1:
+        raise EmailDeliveryError("Email delivery service did not accept the message.")
+
+
+def send_verification_email(user: User, raw_token: str, otp_code: str) -> None:
+    """
+    Sends a real email containing the 6-digit verification code and verification link.
+    Raises EmailDeliveryError if email delivery is unconfigured or fails.
+    """
+    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+    expiry_minutes = int(getattr(settings, 'EMAIL_VERIFICATION_EXPIRY_MINUTES', 10))
+    verification_link = (
+        f"{frontend_url}/verify-email?token={quote(raw_token)}&email={quote(user.email)}"
+    )
+
+    subject = "Verify your KinKeep email address"
+    text_body = (
+        f"Hello {user.full_name},\n\n"
+        f"Welcome to KinKeep! Please verify your email address using the 6-digit verification code below:\n\n"
+        f"Verification Code: {otp_code}\n\n"
+        f"Or open this verification link directly in your browser:\n"
+        f"{verification_link}\n\n"
+        f"This code and link will expire in {expiry_minutes} minutes.\n"
+        f"If you did not create a KinKeep account, you can safely ignore this email.\n"
+    )
+    safe_name = escape(user.full_name)
+    safe_link = escape(verification_link)
+    html_body = (
+        f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 520px; margin: 0 auto; padding: 24px;\">"
+        f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">Verify your KinKeep email</h2>"
+        f"<p>Hello {safe_name},</p>"
+        f"<p>Welcome to KinKeep. Enter the verification code below to confirm your email address:</p>"
+        f"<div style=\"margin: 20px 0; padding: 16px; background: #F6F1E9; border: 1px solid #EAE3D6; "
+        f"border-radius: 8px; text-align: center; font-size: 28px; font-weight: bold; letter-spacing: 6px;\">"
+        f"{otp_code}"
+        f"</div>"
+        f"<p>Or click the link below to verify directly:</p>"
+        f"<p><a href=\"{safe_link}\" style=\"color: #C18B58; font-weight: 600;\">Verify Email Address</a></p>"
+        f"<p style=\"font-size: 12px; color: #7A7A7A;\">This code expires in {expiry_minutes} minutes.</p>"
+        f"</div>"
+    )
+    _deliver_email(user.email, subject, text_body, html_body)
+
+
+def send_password_reset_email(user: User, raw_token: str) -> None:
+    """
+    Sends a real password reset link email to the user's inbox.
+    Raises EmailDeliveryError if email delivery is unconfigured or fails.
+    """
+    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+    reset_link = (
+        f"{frontend_url}/reset-password?token={quote(raw_token)}&email={quote(user.email)}"
+    )
+
+    subject = "Reset your KinKeep password"
+    text_body = (
+        f"Hello {user.full_name},\n\n"
+        f"We received a request to reset your KinKeep password. Open the link below to choose a new password:\n\n"
+        f"{reset_link}\n\n"
+        f"This link expires in 1 hour.\n"
+        f"If you did not request a password reset, you can safely ignore this email.\n"
+    )
+    safe_name = escape(user.full_name)
+    safe_link = escape(reset_link)
+    html_body = (
+        f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 520px; margin: 0 auto; padding: 24px;\">"
+        f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">Reset your KinKeep password</h2>"
+        f"<p>Hello {safe_name},</p>"
+        f"<p>Click the link below to reset your KinKeep password:</p>"
+        f"<p style=\"margin: 24px 0;\">"
+        f"<a href=\"{safe_link}\" style=\"display: inline-block; padding: 12px 24px; background: #C18B58; "
+        f"color: #FFFFFF; text-decoration: none; border-radius: 6px; font-weight: 600;\">Reset Password</a>"
+        f"</p>"
+        f"<p style=\"font-size: 12px; color: #7A7A7A;\">This link expires in 1 hour. "
+        f"If you did not request a reset, your password has not changed.</p>"
+        f"</div>"
+    )
+    _deliver_email(user.email, subject, text_body, html_body)
+
+
+def verify_email_token_or_code(token_or_code: str, email: str | None = None) -> User:
+    """Verifies user email via 6-digit OTP code or URL token string."""
     now = timezone.now()
-    token_rec = None
+    cleaned = (token_or_code or '').strip()
+    if not cleaned:
+        raise ValueError("Verification code or token is required.")
 
-    # Development testing convenience: Allow '123456' in DEBUG mode
-    from django.conf import settings
-    if settings.DEBUG and token_or_code in ("123456", "000000"):
-        token_rec = EmailVerificationToken.objects.filter(
-            used_at__isnull=True
-        ).select_related('user').order_by('-created_at').first()
-        if token_rec:
-            user = token_rec.user
-            user.is_verified = True
-            user.status = User.AccountStatus.ACTIVE
-            user.save(update_fields=['is_verified', 'status'])
-            token_rec.used_at = now
-            token_rec.save(update_fields=['used_at'])
-            return user
-        pending_user = User.objects.filter(is_verified=False).order_by('-created_at').first()
-        if pending_user:
-            pending_user.is_verified = True
-            pending_user.status = User.AccountStatus.ACTIVE
-            pending_user.save(update_fields=['is_verified', 'status'])
-            return pending_user
+    base_qs = EmailVerificationToken.objects.select_related('user').filter(
+        user__deleted_at__isnull=True
+    )
+    if email:
+        base_qs = base_qs.filter(user__email=email.strip().lower())
 
-    if len(token_or_code) == 6 and token_or_code.isdigit():
-        token_rec = EmailVerificationToken.objects.filter(
-            code=token_or_code,
-            used_at__isnull=True,
-            expires_at__gt=now
-        ).select_related('user').first()
+    if len(cleaned) == 6 and cleaned.isdigit():
+        matching_qs = base_qs.filter(code=cleaned)
     else:
-        hashed = hash_token(token_or_code)
-        token_rec = EmailVerificationToken.objects.filter(
-            token_hash=hashed,
-            used_at__isnull=True,
-            expires_at__gt=now
-        ).select_related('user').first()
+        hashed = hash_token(cleaned)
+        matching_qs = base_qs.filter(token_hash=hashed)
+
+    token_rec = matching_qs.filter(used_at__isnull=True, expires_at__gt=now).order_by('-created_at').first()
 
     if not token_rec:
-        raise ValueError("Invalid, expired, or already used verification code.")
+        latest_match = matching_qs.order_by('-created_at').first()
+        if latest_match:
+            if latest_match.used_at is not None:
+                raise ValueError("This verification code has already been used or replaced. Please request a new code.")
+            if latest_match.expires_at <= now:
+                raise ValueError("This verification code has expired. Please request a new code.")
+        raise ValueError("Invalid verification code. Please check the code and try again.")
 
     user = token_rec.user
+    if user.status in (User.AccountStatus.SUSPENDED, User.AccountStatus.DEACTIVATED):
+        raise ValueError("This account has been suspended or deactivated.")
+
     user.is_verified = True
     user.status = User.AccountStatus.ACTIVE
     user.save(update_fields=['is_verified', 'status'])
 
-    token_rec.used_at = now
-    token_rec.save(update_fields=['used_at'])
+    EmailVerificationToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
     return user
+
+
+def _validate_google_oauth_config() -> tuple[str, str]:
+    client_id = getattr(settings, 'GOOGLE_OAUTH_CLIENT_ID', '').strip()
+    client_secret = getattr(settings, 'GOOGLE_OAUTH_CLIENT_SECRET', '').strip()
+    if not client_id or not client_secret:
+        raise GoogleAuthError(
+            "Google Sign-In is not configured on the server. "
+            "Please set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in environment variables.",
+            code='GOOGLE_OAUTH_NOT_CONFIGURED',
+            status_code=503,
+        )
+    return client_id, client_secret
+
+
+def resolve_google_redirect_uri(requested_redirect_uri: str | None = None) -> str:
+    """Validates and resolves the OAuth redirect URI against allowed frontend origins."""
+    default_uri = getattr(
+        settings,
+        'GOOGLE_OAUTH_REDIRECT_URI',
+        f"{getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')}/auth/google/callback",
+    )
+    if not requested_redirect_uri:
+        return default_uri
+
+    parsed = urlparse(requested_redirect_uri)
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+        raise GoogleAuthError("Invalid redirect_uri provided.", code='INVALID_REDIRECT_URI', status_code=400)
+
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    allowed_origins = set(getattr(settings, 'CORS_ALLOWED_ORIGINS', []))
+    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+    if frontend_url:
+        allowed_origins.add(frontend_url)
+    default_parsed = urlparse(default_uri)
+    if default_parsed.scheme and default_parsed.netloc:
+        allowed_origins.add(f"{default_parsed.scheme}://{default_parsed.netloc}")
+
+    if origin not in allowed_origins:
+        raise GoogleAuthError(
+            "The requested redirect_uri origin is not authorized.",
+            code='INVALID_REDIRECT_URI',
+            status_code=400,
+        )
+    return requested_redirect_uri
+
+
+def build_google_authorization_url(redirect_uri: str | None = None, mode: str = 'login') -> tuple[str, str]:
+    """Generates a real Google OAuth 2.0 authorization URL with a signed anti-CSRF state token."""
+    client_id, _ = _validate_google_oauth_config()
+    effective_redirect_uri = resolve_google_redirect_uri(redirect_uri)
+
+    now = timezone.now()
+    state_payload = {
+        'purpose': 'google_oauth_state',
+        'nonce': secrets.token_urlsafe(16),
+        'redirect_uri': effective_redirect_uri,
+        'mode': mode if mode in ('login', 'register') else 'login',
+        'iat': int(now.timestamp()),
+        'exp': int((now + timedelta(minutes=10)).timestamp()),
+    }
+    state_token = jwt.encode(state_payload, getattr(settings, 'SECRET_KEY', JWT_SECRET), algorithm=JWT_ALGORITHM)
+
+    query = urlencode({
+        'client_id': client_id,
+        'redirect_uri': effective_redirect_uri,
+        'response_type': 'code',
+        'scope': 'openid email profile',
+        'access_type': 'online',
+        'prompt': 'select_account',
+        'state': state_token,
+    })
+    return f"{GOOGLE_AUTH_ENDPOINT}?{query}", state_token
+
+
+def verify_google_state_token(state_token: str) -> dict:
+    """Validates the signed anti-CSRF OAuth state token."""
+    try:
+        payload = jwt.decode(
+            state_token,
+            getattr(settings, 'SECRET_KEY', JWT_SECRET),
+            algorithms=[JWT_ALGORITHM],
+        )
+    except jwt.ExpiredSignatureError as exc:
+        raise GoogleAuthError("Google authentication session expired. Please try again.", code='GOOGLE_STATE_EXPIRED', status_code=400) from exc
+    except jwt.InvalidTokenError as exc:
+        raise GoogleAuthError("Invalid Google authentication state parameter.", code='GOOGLE_STATE_INVALID', status_code=400) from exc
+
+    if payload.get('purpose') != 'google_oauth_state':
+        raise GoogleAuthError("Invalid Google authentication state purpose.", code='GOOGLE_STATE_INVALID', status_code=400)
+    return payload
+
+
+def exchange_google_code_for_id_token(code: str, redirect_uri: str) -> str:
+    """Exchanges an authorization code at Google's token endpoint for a signed ID token."""
+    client_id, client_secret = _validate_google_oauth_config()
+    try:
+        token_resp = http_requests.post(
+            GOOGLE_TOKEN_ENDPOINT,
+            data={
+                'code': code,
+                'client_id': client_id,
+                'client_secret': client_secret,
+                'redirect_uri': redirect_uri,
+                'grant_type': 'authorization_code',
+            },
+            timeout=15,
+        )
+    except http_requests.RequestException as exc:
+        logger.error("Failed connecting to Google OAuth token endpoint: %s", exc)
+        raise GoogleAuthError(
+            "Unable to reach Google authentication servers. Please try again.",
+            code='GOOGLE_TOKEN_EXCHANGE_FAILED',
+            status_code=502,
+        ) from exc
+
+    try:
+        token_data = token_resp.json()
+    except ValueError:
+        token_data = {}
+
+    if token_resp.status_code != 200 or 'id_token' not in token_data:
+        err_desc = token_data.get('error_description') or token_data.get('error') or 'Failed to exchange Google authorization code.'
+        raise GoogleAuthError(err_desc, code='GOOGLE_TOKEN_EXCHANGE_FAILED', status_code=401)
+
+    return token_data['id_token']
+
+
+def verify_google_id_token(raw_id_token: str) -> dict:
+    """Cryptographically verifies a Google ID token and validates verified email claims."""
+    client_id, _ = _validate_google_oauth_config()
+    try:
+        idinfo = google_id_token.verify_oauth2_token(
+            raw_id_token,
+            google_auth_requests.Request(),
+            client_id,
+        )
+    except ValueError as exc:
+        raise GoogleAuthError(f"Invalid Google ID token: {exc}", code='GOOGLE_INVALID_TOKEN', status_code=401) from exc
+    except Exception as exc:
+        logger.error("Unexpected error verifying Google ID token: %s", exc)
+        raise GoogleAuthError("Failed to verify Google credentials.", code='GOOGLE_VERIFICATION_FAILED', status_code=502) from exc
+
+    if idinfo.get('iss') not in ('accounts.google.com', 'https://accounts.google.com'):
+        raise GoogleAuthError("Invalid Google token issuer.", code='GOOGLE_INVALID_TOKEN', status_code=401)
+
+    email = (idinfo.get('email') or '').strip().lower()
+    if not email or not idinfo.get('email_verified'):
+        raise GoogleAuthError(
+            "Your Google account does not have a verified email address.",
+            code='GOOGLE_EMAIL_NOT_VERIFIED',
+            status_code=400,
+        )
+
+    return idinfo
+
+
+def authenticate_or_register_google_user(
+    idinfo: dict,
+    ip_address=None,
+    user_agent=None,
+) -> tuple[User, str, str, bool]:
+    """
+    Creates a new verified KinKeep account or authenticates an existing account from Google claims.
+    Returns (user, refresh_token, access_token, is_new_user).
+    """
+    email = idinfo['email'].strip().lower()
+    full_name = (idinfo.get('name') or '').strip() or email.split('@')[0]
+
+    with transaction.atomic():
+        user = User.objects.filter(email=email, deleted_at__isnull=True).first()
+        if user:
+            if user.status == User.AccountStatus.SUSPENDED:
+                raise GoogleAuthError(
+                    "This account has been suspended by platform administration.",
+                    code='ACCOUNT_SUSPENDED',
+                    status_code=403,
+                )
+            if user.status == User.AccountStatus.DEACTIVATED:
+                raise GoogleAuthError(
+                    "This account has been deactivated.",
+                    code='ACCOUNT_DEACTIVATED',
+                    status_code=403,
+                )
+
+            update_fields = ['last_login_at']
+            user.last_login_at = timezone.now()
+            if not user.is_verified or user.status == User.AccountStatus.PENDING:
+                user.is_verified = True
+                user.status = User.AccountStatus.ACTIVE
+                update_fields.extend(['is_verified', 'status'])
+            if not user.full_name:
+                user.full_name = full_name
+                update_fields.append('full_name')
+            user.save(update_fields=update_fields)
+            UserProfile.objects.get_or_create(user=user)
+            is_new_user = False
+        else:
+            user = User.objects.create_user(
+                email=email,
+                password=None,
+                full_name=full_name,
+                is_verified=True,
+                status=User.AccountStatus.ACTIVE,
+                last_login_at=timezone.now(),
+            )
+            UserProfile.objects.create(user=user)
+            is_new_user = True
+
+    refresh_token, access_token = create_user_session(user, ip_address=ip_address, user_agent=user_agent)
+    return user, refresh_token, access_token, is_new_user
+
 
 def create_password_reset_token(user: User) -> str:
     """Creates a 1-hour single-use password reset token."""
@@ -165,6 +554,7 @@ def create_password_reset_token(user: User) -> str:
         expires_at=expires_at
     )
     return raw_token
+
 
 def reset_password_with_token(raw_token: str, new_password: str) -> User:
     """Consumes a password reset token, updates password, and revokes all active sessions."""

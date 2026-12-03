@@ -39,18 +39,54 @@ class CreateFamilySerializer(serializers.Serializer):
     origin_country = serializers.CharField(max_length=100, default='Ethiopia')
 
 class InviteMemberSerializer(serializers.Serializer):
+    ROLE_ALIASES = {
+        'ADMIN': FamilyRole.SystemRole.ADMIN,
+        'FAMILY_ADMIN': FamilyRole.SystemRole.ADMIN,
+        'EDITOR': FamilyRole.SystemRole.EDITOR,
+        'FAMILY_EDITOR': FamilyRole.SystemRole.EDITOR,
+        'REVIEWER': FamilyRole.SystemRole.REVIEWER,
+        'CONTRIBUTOR': FamilyRole.SystemRole.REVIEWER,
+        'FAMILY_REVIEWER': FamilyRole.SystemRole.REVIEWER,
+        'VIEWER': FamilyRole.SystemRole.VIEWER,
+        'MEMBER': FamilyRole.SystemRole.VIEWER,
+        'FAMILY_VIEWER': FamilyRole.SystemRole.VIEWER,
+    }
+
     email = serializers.EmailField(max_length=320)
-    role = serializers.ChoiceField(choices=FamilyRole.SystemRole.choices, default=FamilyRole.SystemRole.VIEWER)
+    role = serializers.CharField(default=FamilyRole.SystemRole.VIEWER)
+    full_name = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
+    kinship = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
+    personal_message = serializers.CharField(max_length=1000, required=False, allow_blank=True, default='')
+
+    def validate_role(self, value):
+        normalized = str(value).strip().upper()
+        mapped = self.ROLE_ALIASES.get(normalized)
+        if not mapped:
+            raise serializers.ValidationError(
+                "Invalid family role. Allowed roles: FAMILY_ADMIN, FAMILY_EDITOR, FAMILY_REVIEWER, FAMILY_VIEWER."
+            )
+        return mapped
 
 class UpdateMemberRoleSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=FamilyRole.SystemRole.choices)
     nickname = serializers.CharField(max_length=120, required=False, allow_blank=True)
 
+class FamilyInvitationListSerializer(serializers.ModelSerializer):
+    role_name = serializers.CharField(source='role.name', read_only=True)
+    role_code = serializers.CharField(source='role.code', read_only=True)
+    invited_by_name = serializers.CharField(source='invited_by.full_name', read_only=True)
+
+    class Meta:
+        model = FamilyInvitation
+        fields = ['id', 'email', 'role_name', 'role_code', 'invited_by_name', 'status', 'expires_at', 'created_at']
+
 class InvitationDetailSerializer(serializers.ModelSerializer):
     family_name = serializers.CharField(source='family.name', read_only=True)
+    origin_city = serializers.CharField(source='family.origin_city', read_only=True)
+    origin_country = serializers.CharField(source='family.origin_country', read_only=True)
     role_name = serializers.CharField(source='role.name', read_only=True)
     inviter_name = serializers.CharField(source='invited_by.full_name', read_only=True)
 
     class Meta:
         model = FamilyInvitation
-        fields = ['id', 'family_name', 'role_name', 'inviter_name', 'status', 'expires_at']
+        fields = ['id', 'family_name', 'origin_city', 'origin_country', 'role_name', 'inviter_name', 'status', 'expires_at']

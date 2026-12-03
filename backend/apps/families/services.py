@@ -1,10 +1,14 @@
 import secrets
 import hashlib
 from datetime import timedelta
+from urllib.parse import quote
+from django.conf import settings
 from django.utils import timezone
+from django.utils.html import escape
 from django.db import transaction
 from apps.families.models import Family, FamilyRole, FamilyMembership, FamilyInvitation
 from apps.accounts.models import User
+from apps.accounts.services import _deliver_email
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
@@ -51,6 +55,15 @@ def create_family_workspace(creator: User, name: str, description: str = "", ori
 def create_family_invitation(family: Family, inviter: User, email: str, role_code: str) -> tuple[FamilyInvitation, str]:
     """Generates an invitation with an expiring SHA-256 hashed token."""
     ensure_system_roles_exist()
+    normalized_email = email.strip().lower()
+
+    if FamilyMembership.objects.filter(
+        family=family,
+        user__email=normalized_email,
+        status=FamilyMembership.MembershipStatus.ACTIVE,
+    ).exists():
+        raise ValueError("This person is already an active member of this family workspace.")
+
     role = FamilyRole.objects.get(code=role_code)
 
     raw_token = secrets.token_urlsafe(32)
@@ -60,13 +73,13 @@ def create_family_invitation(family: Family, inviter: User, email: str, role_cod
     # Invalidate previous pending invitations for same email & family
     FamilyInvitation.objects.filter(
         family=family,
-        email=email.strip().lower(),
+        email=normalized_email,
         status=FamilyInvitation.InvitationStatus.PENDING
     ).update(status=FamilyInvitation.InvitationStatus.REVOKED)
 
     invitation = FamilyInvitation.objects.create(
         family=family,
-        email=email.strip().lower(),
+        email=normalized_email,
         role=role,
         token_hash=token_hash,
         invited_by=inviter,
@@ -74,6 +87,92 @@ def create_family_invitation(family: Family, inviter: User, email: str, role_cod
     )
 
     return invitation, raw_token
+
+
+def resend_family_invitation(family: Family, invitation_id) -> tuple[FamilyInvitation, str]:
+    """Regenerates the cryptographic token and extends expiration for a pending invitation."""
+    invitation = FamilyInvitation.objects.filter(
+        id=invitation_id,
+        family=family,
+        status=FamilyInvitation.InvitationStatus.PENDING,
+    ).select_related('family', 'role', 'invited_by').first()
+
+    if not invitation:
+        raise ValueError("Pending invitation not found.")
+
+    raw_token = secrets.token_urlsafe(32)
+    invitation.token_hash = hash_token(raw_token)
+    invitation.expires_at = timezone.now() + timedelta(days=7)
+    invitation.save(update_fields=['token_hash', 'expires_at'])
+    return invitation, raw_token
+
+
+def send_family_invitation_email(
+    invitation: FamilyInvitation,
+    raw_token: str,
+    invitee_name: str = '',
+    kinship: str = '',
+    personal_message: str = '',
+) -> None:
+    """Sends a real family workspace invitation email with a secure acceptance link."""
+    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+    invitation_link = f"{frontend_url}/invitations/{quote(raw_token)}"
+
+    inviter_name = invitation.invited_by.full_name if invitation.invited_by else "A family member"
+    family_name = invitation.family.name
+    role_name = invitation.role.name
+    greeting_name = invitee_name.strip() or "there"
+
+    subject = f"{inviter_name} invited you to join {family_name} on KinKeep"
+
+    extra_lines = []
+    if kinship:
+        extra_lines.append(f"Kinship Relation: {kinship}")
+    if personal_message:
+        extra_lines.append(f"Personal Note: \"{personal_message.strip()}\"")
+    extra_text = ("\n".join(extra_lines) + "\n\n") if extra_lines else ""
+
+    text_body = (
+        f"Hello {greeting_name},\n\n"
+        f"{inviter_name} has invited you to join the \"{family_name}\" family space on KinKeep as {role_name}.\n\n"
+        f"{extra_text}"
+        f"Open the link below to view and accept your invitation:\n"
+        f"{invitation_link}\n\n"
+        f"This invitation expires in 7 days.\n"
+    )
+
+    safe_greeting = escape(greeting_name)
+    safe_inviter = escape(inviter_name)
+    safe_family = escape(family_name)
+    safe_role = escape(role_name)
+    safe_link = escape(invitation_link)
+    note_html = ""
+    if personal_message:
+        note_html = (
+            f"<blockquote style=\"margin: 16px 0; padding: 12px 16px; background: #F6F1E9; "
+            f"border-left: 3px solid #C18B58; font-style: italic; color: #343434;\">"
+            f"{escape(personal_message.strip())}</blockquote>"
+        )
+    kinship_html = f"<p><strong>Kinship Relation:</strong> {escape(kinship)}</p>" if kinship else ""
+
+    html_body = (
+        f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 540px; margin: 0 auto; padding: 24px;\">"
+        f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">You're invited to {safe_family}</h2>"
+        f"<p>Hello {safe_greeting},</p>"
+        f"<p><strong>{safe_inviter}</strong> has invited you to join the <strong>{safe_family}</strong> "
+        f"family workspace on KinKeep with the role <strong>{safe_role}</strong>.</p>"
+        f"{kinship_html}"
+        f"{note_html}"
+        f"<p style=\"margin: 24px 0;\">"
+        f"<a href=\"{safe_link}\" style=\"display: inline-block; padding: 12px 24px; background: #C18B58; "
+        f"color: #FFFFFF; text-decoration: none; border-radius: 6px; font-weight: 600;\">View & Accept Invitation</a>"
+        f"</p>"
+        f"<p style=\"font-size: 12px; color: #7A7A7A;\">If the button does not open, copy this link: {safe_link}</p>"
+        f"<p style=\"font-size: 12px; color: #7A7A7A;\">This invitation expires in 7 days.</p>"
+        f"</div>"
+    )
+
+    _deliver_email(invitation.email, subject, text_body, html_body)
 
 @transaction.atomic
 def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:

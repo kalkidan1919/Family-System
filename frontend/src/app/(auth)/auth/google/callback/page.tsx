@@ -1,0 +1,129 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertCircle, Loader2 } from "lucide-react";
+import { apiRequest } from "@/services/api";
+import { clearStoredGoogleOAuthState, getStoredGoogleOAuthState } from "@/services/googleAuth";
+
+function GoogleCallbackContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const processedRef = useRef(false);
+
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (processedRef.current) return;
+    processedRef.current = true;
+
+    const handleCallback = async () => {
+      const oauthError = searchParams.get("error");
+      if (oauthError) {
+        clearStoredGoogleOAuthState();
+        setErrorMsg(
+          oauthError === "access_denied"
+            ? "Google authentication was cancelled. Please try again if you wish to continue."
+            : `Google authentication failed: ${oauthError}`
+        );
+        return;
+      }
+
+      const code = searchParams.get("code");
+      const state = searchParams.get("state");
+
+      if (!code || !state) {
+        clearStoredGoogleOAuthState();
+        setErrorMsg("Missing authorization parameters from Google. Please try signing in again.");
+        return;
+      }
+
+      const expectedState = getStoredGoogleOAuthState();
+      if (expectedState && state !== expectedState) {
+        clearStoredGoogleOAuthState();
+        setErrorMsg("Security verification failed for Google sign-in. Please try again.");
+        return;
+      }
+
+      const redirectUri = `${window.location.origin}/auth/google/callback`;
+      const res = await apiRequest("/api/v1/auth/google/callback", {
+        method: "POST",
+        body: JSON.stringify({
+          code,
+          state,
+          redirect_uri: redirectUri,
+        }),
+      });
+
+      clearStoredGoogleOAuthState();
+
+      if (!res.success || !res.data?.access_token) {
+        setErrorMsg(
+          res.error?.message || "Failed to complete Google authentication. Please try again."
+        );
+        return;
+      }
+
+      localStorage.setItem("kinkeep_access_token", res.data.access_token);
+      localStorage.setItem("kinkeep_refresh_token", res.data.refresh_token);
+      localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
+
+      router.push("/workspaces");
+    };
+
+    handleCallback();
+  }, [router, searchParams]);
+
+  return (
+    <div className="bg-white py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] text-center">
+      <Link href="/" className="inline-block mb-4">
+        <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
+      </Link>
+
+      {errorMsg ? (
+        <div className="space-y-6">
+          <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center space-x-2 text-left">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+
+          <div className="space-y-3">
+            <Link
+              href="/login"
+              className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
+            >
+              Return to Login
+            </Link>
+            <div>
+              <Link
+                href="/register"
+                className="text-xs font-medium text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
+              >
+                Create Account
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4 py-6">
+          <Loader2 className="w-8 h-8 animate-spin text-[#C18B58] mx-auto" />
+          <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">
+            Completing Google Sign-In
+          </h2>
+          <p className="text-xs text-[#5A5A5A] font-light">
+            Verifying your Google account and preparing your family workspace...
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function GoogleCallbackPage() {
+  return (
+    <Suspense fallback={<div className="p-12 text-center text-sm text-[#5A5A5A]">Signing in with Google...</div>}>
+      <GoogleCallbackContent />
+    </Suspense>
+  );
+}

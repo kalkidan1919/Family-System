@@ -1,16 +1,22 @@
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 from apps.common.responses import success_response
+from apps.accounts.services import EmailDeliveryError
 from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInvitation
 from apps.families.permissions import IsFamilyMember, IsFamilyAdmin, IsFamilyOwner
 from apps.families.serializers import (
     FamilySerializer, FamilyMembershipSerializer, CreateFamilySerializer,
-    InviteMemberSerializer, UpdateMemberRoleSerializer, InvitationDetailSerializer
+    InviteMemberSerializer, UpdateMemberRoleSerializer, InvitationDetailSerializer,
+    FamilyInvitationListSerializer
 )
 from apps.families.services import (
-    create_family_workspace, create_family_invitation, accept_family_invitation, hash_token
+    create_family_workspace, create_family_invitation, resend_family_invitation,
+    send_family_invitation_email, accept_family_invitation, hash_token
 )
 
 class FamilyListCreateView(APIView):
@@ -24,8 +30,13 @@ class FamilyListCreateView(APIView):
             status=FamilyMembership.MembershipStatus.ACTIVE
         ).select_related('family', 'role')
 
-        families = [m.family for m in memberships]
-        return success_response(data=FamilySerializer(families, many=True).data)
+        payload = []
+        for m in memberships:
+            fam_data = FamilySerializer(m.family).data
+            fam_data['my_role'] = m.role.name
+            fam_data['my_role_code'] = m.role.code
+            payload.append(fam_data)
+        return success_response(data=payload)
 
     @extend_schema(request=CreateFamilySerializer, responses={201: FamilySerializer})
     def post(self, request):
@@ -86,6 +97,50 @@ class FamilyDetailView(APIView):
         request.family.delete()
         return success_response(message="Family workspace deleted successfully.")
 
+def _create_and_send_invitation(request):
+    """Validates request payload, creates invitation, and sends real email inside an atomic transaction."""
+    serializer = InviteMemberSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        with transaction.atomic():
+            invitation, raw_token = create_family_invitation(
+                family=request.family,
+                inviter=request.user,
+                email=serializer.validated_data['email'],
+                role_code=serializer.validated_data['role'],
+            )
+            send_family_invitation_email(
+                invitation=invitation,
+                raw_token=raw_token,
+                invitee_name=serializer.validated_data.get('full_name', ''),
+                kinship=serializer.validated_data.get('kinship', ''),
+                personal_message=serializer.validated_data.get('personal_message', ''),
+            )
+    except ValueError as exc:
+        return Response(
+            {"success": False, "error": {"code": "ALREADY_A_MEMBER", "message": str(exc)}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    except EmailDeliveryError as exc:
+        return Response(
+            {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+    return success_response(
+        data={
+            "invitation_id": invitation.id,
+            "email": invitation.email,
+            "role": invitation.role.name,
+            "invitation_token": raw_token,
+            "invitation_url": f"{frontend_url}/invitations/{raw_token}",
+        },
+        message=f"Invitation email sent to {invitation.email}."
+    )
+
+
 class FamilyMemberListView(APIView):
     permission_classes = [IsFamilyMember]
 
@@ -100,7 +155,6 @@ class FamilyMemberListView(APIView):
 
     @extend_schema(request=InviteMemberSerializer)
     def post(self, request, *args, **kwargs):
-
         """Invites a new member by email (Admin or Owner only)."""
         if not IsFamilyAdmin().has_permission(request, self):
             return Response({
@@ -108,25 +162,74 @@ class FamilyMemberListView(APIView):
                 "error": {"code": "FORBIDDEN", "message": "Only administrators can invite new members."}
             }, status=status.HTTP_403_FORBIDDEN)
 
-        serializer = InviteMemberSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        return _create_and_send_invitation(request)
 
-        invitation, raw_token = create_family_invitation(
+
+class FamilyInvitationListCreateView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    @extend_schema(responses={200: FamilyInvitationListSerializer(many=True)})
+    def get(self, request, *args, **kwargs):
+        """Lists active pending invitations for this family workspace."""
+        invitations = FamilyInvitation.objects.filter(
             family=request.family,
-            inviter=request.user,
-            email=serializer.validated_data['email'],
-            role_code=serializer.validated_data['role']
-        )
+            status=FamilyInvitation.InvitationStatus.PENDING,
+            expires_at__gt=timezone.now(),
+        ).select_related('role', 'invited_by').order_by('-created_at')
+        return success_response(data=FamilyInvitationListSerializer(invitations, many=True).data)
+
+    @extend_schema(request=InviteMemberSerializer)
+    def post(self, request, *args, **kwargs):
+        """Creates and emails a new family invitation (Admin or Owner only)."""
+        if not IsFamilyAdmin().has_permission(request, self):
+            return Response({
+                "success": False,
+                "error": {"code": "FORBIDDEN", "message": "Only administrators can invite new members."}
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        return _create_and_send_invitation(request)
+
+
+class FamilyInvitationActionView(APIView):
+    permission_classes = [IsFamilyAdmin]
+
+    def post(self, request, invitation_id, *args, **kwargs):
+        """Resends a pending invitation email with a fresh cryptographic token."""
+        try:
+            with transaction.atomic():
+                invitation, raw_token = resend_family_invitation(request.family, invitation_id)
+                send_family_invitation_email(invitation=invitation, raw_token=raw_token)
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": str(exc)}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        except EmailDeliveryError as exc:
+            return Response(
+                {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         return success_response(
-            data={
-                "invitation_id": invitation.id,
-                "email": invitation.email,
-                "role": invitation.role.name,
-                "invitation_token": raw_token, # Sent via email / link
-            },
-            message=f"Invitation dispatched to {invitation.email}."
+            data={"invitation_id": invitation.id, "email": invitation.email},
+            message=f"Invitation email resent to {invitation.email}."
         )
+
+    def delete(self, request, invitation_id, *args, **kwargs):
+        """Revokes a pending family invitation."""
+        invitation = FamilyInvitation.objects.filter(
+            id=invitation_id,
+            family=request.family,
+            status=FamilyInvitation.InvitationStatus.PENDING,
+        ).first()
+        if not invitation:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Pending invitation not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        invitation.status = FamilyInvitation.InvitationStatus.REVOKED
+        invitation.save(update_fields=['status'])
+        return success_response(message=f"Invitation to {invitation.email} revoked.")
 
 class FamilyMemberDetailView(APIView):
     permission_classes = [IsFamilyAdmin]

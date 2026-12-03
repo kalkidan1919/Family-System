@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, UserPlus, Mail, ShieldCheck, AlertCircle, CheckCircle, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
@@ -13,6 +13,15 @@ export default function JoinFamilyPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [alreadyMember, setAlreadyMember] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiRequest<{ user: { email: string } }>("/api/v1/auth/me").then((res) => {
+      if (res.success && res.data?.user?.email) {
+        setUserEmail(res.data.user.email);
+      }
+    });
+  }, []);
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,7 +187,8 @@ export default function JoinFamilyPage() {
                 <span>Find an invitation sent to your email</span>
               </div>
               <p className="text-xs text-[#5A5A5A] font-light">
-                Check invitations sent to your verified email: <span className="font-semibold text-[#2B2B2B]">selam.bekele@gmail.com</span>
+                Check invitations sent to your verified email{userEmail ? ":" : "."}{" "}
+                {userEmail && <span className="font-semibold text-[#2B2B2B]">{userEmail}</span>}
               </p>
               <div className="pt-2">
                 <Link

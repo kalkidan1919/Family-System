@@ -18,15 +18,20 @@ function maskEmail(email: string): string {
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const emailParam = searchParams.get("email") || "selam.bekele@gmail.com";
+  const rawEmailParam = searchParams.get("email");
+  const tokenParam = searchParams.get("token");
+  const emailParam = rawEmailParam || "selam.bekele@gmail.com";
 
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [resendSuccessMsg, setResendSuccessMsg] = useState<string | null>(null);
   const [verifiedSuccess, setVerifiedSuccess] = useState(false);
   const [countdown, setCountdown] = useState(45);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const autoVerifyAttemptedRef = useRef(false);
 
   useEffect(() => {
     if (countdown > 0) {
@@ -67,17 +72,23 @@ function VerifyEmailContent() {
 
   const handleVerify = async (codeToVerify?: string) => {
     const code = codeToVerify || otp.join("");
-    if (code.length < 6) {
+    if (!codeToVerify && code.length < 6) {
       setErrorMsg("Please enter the complete 6-digit verification code.");
       return;
     }
 
     setLoading(true);
     setErrorMsg(null);
+    setResendSuccessMsg(null);
+
+    const payload: Record<string, string> = { token_or_code: code };
+    if (rawEmailParam) {
+      payload.email = rawEmailParam;
+    }
 
     const res = await apiRequest("/api/v1/auth/verify-email", {
       method: "POST",
-      body: JSON.stringify({ token_or_code: code }),
+      body: JSON.stringify(payload),
     });
 
     setLoading(false);
@@ -87,7 +98,47 @@ function VerifyEmailContent() {
       return;
     }
 
+    if (res.data?.access_token) {
+      localStorage.setItem("kinkeep_access_token", res.data.access_token);
+      localStorage.setItem("kinkeep_refresh_token", res.data.refresh_token);
+      localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
+    }
+
     setVerifiedSuccess(true);
+  };
+
+  useEffect(() => {
+    if (tokenParam && !autoVerifyAttemptedRef.current) {
+      autoVerifyAttemptedRef.current = true;
+      handleVerify(tokenParam);
+    }
+  }, [tokenParam]);
+
+  const handleResendCode = async () => {
+    if (!rawEmailParam) {
+      setErrorMsg("Email address is missing. Please return to registration and try again.");
+      return;
+    }
+
+    setResendLoading(true);
+    setErrorMsg(null);
+    setResendSuccessMsg(null);
+
+    const res = await apiRequest("/api/v1/auth/verify-email/resend", {
+      method: "POST",
+      body: JSON.stringify({ email: rawEmailParam }),
+    });
+
+    setResendLoading(false);
+
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Failed to resend verification email. Please try again.");
+      return;
+    }
+
+    setCountdown(45);
+    setOtp(["", "", "", "", "", ""]);
+    setResendSuccessMsg(res.message || "A new verification code has been sent to your email.");
   };
 
   return (
@@ -174,6 +225,13 @@ function VerifyEmailContent() {
             </div>
           )}
 
+          {resendSuccessMsg && (
+            <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs flex items-center justify-center space-x-2 text-left">
+              <CheckCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{resendSuccessMsg}</span>
+            </div>
+          )}
+
           <form onSubmit={(e) => { e.preventDefault(); handleVerify(); }} className="space-y-6">
             <div>
               <label className="block text-xs font-medium text-[#2B2B2B] mb-3">
@@ -204,18 +262,6 @@ function VerifyEmailContent() {
               </p>
             </div>
 
-            {/* Dev Mode Instant Verify Tool */}
-            <div className="p-3 bg-[#F6F1E9] border border-[#EAE3D6] rounded-md text-xs text-[#5A5A5A] flex items-center justify-between">
-              <span className="text-[11px] font-light">Development Bypass:</span>
-              <button
-                type="button"
-                onClick={() => handleVerify("123456")}
-                className="px-2.5 py-1 bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium rounded text-[11px] shadow-xs transition-colors"
-              >
-                Instant Verify &rarr;
-              </button>
-            </div>
-
             {/* Submit Button */}
             <button
               type="submit"
@@ -238,13 +284,11 @@ function VerifyEmailContent() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setCountdown(45);
-                    alert("A fresh verification code has been dispatched to your email.");
-                  }}
-                  className="text-[#C18B58] hover:underline font-medium"
+                  disabled={resendLoading}
+                  onClick={handleResendCode}
+                  className="text-[#C18B58] hover:underline font-medium disabled:opacity-60"
                 >
-                  Resend Code
+                  {resendLoading ? "Sending..." : "Resend Code"}
                 </button>
               )}
             </p>

@@ -10,7 +10,6 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
-  const [demoToken, setDemoToken] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,12 +29,6 @@ export default function ForgotPasswordPage() {
     }
 
     setSubmitted(true);
-    if (res.data?.demo_reset_token) {
-      setDemoToken(res.data.demo_reset_token);
-    } else {
-      // In local dev, generate a mock token if none returned
-      setDemoToken("demo-reset-token-12345");
-    }
   };
 
   return (
@@ -72,22 +65,6 @@ export default function ForgotPasswordPage() {
           <p className="text-xs text-[#7A7A7A] font-light">
             Check your inbox and spam folder.
           </p>
-
-          {/* Development Sandbox Link */}
-          {demoToken && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-md text-left text-xs text-amber-900 space-y-1">
-              <span className="font-bold">Development Sandbox:</span>
-              <p className="text-[11px] text-amber-800">
-                Email server not configured locally? Test the reset flow directly:
-              </p>
-              <Link
-                href={`/reset-password?token=${demoToken}&email=${encodeURIComponent(email)}`}
-                className="text-[#C18B58] font-semibold underline block pt-1 hover:text-[#b07d4b]"
-              >
-                Open Password Reset Page &rarr;
-              </Link>
-            </div>
-          )}
 
           <div className="space-y-3 pt-2">
             <Link

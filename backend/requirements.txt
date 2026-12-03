@@ -12,6 +12,7 @@ boto3>=1.34.80
 PyJWT>=2.8.0
 argon2-cffi>=23.1.0
 cryptography>=42.0.5
+google-auth>=2.29.0
 
 # Caching & Async Processing
 redis>=5.0.3

@@ -1,10 +1,12 @@
+from unittest.mock import patch
+from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework import status
 from apps.accounts.models import User
 from apps.accounts.services import generate_access_token
-from apps.families.models import Family, FamilyMembership, FamilyRole
+from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInvitation
 from apps.families.services import create_family_workspace, create_family_invitation
 
 class MultiTenantWorkspaceTests(TestCase):
@@ -183,4 +185,100 @@ class MultiTenantWorkspaceTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_b}')
         b_resp = self.client.get(slug_url)
         self.assertEqual(b_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_invitation_sends_real_email_and_supports_list_resend_and_revoke(self):
+        """Proves inviting a relative sends a real email, lists pending invitations, resends, and revokes."""
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        invite_url = reverse('family-invitations-by-slug', kwargs={'slug': self.family_a.slug})
+
+        invite_resp = self.client.post(invite_url, {
+            "email": "kalkalpro19@gmail.com",
+            "full_name": "Kalkidan",
+            "kinship": "Child",
+            "role": "MEMBER",
+            "personal_message": "Come join our family archive!"
+        }, format='json')
+        self.assertEqual(invite_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["kalkalpro19@gmail.com"])
+        self.assertIn("/invitations/", mail.outbox[0].body)
+        self.assertIn("Come join our family archive!", mail.outbox[0].body)
+        invitation_id = invite_resp.data['data']['invitation_id']
+
+        # List pending invitations
+        list_resp = self.client.get(invite_url)
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_resp.data['data']), 1)
+        self.assertEqual(list_resp.data['data'][0]['email'], "kalkalpro19@gmail.com")
+
+        # Resend invitation email
+        resend_url = reverse(
+            'family-invitation-resend-by-slug',
+            kwargs={'slug': self.family_a.slug, 'invitation_id': invitation_id}
+        )
+        resend_resp = self.client.post(resend_url)
+        self.assertEqual(resend_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 2)
+
+        # Revoke invitation
+        revoke_url = reverse(
+            'family-invitation-detail-by-slug',
+            kwargs={'slug': self.family_a.slug, 'invitation_id': invitation_id}
+        )
+        revoke_resp = self.client.delete(revoke_url)
+        self.assertEqual(revoke_resp.status_code, status.HTTP_200_OK)
+
+        list_after = self.client.get(invite_url)
+        self.assertEqual(len(list_after.data['data']), 0)
+
+    @patch('apps.accounts.services.EmailMultiAlternatives.send', side_effect=OSError("SMTP down"))
+    def test_invitation_rolls_back_when_email_delivery_fails(self, _mock_send):
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        invite_url = reverse('family-invitations-by-slug', kwargs={'slug': self.family_a.slug})
+
+        resp = self.client.post(invite_url, {
+            "email": "failed-invite@example.com",
+            "role": "FAMILY_VIEWER"
+        }, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(resp.data['error']['code'], "EMAIL_DELIVERY_FAILED")
+        self.assertFalse(FamilyInvitation.objects.filter(email="failed-invite@example.com").exists())
+
+    def test_public_invitation_endpoints_match_frontend_paths(self):
+        """Proves /api/v1/invitations/<token> inspect, accept, and decline routes resolve and work."""
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        invite_url = reverse('family-invitations-by-slug', kwargs={'slug': self.family_a.slug})
+        invite_resp = self.client.post(invite_url, {
+            "email": self.user_b.email,
+            "role": "FAMILY_EDITOR",
+        }, format='json')
+        self.assertEqual(invite_resp.status_code, status.HTTP_200_OK)
+        raw_token = invite_resp.data['data']['invitation_token']
+
+        # Unauthenticated inspect using exact frontend API path
+        self.client.credentials()
+        inspect_resp = self.client.get(f"/api/v1/invitations/{raw_token}")
+        self.assertEqual(inspect_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(inspect_resp.data['data']['family_name'], self.family_a.name)
+        self.assertEqual(inspect_resp.data['data']['origin_city'], self.family_a.origin_city)
+        self.assertEqual(inspect_resp.data['data']['origin_country'], self.family_a.origin_country)
+
+        # Unauthenticated accept returns JSON 401 so frontend can redirect to /login?next=...
+        unauth_accept = self.client.post(f"/api/v1/invitations/{raw_token}/accept")
+        self.assertEqual(unauth_accept.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(unauth_accept.data['error']['code'], "UNAUTHORIZED")
+
+        # Authenticated accept joins the family
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_b}')
+        accept_resp = self.client.post(f"/api/v1/invitations/{raw_token}/accept")
+        self.assertEqual(accept_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(accept_resp.data['data']['family_slug'], self.family_a.slug)
+        self.assertTrue(
+            FamilyMembership.objects.filter(
+                family=self.family_a,
+                user=self.user_b,
+                status=FamilyMembership.MembershipStatus.ACTIVE,
+            ).exists()
+        )
+
 

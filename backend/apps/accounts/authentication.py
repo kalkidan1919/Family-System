@@ -50,3 +50,6 @@ class JWTAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed('Account has been deactivated.')
 
         return (user, token)
+
+    def authenticate_header(self, request):
+        return 'Bearer realm="api"'
