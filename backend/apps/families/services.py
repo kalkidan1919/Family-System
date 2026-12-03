@@ -174,6 +174,10 @@ def send_family_invitation_email(
 
     _deliver_email(invitation.email, subject, text_body, html_body)
 
+class InvitationEmailMismatchError(ValueError):
+    """Raised when the signed-in user's email does not match the invitation's recipient email."""
+
+
 @transaction.atomic
 def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
     """Consumes an invitation token and adds user to the family workspace."""
@@ -188,6 +192,12 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
 
     if not invitation:
         raise ValueError("Invalid, revoked, or expired invitation token.")
+
+    if (user.email or "").strip().lower() != (invitation.email or "").strip().lower():
+        raise InvitationEmailMismatchError(
+            f"This invitation was sent to {invitation.email}, but you are currently signed in as {user.email}. "
+            f"Please switch accounts to {invitation.email} and accept again."
+        )
 
     # Check if user is already an active member
     membership = FamilyMembership.objects.filter(family=invitation.family, user=user).first()

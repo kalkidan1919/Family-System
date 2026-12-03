@@ -8,6 +8,7 @@ import { apiRequest } from "@/services/api";
 
 interface InvitationData {
   id: string;
+  email?: string;
   family_name: string;
   origin_city?: string;
   origin_country?: string;
@@ -25,9 +26,24 @@ export default function AcceptInvitationPage() {
   const [inspectLoading, setInspectLoading] = useState(true);
   const [invitation, setInvitation] = useState<InvitationData | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const [signedInEmail, setSignedInEmail] = useState("");
+  const [emailMismatch, setEmailMismatch] = useState(false);
 
   const [actionLoading, setActionLoading] = useState(false);
   const [declined, setDeclined] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const storedUser = JSON.parse(localStorage.getItem("kinkeep_user") || "{}");
+        if (storedUser?.email) {
+          setSignedInEmail(String(storedUser.email));
+        }
+      } catch {
+        setSignedInEmail("");
+      }
+    }
+  }, []);
 
   useEffect(() => {
     async function inspect() {
@@ -44,9 +60,30 @@ export default function AcceptInvitationPage() {
     inspect();
   }, [token]);
 
+  const handleSwitchAccount = async () => {
+    setActionLoading(true);
+    try {
+      const refreshToken = typeof window !== "undefined" ? localStorage.getItem("kinkeep_refresh_token") : null;
+      await apiRequest("/api/v1/auth/logout", {
+        method: "POST",
+        body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      });
+    } catch {
+      // Ignore logout errors if token already expired
+    }
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("kinkeep_access_token");
+      localStorage.removeItem("kinkeep_refresh_token");
+      localStorage.removeItem("kinkeep_user");
+    }
+    setActionLoading(false);
+    router.push(`/login?next=/invitations/${token}`);
+  };
+
   const handleAccept = async () => {
     setActionLoading(true);
     setErrorMessage("");
+    setEmailMismatch(false);
 
     const res = await apiRequest<{ family_slug: string; family_name: string }>(
       `/api/v1/invitations/${token}/accept`,
@@ -64,6 +101,12 @@ export default function AcceptInvitationPage() {
         res.error?.code === "AUTHENTICATION_FAILED"
       ) {
         router.push(`/login?next=/invitations/${token}`);
+      } else if (res.error?.code === "INVITATION_EMAIL_MISMATCH") {
+        setEmailMismatch(true);
+        setErrorMessage(
+          res.error?.message ||
+            "You are signed in with a different email than the invited recipient."
+        );
       } else {
         setErrorMessage(res.error?.message || "Failed to accept invitation.");
       }
@@ -156,9 +199,28 @@ export default function AcceptInvitationPage() {
             </p>
           </div>
 
-          {errorMessage && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-              {errorMessage}
+          {(errorMessage ||
+            (signedInEmail &&
+              invitation?.email &&
+              signedInEmail.toLowerCase() !== invitation.email.toLowerCase())) && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 space-y-2">
+              <p>
+                {errorMessage ||
+                  `You are currently signed in as ${signedInEmail}, while this invitation is for ${invitation?.email}. Switch accounts to join with the invited email.`}
+              </p>
+              {(emailMismatch ||
+                (signedInEmail &&
+                  invitation?.email &&
+                  signedInEmail.toLowerCase() !== invitation.email.toLowerCase())) && (
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  disabled={actionLoading}
+                  className="font-semibold text-[#C18B58] hover:underline"
+                >
+                  Switch Account & Sign In as {invitation?.email} &rarr;
+                </button>
+              )}
             </div>
           )}
 
@@ -192,6 +254,12 @@ export default function AcceptInvitationPage() {
 
           {/* Role details */}
           <div className="space-y-2 text-xs">
+            {invitation?.email && (
+              <div className="flex justify-between py-2 border-b border-[#F6F1E9]">
+                <span className="text-[#5A5A5A]">Invited Email</span>
+                <span className="font-semibold text-[#2B2B2B]">{invitation.email}</span>
+              </div>
+            )}
             <div className="flex justify-between py-2 border-b border-[#F6F1E9]">
               <span className="text-[#5A5A5A]">Assigned Role</span>
               <span className="font-semibold text-[#2B2B2B]">{invitation?.role_name}</span>

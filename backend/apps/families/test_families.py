@@ -268,7 +268,15 @@ class MultiTenantWorkspaceTests(TestCase):
         self.assertEqual(unauth_accept.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(unauth_accept.data['error']['code'], "UNAUTHORIZED")
 
-        # Authenticated accept joins the family
+        # Wrong account (e.g. inviter still signed in on same browser) must NOT consume invitation
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        mismatch_resp = self.client.post(f"/api/v1/invitations/{raw_token}/accept")
+        self.assertEqual(mismatch_resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(mismatch_resp.data['error']['code'], "INVITATION_EMAIL_MISMATCH")
+        still_inspect = self.client.get(f"/api/v1/invitations/{raw_token}")
+        self.assertEqual(still_inspect.status_code, status.HTTP_200_OK)
+
+        # Authenticated accept by invited user joins the family and shows in members list
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_b}')
         accept_resp = self.client.post(f"/api/v1/invitations/{raw_token}/accept")
         self.assertEqual(accept_resp.status_code, status.HTTP_200_OK)
@@ -280,5 +288,9 @@ class MultiTenantWorkspaceTests(TestCase):
                 status=FamilyMembership.MembershipStatus.ACTIVE,
             ).exists()
         )
+        members_resp = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/members")
+        self.assertEqual(members_resp.status_code, status.HTTP_200_OK)
+        member_emails = [m['user']['email'] for m in members_resp.data['data']]
+        self.assertIn(self.user_b.email, member_emails)
 
 

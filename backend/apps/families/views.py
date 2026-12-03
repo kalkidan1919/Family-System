@@ -16,7 +16,8 @@ from apps.families.serializers import (
 )
 from apps.families.services import (
     create_family_workspace, create_family_invitation, resend_family_invitation,
-    send_family_invitation_email, accept_family_invitation, hash_token
+    send_family_invitation_email, accept_family_invitation, hash_token,
+    InvitationEmailMismatchError,
 )
 
 class FamilyListCreateView(APIView):
@@ -292,6 +293,8 @@ class InvitationAcceptView(APIView):
         """Authenticated acceptance of an invitation token."""
         try:
             membership = accept_family_invitation(token, request.user)
+        except InvitationEmailMismatchError as e:
+            return Response({"success": False, "error": {"code": "INVITATION_EMAIL_MISMATCH", "message": str(e)}}, status=status.HTTP_403_FORBIDDEN)
         except ValueError as e:
             return Response({"success": False, "error": {"code": "INVALID_INVITATION", "message": str(e)}}, status=status.HTTP_400_BAD_REQUEST)
 

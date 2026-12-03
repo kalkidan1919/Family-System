@@ -163,6 +163,19 @@ npm run dev -- -H 0.0.0.0 -p 3000
 ```
 - **Important Windows/Next.js Cache Note**: Passing `-H 0.0.0.0` ensures both `http://localhost:3000` and `http://127.0.0.1:3000` respond cleanly in Chrome/Brave. If you run `npm run build` while developing, **stop `next dev` first** and delete `frontend/.next` before restarting `next dev`, otherwise dev asset URLs may 404.
 
+### Cross-PC Invitation Testing (Why `localhost:3000` Only Works on One PC)
+`http://localhost:3000` always points to whichever computer clicks the link, so an invitation token created in PC 1's local database does not exist in PC 2's local database.
+
+`frontend/next.config.mjs` already proxies `/api/:path*` to `http://127.0.0.1:8000/api/:path*` and `frontend/src/services/api.ts` defaults to same-origin requests in the browser. To let a friend on a separate PC accept invitations created on your PC:
+- **Option 1 — Expose Port 3000 via a Tunnel (Fastest for testing)**:
+  1. Run a tunnel on PC 1 (e.g. Cloudflare Tunnel `cloudflared tunnel --url http://localhost:3000`, ngrok `ngrok http 3000`, or VS Code Dev Tunnels).
+  2. Set `FRONTEND_URL=<tunnel-https-url>`, add the tunnel domain to `ALLOWED_HOSTS`, and add `<tunnel-https-url>` to `CORS_ALLOWED_ORIGINS` in `.env`, then restart Django.
+  3. Because Next.js proxies `/api/:path*` to Django, only **one** tunnel on port `3000` is needed for your friend to open the email link, register/sign in, and join your family.
+- **Option 2 — Same Wi-Fi / LAN**:
+  - Set `FRONTEND_URL=http://<PC1-LAN-IP>:3000` and allow `<PC1-LAN-IP>` in `ALLOWED_HOSTS` / `CORS_ALLOWED_ORIGINS` so both PCs share PC 1's server on the same network.
+- **Option 3 — Shared Cloud PostgreSQL + Staging Host**:
+  - Connect both environments (or a deployed staging instance) to a shared managed PostgreSQL database (such as Neon, Supabase, or Render PostgreSQL) and set `FRONTEND_URL` to the deployed frontend URL.
+
 ---
 
 ## 6. Verification Checklist Before Every Push

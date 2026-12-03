@@ -89,4 +89,4 @@ class InvitationDetailSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FamilyInvitation
-        fields = ['id', 'family_name', 'origin_city', 'origin_country', 'role_name', 'inviter_name', 'status', 'expires_at']
+        fields = ['id', 'email', 'family_name', 'origin_city', 'origin_country', 'role_name', 'inviter_name', 'status', 'expires_at']
