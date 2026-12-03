@@ -5,6 +5,7 @@ const backendTarget =
   "http://127.0.0.1:8000";
 
 const nextConfig = {
+  skipTrailingSlashRedirect: true,
   async rewrites() {
     return [
       {

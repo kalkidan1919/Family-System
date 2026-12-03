@@ -19,6 +19,7 @@ export default function CreateFamilyPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [createdSlug, setCreatedSlug] = useState<string | null>(null);
 
   // Step 1 Fields
   const [familyName, setFamilyName] = useState("");
@@ -49,50 +50,107 @@ export default function CreateFamilyPage() {
   const handleStep1Submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!familyName.trim()) return;
+    setErrorMsg(null);
     setStep(2);
   };
 
   const handleFinalSubmit = async (skipInvites = false) => {
-    setLoading(true);
     setErrorMsg(null);
 
-    // Generate slug
-    const slug = familyName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-
-    const payload = {
-      name: familyName,
-      slug: slug || "family-workspace",
-      description,
-      origin_city: ancestralCity,
-      origin_country: country,
-      privacy_level: privacyLevel,
-    };
-
-    const res = await apiRequest("/api/v1/families/", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-
-    setLoading(false);
-
-    if (!res.success) {
-      if (
-        res.error?.code === "AUTHENTICATION_FAILED" ||
-        res.error?.code === "NOT_AUTHENTICATED" ||
-        res.error?.message?.toLowerCase().includes("not found")
-      ) {
-        router.push("/login?redirect=/families/new");
-        return;
-      }
-      setErrorMsg(res.error?.message || "Failed to create family workspace.");
+    if (skipInvites && createdSlug) {
+      router.push(`/${createdSlug}/dashboard`);
       return;
     }
 
-    // Redirect to the newly created family workspace dashboard
-    const targetSlug = res.data?.slug || slug;
+    const activeInvites = skipInvites
+      ? []
+      : invites.filter((inv) => inv.email.trim() || inv.name.trim());
+
+    if (!skipInvites) {
+      const missingEmail = activeInvites.find((inv) => inv.name.trim() && !inv.email.trim());
+      if (missingEmail) {
+        setErrorMsg("Please enter an email address for each relative you want to invite, or clear the row.");
+        return;
+      }
+    }
+
+    setLoading(true);
+
+    let targetSlug = createdSlug;
+    if (!targetSlug) {
+      const slug = familyName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+
+      const payload = {
+        name: familyName.trim(),
+        slug: slug || "family-workspace",
+        description: description.trim(),
+        origin_city: ancestralCity.trim(),
+        origin_country: country.trim() || "Ethiopia",
+        privacy_level: privacyLevel,
+      };
+
+      const res = await apiRequest<{ slug?: string }>("/api/v1/families/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.success) {
+        setLoading(false);
+        if (
+          res.error?.code === "UNAUTHORIZED" ||
+          res.error?.code === "AUTHENTICATION_FAILED" ||
+          res.error?.code === "NOT_AUTHENTICATED"
+        ) {
+          router.push("/login?next=/families/new");
+          return;
+        }
+        setErrorMsg(res.error?.message || "Failed to create family workspace.");
+        return;
+      }
+
+      targetSlug = res.data?.slug || slug;
+      setCreatedSlug(targetSlug);
+    }
+
+    if (activeInvites.length > 0 && targetSlug) {
+      const failed: { invite: RelativeInvite; message: string }[] = [];
+      for (const inv of activeInvites) {
+        const inviteRes = await apiRequest(
+          `/api/v1/families/by-slug/${targetSlug}/invitations`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              email: inv.email.trim(),
+              full_name: inv.name.trim(),
+              kinship: inv.kinshipRelation,
+              role: inv.role,
+            }),
+          }
+        );
+        if (!inviteRes.success) {
+          const detailMsg =
+            inviteRes.error?.details?.email?.[0] ||
+            inviteRes.error?.details?.role?.[0] ||
+            inviteRes.error?.message ||
+            `Failed to invite ${inv.email.trim()}.`;
+          failed.push({ invite: inv, message: detailMsg });
+        }
+      }
+
+      if (failed.length > 0) {
+        setInvites(failed.map((f) => f.invite));
+        setLoading(false);
+        setErrorMsg(
+          `Your family workspace was created, but ${failed.length} invitation(s) could not be sent: ${failed[0].message} You can fix the email and click Finish & Open Workspace again, or click Skip for Now.`
+        );
+        return;
+      }
+    }
+
+    setLoading(false);
     router.push(`/${targetSlug}/dashboard`);
   };
 
@@ -161,6 +219,12 @@ export default function CreateFamilyPage() {
                 Fields marked <span className="text-[#C18B58]">*</span> are required. You can update these details later.
               </p>
             </div>
+
+            {errorMsg && (
+              <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-md text-xs text-red-700">
+                {errorMsg}
+              </div>
+            )}
 
             <form onSubmit={handleStep1Submit} className="space-y-6">
               {/* Family Name */}
@@ -294,6 +358,12 @@ export default function CreateFamilyPage() {
                 Bring your family together across cities and generations. You can also do this anytime later.
               </p>
             </div>
+
+            {errorMsg && (
+              <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-md text-xs text-red-700">
+                {errorMsg}
+              </div>
+            )}
 
             <div className="space-y-4">
               {invites.map((inv, idx) => (

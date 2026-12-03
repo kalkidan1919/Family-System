@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import path, include
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from apps.families.urls import invitation_urlpatterns
+from apps.families.views import FamilyListCreateView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -13,6 +14,7 @@ urlpatterns = [
 
     # API v1 Versioned Endpoints
     path('api/v1/auth/', include('apps.accounts.urls')),
+    path('api/v1/families', FamilyListCreateView.as_view(), name='family-list-create-noslash'),
     path('api/v1/families/', include('apps.families.urls')),
     path('api/v1/families/', include('apps.genealogy.urls')),
     path('api/v1/families/', include('apps.heritage.urls')),

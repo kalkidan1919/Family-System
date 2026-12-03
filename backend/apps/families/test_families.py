@@ -293,4 +293,19 @@ class MultiTenantWorkspaceTests(TestCase):
         member_emails = [m['user']['email'] for m in members_resp.data['data']]
         self.assertIn(self.user_b.email, member_emails)
 
+    def test_create_family_supports_both_slash_and_noslash(self):
+        """Proves POST /api/v1/families works whether trailing slash is preserved or stripped."""
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        resp_slash = self.client.post('/api/v1/families/', {
+            "name": "Slash Family",
+            "origin_country": "Ethiopia",
+        }, format='json')
+        self.assertEqual(resp_slash.status_code, status.HTTP_201_CREATED)
+
+        resp_noslash = self.client.post('/api/v1/families', {
+            "name": "NoSlash Family",
+            "origin_country": "Ethiopia",
+        }, format='json')
+        self.assertEqual(resp_noslash.status_code, status.HTTP_201_CREATED)
+
 
