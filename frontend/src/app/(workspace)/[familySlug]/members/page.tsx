@@ -23,7 +23,7 @@ interface MemberItem {
   id: string;
   name: string;
   email: string;
-  role: "OWNER" | "ADMIN" | "EDITOR" | "CONTRIBUTOR" | "MEMBER";
+  role: "OWNER" | "STEWARD" | "ADMIN" | "BRANCH_ADMIN" | "EDITOR" | "CONTRIBUTOR" | "MEMBER";
   kinship: string;
   status: "ACTIVE" | "INVITED" | "PENDING";
   joinedDate: string;
@@ -47,6 +47,8 @@ export default function FamilyMembersPage() {
   const mapRoleCode = (code?: string, name?: string): MemberItem["role"] => {
     const c = (code || name || "").toUpperCase();
     if (c.includes("OWNER")) return "OWNER";
+    if (c.includes("STEWARD")) return "STEWARD";
+    if (c.includes("BRANCH")) return "BRANCH_ADMIN";
     if (c.includes("ADMIN")) return "ADMIN";
     if (c.includes("EDITOR")) return "EDITOR";
     if (c.includes("REVIEWER") || c.includes("CONTRIBUTOR")) return "CONTRIBUTOR";
@@ -244,7 +246,9 @@ export default function FamilyMembersPage() {
             >
               <option value="ALL">All Roles</option>
               <option value="OWNER">Owner</option>
+              <option value="STEWARD">Legacy Steward</option>
               <option value="ADMIN">Admin</option>
+              <option value="BRANCH_ADMIN">Branch Admin</option>
               <option value="EDITOR">Editor</option>
               <option value="CONTRIBUTOR">Contributor</option>
               <option value="MEMBER">Member</option>
@@ -301,16 +305,20 @@ export default function FamilyMembersPage() {
                     <td className="py-3.5 px-4">
                       <span
                         className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
-                          member.role === "OWNER"
+                          member.role === "OWNER" || member.role === "STEWARD"
                             ? "bg-purple-100 text-purple-800"
-                            : member.role === "ADMIN"
+                            : member.role === "ADMIN" || member.role === "BRANCH_ADMIN"
                             ? "bg-blue-100 text-blue-800"
                             : member.role === "EDITOR"
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-gray-100 text-gray-800"
                         }`}
                       >
-                        {member.role}
+                        {member.role === "STEWARD"
+                          ? "Legacy Steward"
+                          : member.role === "BRANCH_ADMIN"
+                          ? "Branch Admin"
+                          : member.role}
                       </span>
                     </td>
 

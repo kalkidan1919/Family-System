@@ -23,6 +23,9 @@ class Family(UUIDModel, TimestampedModel):
     origin_country = models.CharField(max_length=100, default='Ethiopia')
     cover_media_id = models.UUIDField(null=True, blank=True)
     created_by = models.ForeignKey(User, on_delete=models.RESTRICT, related_name='created_families')
+    current_steward = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='stewarded_families'
+    )
     status = models.CharField(
         max_length=20,
         choices=FamilyStatus.choices,
@@ -61,7 +64,9 @@ class FamilyRole(UUIDModel):
     """System and custom roles within a family workspace."""
     class SystemRole(models.TextChoices):
         OWNER = 'FAMILY_OWNER', 'Family Owner'
+        LEGACY_STEWARD = 'FAMILY_LEGACY_STEWARD', 'Family Legacy Steward'
         ADMIN = 'FAMILY_ADMIN', 'Family Administrator'
+        BRANCH_ADMIN = 'FAMILY_BRANCH_ADMIN', 'Branch Administrator'
         EDITOR = 'FAMILY_EDITOR', 'Family Editor'
         REVIEWER = 'FAMILY_REVIEWER', 'Family Reviewer'
         VIEWER = 'FAMILY_VIEWER', 'Family Viewer'
@@ -154,3 +159,160 @@ class FamilyInvitation(UUIDModel, TimestampedModel):
     @property
     def is_valid(self):
         return self.status == self.InvitationStatus.PENDING and self.expires_at > timezone.now()
+
+
+class FamilyStewardshipRecord(UUIDModel, TimestampedModel):
+    """
+    Immutable generational ledger preserving every generation of Family Legacy Stewards.
+    Original founder and previous stewards are never deleted or overwritten.
+    """
+    class StewardshipStatus(models.TextChoices):
+        ACTIVE = 'ACTIVE', 'Active Steward'
+        ACCEPTED_SUCCESSOR = 'ACCEPTED_SUCCESSOR', 'Accepted Next-Gen Successor'
+        HISTORICAL = 'HISTORICAL', 'Previous Generation Steward'
+
+    family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='stewardship_records')
+    steward = models.ForeignKey(User, on_delete=models.RESTRICT, related_name='stewardship_records')
+    generation_number = models.PositiveIntegerField(default=1)
+    role_title = models.CharField(max_length=150, default='Family Legacy Steward')
+    status = models.CharField(
+        max_length=25,
+        choices=StewardshipStatus.choices,
+        default=StewardshipStatus.ACTIVE,
+        db_index=True,
+    )
+    is_original_founder = models.BooleanField(default=False)
+    nominated_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='stewards_nominated'
+    )
+    nominated_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    activated_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True, default='')
+
+    class Meta:
+        db_table = 'family_stewardship_records'
+        ordering = ['generation_number', 'created_at']
+
+    def __str__(self):
+        return f"{self.family.name} Gen {self.generation_number}: {self.steward.full_name} ({self.status})"
+
+
+class StewardshipNomination(UUIDModel, TimestampedModel):
+    """
+    Tracks nomination and explicit nominee acceptance for next-generation Family Legacy Steward.
+    """
+    class NominationStatus(models.TextChoices):
+        PENDING = 'PENDING', 'Pending Acceptance'
+        ACCEPTED = 'ACCEPTED', 'Accepted (Active Co-Steward)'
+        DECLINED = 'DECLINED', 'Declined'
+        REVOKED = 'REVOKED', 'Revoked'
+        SUCCEEDED = 'SUCCEEDED', 'Succeeded as Current Steward'
+
+    family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='stewardship_nominations')
+    nominator = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_stewardship_nominations')
+    nominee = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_stewardship_nominations')
+    generation_number = models.PositiveIntegerField(default=2)
+    is_backup = models.BooleanField(default=False)
+    kinship_relation = models.CharField(max_length=100, blank=True, default='Child')
+    message = models.TextField(blank=True, default='')
+    status = models.CharField(
+        max_length=20,
+        choices=NominationStatus.choices,
+        default=NominationStatus.PENDING,
+        db_index=True,
+    )
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'family_stewardship_nominations'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.family.name} Gen {self.generation_number} -> {self.nominee.email} ({self.status})"
+
+
+class SuccessionActivationRequest(UUIDModel, TimestampedModel):
+    """
+    Verified continuity workflow for transferring primary Family Legacy Steward when the current
+    steward voluntarily hands over leadership or becomes unavailable/incapacitated/deceased.
+    Non-voluntary continuity claims require explicit corroboration before activation.
+    """
+    class Reason(models.TextChoices):
+        VOLUNTARY = 'VOLUNTARY', 'Voluntary Leadership Handover'
+        UNAVAILABLE = 'UNAVAILABLE', 'Current Steward Unavailable'
+        INCAPACITATED = 'INCAPACITATED', 'Current Steward Incapacitated'
+        DECEASED = 'DECEASED', 'Passing of Current Steward'
+
+    class RequestStatus(models.TextChoices):
+        PENDING_VERIFICATION = 'PENDING_VERIFICATION', 'Pending Verification'
+        ACTIVATED = 'ACTIVATED', 'Succession Activated'
+        CANCELLED = 'CANCELLED', 'Cancelled'
+
+    family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='succession_requests')
+    nomination = models.ForeignKey(
+        StewardshipNomination, on_delete=models.CASCADE, related_name='succession_requests'
+    )
+    requested_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='requested_successions')
+    reason = models.CharField(max_length=25, choices=Reason.choices, default=Reason.VOLUNTARY)
+    verification_note = models.TextField(blank=True, default='')
+    status = models.CharField(
+        max_length=25,
+        choices=RequestStatus.choices,
+        default=RequestStatus.PENDING_VERIFICATION,
+        db_index=True,
+    )
+    corroborated_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='corroborated_successions'
+    )
+    corroborated_at = models.DateTimeField(null=True, blank=True)
+    activated_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'family_succession_requests'
+        ordering = ['-created_at']
+
+
+class FamilyBranch(UUIDModel, TimestampedModel):
+    """
+    Represents a lineage branch within a multi-generational Family Space.
+    Allows delegated Branch Administrators without granting whole-family ownership.
+    """
+    family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='branches')
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True, default='')
+    root_person = models.ForeignKey(
+        'genealogy.Person',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rooted_branches',
+    )
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_branches'
+    )
+
+    class Meta:
+        db_table = 'family_branches'
+        ordering = ['created_at']
+        unique_together = ('family', 'name')
+
+    def __str__(self):
+        return f"{self.family.name} - {self.name}"
+
+
+class FamilyBranchAdmin(UUIDModel, TimestampedModel):
+    """Assigns a family member as Branch Administrator scoped to a specific FamilyBranch."""
+    branch = models.ForeignKey(FamilyBranch, on_delete=models.CASCADE, related_name='branch_admins')
+    membership = models.ForeignKey(
+        FamilyMembership, on_delete=models.CASCADE, related_name='branch_assignments'
+    )
+    assigned_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_branch_admins'
+    )
+
+    class Meta:
+        db_table = 'family_branch_admins'
+        unique_together = ('branch', 'membership')

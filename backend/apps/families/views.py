@@ -11,6 +11,7 @@ from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInv
 from apps.families.permissions import (
     IsFamilyMember, IsFamilyAdmin, IsFamilyOwner,
     IsFamilyMemberDirectoryAllowed, get_membership_permission_codes,
+    is_steward_equivalent,
 )
 from apps.families.serializers import (
     FamilySerializer, FamilyMembershipSerializer, CreateFamilySerializer,
@@ -63,15 +64,22 @@ class FamilyListCreateView(APIView):
 
 def build_member_access_payload(membership: FamilyMembership) -> dict:
     perms = get_membership_permission_codes(membership)
-    is_owner = membership.role.code == FamilyRole.SystemRole.OWNER
+    is_creator_equivalent = is_steward_equivalent(membership)
+    is_founder = membership.user_id == membership.family.created_by_id
+    assigned_branch_ids = [str(b_id) for b_id in membership.branch_assignments.values_list('branch_id', flat=True)]
     return {
         "role_code": membership.role.code,
         "role_name": membership.role.name,
-        "is_owner": is_owner,
-        "can_manage_billing": is_owner or ('billing.manage' in perms),
+        "is_owner": is_creator_equivalent,
+        "is_steward": is_creator_equivalent,
+        "is_original_founder": is_founder,
+        "can_manage_billing": is_creator_equivalent or ('billing.manage' in perms),
         "can_view_members": 'members.view' in perms,
         "can_manage_members": 'members.manage' in perms,
         "can_manage_settings": 'settings.manage' in perms,
+        "can_manage_legacy": is_creator_equivalent or ('legacy.manage' in perms),
+        "is_branch_admin": membership.role.code == FamilyRole.SystemRole.BRANCH_ADMIN or bool(assigned_branch_ids),
+        "assigned_branch_ids": assigned_branch_ids,
         "permissions": sorted(perms),
     }
 
@@ -283,13 +291,20 @@ class FamilyMemberDetailView(APIView):
         if not membership:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Member not found."}}, status=status.HTTP_404_NOT_FOUND)
 
-        if membership.role.code == FamilyRole.SystemRole.OWNER and request.family_membership.role.code != FamilyRole.SystemRole.OWNER:
-            return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Cannot modify Owner role."}}, status=status.HTTP_403_FORBIDDEN)
+        if is_steward_equivalent(membership) and not is_steward_equivalent(request.family_membership):
+            return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Cannot modify Owner or Family Legacy Steward role."}}, status=status.HTTP_403_FORBIDDEN)
 
         serializer = UpdateMemberRoleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        new_role = FamilyRole.objects.get(code=serializer.validated_data['role'])
+        target_role_code = serializer.validated_data['role']
+        if target_role_code in {FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.LEGACY_STEWARD}:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Use the Family Legacy nomination workflow to designate a Family Legacy Steward."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        new_role = FamilyRole.objects.get(code=target_role_code)
         membership.role = new_role
         if 'nickname' in serializer.validated_data:
             membership.nickname = serializer.validated_data['nickname']
@@ -303,8 +318,8 @@ class FamilyMemberDetailView(APIView):
         if not membership:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Member not found."}}, status=status.HTTP_404_NOT_FOUND)
 
-        if membership.role.code == FamilyRole.SystemRole.OWNER:
-            return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Family Owner cannot be removed."}}, status=status.HTTP_403_FORBIDDEN)
+        if is_steward_equivalent(membership):
+            return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Family Owner or Legacy Steward cannot be removed."}}, status=status.HTTP_403_FORBIDDEN)
 
         membership.status = FamilyMembership.MembershipStatus.LEFT
         membership.save(update_fields=['status'])

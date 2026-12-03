@@ -43,6 +43,8 @@ class InviteMemberSerializer(serializers.Serializer):
     ROLE_ALIASES = {
         'ADMIN': FamilyRole.SystemRole.ADMIN,
         'FAMILY_ADMIN': FamilyRole.SystemRole.ADMIN,
+        'BRANCH_ADMIN': FamilyRole.SystemRole.BRANCH_ADMIN,
+        'FAMILY_BRANCH_ADMIN': FamilyRole.SystemRole.BRANCH_ADMIN,
         'EDITOR': FamilyRole.SystemRole.EDITOR,
         'FAMILY_EDITOR': FamilyRole.SystemRole.EDITOR,
         'REVIEWER': FamilyRole.SystemRole.REVIEWER,

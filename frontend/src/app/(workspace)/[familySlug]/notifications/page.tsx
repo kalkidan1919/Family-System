@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   Bell,
@@ -9,14 +9,14 @@ import {
   BookOpen,
   Image as ImageIcon,
   UserPlus,
-  Check,
+  Crown,
   CheckCheck,
-  ArrowRight,
 } from "lucide-react";
+import { apiRequest } from "@/services/api";
 
 interface NotificationItem {
   id: string;
-  type: "TREE" | "STORY" | "MEMORY" | "INVITE";
+  type: "LEGACY_NOMINATION" | "LEGACY_SUCCESSION" | "TREE" | "STORY" | "MEMORY" | "INVITE";
   title: string;
   description: string;
   actor: string;
@@ -29,57 +29,49 @@ export default function WorkspaceNotificationsPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "bekele-family";
 
-  const [filter, setFilter] = useState<"ALL" | "TREE" | "STORY" | "INVITE">("ALL");
+  const [filter, setFilter] = useState<"ALL" | "LEGACY" | "TREE" | "STORY" | "INVITE">("ALL");
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: "n-1",
-      type: "STORY",
-      title: "New Oral Audio Story Recorded",
-      description: "Grandmother Almaz added an oral recording to 'Sunday Coffee Ceremony in Gondar'.",
-      actor: "Almaz Tesfaye",
-      timeAgo: "2 hours ago",
-      read: false,
-      link: `/${slug}/stories`,
-    },
-    {
-      id: "n-2",
-      type: "TREE",
-      title: "Tree Change Proposal Submitted",
-      description: "Dawit Bekele proposed adding 2 new descendants to the family lineage tree.",
-      actor: "Dawit Bekele",
-      timeAgo: "Yesterday",
-      read: false,
-      link: `/${slug}/tree`,
-    },
-    {
-      id: "n-3",
-      type: "MEMORY",
-      title: "Wedding Memories Album Created",
-      description: "Hana Mekonnen uploaded 12 vintage sepia photographs from 1974.",
-      actor: "Hana Mekonnen",
-      timeAgo: "3 days ago",
-      read: true,
-      link: `/${slug}/memories`,
-    },
-    {
-      id: "n-4",
-      type: "INVITE",
-      title: "Invitation Accepted",
-      description: "Yonas Haile accepted your invitation and joined as a Contributor.",
-      actor: "Yonas Haile",
-      timeAgo: "5 days ago",
-      read: true,
-      link: `/${slug}/members`,
-    },
-  ]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
-  const markAllRead = () => {
+  useEffect(() => {
+    async function loadNotifications() {
+      const res = await apiRequest<any[]>(`/api/v1/families/by-slug/${slug}/notifications/`);
+      if (res.success && Array.isArray(res.data)) {
+        setNotifications(
+          res.data.map((item: any) => ({
+            id: item.id,
+            type: item.category || "INVITE",
+            title: item.title,
+            description: item.description,
+            actor: item.actor_name || "System",
+            timeAgo: item.created_at
+              ? new Date(item.created_at).toLocaleString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })
+              : "Recent",
+            read: Boolean(item.is_read),
+            link: item.action_url || `/${slug}/legacy`,
+          }))
+        );
+      }
+    }
+    loadNotifications();
+  }, [slug]);
+
+  const markAllRead = async () => {
     setNotifications(notifications.map((n) => ({ ...n, read: true })));
+    await apiRequest(`/api/v1/families/by-slug/${slug}/notifications/mark-read/`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
   };
 
   const filtered = notifications.filter((n) => {
     if (filter === "ALL") return true;
+    if (filter === "LEGACY") return n.type === "LEGACY_NOMINATION" || n.type === "LEGACY_SUCCESSION";
     return n.type === filter;
   });
 
@@ -123,6 +115,16 @@ export default function WorkspaceNotificationsPage() {
           }`}
         >
           All
+        </button>
+        <button
+          onClick={() => setFilter("LEGACY")}
+          className={`pb-3 transition-colors relative ${
+            filter === "LEGACY"
+              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
+              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+          }`}
+        >
+          Legacy & Succession
         </button>
         <button
           onClick={() => setFilter("TREE")}
@@ -173,7 +175,9 @@ export default function WorkspaceNotificationsPage() {
               <div className="flex items-start space-x-3.5">
                 <div
                   className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                    item.type === "TREE"
+                    item.type === "LEGACY_NOMINATION" || item.type === "LEGACY_SUCCESSION"
+                      ? "bg-[#F6F1E9] text-[#C18B58]"
+                      : item.type === "TREE"
                       ? "bg-blue-100 text-blue-700"
                       : item.type === "STORY"
                       ? "bg-amber-100 text-amber-700"
@@ -182,7 +186,9 @@ export default function WorkspaceNotificationsPage() {
                       : "bg-emerald-100 text-emerald-700"
                   }`}
                 >
-                  {item.type === "TREE" ? (
+                  {item.type === "LEGACY_NOMINATION" || item.type === "LEGACY_SUCCESSION" ? (
+                    <Crown className="w-4 h-4" />
+                  ) : item.type === "TREE" ? (
                     <GitFork className="w-4 h-4" />
                   ) : item.type === "STORY" ? (
                     <BookOpen className="w-4 h-4" />

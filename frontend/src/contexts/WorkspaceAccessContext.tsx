@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiRequest } from "@/services/api";
 
 export interface SubscriptionStatusSummary {
@@ -16,12 +16,18 @@ export interface WorkspaceAccessState {
   roleCode: string;
   roleName: string;
   isOwner: boolean;
+  isSteward: boolean;
+  isOriginalFounder: boolean;
   canManageBilling: boolean;
   canViewMembers: boolean;
   canManageMembers: boolean;
   canManageSettings: boolean;
+  canManageLegacy: boolean;
+  isBranchAdmin: boolean;
+  assignedBranchIds: string[];
   permissions: string[];
   subscriptionStatus: SubscriptionStatusSummary | null;
+  refreshAccess: () => void;
 }
 
 const DEFAULT_ACCESS: WorkspaceAccessState = {
@@ -30,12 +36,18 @@ const DEFAULT_ACCESS: WorkspaceAccessState = {
   roleCode: "",
   roleName: "",
   isOwner: false,
+  isSteward: false,
+  isOriginalFounder: false,
   canManageBilling: false,
   canViewMembers: false,
   canManageMembers: false,
   canManageSettings: false,
+  canManageLegacy: false,
+  isBranchAdmin: false,
+  assignedBranchIds: [],
   permissions: [],
   subscriptionStatus: null,
+  refreshAccess: () => {},
 };
 
 const WorkspaceAccessContext = createContext<WorkspaceAccessState>(DEFAULT_ACCESS);
@@ -49,7 +61,10 @@ export function WorkspaceAccessProvider({
   fallbackName: string;
   children: React.ReactNode;
 }) {
-  const [state, setState] = useState<WorkspaceAccessState>({
+  const [reloadTick, setReloadTick] = useState(0);
+  const refreshAccess = useCallback(() => setReloadTick((t) => t + 1), []);
+
+  const [state, setState] = useState<Omit<WorkspaceAccessState, "refreshAccess">>({
     ...DEFAULT_ACCESS,
     familyName: fallbackName,
   });
@@ -69,10 +84,17 @@ export function WorkspaceAccessProvider({
           roleCode: access.role_code || "",
           roleName: access.role_name || "",
           isOwner: Boolean(access.is_owner),
+          isSteward: Boolean(access.is_steward || access.is_owner),
+          isOriginalFounder: Boolean(access.is_original_founder),
           canManageBilling: Boolean(access.can_manage_billing),
           canViewMembers: Boolean(access.can_view_members),
           canManageMembers: Boolean(access.can_manage_members),
           canManageSettings: Boolean(access.can_manage_settings),
+          canManageLegacy: Boolean(access.can_manage_legacy),
+          isBranchAdmin: Boolean(access.is_branch_admin),
+          assignedBranchIds: Array.isArray(access.assigned_branch_ids)
+            ? access.assigned_branch_ids
+            : [],
           permissions: Array.isArray(access.permissions) ? access.permissions : [],
           subscriptionStatus: res.data.subscription_status || null,
         });
@@ -88,10 +110,10 @@ export function WorkspaceAccessProvider({
     return () => {
       cancelled = true;
     };
-  }, [familySlug, fallbackName]);
+  }, [familySlug, fallbackName, reloadTick]);
 
   return (
-    <WorkspaceAccessContext.Provider value={state}>
+    <WorkspaceAccessContext.Provider value={{ ...state, refreshAccess }}>
       {children}
     </WorkspaceAccessContext.Provider>
   );

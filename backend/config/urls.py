@@ -21,6 +21,7 @@ urlpatterns = [
     path('api/v1/families/', include('apps.media_storage.urls')),
     path('api/v1/families/', include('apps.events.urls')),
     path('api/v1/families/', include('apps.memories.urls')),
+    path('api/v1/families/', include('apps.notifications.urls')),
     path('api/v1/families/', include('apps.guest_uploads.urls')),
     path('api/v1/guest-uploads/', include('apps.guest_uploads.urls')),
     path('api/v1/subscriptions/', include('apps.subscriptions.urls')),

@@ -14,10 +14,12 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 def ensure_system_roles_exist():
-    """Seeds the 5 fundamental system roles if they don't already exist."""
+    """Seeds the fundamental system roles if they don't already exist."""
     roles_data = [
-        (FamilyRole.SystemRole.OWNER, 'Family Owner', 'Controls workspace lifecycle, subscription, and permissions.'),
+        (FamilyRole.SystemRole.OWNER, 'Family Owner', 'Original founder workspace lifecycle, subscription, and permissions.'),
+        (FamilyRole.SystemRole.LEGACY_STEWARD, 'Family Legacy Steward', 'Generational successor with full creator-equivalent workspace, billing, and succession permissions.'),
         (FamilyRole.SystemRole.ADMIN, 'Family Administrator', 'Manages membership, approves submissions, updates settings.'),
+        (FamilyRole.SystemRole.BRANCH_ADMIN, 'Branch Administrator', 'Manages assigned family branches without whole-family ownership or billing access.'),
         (FamilyRole.SystemRole.EDITOR, 'Family Editor', 'Creates and edits tree persons, stories, timeline, and memories.'),
         (FamilyRole.SystemRole.REVIEWER, 'Family Reviewer', 'Reviews pending submissions, guest uploads, and proposed tree changes.'),
         (FamilyRole.SystemRole.VIEWER, 'Family Viewer', 'Read-only access to published family records.'),
@@ -30,7 +32,7 @@ def ensure_system_roles_exist():
 
 @transaction.atomic
 def create_family_workspace(creator: User, name: str, description: str = "", origin_city: str = "", origin_country: str = "Ethiopia") -> Family:
-    """Creates a new family workspace and sets the creator as Family Owner."""
+    """Creates a new family workspace and sets the creator as Family Owner and Generation 1 Steward."""
     ensure_system_roles_exist()
     owner_role = FamilyRole.objects.get(code=FamilyRole.SystemRole.OWNER)
 
@@ -40,6 +42,7 @@ def create_family_workspace(creator: User, name: str, description: str = "", ori
         origin_city=origin_city,
         origin_country=origin_country,
         created_by=creator,
+        current_steward=creator,
     )
 
     FamilyMembership.objects.create(
@@ -49,6 +52,9 @@ def create_family_workspace(creator: User, name: str, description: str = "", ori
         nickname="Owner",
         status=FamilyMembership.MembershipStatus.ACTIVE
     )
+
+    from apps.families.legacy_services import ensure_founder_stewardship_initialized
+    ensure_founder_stewardship_initialized(family)
 
     return family
 

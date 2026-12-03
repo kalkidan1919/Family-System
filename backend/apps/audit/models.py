@@ -20,6 +20,15 @@ class AuditLog(models.Model):
         SETTINGS_UPDATE = 'SETTINGS_UPDATE', _('Platform Setting Updated')
         SUPPORT_RESOLVED = 'SUPPORT_RESOLVED', _('Support Ticket Resolved')
         PAYMENT_RECONCILED = 'PAYMENT_RECONCILED', _('Manual Payment Reconciliation')
+        STEWARDSHIP_NOMINATED = 'STEWARDSHIP_NOMINATED', _('Stewardship Nominated')
+        STEWARDSHIP_ACCEPTED = 'STEWARDSHIP_ACCEPTED', _('Stewardship Nomination Accepted')
+        STEWARDSHIP_DECLINED = 'STEWARDSHIP_DECLINED', _('Stewardship Nomination Declined')
+        STEWARDSHIP_REVOKED = 'STEWARDSHIP_REVOKED', _('Stewardship Nomination Revoked')
+        SUCCESSION_REQUESTED = 'SUCCESSION_REQUESTED', _('Succession Continuity Requested')
+        SUCCESSION_CONFIRMED = 'SUCCESSION_CONFIRMED', _('Succession Continuity Confirmed')
+        SUCCESSION_ACTIVATED = 'SUCCESSION_ACTIVATED', _('Succession Activated')
+        BRANCH_CREATED = 'BRANCH_CREATED', _('Family Branch Created')
+        BRANCH_ADMIN_ASSIGNED = 'BRANCH_ADMIN_ASSIGNED', _('Branch Administrator Assigned')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(

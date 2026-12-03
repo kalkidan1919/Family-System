@@ -2,17 +2,27 @@ from rest_framework import permissions
 from apps.families.models import FamilyMembership, FamilyRole, RolePermission
 
 
+STEWARD_ROLE_CODES = {
+    FamilyRole.SystemRole.OWNER,
+    FamilyRole.SystemRole.LEGACY_STEWARD,
+}
+
+FULL_CREATOR_PERMISSIONS = {
+    'tree.view', 'tree.edit', 'tree.approve',
+    'stories.view', 'stories.create',
+    'timeline.view', 'heritage.view', 'events.view',
+    'memories.view', 'memories.upload', 'albums.view',
+    'notifications.view',
+    'members.view', 'members.manage',
+    'settings.view', 'settings.manage',
+    'billing.view', 'billing.manage',
+    'legacy.manage', 'branches.manage',
+}
+
+
 DEFAULT_ROLE_PERMISSIONS = {
-    FamilyRole.SystemRole.OWNER: {
-        'tree.view', 'tree.edit', 'tree.approve',
-        'stories.view', 'stories.create',
-        'timeline.view', 'heritage.view', 'events.view',
-        'memories.view', 'memories.upload', 'albums.view',
-        'notifications.view',
-        'members.view', 'members.manage',
-        'settings.view', 'settings.manage',
-        'billing.view', 'billing.manage',
-    },
+    FamilyRole.SystemRole.OWNER: FULL_CREATOR_PERMISSIONS,
+    FamilyRole.SystemRole.LEGACY_STEWARD: FULL_CREATOR_PERMISSIONS,
     FamilyRole.SystemRole.ADMIN: {
         'tree.view', 'tree.edit', 'tree.approve',
         'stories.view', 'stories.create',
@@ -21,6 +31,15 @@ DEFAULT_ROLE_PERMISSIONS = {
         'notifications.view',
         'members.view', 'members.manage',
         'settings.view', 'settings.manage',
+        'branches.manage',
+    },
+    FamilyRole.SystemRole.BRANCH_ADMIN: {
+        'tree.view', 'tree.edit',
+        'stories.view', 'stories.create',
+        'timeline.view', 'heritage.view', 'events.view',
+        'memories.view', 'memories.upload', 'albums.view',
+        'notifications.view',
+        'branches.manage_assigned',
     },
     FamilyRole.SystemRole.EDITOR: {
         'tree.view', 'tree.edit',
@@ -44,6 +63,10 @@ DEFAULT_ROLE_PERMISSIONS = {
         'notifications.view',
     },
 }
+
+
+def is_steward_equivalent(membership: FamilyMembership) -> bool:
+    return membership.role.code in STEWARD_ROLE_CODES
 
 
 def get_membership_permission_codes(membership: FamilyMembership) -> set[str]:
@@ -95,33 +118,45 @@ class IsFamilyMember(permissions.BasePermission):
 
 
 class IsFamilyAdmin(IsFamilyMember):
-    """Requires role to be FAMILY_OWNER or FAMILY_ADMIN."""
+    """Requires role to be FAMILY_OWNER, FAMILY_LEGACY_STEWARD, or FAMILY_ADMIN."""
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
         return request.family_membership.role.code in [
             FamilyRole.SystemRole.OWNER,
+            FamilyRole.SystemRole.LEGACY_STEWARD,
             FamilyRole.SystemRole.ADMIN,
         ]
 
 
 class IsFamilyOwner(IsFamilyMember):
-    """Requires role to be FAMILY_OWNER."""
+    """Requires role to be FAMILY_OWNER or accepted FAMILY_LEGACY_STEWARD (creator-equivalent)."""
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        return request.family_membership.role.code == FamilyRole.SystemRole.OWNER
+        return is_steward_equivalent(request.family_membership)
 
 
-class IsFamilyBillingAdmin(IsFamilyMember):
-    """Requires FAMILY_OWNER or explicit 'billing.manage' / 'billing.view' role permission."""
-    message = "Only the Family Owner or an authorized billing administrator can access subscription billing and payment controls."
+class IsFamilySteward(IsFamilyMember):
+    """Requires FAMILY_OWNER, accepted FAMILY_LEGACY_STEWARD, or explicit legacy.manage permission."""
+    message = "Only the Family Owner or an accepted Family Legacy Steward can manage generational stewardship."
 
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
         membership = request.family_membership
-        if membership.role.code == FamilyRole.SystemRole.OWNER:
+        return is_steward_equivalent(membership) or has_family_permission(membership, 'legacy.manage')
+
+
+class IsFamilyBillingAdmin(IsFamilyMember):
+    """Requires FAMILY_OWNER, accepted FAMILY_LEGACY_STEWARD, or explicit billing role permission."""
+    message = "Only the Family Owner, an accepted Family Legacy Steward, or an authorized billing administrator can access subscription billing and payment controls."
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        membership = request.family_membership
+        if is_steward_equivalent(membership):
             return True
         perms = get_membership_permission_codes(membership)
         if request.method in permissions.SAFE_METHODS:
