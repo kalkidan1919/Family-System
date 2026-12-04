@@ -8,7 +8,8 @@ from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
 from apps.accounts.models import User
-from apps.families.models import Family
+from apps.families.models import Family, SuccessionActivationRequest
+from apps.families.legacy_services import platform_admin_review_succession_request
 from apps.media_storage.models import MediaAsset
 from apps.subscriptions.models import Plan, FamilySubscription
 from apps.payments.models import PaymentTransaction
@@ -401,3 +402,88 @@ class AdminPlatformSettingsView(APIView):
         )
 
         return success_response(data=PlatformSettingSerializer(setting).data, message="Platform setting updated.")
+
+
+class AdminSuccessionRequestListView(APIView):
+    """
+    Lists continuity succession claims (unavailable, incapacitated, or deceased steward)
+    for optional Platform Administrator verification and oversight.
+    """
+    permission_classes = [IsPlatformSuperAdmin]
+
+    def get(self, request):
+        status_filter = request.query_params.get('status')
+        qs = SuccessionActivationRequest.objects.select_related(
+            'family', 'nomination', 'nomination__nominee', 'requested_by', 'corroborated_by'
+        ).order_by('-created_at')
+        if status_filter:
+            qs = qs.filter(status=status_filter.upper())
+
+        data = [
+            {
+                "id": str(sr.id),
+                "family_id": str(sr.family.id),
+                "family_name": sr.family.name,
+                "family_slug": sr.family.slug,
+                "generation_number": sr.nomination.generation_number,
+                "reason": sr.reason,
+                "reason_display": sr.get_reason_display(),
+                "verification_note": sr.verification_note,
+                "supporting_evidence": sr.supporting_evidence,
+                "evidence_reference": sr.evidence_reference,
+                "request_platform_review": sr.request_platform_review,
+                "reviewed_by_platform_admin": sr.reviewed_by_platform_admin,
+                "review_decision_note": sr.review_decision_note,
+                "status": sr.status,
+                "requested_by": {
+                    "id": str(sr.requested_by.id),
+                    "full_name": sr.requested_by.full_name,
+                    "email": sr.requested_by.email,
+                },
+                "nominee": (
+                    {
+                        "id": str(sr.nomination.nominee.id),
+                        "full_name": sr.nomination.nominee.full_name,
+                        "email": sr.nomination.nominee.email,
+                    }
+                    if sr.nomination.nominee
+                    else None
+                ),
+                "created_at": sr.created_at.isoformat(),
+                "activated_at": sr.activated_at.isoformat() if sr.activated_at else None,
+            }
+            for sr in qs[:100]
+        ]
+        return success_response(data=data)
+
+
+class AdminSuccessionReviewView(APIView):
+    """
+    Platform Administrator approval or rejection of a pending continuity succession claim.
+    """
+    permission_classes = [IsPlatformSuperAdmin]
+
+    def post(self, request, request_id):
+        approve = bool(request.data.get('approve', True))
+        review_note = request.data.get('review_note', '')
+        try:
+            sr = platform_admin_review_succession_request(
+                request_id=request_id,
+                actor=request.user,
+                approve=approve,
+                review_note=review_note,
+                request=request,
+            )
+        except PermissionError as exc:
+            return Response({"success": False, "error": {"code": "FORBIDDEN", "message": str(exc)}}, status=status.HTTP_403_FORBIDDEN)
+        except ValueError as exc:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": str(exc)}}, status=status.HTTP_404_NOT_FOUND)
+
+        return success_response(
+            data={"request_id": str(sr.id), "status": sr.status},
+            message=(
+                "Succession claim verified and activated by Platform Administrator."
+                if sr.status == SuccessionActivationRequest.RequestStatus.ACTIVATED
+                else "Succession claim declined by Platform Administrator."
+            ),
+        )

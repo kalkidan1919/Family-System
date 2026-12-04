@@ -75,6 +75,9 @@ interface LegacyOverviewData {
     reason: string;
     reason_display: string;
     verification_note: string;
+    supporting_evidence?: string;
+    evidence_reference?: string;
+    request_platform_review?: boolean;
     status: string;
     requested_by: PersonRef;
     nominee: PersonRef;
@@ -137,6 +140,9 @@ export default function FamilyLegacyPage() {
   // Continuity claim state
   const [continuityReason, setContinuityReason] = useState("UNAVAILABLE");
   const [continuityNote, setContinuityNote] = useState("");
+  const [supportingEvidence, setSupportingEvidence] = useState("");
+  const [evidenceReference, setEvidenceReference] = useState("");
+  const [requestPlatformReview, setRequestPlatformReview] = useState(false);
 
   const loadLegacyOverview = useCallback(async () => {
     setLoading(true);
@@ -205,21 +211,32 @@ export default function FamilyLegacyPage() {
   const handleActivateSuccession = async (
     nominationId: string,
     reason: string,
-    verificationNote = ""
+    verificationNote = "",
+    evidenceText = "",
+    evidenceRef = "",
+    platformReview?: boolean
   ) => {
     setFeedback(null);
     setBusy(true);
+    const isSensitive = reason === "INCAPACITATED" || reason === "DECEASED";
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}/legacy/succession/activate`, {
       method: "POST",
       body: JSON.stringify({
         nomination_id: nominationId,
         reason,
         verification_note: verificationNote,
+        supporting_evidence: evidenceText,
+        evidence_reference: evidenceRef,
+        request_platform_review:
+          typeof platformReview === "boolean" ? platformReview : isSensitive,
       }),
     });
     setBusy(false);
     if (res.success) {
       setContinuityNote("");
+      setSupportingEvidence("");
+      setEvidenceReference("");
+      setRequestPlatformReview(false);
       setFeedback({ type: "success", text: res.message || "Succession updated." });
       access.refreshAccess();
       loadLegacyOverview();
@@ -373,8 +390,17 @@ export default function FamilyLegacyPage() {
                   {req.requested_by.full_name} requested Generation {req.generation_number} succession ({req.reason_display})
                 </p>
                 <p className="text-[#5A5A5A]">{req.verification_note}</p>
+                {(req.supporting_evidence || req.evidence_reference) && (
+                  <p className="text-[11px] text-[#5A5A5A]">
+                    Supporting Evidence: {req.supporting_evidence || "Provided"}
+                    {req.evidence_reference ? ` · Ref: ${req.evidence_reference}` : ""}
+                  </p>
+                )}
                 <p className="text-[11px] text-[#7A7A7A]">
-                  Requested {fmtDate(req.created_at)} · Requires confirmation from another family administrator or member.
+                  Requested {fmtDate(req.created_at)} ·{" "}
+                  {req.request_platform_review
+                    ? "Queued for Platform Administrator review (or optional steward/member verification)."
+                    : "Awaiting verification review."}
                 </p>
               </div>
               {req.can_caller_corroborate && (
@@ -624,7 +650,11 @@ export default function FamilyLegacyPage() {
                         </p>
                         <select
                           value={continuityReason}
-                          onChange={(e) => setContinuityReason(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setContinuityReason(val);
+                            setRequestPlatformReview(val === "INCAPACITATED" || val === "DECEASED");
+                          }}
                           className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
                           <option value="UNAVAILABLE">Current Steward Unavailable</option>
@@ -635,18 +665,52 @@ export default function FamilyLegacyPage() {
                           rows={2}
                           value={continuityNote}
                           onChange={(e) => setContinuityNote(e.target.value)}
-                          placeholder="Provide verification context for family confirmation and audit log..."
+                          placeholder="Provide verification context for family record and audit log..."
                           className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs resize-none"
                         />
+                        {(continuityReason === "INCAPACITATED" || continuityReason === "DECEASED") && (
+                          <div className="space-y-2">
+                            <textarea
+                              rows={2}
+                              value={supportingEvidence}
+                              onChange={(e) => setSupportingEvidence(e.target.value)}
+                              placeholder="Required supporting evidence (e.g., medical incapacity note, official document/certificate details, or contact reference)..."
+                              className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs resize-none"
+                            />
+                            <input
+                              type="text"
+                              value={evidenceReference}
+                              onChange={(e) => setEvidenceReference(e.target.value)}
+                              placeholder="Optional document ID or verification link"
+                              className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                            />
+                          </div>
+                        )}
+                        <label className="flex items-center space-x-2 text-[11px] text-[#5A5A5A] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={requestPlatformReview}
+                            onChange={(e) => setRequestPlatformReview(e.target.checked)}
+                            className="rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                          />
+                          <span>Request Platform Administrator review</span>
+                        </label>
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() =>
-                            handleActivateSuccession(nom.id, continuityReason, continuityNote)
+                            handleActivateSuccession(
+                              nom.id,
+                              continuityReason,
+                              continuityNote,
+                              supportingEvidence,
+                              evidenceReference,
+                              requestPlatformReview
+                            )
                           }
                           className="w-full py-2 px-3 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
                         >
-                          Submit Continuity Verification Request
+                          Submit Continuity Request
                         </button>
                       </div>
                     )}

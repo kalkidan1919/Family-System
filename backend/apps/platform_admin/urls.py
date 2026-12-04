@@ -4,7 +4,7 @@ from apps.platform_admin.views import (
     AdminUserSuspendView, AdminUserActivateView, AdminUserNoticeView,
     AdminWorkspaceListView, AdminWorkspaceDetailView, AdminWorkspaceStatusView,
     AdminAuditLogListView, AdminSupportTicketListView, AdminSupportTicketDetailView,
-    AdminPlatformSettingsView
+    AdminPlatformSettingsView, AdminSuccessionRequestListView, AdminSuccessionReviewView
 )
 
 urlpatterns = [
@@ -32,4 +32,8 @@ urlpatterns = [
 
     # Settings
     path('settings/', AdminPlatformSettingsView.as_view(), name='admin-settings'),
+
+    # Continuity Succession Oversight
+    path('succession-requests/', AdminSuccessionRequestListView.as_view(), name='admin-succession-list'),
+    path('succession-requests/<uuid:request_id>/review/', AdminSuccessionReviewView.as_view(), name='admin-succession-review'),
 ]

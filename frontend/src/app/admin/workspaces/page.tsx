@@ -77,6 +77,29 @@ export default function AdminWorkspacesPage() {
   const [workspaces, setWorkspaces] = useState<AdminWorkspace[]>(MOCK_ADMIN_WORKSPACES);
   const [searchQuery, setSearchQuery] = useState("");
   const [planFilter, setPlanFilter] = useState("all");
+  const [pendingSuccessions, setPendingSuccessions] = useState<any[]>([]);
+  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
+
+  const loadSuccessions = async () => {
+    const sRes = await apiRequest(`/api/v1/platform-admin/succession-requests/?status=PENDING_VERIFICATION`);
+    if (sRes.success && Array.isArray(sRes.data)) {
+      setPendingSuccessions(sRes.data);
+    }
+  };
+
+  const handleReviewSuccession = async (requestId: string, approve: boolean) => {
+    const res = await apiRequest(`/api/v1/platform-admin/succession-requests/${requestId}/review/`, {
+      method: "POST",
+      body: JSON.stringify({
+        approve,
+        review_note: approve ? "Verified supporting evidence via Admin Console." : "Declined after review.",
+      }),
+    });
+    if (res.success) {
+      setReviewFeedback(res.message || "Succession review recorded.");
+      loadSuccessions();
+    }
+  };
 
   useEffect(() => {
     async function loadWorkspaces() {
@@ -97,6 +120,7 @@ export default function AdminWorkspacesPage() {
       }
     }
     loadWorkspaces();
+    loadSuccessions();
   }, []);
 
   const filteredWorkspaces = workspaces.filter((ws) => {
@@ -122,6 +146,57 @@ export default function AdminWorkspacesPage() {
           Monitor 6,418 family archive workspaces, storage consumption, and membership quotas.
         </p>
       </div>
+
+      {/* Pending Continuity Succession Reviews */}
+      {(pendingSuccessions.length > 0 || reviewFeedback) && (
+        <div className="mt-6 rounded-3xl border border-amber-200 bg-amber-50/70 p-6 shadow-sm space-y-3">
+          <h2 className="font-serif text-base font-bold text-[#2B2B2B]">
+            Pending Continuity Succession Reviews
+          </h2>
+          {reviewFeedback && (
+            <p className="text-xs font-medium text-emerald-700">{reviewFeedback}</p>
+          )}
+          <div className="space-y-2.5">
+            {pendingSuccessions.map((sr) => (
+              <div
+                key={sr.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#EAE3D6] bg-white p-4 text-xs"
+              >
+                <div className="space-y-1">
+                  <p className="font-semibold text-[#2B2B2B]">
+                    {sr.family_name} · {sr.reason_display} (Gen {sr.generation_number})
+                  </p>
+                  <p className="text-[#5A5A5A]">
+                    Requested by {sr.requested_by?.full_name} ({sr.requested_by?.email}): {sr.verification_note}
+                  </p>
+                  {(sr.supporting_evidence || sr.evidence_reference) && (
+                    <p className="text-[11px] text-[#736B5E]">
+                      Evidence: {sr.supporting_evidence}
+                      {sr.evidence_reference ? ` · Ref: ${sr.evidence_reference}` : ""}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleReviewSuccession(sr.id, true)}
+                    className="rounded-xl bg-[#C18B58] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+                  >
+                    Approve & Activate
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleReviewSuccession(sr.id, false)}
+                    className="rounded-xl border border-[#EAE3D6] px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filter and Search */}
       <div className="mt-8 flex flex-col gap-4 rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">

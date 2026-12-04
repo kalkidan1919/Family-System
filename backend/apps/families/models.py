@@ -251,9 +251,10 @@ class StewardshipNomination(UUIDModel, TimestampedModel):
 
 class SuccessionActivationRequest(UUIDModel, TimestampedModel):
     """
-    Verified continuity workflow for transferring primary Family Legacy Steward when the current
+    Continuity workflow for transferring primary Family Legacy Steward when the current
     steward voluntarily hands over leadership or becomes unavailable/incapacitated/deceased.
-    Non-voluntary continuity claims require explicit corroboration before activation.
+    Sensitive claims (incapacity or passing) require supporting evidence and verification
+    without requiring a minimum family size or mandatory third-member corroboration.
     """
     class Reason(models.TextChoices):
         VOLUNTARY = 'VOLUNTARY', 'Voluntary Leadership Handover'
@@ -273,6 +274,11 @@ class SuccessionActivationRequest(UUIDModel, TimestampedModel):
     requested_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='requested_successions')
     reason = models.CharField(max_length=25, choices=Reason.choices, default=Reason.VOLUNTARY)
     verification_note = models.TextField(blank=True, default='')
+    supporting_evidence = models.TextField(blank=True, default='')
+    evidence_reference = models.CharField(max_length=500, blank=True, default='')
+    request_platform_review = models.BooleanField(default=False)
+    reviewed_by_platform_admin = models.BooleanField(default=False)
+    review_decision_note = models.TextField(blank=True, default='')
     status = models.CharField(
         max_length=25,
         choices=RequestStatus.choices,

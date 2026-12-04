@@ -180,6 +180,11 @@ class FamilyLegacyOverviewView(APIView):
                         "reason": sr.reason,
                         "reason_display": sr.get_reason_display(),
                         "verification_note": sr.verification_note,
+                        "supporting_evidence": sr.supporting_evidence,
+                        "evidence_reference": sr.evidence_reference,
+                        "request_platform_review": sr.request_platform_review,
+                        "reviewed_by_platform_admin": sr.reviewed_by_platform_admin,
+                        "review_decision_note": sr.review_decision_note,
                         "status": sr.status,
                         "requested_by": _serialize_user(sr.requested_by),
                         "nominee": _serialize_user(sr.nomination.nominee),
@@ -282,6 +287,9 @@ class FamilySuccessionActivateView(APIView):
         nomination_id = request.data.get('nomination_id')
         reason = str(request.data.get('reason', SuccessionActivationRequest.Reason.VOLUNTARY)).strip().upper()
         verification_note = request.data.get('verification_note', '')
+        supporting_evidence = request.data.get('supporting_evidence', '')
+        evidence_reference = request.data.get('evidence_reference', '')
+        request_platform_review = request.data.get('request_platform_review', None)
 
         if not nomination_id:
             return _error("VALIDATION_ERROR", "nomination_id is required.", status.HTTP_400_BAD_REQUEST)
@@ -295,6 +303,9 @@ class FamilySuccessionActivateView(APIView):
                 actor=request.user,
                 reason=reason,
                 verification_note=verification_note,
+                supporting_evidence=supporting_evidence,
+                evidence_reference=evidence_reference,
+                request_platform_review=request_platform_review,
                 request=request,
             )
         except PermissionError as exc:
@@ -307,11 +318,12 @@ class FamilySuccessionActivateView(APIView):
                 "request_id": str(req.id),
                 "status": req.status,
                 "activated_immediately": activated_now,
+                "request_platform_review": req.request_platform_review,
             },
             message=(
                 "Generational stewardship succession activated cleanly."
                 if activated_now
-                else "Continuity succession request submitted and awaiting verification from another family member or steward."
+                else "Continuity succession request submitted and awaiting verification review."
             ),
         )
 

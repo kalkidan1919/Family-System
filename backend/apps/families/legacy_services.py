@@ -498,6 +498,12 @@ def _finalize_succession_activation(
     return family
 
 
+SENSITIVE_CONTINUITY_REASONS = {
+    SuccessionActivationRequest.Reason.INCAPACITATED,
+    SuccessionActivationRequest.Reason.DECEASED,
+}
+
+
 @transaction.atomic
 def request_or_activate_succession(
     *,
@@ -506,11 +512,17 @@ def request_or_activate_succession(
     actor,
     reason: str,
     verification_note: str = '',
+    supporting_evidence: str = '',
+    evidence_reference: str = '',
+    request_platform_review=None,
     request=None,
 ) -> tuple[SuccessionActivationRequest, bool]:
     """
-    Executes immediate succession when initiated voluntarily by the current steward,
-    or creates a pending verification request requiring corroboration for absence/passing claims.
+    Executes immediate voluntary succession when initiated by the current steward,
+    supports independent unavailable-steward continuity activation for the accepted successor
+    (with optional platform admin review), and enforces supporting evidence plus non-automatic
+    verification safeguards for sensitive incapacity/death claims without requiring a minimum
+    number of family members or third-member corroboration.
     Returns (SuccessionActivationRequest, activated_immediately: bool).
     """
     ensure_founder_stewardship_initialized(family)
@@ -547,8 +559,19 @@ def request_or_activate_succession(
     if nomination.nominee_id != actor.id:
         raise PermissionError("Only the accepted successor can submit a continuity succession request.")
 
-    if not (verification_note or '').strip():
+    clean_note = (verification_note or '').strip()
+    if not clean_note:
         raise ValueError("Please provide a verification explanation before submitting a continuity request.")
+
+    clean_evidence = (supporting_evidence or '').strip()
+    clean_reference = (evidence_reference or '').strip()
+    is_sensitive = reason in SENSITIVE_CONTINUITY_REASONS
+
+    if is_sensitive and not (clean_evidence or clean_reference):
+        raise ValueError(
+            "Sensitive incapacity or passing claims require supporting evidence "
+            "(for example: document reference, official notice details, or medical/family verification details)."
+        )
 
     already_pending = SuccessionActivationRequest.objects.filter(
         family=family,
@@ -558,32 +581,25 @@ def request_or_activate_succession(
     if already_pending:
         raise ValueError("A continuity succession request is already pending verification.")
 
+    if request_platform_review is None:
+        platform_review_requested = is_sensitive
+    else:
+        platform_review_requested = bool(request_platform_review)
+
+    # Sensitive claims (INCAPACITATED / DECEASED) must never auto-approve without review.
+    requires_review_gate = is_sensitive or platform_review_requested
+
     req = SuccessionActivationRequest.objects.create(
         family=family,
         nomination=nomination,
         requested_by=actor,
         reason=reason,
-        verification_note=verification_note.strip(),
+        verification_note=clean_note,
+        supporting_evidence=clean_evidence,
+        evidence_reference=clean_reference,
+        request_platform_review=platform_review_requested,
         status=SuccessionActivationRequest.RequestStatus.PENDING_VERIFICATION,
     )
-
-    reviewers = FamilyMembership.objects.filter(
-        family=family,
-        status=FamilyMembership.MembershipStatus.ACTIVE,
-    ).exclude(user=actor).select_related('user')
-    for m in reviewers:
-        create_notification(
-            family=family,
-            recipient=m.user,
-            actor=actor,
-            category=Notification.Category.LEGACY_SUCCESSION,
-            title="Succession Continuity Verification Required",
-            description=(
-                f"{actor.full_name} requested continuity succession ({req.get_reason_display()}) "
-                f"for {family.name}. Review and corroborate or object in Family Legacy."
-            ),
-            action_url=f"/{family.slug}/legacy",
-        )
 
     log_audit_event(
         action=AuditLog.ActionCategory.SUCCESSION_REQUESTED,
@@ -595,9 +611,56 @@ def request_or_activate_succession(
             'request_id': str(req.id),
             'reason': reason,
             'nominee': nomination.nominee.email,
+            'has_supporting_evidence': bool(clean_evidence or clean_reference),
+            'request_platform_review': platform_review_requested,
         },
         request=request,
     )
+
+    if not requires_review_gate:
+        # Independent UNAVAILABLE continuity (works even in a 2-member family):
+        # Alert current steward in audit & notifications, then activate cleanly.
+        if current_steward.id != actor.id:
+            create_notification(
+                family=family,
+                recipient=current_steward,
+                actor=actor,
+                category=Notification.Category.LEGACY_SUCCESSION,
+                title="Continuity Succession Activated",
+                description=(
+                    f"{actor.full_name} activated Generation {nomination.generation_number} continuity succession "
+                    f"({req.get_reason_display()}) for {family.name}. Explanation: {clean_note}"
+                ),
+                action_url=f"/{family.slug}/legacy",
+            )
+        _finalize_succession_activation(
+            family=family,
+            nomination=nomination,
+            actor=actor,
+            succession_req=req,
+            request=request,
+        )
+        return req, True
+
+    # Notify current steward and any other active members (optional oversight; never mandatory for 2-member families)
+    reviewers = FamilyMembership.objects.filter(
+        family=family,
+        status=FamilyMembership.MembershipStatus.ACTIVE,
+    ).exclude(user=actor).select_related('user')
+    for m in reviewers:
+        create_notification(
+            family=family,
+            recipient=m.user,
+            actor=actor,
+            category=Notification.Category.LEGACY_SUCCESSION,
+            title="Succession Continuity Verification Pending",
+            description=(
+                f"{actor.full_name} submitted a continuity succession claim ({req.get_reason_display()}) "
+                f"for {family.name}."
+            ),
+            action_url=f"/{family.slug}/legacy",
+        )
+
     return req, False
 
 
@@ -688,5 +751,109 @@ def corroborate_succession_request(
         actor=actor,
         succession_req=req,
         request=request,
+    )
+    return req
+
+
+@transaction.atomic
+def platform_admin_review_succession_request(
+    *,
+    request_id: str,
+    actor,
+    approve: bool = True,
+    review_note: str = '',
+    request=None,
+) -> SuccessionActivationRequest:
+    """
+    Allows a Platform Super Administrator (is_staff / is_superuser) to review supporting
+    evidence on a pending continuity succession claim and approve or reject it.
+    Enables 2-member families (Founder + Successor) to resolve death/incapacity claims
+    safely without requiring additional registered family members.
+    """
+    if not (getattr(actor, 'is_staff', False) or getattr(actor, 'is_superuser', False)):
+        raise PermissionError("Platform Administrator authorization required to review succession claims.")
+
+    req = SuccessionActivationRequest.objects.filter(
+        id=request_id,
+        status=SuccessionActivationRequest.RequestStatus.PENDING_VERIFICATION,
+    ).select_related('family', 'nomination', 'nomination__nominee', 'requested_by').first()
+
+    if not req:
+        raise ValueError("Pending succession verification request not found.")
+
+    ensure_founder_stewardship_initialized(req.family)
+    now = timezone.now()
+    req.reviewed_by_platform_admin = True
+    req.review_decision_note = (review_note or '').strip()
+    req.corroborated_by = actor
+    req.corroborated_at = now
+
+    if not approve:
+        req.status = SuccessionActivationRequest.RequestStatus.CANCELLED
+        req.save(update_fields=[
+            'status', 'reviewed_by_platform_admin', 'review_decision_note', 'corroborated_by', 'corroborated_at'
+        ])
+        create_notification(
+            family=req.family,
+            recipient=req.requested_by,
+            actor=actor,
+            category=Notification.Category.LEGACY_SUCCESSION,
+            title="Succession Continuity Request Declined",
+            description=(
+                f"A KinKeep Platform Administrator declined the {req.get_reason_display()} continuity claim "
+                f"for {req.family.name}."
+                + (f" Note: {req.review_decision_note}" if req.review_decision_note else "")
+            ),
+            action_url=f"/{req.family.slug}/legacy",
+        )
+        log_audit_event(
+            action=AuditLog.ActionCategory.SUCCESSION_CONFIRMED,
+            target_type='Family',
+            target_id=str(req.family.id),
+            target_label=req.family.name,
+            actor=actor,
+            details={
+                'request_id': str(req.id),
+                'decision': 'rejected_by_platform_admin',
+                'review_note': req.review_decision_note,
+            },
+            request=request,
+        )
+        return req
+
+    req.save(update_fields=[
+        'reviewed_by_platform_admin', 'review_decision_note', 'corroborated_by', 'corroborated_at'
+    ])
+    log_audit_event(
+        action=AuditLog.ActionCategory.SUCCESSION_CONFIRMED,
+        target_type='Family',
+        target_id=str(req.family.id),
+        target_label=req.family.name,
+        actor=actor,
+        details={
+            'request_id': str(req.id),
+            'decision': 'approved_by_platform_admin',
+            'review_note': req.review_decision_note,
+        },
+        request=request,
+    )
+    _finalize_succession_activation(
+        family=req.family,
+        nomination=req.nomination,
+        actor=actor,
+        succession_req=req,
+        request=request,
+    )
+    create_notification(
+        family=req.family,
+        recipient=req.nomination.nominee,
+        actor=actor,
+        category=Notification.Category.LEGACY_SUCCESSION,
+        title="Succession Claim Approved & Activated",
+        description=(
+            f"Your Generation {req.nomination.generation_number} continuity succession claim for "
+            f"{req.family.name} has been verified and activated."
+        ),
+        action_url=f"/{req.family.slug}/legacy",
     )
     return req

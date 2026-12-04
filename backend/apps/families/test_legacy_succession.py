@@ -235,15 +235,16 @@ class GenerationalLegacyAndSuccessionTests(TestCase):
             status.HTTP_200_OK,
         )
 
-        # 6. Continuity verification when current steward (Kidanemariam) is unavailable:
-        # Must NOT immediately transfer without corroboration!
+        # 6. Continuity verification for sensitive claim (INCAPACITATED):
+        # Must NOT automatically approve without review safeguards!
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_gen2}")
         req_resp = self.client.post(
             f"/api/v1/families/by-slug/{self.slug}/legacy/succession/activate",
             {
                 "nomination_id": nomination_id,
-                "reason": "UNAVAILABLE",
-                "verification_note": "Founder is unreachable for extended medical recovery.",
+                "reason": "INCAPACITATED",
+                "verification_note": "Founder is unable to access the account during extended medical recovery.",
+                "supporting_evidence": "Hospital admission verification letter #4412.",
             },
             format="json",
         )
@@ -500,3 +501,231 @@ class GenerationalLegacyAndSuccessionTests(TestCase):
             format="json",
         )
         self.assertEqual(opt_a_2.status_code, status.HTTP_201_CREATED)
+
+    def test_two_member_family_simplified_continuity_succession(self):
+        """
+        Verifies simplified continuity in a Family Space containing ONLY TWO active members
+        (Original Founder + Accepted Successor):
+        - No minimum member count or mandatory third-member corroboration.
+        - UNAVAILABLE activates independently by accepted successor without blocking on another family member.
+        - INCAPACITATED / DECEASED require supporting evidence, do not auto-approve, and can be reviewed &
+          activated cleanly by a Platform Administrator while preserving founder, history, audit logs, and subscription.
+        - VOLUNTARY direct transfer by current steward works cleanly in a 2-member family.
+        """
+        from django.utils import timezone
+        founder = User.objects.create_user(
+            email="twofounder@example.com",
+            password="Password123!",
+            full_name="Two Member Founder",
+            status=User.AccountStatus.ACTIVE,
+        )
+        successor = User.objects.create_user(
+            email="twosuccessor@example.com",
+            password="Password123!",
+            full_name="Two Member Successor",
+            status=User.AccountStatus.ACTIVE,
+        )
+        platform_admin = User.objects.create_user(
+            email="platadmin@example.com",
+            password="Password123!",
+            full_name="KinKeep Platform Admin",
+            status=User.AccountStatus.ACTIVE,
+            is_staff=True,
+        )
+        tok_founder = generate_access_token(founder)
+        tok_successor = generate_access_token(successor)
+        tok_padmin = generate_access_token(platform_admin)
+
+        two_family = create_family_workspace(
+            creator=founder,
+            name="Selam Two Member Family",
+            description="Minimal 2-member generational test",
+            origin_city="Gondar",
+            origin_country="Ethiopia",
+        )
+        plan = Plan.objects.get(slug="family-roots")
+        FamilySubscription.objects.create(
+            family=two_family,
+            plan=plan,
+            status=FamilySubscription.SubscriptionStatus.ACTIVE,
+            current_period_start=timezone.now(),
+            current_period_end=timezone.now() + timezone.timedelta(days=30),
+        )
+
+        # Invite ONLY successor (Option B) -> total active members = 2
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok_founder}")
+        inv_resp = self.client.post(
+            f"/api/v1/families/by-slug/{two_family.slug}/invitations",
+            {
+                "full_name": "Two Member Successor",
+                "email": "twosuccessor@example.com",
+                "role": "FAMILY_VIEWER",
+                "kinship_relation": "Child",
+                "nominate_as_steward": True,
+            },
+            format="json",
+        )
+        self.assertEqual(inv_resp.status_code, status.HTTP_200_OK)
+        raw_tok = inv_resp.data["data"]["invitation_token"]
+        nom_id = inv_resp.data["data"]["steward_nomination_id"]
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok_successor}")
+        self.assertEqual(self.client.post(f"/api/v1/invitations/{raw_tok}/accept").status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/families/by-slug/{two_family.slug}/legacy/nominations/{nom_id}/respond",
+                {"action": "accept"},
+                format="json",
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            FamilyMembership.objects.filter(family=two_family, status=FamilyMembership.MembershipStatus.ACTIVE).count(),
+            2,
+        )
+
+        # A. Death claim WITHOUT supporting evidence must be rejected (400)
+        missing_ev = self.client.post(
+            f"/api/v1/families/by-slug/{two_family.slug}/legacy/succession/activate",
+            {
+                "nomination_id": nom_id,
+                "reason": "DECEASED",
+                "verification_note": "Founder passed away peacefully last week.",
+            },
+            format="json",
+        )
+        self.assertEqual(missing_ev.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # B. Death claim WITH supporting evidence -> created as PENDING_VERIFICATION (NOT auto-approved)
+        death_req = self.client.post(
+            f"/api/v1/families/by-slug/{two_family.slug}/legacy/succession/activate",
+            {
+                "nomination_id": nom_id,
+                "reason": "DECEASED",
+                "verification_note": "Founder passed away peacefully last week.",
+                "supporting_evidence": "Civil registry death certificate attached for verification.",
+                "evidence_reference": "CERT-ET-2026-8841",
+                "request_platform_review": True,
+            },
+            format="json",
+        )
+        self.assertEqual(death_req.status_code, status.HTTP_200_OK)
+        self.assertFalse(death_req.data["data"]["activated_immediately"])
+        req_id = death_req.data["data"]["request_id"]
+        two_family.refresh_from_db()
+        self.assertEqual(two_family.current_steward_id, founder.id)
+
+        # Non-staff family successor cannot call Platform Admin review endpoint (403)
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/platform-admin/succession-requests/{req_id}/review/",
+                {"approve": True},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Platform Admin reviews evidence and approves succession -> activates Gen 2 cleanly!
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok_padmin}")
+        q_resp = self.client.get("/api/v1/platform-admin/succession-requests/?status=PENDING_VERIFICATION")
+        self.assertEqual(q_resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(any(item["id"] == req_id for item in q_resp.data["data"]))
+
+        review_resp = self.client.post(
+            f"/api/v1/platform-admin/succession-requests/{req_id}/review/",
+            {"approve": True, "review_note": "Death certificate CERT-ET-2026-8841 verified."},
+            format="json",
+        )
+        self.assertEqual(review_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(review_resp.data["data"]["status"], "ACTIVATED")
+
+        two_family.refresh_from_db()
+        self.assertEqual(two_family.created_by_id, founder.id)  # Original founder identity preserved!
+        self.assertEqual(two_family.current_steward_id, successor.id)
+        self.assertEqual(FamilySubscription.objects.filter(family=two_family).count(), 1)
+        self.assertEqual(FamilyStewardshipRecord.objects.filter(family=two_family).count(), 2)
+        self.assertEqual(
+            FamilyStewardshipRecord.objects.get(family=two_family, generation_number=1).status,
+            FamilyStewardshipRecord.StewardshipStatus.HISTORICAL,
+        )
+        self.assertEqual(
+            FamilyStewardshipRecord.objects.get(family=two_family, generation_number=2).status,
+            FamilyStewardshipRecord.StewardshipStatus.ACTIVE,
+        )
+        self.assertGreaterEqual(
+            AuditLog.objects.filter(target_id=str(two_family.id), action=AuditLog.ActionCategory.SUCCESSION_ACTIVATED).count(),
+            1,
+        )
+
+        # Successor retains full creator-equivalent permissions after activation
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok_successor}")
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{two_family.slug}/invoices/").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{two_family.slug}/members").status_code, 200)
+
+        # C. Test independent UNAVAILABLE continuity in a separate strictly 2-member Family Space
+        founder2 = User.objects.create_user(
+            email="unavailfounder@example.com",
+            password="Password123!",
+            full_name="Unavail Founder",
+            status=User.AccountStatus.ACTIVE,
+        )
+        successor2 = User.objects.create_user(
+            email="unavailsuccessor@example.com",
+            password="Password123!",
+            full_name="Unavail Successor",
+            status=User.AccountStatus.ACTIVE,
+        )
+        tok_f2 = generate_access_token(founder2)
+        tok_s2 = generate_access_token(successor2)
+        unavail_fam = create_family_workspace(
+            creator=founder2,
+            name="Abebe Two Member Family",
+            description="Independent unavailable test",
+            origin_city="Bahir Dar",
+            origin_country="Ethiopia",
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok_f2}")
+        inv2 = self.client.post(
+            f"/api/v1/families/by-slug/{unavail_fam.slug}/invitations",
+            {
+                "full_name": "Unavail Successor",
+                "email": "unavailsuccessor@example.com",
+                "role": "FAMILY_VIEWER",
+                "nominate_as_steward": True,
+            },
+            format="json",
+        )
+        tok2_inv = inv2.data["data"]["invitation_token"]
+        nom2_id = inv2.data["data"]["steward_nomination_id"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok_s2}")
+        self.client.post(f"/api/v1/invitations/{tok2_inv}/accept")
+        self.client.post(
+            f"/api/v1/families/by-slug/{unavail_fam.slug}/legacy/nominations/{nom2_id}/respond",
+            {"action": "accept"},
+            format="json",
+        )
+        # Only 2 active members, no third member required; UNAVAILABLE activates independently!
+        self.assertEqual(
+            FamilyMembership.objects.filter(family=unavail_fam, status=FamilyMembership.MembershipStatus.ACTIVE).count(),
+            2,
+        )
+        unavail_resp = self.client.post(
+            f"/api/v1/families/by-slug/{unavail_fam.slug}/legacy/succession/activate",
+            {
+                "nomination_id": nom2_id,
+                "reason": "UNAVAILABLE",
+                "verification_note": "Founder is traveling abroad long-term without internet access.",
+                "request_platform_review": False,
+            },
+            format="json",
+        )
+        self.assertEqual(unavail_resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(unavail_resp.data["data"]["activated_immediately"])
+        unavail_fam.refresh_from_db()
+        self.assertEqual(unavail_fam.current_steward_id, successor2.id)
+        self.assertEqual(unavail_fam.created_by_id, founder2.id)
+        self.assertTrue(
+            Notification.objects.filter(
+                family=unavail_fam, recipient=founder2, category=Notification.Category.LEGACY_SUCCESSION
+            ).exists()
+        )
