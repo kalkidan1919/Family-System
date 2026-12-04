@@ -66,7 +66,6 @@ def build_member_access_payload(membership: FamilyMembership) -> dict:
     perms = get_membership_permission_codes(membership)
     is_creator_equivalent = is_steward_equivalent(membership)
     is_founder = membership.user_id == membership.family.created_by_id
-    assigned_branch_ids = [str(b_id) for b_id in membership.branch_assignments.values_list('branch_id', flat=True)]
     return {
         "role_code": membership.role.code,
         "role_name": membership.role.name,
@@ -78,8 +77,6 @@ def build_member_access_payload(membership: FamilyMembership) -> dict:
         "can_manage_members": 'members.manage' in perms,
         "can_manage_settings": 'settings.manage' in perms,
         "can_manage_legacy": is_creator_equivalent or ('legacy.manage' in perms),
-        "is_branch_admin": membership.role.code == FamilyRole.SystemRole.BRANCH_ADMIN or bool(assigned_branch_ids),
-        "assigned_branch_ids": assigned_branch_ids,
         "permissions": sorted(perms),
     }
 
@@ -148,10 +145,18 @@ class FamilyDetailView(APIView):
         return success_response(message="Family workspace deleted successfully.")
 
 def _create_and_send_invitation(request):
-    """Validates request payload, creates invitation, and sends real email inside an atomic transaction."""
+    """Validates request payload, creates invitation, optional steward nomination, and sends real email atomically."""
     serializer = InviteMemberSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
+    nominate_as_steward = bool(serializer.validated_data.get('nominate_as_steward', False))
 
+    if nominate_as_steward and not is_steward_equivalent(request.family_membership):
+        return Response(
+            {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the Family Owner or an accepted Family Legacy Steward can nominate a successor during invitation."}},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    nomination = None
     try:
         with transaction.atomic():
             invitation, raw_token = create_family_invitation(
@@ -160,6 +165,17 @@ def _create_and_send_invitation(request):
                 email=serializer.validated_data['email'],
                 role_code=serializer.validated_data['role'],
             )
+            if nominate_as_steward:
+                from apps.families.legacy_services import nominate_successor_from_invitation
+                nomination = nominate_successor_from_invitation(
+                    family=request.family,
+                    nominator_membership=request.family_membership,
+                    invitation=invitation,
+                    invitee_name=serializer.validated_data.get('full_name', ''),
+                    kinship_relation=serializer.validated_data.get('kinship', '') or 'Child',
+                    message=serializer.validated_data.get('personal_message', ''),
+                    request=request,
+                )
             send_family_invitation_email(
                 invitation=invitation,
                 raw_token=raw_token,
@@ -169,7 +185,7 @@ def _create_and_send_invitation(request):
             )
     except ValueError as exc:
         return Response(
-            {"success": False, "error": {"code": "ALREADY_A_MEMBER", "message": str(exc)}},
+            {"success": False, "error": {"code": "VALIDATION_ERROR", "message": str(exc)}},
             status=status.HTTP_400_BAD_REQUEST,
         )
     except EmailDeliveryError as exc:
@@ -186,8 +202,13 @@ def _create_and_send_invitation(request):
             "role": invitation.role.name,
             "invitation_token": raw_token,
             "invitation_url": f"{frontend_url}/invitations/{raw_token}",
+            "steward_nomination_id": str(nomination.id) if nomination else None,
         },
-        message=f"Invitation email sent to {invitation.email}."
+        message=(
+            f"Invitation email and pending successor nomination sent to {invitation.email}."
+            if nomination
+            else f"Invitation email sent to {invitation.email}."
+        )
     )
 
 
@@ -279,6 +300,8 @@ class FamilyInvitationActionView(APIView):
             )
         invitation.status = FamilyInvitation.InvitationStatus.REVOKED
         invitation.save(update_fields=['status'])
+        from apps.families.legacy_services import cancel_pending_nomination_for_invitation
+        cancel_pending_nomination_for_invitation(invitation)
         return success_response(message=f"Invitation to {invitation.email} revoked.")
 
 class FamilyMemberDetailView(APIView):
@@ -376,6 +399,12 @@ class InvitationDeclineView(APIView):
 
         invitation.status = FamilyInvitation.InvitationStatus.REVOKED
         invitation.save(update_fields=['status'])
+        from apps.families.legacy_services import cancel_pending_nomination_for_invitation
+        from apps.families.models import StewardshipNomination
+        cancel_pending_nomination_for_invitation(
+            invitation,
+            status_value=StewardshipNomination.NominationStatus.DECLINED,
+        )
         return success_response(message="Invitation declined.")
 
 class FamilyDashboardSummaryView(APIView):

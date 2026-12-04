@@ -19,7 +19,6 @@ def ensure_system_roles_exist():
         (FamilyRole.SystemRole.OWNER, 'Family Owner', 'Original founder workspace lifecycle, subscription, and permissions.'),
         (FamilyRole.SystemRole.LEGACY_STEWARD, 'Family Legacy Steward', 'Generational successor with full creator-equivalent workspace, billing, and succession permissions.'),
         (FamilyRole.SystemRole.ADMIN, 'Family Administrator', 'Manages membership, approves submissions, updates settings.'),
-        (FamilyRole.SystemRole.BRANCH_ADMIN, 'Branch Administrator', 'Manages assigned family branches without whole-family ownership or billing access.'),
         (FamilyRole.SystemRole.EDITOR, 'Family Editor', 'Creates and edits tree persons, stories, timeline, and memories.'),
         (FamilyRole.SystemRole.REVIEWER, 'Family Reviewer', 'Reviews pending submissions, guest uploads, and proposed tree changes.'),
         (FamilyRole.SystemRole.VIEWER, 'Family Viewer', 'Read-only access to published family records.'),
@@ -76,12 +75,18 @@ def create_family_invitation(family: Family, inviter: User, email: str, role_cod
     token_hash = hash_token(raw_token)
     expires_at = timezone.now() + timedelta(days=7)
 
-    # Invalidate previous pending invitations for same email & family
-    FamilyInvitation.objects.filter(
+    # Invalidate previous pending invitations (and any linked pending steward nominations)
+    previous_pending = FamilyInvitation.objects.filter(
         family=family,
         email=normalized_email,
         status=FamilyInvitation.InvitationStatus.PENDING
-    ).update(status=FamilyInvitation.InvitationStatus.REVOKED)
+    )
+    from apps.families.models import StewardshipNomination
+    StewardshipNomination.objects.filter(
+        invitation__in=previous_pending,
+        status=StewardshipNomination.NominationStatus.PENDING,
+    ).update(status=StewardshipNomination.NominationStatus.REVOKED, responded_at=timezone.now())
+    previous_pending.update(status=FamilyInvitation.InvitationStatus.REVOKED)
 
     invitation = FamilyInvitation.objects.create(
         family=family,
@@ -226,4 +231,8 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
 
     invitation.status = FamilyInvitation.InvitationStatus.ACCEPTED
     invitation.save(update_fields=['status'])
+
+    from apps.families.legacy_services import attach_invited_user_to_pending_nomination
+    attach_invited_user_to_pending_nomination(invitation=invitation, user=user)
+
     return membership

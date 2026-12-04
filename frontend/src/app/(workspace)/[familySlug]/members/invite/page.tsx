@@ -6,11 +6,13 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, UserPlus, Mail, Copy, Check, Shield, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
 export default function InviteMemberPage() {
   const params = useParams();
   const router = useRouter();
   const slug = (params?.familySlug as string) || "bekele-family";
+  const access = useWorkspaceAccess();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -19,6 +21,7 @@ export default function InviteMemberPage() {
   const [message, setMessage] = useState(
     "Come help us keep our family’s stories, photos, and traditions together on KinKeep."
   );
+  const [nominateAsSteward, setNominateAsSteward] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -51,6 +54,7 @@ export default function InviteMemberPage() {
         full_name: fullName,
         kinship,
         personal_message: message,
+        nominate_as_steward: nominateAsSteward,
       }),
     });
 
@@ -321,6 +325,26 @@ export default function InviteMemberPage() {
                 className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
               />
             </div>
+
+            {/* Option B: Nominate During Member Invitation (Stewards/Founder Only) */}
+            {!access.loading && access.isSteward && (
+              <label className="flex items-start space-x-3 p-4 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE]/70 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={nominateAsSteward}
+                  onChange={(e) => setNominateAsSteward(e.target.checked)}
+                  className="mt-0.5 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                />
+                <div>
+                  <span className="block text-xs font-semibold text-[#2B2B2B]">
+                    Nominate this person as the future Family Steward.
+                  </span>
+                  <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light">
+                    Creates a pending successor nomination linked to this invitation. They must accept the invitation first and then explicitly accept or decline stewardship.
+                  </span>
+                </div>
+              </label>
+            )}
 
             {/* Quick Shareable Link Box */}
             <div className="p-3.5 bg-[#F6F1E9]/60 rounded-lg border border-[#EAE3D6] flex items-center justify-between">

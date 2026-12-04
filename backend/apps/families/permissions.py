@@ -16,7 +16,7 @@ FULL_CREATOR_PERMISSIONS = {
     'members.view', 'members.manage',
     'settings.view', 'settings.manage',
     'billing.view', 'billing.manage',
-    'legacy.manage', 'branches.manage',
+    'legacy.manage',
 }
 
 
@@ -31,15 +31,6 @@ DEFAULT_ROLE_PERMISSIONS = {
         'notifications.view',
         'members.view', 'members.manage',
         'settings.view', 'settings.manage',
-        'branches.manage',
-    },
-    FamilyRole.SystemRole.BRANCH_ADMIN: {
-        'tree.view', 'tree.edit',
-        'stories.view', 'stories.create',
-        'timeline.view', 'heritage.view', 'events.view',
-        'memories.view', 'memories.upload', 'albums.view',
-        'notifications.view',
-        'branches.manage_assigned',
     },
     FamilyRole.SystemRole.EDITOR: {
         'tree.view', 'tree.edit',

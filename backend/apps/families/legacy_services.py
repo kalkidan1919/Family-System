@@ -1,12 +1,12 @@
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
+from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.audit.services import log_audit_event
 from apps.families.models import (
-    Family, FamilyRole, FamilyMembership,
+    Family, FamilyInvitation, FamilyRole, FamilyMembership,
     FamilyStewardshipRecord, StewardshipNomination, SuccessionActivationRequest,
-    FamilyBranch, FamilyBranchAdmin,
 )
 from apps.families.permissions import STEWARD_ROLE_CODES, is_steward_equivalent
 from apps.families.services import ensure_system_roles_exist
@@ -41,6 +41,38 @@ def ensure_founder_stewardship_initialized(family: Family) -> FamilyStewardshipR
     return founder_record
 
 
+def _validate_primary_nomination_slots(family: Family, nominator: User, is_backup: bool) -> int:
+    """Validates non-conflicting primary nominations and computes next generation number."""
+    if not is_backup:
+        existing_pending = StewardshipNomination.objects.filter(
+            family=family,
+            is_backup=False,
+            status=StewardshipNomination.NominationStatus.PENDING,
+        ).exists()
+        if existing_pending:
+            raise ValueError(
+                "A primary successor nomination is already awaiting a response. "
+                "Wait for acceptance or revoke it first."
+            )
+
+        nominator_already_nominated = StewardshipNomination.objects.filter(
+            family=family,
+            nominator=nominator,
+            is_backup=False,
+            status__in=[
+                StewardshipNomination.NominationStatus.PENDING,
+                StewardshipNomination.NominationStatus.ACCEPTED,
+            ],
+        ).exists()
+        if nominator_already_nominated:
+            raise ValueError("You have already designated a primary next-generation successor.")
+
+    max_gen = FamilyStewardshipRecord.objects.filter(family=family).aggregate(
+        m=Max('generation_number')
+    )['m'] or 1
+    return max_gen + 1
+
+
 @transaction.atomic
 def nominate_successor(
     *,
@@ -52,7 +84,7 @@ def nominate_successor(
     is_backup: bool = False,
     request=None,
 ) -> StewardshipNomination:
-    """Nominates an active member of the Family Space as next-generation Family Legacy Steward."""
+    """Option A: Nominates an active member of the Family Space from Family Legacy."""
     ensure_founder_stewardship_initialized(family)
     if not is_steward_equivalent(nominator_membership):
         raise PermissionError("Only the Family Owner or an accepted Family Legacy Steward can nominate a successor.")
@@ -74,37 +106,14 @@ def nominate_successor(
     if nominee_membership.role.code in STEWARD_ROLE_CODES:
         raise ValueError(f"{nominee.full_name} already holds Family Legacy Steward privileges.")
 
-    # Prevent multiple conflicting active pending nominations
-    if not is_backup:
-        existing_pending = StewardshipNomination.objects.filter(
-            family=family,
-            is_backup=False,
-            status=StewardshipNomination.NominationStatus.PENDING,
-        ).exists()
-        if existing_pending:
-            raise ValueError("A primary successor nomination is already awaiting a response. Wait for acceptance or revoke it first.")
-
-        nominator_already_nominated = StewardshipNomination.objects.filter(
-            family=family,
-            nominator=nominator,
-            is_backup=False,
-            status__in=[
-                StewardshipNomination.NominationStatus.PENDING,
-                StewardshipNomination.NominationStatus.ACCEPTED,
-            ],
-        ).exists()
-        if nominator_already_nominated:
-            raise ValueError("You have already designated a primary next-generation successor.")
-
-    max_gen = FamilyStewardshipRecord.objects.filter(family=family).aggregate(
-        m=Max('generation_number')
-    )['m'] or 1
-    next_generation = max_gen + 1
+    next_generation = _validate_primary_nomination_slots(family, nominator, is_backup)
 
     nomination = StewardshipNomination.objects.create(
         family=family,
         nominator=nominator,
         nominee=nominee,
+        nominee_email=nominee.email,
+        nominee_name=nominee.full_name,
         generation_number=next_generation,
         is_backup=is_backup,
         kinship_relation=(kinship_relation or 'Child').strip(),
@@ -136,11 +145,117 @@ def nominate_successor(
             'nominee_email': nominee.email,
             'generation_number': next_generation,
             'kinship_relation': nomination.kinship_relation,
+            'source': 'family_legacy',
         },
         request=request,
     )
 
     return nomination
+
+
+@transaction.atomic
+def nominate_successor_from_invitation(
+    *,
+    family: Family,
+    nominator_membership: FamilyMembership,
+    invitation: FamilyInvitation,
+    invitee_name: str = '',
+    kinship_relation: str = 'Child',
+    message: str = '',
+    request=None,
+) -> StewardshipNomination:
+    """
+    Option B: Creates a pending successor nomination attached to a member invitation.
+    The invited person must accept the family invitation before accepting/declining the nomination.
+    """
+    ensure_founder_stewardship_initialized(family)
+    if not is_steward_equivalent(nominator_membership):
+        raise PermissionError("Only the Family Owner or an accepted Family Legacy Steward can nominate a successor.")
+
+    nominator = nominator_membership.user
+    normalized_email = (invitation.email or '').strip().lower()
+    if normalized_email == nominator.email.strip().lower():
+        raise ValueError("You cannot nominate yourself as your own successor.")
+
+    next_generation = _validate_primary_nomination_slots(family, nominator, is_backup=False)
+    existing_user = User.objects.filter(email__iexact=normalized_email, deleted_at__isnull=True).first()
+
+    nomination = StewardshipNomination.objects.create(
+        family=family,
+        nominator=nominator,
+        nominee=existing_user,
+        invitation=invitation,
+        nominee_email=normalized_email,
+        nominee_name=(invitee_name or (existing_user.full_name if existing_user else '')).strip(),
+        generation_number=next_generation,
+        is_backup=False,
+        kinship_relation=(kinship_relation or 'Child').strip(),
+        message=(message or '').strip(),
+        status=StewardshipNomination.NominationStatus.PENDING,
+    )
+
+    log_audit_event(
+        action=AuditLog.ActionCategory.STEWARDSHIP_NOMINATED,
+        target_type='Family',
+        target_id=str(family.id),
+        target_label=family.name,
+        actor=nominator,
+        details={
+            'nomination_id': str(nomination.id),
+            'nominee_email': normalized_email,
+            'invitation_id': str(invitation.id),
+            'generation_number': next_generation,
+            'source': 'member_invitation',
+        },
+        request=request,
+    )
+    return nomination
+
+
+@transaction.atomic
+def attach_invited_user_to_pending_nomination(*, invitation: FamilyInvitation, user: User) -> None:
+    """
+    Links a newly joined/registered user to any pending steward nomination created during invitation
+    and dispatches their in-app notification to review and accept/decline.
+    """
+    nomination = StewardshipNomination.objects.filter(
+        family=invitation.family,
+        invitation=invitation,
+        status=StewardshipNomination.NominationStatus.PENDING,
+    ).select_related('nominator').first()
+
+    if not nomination:
+        return
+
+    nomination.nominee = user
+    if not nomination.nominee_name:
+        nomination.nominee_name = user.full_name
+    nomination.save(update_fields=['nominee', 'nominee_name'])
+
+    create_notification(
+        family=invitation.family,
+        recipient=user,
+        actor=nomination.nominator,
+        category=Notification.Category.LEGACY_NOMINATION,
+        title=f"Nominated as Generation {nomination.generation_number} Family Legacy Steward",
+        description=(
+            f"{nomination.nominator.full_name} nominated you as the next-generation Family Legacy Steward "
+            f"for {invitation.family.name}. Open Family Legacy to accept or decline."
+        ),
+        action_url=f"/{invitation.family.slug}/legacy",
+    )
+
+
+def cancel_pending_nomination_for_invitation(
+    invitation: FamilyInvitation,
+    *,
+    status_value: str = StewardshipNomination.NominationStatus.REVOKED,
+) -> None:
+    """Revokes or declines any linked pending nomination if its family invitation is revoked or declined."""
+    StewardshipNomination.objects.filter(
+        invitation=invitation,
+        status=StewardshipNomination.NominationStatus.PENDING,
+    ).update(status=status_value, responded_at=timezone.now())
 
 
 @transaction.atomic
@@ -158,20 +273,30 @@ def respond_to_nomination(
         id=nomination_id,
         family=family,
         status=StewardshipNomination.NominationStatus.PENDING,
-    ).select_related('nominator', 'nominee').first()
+    ).select_related('nominator', 'nominee', 'invitation').first()
 
     if not nomination:
         raise ValueError("Pending stewardship nomination not found.")
 
-    if nomination.nominee_id != user.id:
+    if nomination.invitation_id and nomination.invitation.status != FamilyInvitation.InvitationStatus.ACCEPTED:
+        raise ValueError("Please accept the family invitation before responding to this steward nomination.")
+
+    is_nominee = (nomination.nominee_id == user.id) or (
+        nomination.nominee_id is None
+        and nomination.nominee_email.strip().lower() == (user.email or '').strip().lower()
+    )
+    if not is_nominee:
         raise PermissionError("Only the nominated relative can accept or decline this nomination.")
+
+    if not nomination.nominee_id:
+        nomination.nominee = user
 
     now = timezone.now()
     nomination.responded_at = now
 
     if not accept:
         nomination.status = StewardshipNomination.NominationStatus.DECLINED
-        nomination.save(update_fields=['status', 'responded_at'])
+        nomination.save(update_fields=['nominee', 'status', 'responded_at'])
 
         create_notification(
             family=family,
@@ -208,7 +333,7 @@ def respond_to_nomination(
 
     nomination.status = StewardshipNomination.NominationStatus.ACCEPTED
     nomination.accepted_at = now
-    nomination.save(update_fields=['status', 'accepted_at', 'responded_at'])
+    nomination.save(update_fields=['nominee', 'status', 'accepted_at', 'responded_at'])
 
     FamilyStewardshipRecord.objects.create(
         family=family,
@@ -266,13 +391,27 @@ def revoke_nomination(*, family: Family, nomination_id: str, actor, request=None
     nomination.responded_at = timezone.now()
     nomination.save(update_fields=['status', 'responded_at'])
 
+    if nomination.nominee:
+        create_notification(
+            family=family,
+            recipient=nomination.nominee,
+            actor=actor,
+            category=Notification.Category.LEGACY_NOMINATION,
+            title="Stewardship Nomination Revoked",
+            description=f"{actor.full_name} revoked the pending Generation {nomination.generation_number} steward nomination for {family.name}.",
+            action_url=f"/{family.slug}/legacy",
+        )
+
     log_audit_event(
         action=AuditLog.ActionCategory.STEWARDSHIP_REVOKED,
         target_type='Family',
         target_id=str(family.id),
         target_label=family.name,
         actor=actor,
-        details={'nomination_id': str(nomination.id), 'nominee_email': nomination.nominee.email},
+        details={
+            'nomination_id': str(nomination.id),
+            'nominee_email': nomination.nominee.email if nomination.nominee else nomination.nominee_email,
+        },
         request=request,
     )
     return nomination
@@ -320,6 +459,14 @@ def _finalize_succession_activation(
             accepted_at=nomination.accepted_at or now,
             activated_at=now,
         )
+
+    # Guarantee activated successor retains full creator-equivalent role
+    steward_role = FamilyRole.objects.get(code=FamilyRole.SystemRole.LEGACY_STEWARD)
+    FamilyMembership.objects.filter(
+        family=family,
+        user=nomination.nominee,
+        status=FamilyMembership.MembershipStatus.ACTIVE,
+    ).update(role=steward_role)
 
     previous_steward_email = family.current_steward.email if family.current_steward else family.created_by.email
     family.current_steward = nomination.nominee
@@ -373,7 +520,7 @@ def request_or_activate_succession(
         status=StewardshipNomination.NominationStatus.ACCEPTED,
     ).select_related('nominee', 'nominator').first()
 
-    if not nomination:
+    if not nomination or not nomination.nominee:
         raise ValueError("Accepted successor nomination not found.")
 
     current_steward = family.current_steward or family.created_by
@@ -420,7 +567,6 @@ def request_or_activate_succession(
         status=SuccessionActivationRequest.RequestStatus.PENDING_VERIFICATION,
     )
 
-    # Notify current steward and other family admins/members for verification/corroboration
     reviewers = FamilyMembership.objects.filter(
         family=family,
         status=FamilyMembership.MembershipStatus.ACTIVE,
@@ -506,8 +652,6 @@ def corroborate_succession_request(
         )
         return req
 
-    # Corroboration check: if another admin/steward exists outside steward/requester, require admin/steward;
-    # otherwise allow another active family member to corroborate continuity cleanly.
     other_admins_exist = FamilyMembership.objects.filter(
         family=family,
         status=FamilyMembership.MembershipStatus.ACTIVE,
@@ -546,106 +690,3 @@ def corroborate_succession_request(
         request=request,
     )
     return req
-
-
-@transaction.atomic
-def create_family_branch(*, family: Family, actor, name: str, description: str = '', request=None) -> FamilyBranch:
-    clean_name = (name or '').strip()
-    if not clean_name:
-        raise ValueError("Branch name is required.")
-    if FamilyBranch.objects.filter(family=family, name__iexact=clean_name).exists():
-        raise ValueError("A branch with this name already exists in this Family Space.")
-
-    branch = FamilyBranch.objects.create(
-        family=family,
-        name=clean_name,
-        description=(description or '').strip(),
-        created_by=actor,
-    )
-    log_audit_event(
-        action=AuditLog.ActionCategory.BRANCH_CREATED,
-        target_type='FamilyBranch',
-        target_id=str(branch.id),
-        target_label=branch.name,
-        actor=actor,
-        details={'family_id': str(family.id)},
-        request=request,
-    )
-    return branch
-
-
-@transaction.atomic
-def assign_branch_admin(*, family: Family, branch_id: str, membership_id: str, actor, request=None) -> FamilyBranchAdmin:
-    ensure_system_roles_exist()
-    branch = FamilyBranch.objects.filter(id=branch_id, family=family).first()
-    if not branch:
-        raise ValueError("Family branch not found.")
-
-    membership = FamilyMembership.objects.filter(
-        id=membership_id,
-        family=family,
-        status=FamilyMembership.MembershipStatus.ACTIVE,
-    ).select_related('user', 'role').first()
-    if not membership:
-        raise ValueError("Target member not found in this Family Space.")
-
-    if membership.role.code not in (
-        FamilyRole.SystemRole.OWNER,
-        FamilyRole.SystemRole.LEGACY_STEWARD,
-        FamilyRole.SystemRole.ADMIN,
-        FamilyRole.SystemRole.BRANCH_ADMIN,
-    ):
-        branch_role = FamilyRole.objects.get(code=FamilyRole.SystemRole.BRANCH_ADMIN)
-        membership.role = branch_role
-        membership.save(update_fields=['role'])
-
-    assignment, _ = FamilyBranchAdmin.objects.get_or_create(
-        branch=branch,
-        membership=membership,
-        defaults={'assigned_by': actor},
-    )
-
-    log_audit_event(
-        action=AuditLog.ActionCategory.BRANCH_ADMIN_ASSIGNED,
-        target_type='FamilyBranch',
-        target_id=str(branch.id),
-        target_label=branch.name,
-        actor=actor,
-        details={'assigned_member': membership.user.email, 'family_id': str(family.id)},
-        request=request,
-    )
-    return assignment
-
-
-@transaction.atomic
-def update_family_branch(
-    *,
-    family: Family,
-    branch_id: str,
-    actor_membership: FamilyMembership,
-    name: str | None = None,
-    description: str | None = None,
-) -> FamilyBranch:
-    branch = FamilyBranch.objects.filter(id=branch_id, family=family).first()
-    if not branch:
-        raise ValueError("Family branch not found.")
-
-    is_full_admin = actor_membership.role.code in {
-        FamilyRole.SystemRole.OWNER,
-        FamilyRole.SystemRole.LEGACY_STEWARD,
-        FamilyRole.SystemRole.ADMIN,
-    }
-    is_assigned_branch_admin = FamilyBranchAdmin.objects.filter(
-        branch=branch,
-        membership=actor_membership,
-    ).exists()
-
-    if not (is_full_admin or is_assigned_branch_admin):
-        raise PermissionError("You only have permission to manage branches specifically assigned to you.")
-
-    if name is not None and name.strip():
-        branch.name = name.strip()
-    if description is not None:
-        branch.description = description.strip()
-    branch.save()
-    return branch

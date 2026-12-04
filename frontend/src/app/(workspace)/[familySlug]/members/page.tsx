@@ -23,11 +23,12 @@ interface MemberItem {
   id: string;
   name: string;
   email: string;
-  role: "OWNER" | "STEWARD" | "ADMIN" | "BRANCH_ADMIN" | "EDITOR" | "CONTRIBUTOR" | "MEMBER";
+  role: "OWNER" | "STEWARD" | "ADMIN" | "EDITOR" | "CONTRIBUTOR" | "MEMBER";
   kinship: string;
   status: "ACTIVE" | "INVITED" | "PENDING";
   joinedDate: string;
   isCurrentUser?: boolean;
+  isStewardNomination?: boolean;
 }
 
 export default function FamilyMembersPage() {
@@ -48,7 +49,6 @@ export default function FamilyMembersPage() {
     const c = (code || name || "").toUpperCase();
     if (c.includes("OWNER")) return "OWNER";
     if (c.includes("STEWARD")) return "STEWARD";
-    if (c.includes("BRANCH")) return "BRANCH_ADMIN";
     if (c.includes("ADMIN")) return "ADMIN";
     if (c.includes("EDITOR")) return "EDITOR";
     if (c.includes("REVIEWER") || c.includes("CONTRIBUTOR")) return "CONTRIBUTOR";
@@ -99,6 +99,7 @@ export default function FamilyMembersPage() {
         joinedDate: inv.created_at
           ? `Sent ${new Date(inv.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
           : "Pending",
+        isStewardNomination: Boolean(inv.is_steward_nomination),
       }));
       setPendingInvitations(liveInvites);
     }
@@ -248,7 +249,6 @@ export default function FamilyMembersPage() {
               <option value="OWNER">Owner</option>
               <option value="STEWARD">Legacy Steward</option>
               <option value="ADMIN">Admin</option>
-              <option value="BRANCH_ADMIN">Branch Admin</option>
               <option value="EDITOR">Editor</option>
               <option value="CONTRIBUTOR">Contributor</option>
               <option value="MEMBER">Member</option>
@@ -307,18 +307,14 @@ export default function FamilyMembersPage() {
                         className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
                           member.role === "OWNER" || member.role === "STEWARD"
                             ? "bg-purple-100 text-purple-800"
-                            : member.role === "ADMIN" || member.role === "BRANCH_ADMIN"
+                            : member.role === "ADMIN"
                             ? "bg-blue-100 text-blue-800"
                             : member.role === "EDITOR"
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-gray-100 text-gray-800"
                         }`}
                       >
-                        {member.role === "STEWARD"
-                          ? "Legacy Steward"
-                          : member.role === "BRANCH_ADMIN"
-                          ? "Branch Admin"
-                          : member.role}
+                        {member.role === "STEWARD" ? "Legacy Steward" : member.role}
                       </span>
                     </td>
 
@@ -391,7 +387,14 @@ export default function FamilyMembersPage() {
                       {inv.name.charAt(0)}
                     </div>
                     <div>
-                      <h5 className="font-semibold text-xs text-[#2B2B2B]">{inv.name}</h5>
+                      <h5 className="font-semibold text-xs text-[#2B2B2B] flex items-center gap-2">
+                        <span>{inv.name}</span>
+                        {inv.isStewardNomination && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#C18B58]/15 text-[#9C6635] text-[10px] font-semibold">
+                            Steward Nominee
+                          </span>
+                        )}
+                      </h5>
                       <p className="text-[11px] text-[#7A7A7A]">{inv.email} · Role: {inv.role}</p>
                     </div>
                   </div>

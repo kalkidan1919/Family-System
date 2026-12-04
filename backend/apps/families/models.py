@@ -66,7 +66,6 @@ class FamilyRole(UUIDModel):
         OWNER = 'FAMILY_OWNER', 'Family Owner'
         LEGACY_STEWARD = 'FAMILY_LEGACY_STEWARD', 'Family Legacy Steward'
         ADMIN = 'FAMILY_ADMIN', 'Family Administrator'
-        BRANCH_ADMIN = 'FAMILY_BRANCH_ADMIN', 'Branch Administrator'
         EDITOR = 'FAMILY_EDITOR', 'Family Editor'
         REVIEWER = 'FAMILY_REVIEWER', 'Family Reviewer'
         VIEWER = 'FAMILY_VIEWER', 'Family Viewer'
@@ -212,7 +211,22 @@ class StewardshipNomination(UUIDModel, TimestampedModel):
 
     family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='stewardship_nominations')
     nominator = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_stewardship_nominations')
-    nominee = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_stewardship_nominations')
+    nominee = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='received_stewardship_nominations',
+    )
+    invitation = models.ForeignKey(
+        FamilyInvitation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='stewardship_nominations',
+    )
+    nominee_email = models.EmailField(max_length=320, blank=True, default='')
+    nominee_name = models.CharField(max_length=200, blank=True, default='')
     generation_number = models.PositiveIntegerField(default=2)
     is_backup = models.BooleanField(default=False)
     kinship_relation = models.CharField(max_length=100, blank=True, default='Child')
@@ -231,7 +245,8 @@ class StewardshipNomination(UUIDModel, TimestampedModel):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.family.name} Gen {self.generation_number} -> {self.nominee.email} ({self.status})"
+        target = self.nominee.email if self.nominee else self.nominee_email
+        return f"{self.family.name} Gen {self.generation_number} -> {target} ({self.status})"
 
 
 class SuccessionActivationRequest(UUIDModel, TimestampedModel):
@@ -273,46 +288,3 @@ class SuccessionActivationRequest(UUIDModel, TimestampedModel):
     class Meta:
         db_table = 'family_succession_requests'
         ordering = ['-created_at']
-
-
-class FamilyBranch(UUIDModel, TimestampedModel):
-    """
-    Represents a lineage branch within a multi-generational Family Space.
-    Allows delegated Branch Administrators without granting whole-family ownership.
-    """
-    family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='branches')
-    name = models.CharField(max_length=150)
-    description = models.TextField(blank=True, default='')
-    root_person = models.ForeignKey(
-        'genealogy.Person',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='rooted_branches',
-    )
-    created_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_branches'
-    )
-
-    class Meta:
-        db_table = 'family_branches'
-        ordering = ['created_at']
-        unique_together = ('family', 'name')
-
-    def __str__(self):
-        return f"{self.family.name} - {self.name}"
-
-
-class FamilyBranchAdmin(UUIDModel, TimestampedModel):
-    """Assigns a family member as Branch Administrator scoped to a specific FamilyBranch."""
-    branch = models.ForeignKey(FamilyBranch, on_delete=models.CASCADE, related_name='branch_admins')
-    membership = models.ForeignKey(
-        FamilyMembership, on_delete=models.CASCADE, related_name='branch_assignments'
-    )
-    assigned_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_branch_admins'
-    )
-
-    class Meta:
-        db_table = 'family_branch_admins'
-        unique_together = ('branch', 'membership')

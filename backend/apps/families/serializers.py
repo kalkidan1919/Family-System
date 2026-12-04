@@ -43,8 +43,6 @@ class InviteMemberSerializer(serializers.Serializer):
     ROLE_ALIASES = {
         'ADMIN': FamilyRole.SystemRole.ADMIN,
         'FAMILY_ADMIN': FamilyRole.SystemRole.ADMIN,
-        'BRANCH_ADMIN': FamilyRole.SystemRole.BRANCH_ADMIN,
-        'FAMILY_BRANCH_ADMIN': FamilyRole.SystemRole.BRANCH_ADMIN,
         'EDITOR': FamilyRole.SystemRole.EDITOR,
         'FAMILY_EDITOR': FamilyRole.SystemRole.EDITOR,
         'REVIEWER': FamilyRole.SystemRole.REVIEWER,
@@ -60,6 +58,7 @@ class InviteMemberSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
     kinship = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
     personal_message = serializers.CharField(max_length=1000, required=False, allow_blank=True, default='')
+    nominate_as_steward = serializers.BooleanField(required=False, default=False)
 
     def validate_role(self, value):
         normalized = str(value).strip().upper()
@@ -78,10 +77,17 @@ class FamilyInvitationListSerializer(serializers.ModelSerializer):
     role_name = serializers.CharField(source='role.name', read_only=True)
     role_code = serializers.CharField(source='role.code', read_only=True)
     invited_by_name = serializers.CharField(source='invited_by.full_name', read_only=True)
+    is_steward_nomination = serializers.SerializerMethodField()
 
     class Meta:
         model = FamilyInvitation
-        fields = ['id', 'email', 'role_name', 'role_code', 'invited_by_name', 'status', 'expires_at', 'created_at']
+        fields = [
+            'id', 'email', 'role_name', 'role_code', 'invited_by_name',
+            'status', 'expires_at', 'created_at', 'is_steward_nomination',
+        ]
+
+    def get_is_steward_nomination(self, obj):
+        return obj.stewardship_nominations.filter(status='PENDING').exists()
 
 class InvitationDetailSerializer(serializers.ModelSerializer):
     family_name = serializers.CharField(source='family.name', read_only=True)

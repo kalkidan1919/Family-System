@@ -23,8 +23,6 @@ export interface WorkspaceAccessState {
   canManageMembers: boolean;
   canManageSettings: boolean;
   canManageLegacy: boolean;
-  isBranchAdmin: boolean;
-  assignedBranchIds: string[];
   permissions: string[];
   subscriptionStatus: SubscriptionStatusSummary | null;
   refreshAccess: () => void;
@@ -43,8 +41,6 @@ const DEFAULT_ACCESS: WorkspaceAccessState = {
   canManageMembers: false,
   canManageSettings: false,
   canManageLegacy: false,
-  isBranchAdmin: false,
-  assignedBranchIds: [],
   permissions: [],
   subscriptionStatus: null,
   refreshAccess: () => {},
@@ -91,10 +87,6 @@ export function WorkspaceAccessProvider({
           canManageMembers: Boolean(access.can_manage_members),
           canManageSettings: Boolean(access.can_manage_settings),
           canManageLegacy: Boolean(access.can_manage_legacy),
-          isBranchAdmin: Boolean(access.is_branch_admin),
-          assignedBranchIds: Array.isArray(access.assigned_branch_ids)
-            ? access.assigned_branch_ids
-            : [],
           permissions: Array.isArray(access.permissions) ? access.permissions : [],
           subscriptionStatus: res.data.subscription_status || null,
         });

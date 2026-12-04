@@ -47,10 +47,10 @@ class GenerationalLegacyAndSuccessionTests(TestCase):
             full_name="Ordinary Relative",
             status=User.AccountStatus.ACTIVE,
         )
-        self.branch_member = User.objects.create_user(
-            email="branchadmin@example.com",
+        self.second_member = User.objects.create_user(
+            email="secondmember@example.com",
             password="Password123!",
-            full_name="Branch Caretaker",
+            full_name="Second Relative",
             status=User.AccountStatus.ACTIVE,
         )
         self.outsider = User.objects.create_user(
@@ -64,7 +64,7 @@ class GenerationalLegacyAndSuccessionTests(TestCase):
         self.token_gen2 = generate_access_token(self.child_gen2)
         self.token_gen3 = generate_access_token(self.child_gen3)
         self.token_ordinary = generate_access_token(self.ordinary_member)
-        self.token_branch = generate_access_token(self.branch_member)
+        self.token_second = generate_access_token(self.second_member)
         self.token_outsider = generate_access_token(self.outsider)
 
         # Kidanemariam creates Mikres Family
@@ -92,16 +92,16 @@ class GenerationalLegacyAndSuccessionTests(TestCase):
         self.assertEqual(accept_resp.status_code, status.HTTP_200_OK)
         return FamilyMembership.objects.get(family=self.family, user=invitee)
 
-    def test_full_three_generation_legacy_continuity_and_branch_rbac(self):
+    def test_full_three_generation_legacy_continuity_and_option_a_nomination(self):
         """
         End-to-end verification of Generations 1 -> 2 -> 3 stewardship, creator-equivalent access,
         billing continuity without duplicate Family/Subscription, verified succession activation,
-        ordinary member restrictions, audit logging, and scoped branch admin rights.
+        ordinary member restrictions, and audit logging.
         """
-        # 1. Founder invites Gen2 Child, Ordinary Relative, and Branch Caretaker
+        # 1. Founder invites Gen2 Child, Ordinary Relative, and Second Relative
         gen2_membership = self._invite_and_accept(self.token_founder, self.child_gen2, self.token_gen2, "FAMILY_VIEWER")
         self._invite_and_accept(self.token_founder, self.ordinary_member, self.token_ordinary, "FAMILY_VIEWER")
-        branch_membership = self._invite_and_accept(self.token_founder, self.branch_member, self.token_branch, "FAMILY_VIEWER")
+        second_membership = self._invite_and_accept(self.token_founder, self.second_member, self.token_second, "FAMILY_VIEWER")
 
         # Confirm Gen2 Child is restricted BEFORE accepting any stewardship nomination
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_gen2}")
@@ -139,7 +139,7 @@ class GenerationalLegacyAndSuccessionTests(TestCase):
         # Conflicting duplicate pending primary nomination is blocked
         dup_nom_resp = self.client.post(
             f"/api/v1/families/by-slug/{self.slug}/legacy/nominate",
-            {"nominee_membership_id": str(branch_membership.id)},
+            {"nominee_membership_id": str(second_membership.id)},
             format="json",
         )
         self.assertEqual(dup_nom_resp.status_code, status.HTTP_400_BAD_REQUEST)
@@ -313,57 +313,190 @@ class GenerationalLegacyAndSuccessionTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_outsider}")
         self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.slug}/legacy").status_code, 403)
 
-        # 9. Branch management isolation: Branch Admin manages ONLY assigned branch
+        # 9. Confirm Family Branches feature is completely removed
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_gen3}")
-        b1 = self.client.post(
-            f"/api/v1/families/by-slug/{self.slug}/branches",
-            {"name": "Branch A", "description": "Initial A"},
-            format="json",
-        )
-        b2 = self.client.post(
-            f"/api/v1/families/by-slug/{self.slug}/branches",
-            {"name": "Branch B", "description": "Initial B"},
-            format="json",
-        )
-        b1_id = b1.data["data"]["id"]
-        b2_id = b2.data["data"]["id"]
+        legacy_resp = self.client.get(f"/api/v1/families/by-slug/{self.slug}/legacy")
+        self.assertEqual(legacy_resp.status_code, status.HTTP_200_OK)
+        self.assertNotIn("branches", legacy_resp.data["data"])
         self.assertEqual(
-            self.client.post(
-                f"/api/v1/families/by-slug/{self.slug}/branches/{b1_id}/assign-admin",
-                {"membership_id": str(branch_membership.id)},
-                format="json",
-            ).status_code,
-            status.HTTP_200_OK,
+            self.client.get(f"/api/v1/families/by-slug/{self.slug}/branches").status_code,
+            status.HTTP_404_NOT_FOUND,
         )
 
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_branch}")
-        # Can update assigned Branch A
-        self.assertEqual(
-            self.client.patch(
-                f"/api/v1/families/by-slug/{self.slug}/branches/{b1_id}",
-                {"description": "Updated by Branch A Admin"},
-                format="json",
-            ).status_code,
-            status.HTTP_200_OK,
+    def test_option_b_nominate_successor_during_invitation_and_revoke_change(self):
+        """
+        Verify Option B (Nominate During Member Invitation) and Option A Revoke / Change:
+        - Non-steward FAMILY_ADMIN cannot nominate via invitation (403).
+        - Unregistered invitee gets a pending StewardshipNomination with awaiting_invitation_acceptance=True.
+        - Revoking or declining the invitation cancels/declines the linked nomination so they never become successor.
+        - Accepting invitation links the user & sends in-app Notification, but does NOT transfer stewardship until
+          explicitly accepted on Family Legacy.
+        - Revoking a pending nomination allows changing/nominating someone else cleanly.
+        """
+        # 1. Non-steward FAMILY_ADMIN is forbidden from nominating via invitation
+        self._invite_and_accept(self.token_founder, self.ordinary_member, self.token_ordinary, "FAMILY_ADMIN")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_ordinary}")
+        denied_invite = self.client.post(
+            f"/api/v1/families/by-slug/{self.slug}/invitations",
+            {
+                "full_name": "Future Steward Child",
+                "email": "futurechild@example.com",
+                "role": "FAMILY_VIEWER",
+                "nominate_as_steward": True,
+            },
+            format="json",
         )
-        # Cannot update unassigned Branch B, create branches, or view billing
-        self.assertEqual(
-            self.client.patch(
-                f"/api/v1/families/by-slug/{self.slug}/branches/{b2_id}",
-                {"description": "Unauthorized edit"},
-                format="json",
-            ).status_code,
-            status.HTTP_403_FORBIDDEN,
+        self.assertEqual(denied_invite.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 2. Founder invites unregistered person with nominate_as_steward=True
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_founder}")
+        inv_resp = self.client.post(
+            f"/api/v1/families/by-slug/{self.slug}/invitations",
+            {
+                "full_name": "Future Steward Child",
+                "email": "futurechild@example.com",
+                "role": "FAMILY_VIEWER",
+                "kinship_relation": "Child",
+                "nominate_as_steward": True,
+            },
+            format="json",
         )
+        self.assertEqual(inv_resp.status_code, status.HTTP_200_OK)
+        nom_id_1 = inv_resp.data["data"]["steward_nomination_id"]
+        inv_id_1 = inv_resp.data["data"]["invitation_id"]
+        self.assertIsNotNone(nom_id_1)
+
+        # Duplicate pending primary nomination while invite-nomination is pending is blocked
+        gen2_membership = self._invite_and_accept(self.token_founder, self.child_gen2, self.token_gen2, "FAMILY_VIEWER")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_founder}")
         self.assertEqual(
             self.client.post(
-                f"/api/v1/families/by-slug/{self.slug}/branches",
-                {"name": "Branch C"},
+                f"/api/v1/families/by-slug/{self.slug}/legacy/nominate",
+                {"nominee_membership_id": str(gen2_membership.id)},
                 format="json",
             ).status_code,
-            status.HTTP_403_FORBIDDEN,
+            status.HTTP_400_BAD_REQUEST,
         )
+
+        # Legacy overview displays Pending + awaiting_invitation_acceptance=True + Revoked after invite deletion
+        legacy_before = self.client.get(f"/api/v1/families/by-slug/{self.slug}/legacy")
+        self.assertEqual(legacy_before.data["data"]["nominations"][0]["status_label"], "Pending")
+        self.assertTrue(legacy_before.data["data"]["nominations"][0]["awaiting_invitation_acceptance"])
+
+        # Inviting -> revoking invitation revokes the linked nomination
+        del_resp = self.client.delete(f"/api/v1/families/by-slug/{self.slug}/invitations/{inv_id_1}")
+        self.assertEqual(del_resp.status_code, status.HTTP_200_OK)
+        nom_obj_1 = StewardshipNomination.objects.get(id=nom_id_1)
+        self.assertEqual(nom_obj_1.status, StewardshipNomination.NominationStatus.REVOKED)
+
+        # 3. Re-invite with nominate_as_steward=True, then future child registers & declines invitation -> nomination DECLINED
+        inv_resp_2 = self.client.post(
+            f"/api/v1/families/by-slug/{self.slug}/invitations",
+            {
+                "full_name": "Future Steward Child",
+                "email": "futurechild@example.com",
+                "role": "FAMILY_VIEWER",
+                "nominate_as_steward": True,
+            },
+            format="json",
+        )
+        self.assertEqual(inv_resp_2.status_code, status.HTTP_200_OK)
+        raw_token_2 = inv_resp_2.data["data"]["invitation_token"]
+        nom_id_2 = inv_resp_2.data["data"]["steward_nomination_id"]
+
+        future_child = User.objects.create_user(
+            email="futurechild@example.com",
+            password="Password123!",
+            full_name="Future Steward Child",
+            status=User.AccountStatus.ACTIVE,
+        )
+        token_future = generate_access_token(future_child)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_future}")
+        self.assertEqual(
+            self.client.post(f"/api/v1/invitations/{raw_token_2}/decline").status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            StewardshipNomination.objects.get(id=nom_id_2).status,
+            StewardshipNomination.NominationStatus.DECLINED,
+        )
+        self.assertFalse(FamilyMembership.objects.filter(family=self.family, user=future_child).exists())
+
+        # 4. Re-invite future child, accept invitation -> gets in-app notification, stays FAMILY_VIEWER until nomination accepted
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_founder}")
+        inv_resp_3 = self.client.post(
+            f"/api/v1/families/by-slug/{self.slug}/invitations",
+            {
+                "full_name": "Future Steward Child",
+                "email": "futurechild@example.com",
+                "role": "FAMILY_VIEWER",
+                "kinship_relation": "Child",
+                "nominate_as_steward": True,
+            },
+            format="json",
+        )
+        self.assertEqual(inv_resp_3.status_code, status.HTTP_200_OK)
+        raw_token_3 = inv_resp_3.data["data"]["invitation_token"]
+        nom_id_3 = inv_resp_3.data["data"]["steward_nomination_id"]
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_future}")
+        self.assertEqual(
+            self.client.post(f"/api/v1/invitations/{raw_token_3}/accept").status_code,
+            status.HTTP_200_OK,
+        )
+        future_membership = FamilyMembership.objects.get(family=self.family, user=future_child)
+        self.assertEqual(future_membership.role.code, FamilyRole.SystemRole.VIEWER)
         self.assertEqual(
             self.client.get(f"/api/v1/families/by-slug/{self.slug}/invoices/").status_code,
             status.HTTP_403_FORBIDDEN,
         )
+        self.assertTrue(
+            Notification.objects.filter(
+                family=self.family,
+                recipient=future_child,
+                category=Notification.Category.LEGACY_NOMINATION,
+            ).exists()
+        )
+
+        # Future child accepts the stewardship nomination -> receives full creator permissions!
+        respond_resp = self.client.post(
+            f"/api/v1/families/by-slug/{self.slug}/legacy/nominations/{nom_id_3}/respond",
+            {"action": "accept"},
+            format="json",
+        )
+        self.assertEqual(respond_resp.status_code, status.HTTP_200_OK)
+        future_membership.refresh_from_db()
+        self.assertEqual(future_membership.role.code, FamilyRole.SystemRole.LEGACY_STEWARD)
+        self.assertEqual(
+            self.client.get(f"/api/v1/families/by-slug/{self.slug}/invoices/").status_code,
+            status.HTTP_200_OK,
+        )
+
+        # 5. Promoted steward revokes a pending Option A nomination and nominates a different relative cleanly
+        second_membership = self._invite_and_accept(self.token_founder, self.second_member, self.token_second, "FAMILY_VIEWER")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_future}")
+        opt_a_1 = self.client.post(
+            f"/api/v1/families/by-slug/{self.slug}/legacy/nominate",
+            {"nominee_membership_id": str(gen2_membership.id), "kinship_relation": "Child"},
+            format="json",
+        )
+        self.assertEqual(opt_a_1.status_code, status.HTTP_201_CREATED)
+        opt_a_1_id = opt_a_1.data["data"]["nomination_id"]
+
+        revoke_resp = self.client.post(
+            f"/api/v1/families/by-slug/{self.slug}/legacy/nominations/{opt_a_1_id}/respond",
+            {"action": "revoke"},
+            format="json",
+        )
+        self.assertEqual(revoke_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            StewardshipNomination.objects.get(id=opt_a_1_id).status,
+            StewardshipNomination.NominationStatus.REVOKED,
+        )
+
+        opt_a_2 = self.client.post(
+            f"/api/v1/families/by-slug/{self.slug}/legacy/nominate",
+            {"nominee_membership_id": str(second_membership.id), "kinship_relation": "Child"},
+            format="json",
+        )
+        self.assertEqual(opt_a_2.status_code, status.HTTP_201_CREATED)

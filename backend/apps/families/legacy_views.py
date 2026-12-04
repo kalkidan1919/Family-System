@@ -3,26 +3,21 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.common.responses import success_response
 from apps.families.legacy_services import (
-    assign_branch_admin,
     corroborate_succession_request,
-    create_family_branch,
     ensure_founder_stewardship_initialized,
     nominate_successor,
     request_or_activate_succession,
     respond_to_nomination,
     revoke_nomination,
-    update_family_branch,
 )
 from apps.families.models import (
-    FamilyBranch,
+    FamilyInvitation,
     FamilyMembership,
-    FamilyRole,
     FamilyStewardshipRecord,
     StewardshipNomination,
     SuccessionActivationRequest,
 )
 from apps.families.permissions import (
-    IsFamilyAdmin,
     IsFamilyMember,
     IsFamilySteward,
     STEWARD_ROLE_CODES,
@@ -47,29 +42,15 @@ def _serialize_user(user) -> dict | None:
     }
 
 
-def _serialize_branch(branch: FamilyBranch, membership: FamilyMembership) -> dict:
-    is_full_admin = membership.role.code in {
-        FamilyRole.SystemRole.OWNER,
-        FamilyRole.SystemRole.LEGACY_STEWARD,
-        FamilyRole.SystemRole.ADMIN,
+def _display_nomination_status(status_code: str) -> str:
+    labels = {
+        StewardshipNomination.NominationStatus.PENDING: "Pending",
+        StewardshipNomination.NominationStatus.ACCEPTED: "Accepted",
+        StewardshipNomination.NominationStatus.DECLINED: "Declined",
+        StewardshipNomination.NominationStatus.REVOKED: "Revoked",
+        StewardshipNomination.NominationStatus.SUCCEEDED: "Activated",
     }
-    admin_links = branch.branch_admins.select_related('membership__user').all()
-    assigned_member_ids = {str(a.membership_id) for a in admin_links}
-    return {
-        "id": str(branch.id),
-        "name": branch.name,
-        "description": branch.description,
-        "created_at": branch.created_at.isoformat(),
-        "can_edit": is_full_admin or (str(membership.id) in assigned_member_ids),
-        "admins": [
-            {
-                "assignment_id": str(a.id),
-                "membership_id": str(a.membership_id),
-                "user": _serialize_user(a.membership.user),
-            }
-            for a in admin_links
-        ],
-    }
+    return labels.get(status_code, status_code)
 
 
 class FamilyLegacyOverviewView(APIView):
@@ -90,7 +71,7 @@ class FamilyLegacyOverviewView(APIView):
         ).last()
 
         nominations = StewardshipNomination.objects.filter(family=family).select_related(
-            'nominator', 'nominee'
+            'nominator', 'nominee', 'invitation'
         ).order_by('-created_at')
 
         succession_reqs = SuccessionActivationRequest.objects.filter(
@@ -121,10 +102,6 @@ class FamilyLegacyOverviewView(APIView):
                 for m in candidates
             ]
 
-        branches = FamilyBranch.objects.filter(family=family).prefetch_related(
-            'branch_admins__membership__user'
-        )
-
         return success_response(
             data={
                 "family_id": str(family.id),
@@ -152,10 +129,26 @@ class FamilyLegacyOverviewView(APIView):
                         "kinship_relation": n.kinship_relation,
                         "message": n.message,
                         "status": n.status,
+                        "status_label": _display_nomination_status(n.status),
                         "is_backup": n.is_backup,
+                        "awaiting_invitation_acceptance": bool(
+                            n.invitation_id
+                            and n.invitation.status != FamilyInvitation.InvitationStatus.ACCEPTED
+                        ),
                         "nominator": _serialize_user(n.nominator),
-                        "nominee": _serialize_user(n.nominee),
-                        "is_caller_nominee": n.nominee_id == request.user.id,
+                        "nominee": _serialize_user(n.nominee)
+                        or {
+                            "id": "",
+                            "full_name": n.nominee_name or n.nominee_email,
+                            "email": n.nominee_email,
+                        },
+                        "is_caller_nominee": (
+                            n.nominee_id == request.user.id
+                            and not (
+                                n.invitation_id
+                                and n.invitation.status != FamilyInvitation.InvitationStatus.ACCEPTED
+                            )
+                        ),
                         "is_caller_nominator": n.nominator_id == request.user.id,
                         "created_at": n.created_at.isoformat(),
                         "accepted_at": n.accepted_at.isoformat() if n.accepted_at else None,
@@ -201,7 +194,6 @@ class FamilyLegacyOverviewView(APIView):
                     for sr in succession_reqs
                 ],
                 "eligible_candidates": eligible_candidates,
-                "branches": [_serialize_branch(b, membership) for b in branches],
             }
         )
 
@@ -349,87 +341,4 @@ class FamilySuccessionCorroborateView(APIView):
                 if req.status == SuccessionActivationRequest.RequestStatus.ACTIVATED
                 else "Succession request cancelled."
             ),
-        )
-
-
-class FamilyBranchListCreateView(APIView):
-    permission_classes = [IsFamilyMember]
-
-    def get(self, request, *args, **kwargs):
-        branches = FamilyBranch.objects.filter(family=request.family).prefetch_related(
-            'branch_admins__membership__user'
-        )
-        return success_response(
-            data=[_serialize_branch(b, request.family_membership) for b in branches]
-        )
-
-    def post(self, request, *args, **kwargs):
-        if not IsFamilyAdmin().has_permission(request, self):
-            return _error("FORBIDDEN", "Only stewards or family administrators can create family branches.", status.HTTP_403_FORBIDDEN)
-        try:
-            branch = create_family_branch(
-                family=request.family,
-                actor=request.user,
-                name=request.data.get('name', ''),
-                description=request.data.get('description', ''),
-                request=request,
-            )
-        except ValueError as exc:
-            return _error("VALIDATION_ERROR", str(exc), status.HTTP_400_BAD_REQUEST)
-
-        return success_response(
-            data=_serialize_branch(branch, request.family_membership),
-            message=f"Branch '{branch.name}' created.",
-            status_code=status.HTTP_201_CREATED,
-        )
-
-
-class FamilyBranchDetailView(APIView):
-    permission_classes = [IsFamilyMember]
-
-    def patch(self, request, branch_id, *args, **kwargs):
-        try:
-            branch = update_family_branch(
-                family=request.family,
-                branch_id=branch_id,
-                actor_membership=request.family_membership,
-                name=request.data.get('name'),
-                description=request.data.get('description'),
-            )
-        except PermissionError as exc:
-            return _error("FORBIDDEN", str(exc), status.HTTP_403_FORBIDDEN)
-        except ValueError as exc:
-            return _error("NOT_FOUND", str(exc), status.HTTP_404_NOT_FOUND)
-
-        return success_response(
-            data=_serialize_branch(branch, request.family_membership),
-            message="Branch updated successfully.",
-        )
-
-
-class FamilyBranchAssignAdminView(APIView):
-    permission_classes = [IsFamilyAdmin]
-
-    def post(self, request, branch_id, *args, **kwargs):
-        membership_id = request.data.get('membership_id')
-        if not membership_id:
-            return _error("VALIDATION_ERROR", "membership_id is required.", status.HTTP_400_BAD_REQUEST)
-        try:
-            assignment = assign_branch_admin(
-                family=request.family,
-                branch_id=branch_id,
-                membership_id=membership_id,
-                actor=request.user,
-                request=request,
-            )
-        except ValueError as exc:
-            return _error("NOT_FOUND", str(exc), status.HTTP_404_NOT_FOUND)
-
-        return success_response(
-            data={
-                "assignment_id": str(assignment.id),
-                "branch_id": str(assignment.branch_id),
-                "membership_id": str(assignment.membership_id),
-            },
-            message="Branch administrator assigned.",
         )

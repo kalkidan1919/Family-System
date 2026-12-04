@@ -11,9 +11,6 @@ from apps.families.legacy_views import (
     FamilyNominationRespondView,
     FamilySuccessionActivateView,
     FamilySuccessionCorroborateView,
-    FamilyBranchListCreateView,
-    FamilyBranchDetailView,
-    FamilyBranchAssignAdminView,
 )
 
 urlpatterns = [
@@ -32,23 +29,17 @@ urlpatterns = [
     path('by-slug/<str:slug>/invitations', FamilyInvitationListCreateView.as_view(), name='family-invitations-by-slug'),
     path('by-slug/<str:slug>/invitations/<uuid:invitation_id>', FamilyInvitationActionView.as_view(), name='family-invitation-detail-by-slug'),
     path('by-slug/<str:slug>/invitations/<uuid:invitation_id>/resend', FamilyInvitationActionView.as_view(), name='family-invitation-resend-by-slug'),
-    # Generational Family Legacy, Succession & Branches
+    # Generational Family Legacy & Succession
     path('<uuid:id>/legacy', FamilyLegacyOverviewView.as_view(), name='family-legacy'),
     path('<uuid:id>/legacy/nominate', FamilyStewardNominateView.as_view(), name='family-legacy-nominate'),
     path('<uuid:id>/legacy/nominations/<uuid:nomination_id>/respond', FamilyNominationRespondView.as_view(), name='family-legacy-respond'),
     path('<uuid:id>/legacy/succession/activate', FamilySuccessionActivateView.as_view(), name='family-legacy-succession-activate'),
     path('<uuid:id>/legacy/succession/<uuid:request_id>/corroborate', FamilySuccessionCorroborateView.as_view(), name='family-legacy-succession-corroborate'),
-    path('<uuid:id>/branches', FamilyBranchListCreateView.as_view(), name='family-branches'),
-    path('<uuid:id>/branches/<uuid:branch_id>', FamilyBranchDetailView.as_view(), name='family-branch-detail'),
-    path('<uuid:id>/branches/<uuid:branch_id>/assign-admin', FamilyBranchAssignAdminView.as_view(), name='family-branch-assign-admin'),
     path('by-slug/<str:slug>/legacy', FamilyLegacyOverviewView.as_view(), name='family-legacy-by-slug'),
     path('by-slug/<str:slug>/legacy/nominate', FamilyStewardNominateView.as_view(), name='family-legacy-nominate-by-slug'),
     path('by-slug/<str:slug>/legacy/nominations/<uuid:nomination_id>/respond', FamilyNominationRespondView.as_view(), name='family-legacy-respond-by-slug'),
     path('by-slug/<str:slug>/legacy/succession/activate', FamilySuccessionActivateView.as_view(), name='family-legacy-succession-activate-by-slug'),
     path('by-slug/<str:slug>/legacy/succession/<uuid:request_id>/corroborate', FamilySuccessionCorroborateView.as_view(), name='family-legacy-succession-corroborate-by-slug'),
-    path('by-slug/<str:slug>/branches', FamilyBranchListCreateView.as_view(), name='family-branches-by-slug'),
-    path('by-slug/<str:slug>/branches/<uuid:branch_id>', FamilyBranchDetailView.as_view(), name='family-branch-detail-by-slug'),
-    path('by-slug/<str:slug>/branches/<uuid:branch_id>/assign-admin', FamilyBranchAssignAdminView.as_view(), name='family-branch-assign-admin-by-slug'),
     # Invitations endpoints
     path('invitations/<str:token>', InvitationInspectView.as_view(), name='invitation-inspect'),
     path('invitations/<str:token>/accept', InvitationAcceptView.as_view(), name='invitation-accept'),

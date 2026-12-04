@@ -27,8 +27,6 @@ class AuditLog(models.Model):
         SUCCESSION_REQUESTED = 'SUCCESSION_REQUESTED', _('Succession Continuity Requested')
         SUCCESSION_CONFIRMED = 'SUCCESSION_CONFIRMED', _('Succession Continuity Confirmed')
         SUCCESSION_ACTIVATED = 'SUCCESSION_ACTIVATED', _('Succession Activated')
-        BRANCH_CREATED = 'BRANCH_CREATED', _('Family Branch Created')
-        BRANCH_ADMIN_ASSIGNED = 'BRANCH_ADMIN_ASSIGNED', _('Branch Administrator Assigned')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(
