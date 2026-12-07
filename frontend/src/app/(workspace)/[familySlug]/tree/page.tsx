@@ -169,13 +169,11 @@ export default function FamilyTreePage() {
 
       setPersons(liveNodes);
       setEdges(liveEdges);
+      setSelectedPerson((prev) => (prev ? liveNodes.find((n) => n.id === prev.id) || null : null));
       if (myPid) {
         setFocusedPersonId(myPid);
       } else if (liveNodes.length > 0 && !focusedPersonId) {
         setFocusedPersonId(liveNodes[0].id);
-      }
-      if (liveNodes.length > 0 && !newRelatedPersonId) {
-        setNewRelatedPersonId(liveNodes[0].id);
       }
     }
     setLoading(false);
@@ -263,7 +261,7 @@ export default function FamilyTreePage() {
     };
   }, [edges, filteredPersons, zoomLevel, searchQuery, selectedGeneration]);
 
-  const resetModalForm = () => {
+  const resetModalForm = (presetRelId = "", presetKind: "" | "CHILD_OF" | "PARENT_OF" | "PARTNER" | "SIBLING_OF" = "") => {
     setNewFirstName("");
     setNewPatronymic("");
     setNewFamilyName("");
@@ -276,17 +274,17 @@ export default function FamilyTreePage() {
     setNewBirthPlace("");
     setNewBio("");
     setNewAvatarUrl("");
-    setNewRelationKind(persons.length > 0 ? "CHILD_OF" : "");
-    setNewRelatedPersonId(persons[0]?.id || "");
-    setNewRelationshipType("BIOLOGICAL");
+    setNewRelationKind(presetKind);
+    setNewRelatedPersonId(presetRelId);
+    setNewRelationshipType(presetKind === "PARTNER" ? "MARRIED" : "BIOLOGICAL");
     setLinkToMyAccount(false);
     setModalError(null);
     setDuplicates([]);
     setSkipDuplicateWarning(false);
   };
 
-  const openAddModal = () => {
-    resetModalForm();
+  const openAddModal = (presetRelId = "", presetKind: "" | "CHILD_OF" | "PARENT_OF" | "PARTNER" | "SIBLING_OF" = "") => {
+    resetModalForm(presetRelId, presetKind);
     setShowAddModal(true);
   };
 
@@ -311,6 +309,11 @@ export default function FamilyTreePage() {
     e.preventDefault();
     if (!newFirstName.trim()) return;
     setModalError(null);
+
+    if (newRelationKind && !newRelatedPersonId) {
+      setModalError("Please select which existing family member this relative is connected to (or choose Standalone).");
+      return;
+    }
 
     // 1. Duplicate Check before creation unless user explicitly confirmed creating a distinct person
     if (!skipDuplicateWarning) {
@@ -498,6 +501,23 @@ export default function FamilyTreePage() {
     }
   };
 
+  const handleRemoveEdge = async (edgeId: string, isPartner: boolean) => {
+    const rawId = edgeId.replace(/^(pc-|partner-)/, "");
+    if (!confirm("Remove this relationship connection from the family tree?")) return;
+    setSubmitting(true);
+    const res = await apiRequest(
+      `/api/v1/families/by-slug/${slug}/relationships/${isPartner ? "partner" : "parent-child"}/${rawId}/`,
+      { method: "DELETE" }
+    );
+    setSubmitting(false);
+    if (res.success) {
+      setBanner({ type: "success", text: res.message || "Relationship removed." });
+      await loadTree();
+    } else {
+      setBanner({ type: "error", text: res.error?.message || "Could not remove relationship." });
+    }
+  };
+
   const getRelationshipBadgeForCard = (p: PersonNode) => {
     if (p.isCurrentUser) return "Your Linked Profile";
     const parts: string[] = [];
@@ -545,7 +565,7 @@ export default function FamilyTreePage() {
           </Link>
 
           <button
-            onClick={openAddModal}
+            onClick={() => openAddModal()}
             className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -678,7 +698,7 @@ export default function FamilyTreePage() {
               No relatives have been added to this Family Space yet. Add yourself, your parents, or grandparents to begin recording generations.
             </p>
             <button
-              onClick={openAddModal}
+              onClick={() => openAddModal()}
               className="inline-flex items-center px-5 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
             >
               <Plus className="w-4 h-4" />
@@ -688,7 +708,7 @@ export default function FamilyTreePage() {
         ) : (
           <div
             ref={canvasRef}
-            className="relative max-w-5xl mx-auto space-y-16 transition-all"
+            className="relative w-max min-w-full mx-auto space-y-16 transition-all"
             style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: "top center" }}
           >
             {/* SVG Overlay strictly drawing approved parent-child & spouse connections */}
@@ -721,7 +741,8 @@ export default function FamilyTreePage() {
                     <div className="flex-1 h-[1px] bg-[#EAE3D6]" />
                   </div>
 
-                  <div className="flex flex-wrap justify-center items-center gap-8">
+                  {/* Keep every person of the same generation strictly on one horizontal row */}
+                  <div className="flex flex-nowrap justify-center items-center gap-6 px-2">
                     {tierPersons.map((person) => (
                       <div
                         key={person.id}
@@ -858,26 +879,105 @@ export default function FamilyTreePage() {
                   <h4 className="text-[11px] uppercase font-bold tracking-wider text-[#7A7A7A]">
                     Recorded Connections
                   </h4>
-                  <div className="p-3 bg-[#F6F1E9]/40 rounded-xl border border-[#EAE3D6] space-y-1.5">
-                    <p>
+                  <div className="p-3 bg-[#F6F1E9]/40 rounded-xl border border-[#EAE3D6] space-y-2">
+                    <div>
                       <strong>Parents:</strong>{" "}
-                      {selectedPerson.parentIds.length > 0
-                        ? selectedPerson.parentIds.map((id) => personById[id]?.fullName || "Unknown").join(", ")
-                        : "Not recorded"}
-                    </p>
-                    <p>
+                      {selectedPerson.parentIds.length === 0 ? (
+                        <span className="text-[#7A7A7A]">Not recorded</span>
+                      ) : (
+                        <div className="mt-1 space-y-1">
+                          {selectedPerson.parentIds.map((pid) => {
+                            const pcEdge = edges.find(
+                              (ed) => !ed.isPartner && ed.source === pid && ed.target === selectedPerson.id
+                            );
+                            return (
+                              <div key={pid} className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => personById[pid] && setSelectedPerson(personById[pid])}
+                                  className="text-[#2B2B2B] hover:text-[#C18B58] font-medium text-left"
+                                >
+                                  {personById[pid]?.fullName || "Unknown"}{" "}
+                                  {pcEdge ? `(${pcEdge.relationshipType.toLowerCase()})` : ""}
+                                </button>
+                                {canDirectEdit && pcEdge && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveEdge(pcEdge.id, false)}
+                                    className="text-[10px] text-red-600 hover:underline"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
                       <strong>Partners:</strong>{" "}
-                      {selectedPerson.partnerIds.length > 0
-                        ? selectedPerson.partnerIds.map((id) => personById[id]?.fullName || "Unknown").join(", ")
-                        : "None recorded"}
-                    </p>
-                    <p>
+                      {selectedPerson.partnerIds.length === 0 ? (
+                        <span className="text-[#7A7A7A]">None recorded</span>
+                      ) : (
+                        <div className="mt-1 space-y-1">
+                          {selectedPerson.partnerIds.map((pid) => {
+                            const ptEdge = edges.find(
+                              (ed) =>
+                                ed.isPartner &&
+                                ((ed.source === pid && ed.target === selectedPerson.id) ||
+                                  (ed.source === selectedPerson.id && ed.target === pid))
+                            );
+                            return (
+                              <div key={pid} className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => personById[pid] && setSelectedPerson(personById[pid])}
+                                  className="text-[#2B2B2B] hover:text-[#C18B58] font-medium text-left"
+                                >
+                                  {personById[pid]?.fullName || "Unknown"}
+                                </button>
+                                {canDirectEdit && ptEdge && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveEdge(ptEdge.id, true)}
+                                    className="text-[10px] text-red-600 hover:underline"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
                       <strong>Children:</strong>{" "}
-                      {selectedPerson.childIds.length > 0
-                        ? selectedPerson.childIds.map((id) => personById[id]?.fullName || "Unknown").join(", ")
-                        : "None recorded"}
-                    </p>
+                      {selectedPerson.childIds.length === 0 ? (
+                        <span className="text-[#7A7A7A]">None recorded</span>
+                      ) : (
+                        <span>
+                          {selectedPerson.childIds.map((id) => personById[id]?.fullName || "Unknown").join(", ")}
+                        </span>
+                      )}
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetId = selectedPerson.id;
+                      setSelectedPerson(null);
+                      openAddModal(targetId, "CHILD_OF");
+                    }}
+                    className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center space-x-1 pt-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Child for {selectedPerson.firstName}</span>
+                  </button>
                 </div>
 
                 {/* Connect to another existing relative */}
@@ -1229,6 +1329,7 @@ export default function FamilyTreePage() {
                           onChange={(e) => setNewRelatedPersonId(e.target.value)}
                           className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
+                          <option value="">-- Select family member --</option>
                           {persons.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.fullName}
@@ -1259,6 +1360,22 @@ export default function FamilyTreePage() {
                       </>
                     )}
                   </div>
+                  {newRelationKind && newRelatedPersonId && personById[newRelatedPersonId] && (
+                    <p className="text-[11px] text-[#9C6635] font-medium">
+                      Will record: <strong>{newFirstName.trim() || "New relative"}</strong> as{" "}
+                      <strong>
+                        {newRelationKind === "CHILD_OF"
+                          ? "Child of"
+                          : newRelationKind === "PARENT_OF"
+                          ? "Parent of"
+                          : newRelationKind === "PARTNER"
+                          ? "Spouse / Partner of"
+                          : "Sibling of"}
+                      </strong>{" "}
+                      <strong>{personById[newRelatedPersonId].fullName}</strong> (
+                      {newRelationshipType.toLowerCase()}).
+                    </p>
+                  )}
                 </div>
               )}
 

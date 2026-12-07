@@ -48,9 +48,6 @@ def recompute_family_generations(family_id) -> None:
     pc_edges = list(ParentChildRelationship.objects.filter(family_id=family_id))
     partner_edges = list(PartnerRelationship.objects.filter(family_id=family_id))
 
-    if not pc_edges and not partner_edges:
-        return
-
     children_of: Dict[str, List[str]] = {pid: [] for pid in person_map}
     in_degree: Dict[str, int] = {pid: 0 for pid in person_map}
 
@@ -527,7 +524,19 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
     common_ancestors = set(anc_a.keys()).intersection(set(anc_b.keys()))
 
     if common_ancestors:
-        best_lca_id = min(common_ancestors, key=lambda aid: anc_a[aid] + anc_b[aid])
+        best_lca_id = min(
+            common_ancestors,
+            key=lambda aid: (
+                anc_a[aid] + anc_b[aid],
+                0
+                if all(
+                    e[2] == ParentChildRelationship.RelationshipType.BIOLOGICAL
+                    for e in (paths_a[aid][0] + paths_b[aid][0])
+                )
+                else 1,
+                aid,
+            ),
+        )
         d_a = anc_a[best_lca_id]
         d_b = anc_b[best_lca_id]
         lca_person = person_map[best_lca_id]
@@ -535,10 +544,15 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
         best_path_a = paths_a[best_lca_id][0]
         best_path_b = paths_b[best_lca_id][0]
 
+        tied_paths_a: List[List[Tuple[str, str, str]]] = []
+        for aid in common_ancestors:
+            if (anc_a[aid], anc_b[aid]) == (d_a, d_b):
+                tied_paths_a.extend(paths_a[aid])
+
         b_gender = person_b.gender
         is_male = b_gender == Person.Gender.MALE
         is_female = b_gender == Person.Gender.FEMALE
-        side = _determine_side(paths_a[best_lca_id], person_map) if d_a >= 2 else None
+        side = _determine_side(tied_paths_a, person_map) if d_a >= 2 else None
         side_prefix = "Paternal " if side == "PATERNAL" else "Maternal " if side == "MATERNAL" else ""
 
         shared_parents_list: List[Person] = []
@@ -677,6 +691,18 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
             am = "የመጀመሪያ ደረጃ ዘመድ ልጅ"
             code = "COUSIN_ONCE_REMOVED"
             detailed = f"{side_prefix}First Cousin Once Removed" if side_prefix else en
+
+        elif d_a == 4 and d_b == 0:
+            en = "Great-Great-Grandfather" if is_male else "Great-Great-Grandmother" if is_female else "Great-Great-Grandparent"
+            am = "ቅድመ ቅድመ አያት"
+            code = "GREAT_GREAT_GRANDPARENT"
+            detailed = f"{side_prefix}{en}"
+
+        elif d_a == 0 and d_b == 4:
+            en = "Great-Great-Grandson" if is_male else "Great-Great-Granddaughter" if is_female else "Great-Great-Grandchild"
+            am = "የቅድመ ቅድመ አያት ልጅ"
+            code = "GREAT_GREAT_GRANDCHILD"
+            detailed = en
 
         else:
             degree = d_a + d_b

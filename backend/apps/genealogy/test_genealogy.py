@@ -504,3 +504,127 @@ class GenealogyTests(TestCase):
             }, format='json').status_code,
             status.HTTP_403_FORBIDDEN,
         )
+
+    def test_paternal_maternal_multipath_grandparent_and_tree_kinship_consistency(self):
+        """
+        Tests unified dual-sided family graph (both paternal & maternal sides), multi-generation
+        lineal descent, double-cousin multiple paths, and strict consistency between visual tree
+        graph export and kinship calculation API.
+        """
+        from apps.genealogy.services import recompute_family_generations, export_family_tree_graph
+
+        # Great-grandparent -> Grandparents (Paternal + Maternal) -> Parents -> Child -> Grandchild
+        p_great_gf = Person.objects.create(family=self.family, first_name='Agazh', gender='MALE')
+        p_gf = Person.objects.create(family=self.family, first_name='Mikre', gender='MALE')
+        p_gm = Person.objects.create(family=self.family, first_name='Almaz', gender='FEMALE')
+        m_gf = Person.objects.create(family=self.family, first_name='Tadesse', gender='MALE')
+        m_gm = Person.objects.create(family=self.family, first_name='Selamawit', gender='FEMALE')
+
+        father = Person.objects.create(family=self.family, first_name='Getye', gender='MALE')
+        p_uncle = Person.objects.create(family=self.family, first_name='Kidanemariam', gender='MALE')
+        p_cousin = Person.objects.create(family=self.family, first_name='Kalkidan', gender='MALE')
+
+        mother = Person.objects.create(family=self.family, first_name='Sara', gender='FEMALE')
+        m_uncle = Person.objects.create(family=self.family, first_name='Yohannes', gender='MALE')
+        m_cousin = Person.objects.create(family=self.family, first_name='Bethlehem', gender='FEMALE')
+
+        focal = Person.objects.create(family=self.family, first_name='Yordanos', gender='MALE')
+
+        # Paternal lineage: Agazh -> Mikre, Almaz + Mikre -> Getye & Kidanemariam -> Kalkidan
+        ParentChildRelationship.objects.create(family=self.family, parent=p_great_gf, child=p_gf)
+        PartnerRelationship.objects.create(family=self.family, person1=p_gf, person2=p_gm)
+        ParentChildRelationship.objects.create(family=self.family, parent=p_gf, child=father)
+        ParentChildRelationship.objects.create(family=self.family, parent=p_gm, child=father)
+        ParentChildRelationship.objects.create(family=self.family, parent=p_gf, child=p_uncle)
+        ParentChildRelationship.objects.create(family=self.family, parent=p_gm, child=p_uncle)
+        ParentChildRelationship.objects.create(family=self.family, parent=p_uncle, child=p_cousin)
+
+        # Maternal lineage: Tadesse + Selamawit -> Sara & Yohannes -> Bethlehem
+        PartnerRelationship.objects.create(family=self.family, person1=m_gf, person2=m_gm)
+        ParentChildRelationship.objects.create(family=self.family, parent=m_gf, child=mother)
+        ParentChildRelationship.objects.create(family=self.family, parent=m_gm, child=mother)
+        ParentChildRelationship.objects.create(family=self.family, parent=m_gf, child=m_uncle)
+        ParentChildRelationship.objects.create(family=self.family, parent=m_gm, child=m_uncle)
+        ParentChildRelationship.objects.create(family=self.family, parent=m_uncle, child=m_cousin)
+
+        # Unified union: Getye + Sara -> Yordanos
+        PartnerRelationship.objects.create(family=self.family, person1=father, person2=mother)
+        ParentChildRelationship.objects.create(family=self.family, parent=father, child=focal)
+        ParentChildRelationship.objects.create(family=self.family, parent=mother, child=focal)
+
+        recompute_family_generations(self.family.id)
+        for p in (p_great_gf, p_gf, p_gm, m_gf, m_gm, father, mother, p_uncle, m_uncle, p_cousin, m_cousin, focal):
+            p.refresh_from_db()
+
+        # Verify topological generation placement across both paternal and maternal branches
+        self.assertEqual(p_great_gf.generation_level, 1)
+        self.assertEqual(p_gf.generation_level, 2)
+        self.assertEqual(father.generation_level, 3)
+        self.assertEqual(focal.generation_level, 4)
+        self.assertLess(m_gf.generation_level, mother.generation_level)
+        self.assertLess(mother.generation_level, focal.generation_level)
+
+        # 1. Parent <-> Child (Mikre -> Getye = Son)
+        res_son = calculate_kinship(p_gf, father)
+        self.assertEqual(res_son['relationship_en'], 'Son')
+
+        # 2. Grandparent <-> Grandchild (Mikre -> Yordanos = Grandson, path Mikre -> Getye -> Yordanos)
+        res_grandson = calculate_kinship(p_gf, focal)
+        self.assertEqual(res_grandson['relationship_code'], 'GRANDCHILD')
+        self.assertEqual(res_grandson['relationship_en'], 'Grandson')
+        self.assertEqual([n['full_name'] for n in res_grandson['path_nodes']], ['Mikre', 'Getye', 'Yordanos'])
+
+        res_grandpa = calculate_kinship(focal, p_gf)
+        self.assertEqual(res_grandpa['relationship_code'], 'GRANDPARENT')
+        self.assertEqual(res_grandpa['detailed_title'], 'Paternal Grandfather')
+        self.assertEqual(res_grandpa['side'], 'PATERNAL')
+
+        # 3. Great-Grandparent (Agazh <-> Yordanos)
+        res_ggp = calculate_kinship(focal, p_great_gf)
+        self.assertEqual(res_ggp['relationship_code'], 'GREAT_GRANDPARENT')
+        self.assertEqual(res_ggp['detailed_title'], 'Paternal Great-Grandfather')
+
+        # 4. Paternal vs Maternal Uncle
+        res_pu = calculate_kinship(focal, p_uncle)
+        self.assertEqual(res_pu['relationship_code'], 'UNCLE_AUNT')
+        self.assertEqual(res_pu['detailed_title'], 'Paternal Uncle')
+        self.assertEqual(res_pu['side'], 'PATERNAL')
+
+        res_mu = calculate_kinship(focal, m_uncle)
+        self.assertEqual(res_mu['relationship_code'], 'UNCLE_AUNT')
+        self.assertEqual(res_mu['detailed_title'], 'Maternal Uncle')
+        self.assertEqual(res_mu['side'], 'MATERNAL')
+
+        # 5. Paternal vs Maternal First Cousin
+        res_pc = calculate_kinship(focal, p_cousin)
+        self.assertEqual(res_pc['relationship_code'], 'FIRST_COUSIN')
+        self.assertEqual(res_pc['detailed_title'], 'Paternal First Cousin')
+        self.assertEqual(res_pc['side'], 'PATERNAL')
+
+        res_mc = calculate_kinship(focal, m_cousin)
+        self.assertEqual(res_mc['relationship_code'], 'FIRST_COUSIN')
+        self.assertEqual(res_mc['detailed_title'], 'Maternal First Cousin')
+        self.assertEqual(res_mc['side'], 'MATERNAL')
+
+        # 6. Double-path ambiguity check: if p_gf's branch ALSO ties via maternal parent (no false bias)
+        maternal_p_gf = Person.objects.create(family=self.family, first_name='Binyam', gender='MALE')
+        ParentChildRelationship.objects.create(family=self.family, parent=maternal_p_gf, child=p_gf)
+        ParentChildRelationship.objects.create(family=self.family, parent=maternal_p_gf, child=mother)
+        # Yordanos -> Binyam reaches via father (depth 3) and mother (depth 2 -> shorter wins cleanly = Maternal Grandfather!)
+        res_binyam = calculate_kinship(focal, maternal_p_gf)
+        self.assertEqual(res_binyam['relationship_code'], 'GRANDPARENT')
+        self.assertEqual(res_binyam['side'], 'MATERNAL')
+
+        # 7. Tree graph export vs Kinship API strict consistency
+        tree_res = self.client.get(f'/api/v1/families/{self.family.id}/tree/')
+        self.assertEqual(tree_res.status_code, status.HTTP_200_OK)
+        graph = tree_res.data['data']
+        node_map = {n['id']: n['data'] for n in graph['nodes']}
+        self.assertEqual(set(node_map[str(focal.id)]['parentIds']), {str(father.id), str(mother.id)})
+        self.assertNotIn(str(p_gf.id), node_map[str(focal.id)]['parentIds'])
+        self.assertTrue(
+            any(e['source'] == str(p_gf.id) and e['target'] == str(father.id) for e in graph['edges'])
+        )
+        self.assertFalse(
+            any(e['source'] == str(p_gf.id) and e['target'] == str(focal.id) for e in graph['edges'])
+        )
