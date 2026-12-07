@@ -26,6 +26,8 @@ export default function WorkspaceSettingsPage() {
   const [motto, setMotto] = useState("Rooted in love, preserved for eternity across generations.");
   const [approvalMode, setApprovalMode] = useState("ADMIN_APPROVAL");
   const [maskMinors, setMaskMinors] = useState(true);
+  const [allowCrossSpaceLinking, setAllowCrossSpaceLinking] = useState(false);
+  const [allowCrossSpaceDiscovery, setAllowCrossSpaceDiscovery] = useState(false);
   const [languageMode, setLanguageMode] = useState("AMHARIC_ENGLISH");
 
   useEffect(() => {
@@ -41,6 +43,12 @@ export default function WorkspaceSettingsPage() {
           if (res.data.settings.foundation_year) setFoundationYear(res.data.settings.foundation_year);
           if (res.data.settings.approval_mode) setApprovalMode(res.data.settings.approval_mode);
           if (res.data.settings.mask_minors !== undefined) setMaskMinors(res.data.settings.mask_minors);
+          if (res.data.settings.allow_cross_space_linking !== undefined) {
+            setAllowCrossSpaceLinking(Boolean(res.data.settings.allow_cross_space_linking));
+          }
+          if (res.data.settings.allow_cross_space_discovery !== undefined) {
+            setAllowCrossSpaceDiscovery(Boolean(res.data.settings.allow_cross_space_discovery));
+          }
           if (res.data.settings.language_mode) setLanguageMode(res.data.settings.language_mode);
         }
       }
@@ -65,6 +73,8 @@ export default function WorkspaceSettingsPage() {
           foundation_year: foundationYear,
           approval_mode: approvalMode,
           mask_minors: maskMinors,
+          allow_cross_space_linking: allowCrossSpaceLinking,
+          allow_cross_space_discovery: allowCrossSpaceDiscovery,
           language_mode: languageMode,
         },
       }),
@@ -243,7 +253,7 @@ export default function WorkspaceSettingsPage() {
             </div>
           </div>
 
-          <div className="pt-2">
+          <div className="pt-2 space-y-3">
             <label className="flex items-center space-x-2.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -254,6 +264,40 @@ export default function WorkspaceSettingsPage() {
               <span className="text-xs text-[#2B2B2B] font-medium">
                 Mask exact birth dates and location for living minors from non-admin relatives
               </span>
+            </label>
+
+            <label className="flex items-start space-x-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowCrossSpaceLinking}
+                onChange={(e) => setAllowCrossSpaceLinking(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+              />
+              <div className="text-xs">
+                <span className="text-[#2B2B2B] font-medium block">
+                  Allow Cross-Space Person Identity Linking
+                </span>
+                <span className="text-[11px] text-[#5A5A5A]">
+                  Allows authorized managers from this Family Space and another participating space to verify that two separate Person profiles represent the same individual. Never shares private stories, memories, contacts, or billing.
+                </span>
+              </div>
+            </label>
+
+            <label className="flex items-start space-x-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowCrossSpaceDiscovery}
+                onChange={(e) => setAllowCrossSpaceDiscovery(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+              />
+              <div className="text-xs">
+                <span className="text-[#2B2B2B] font-medium block">
+                  Allow Cross-Space Family Relationship Discovery
+                </span>
+                <span className="text-[11px] text-[#5A5A5A]">
+                  Allows verified members belonging to participating spaces to discover family paths across spaces in future network discovery views.
+                </span>
+              </div>
             </label>
           </div>
         </div>

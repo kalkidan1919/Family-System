@@ -33,6 +33,10 @@ class AuditLog(models.Model):
         TREE_PROPOSAL_APPROVED = 'TREE_PROPOSAL_APPROVED', _('Tree Proposal Approved')
         TREE_PROPOSAL_REJECTED = 'TREE_PROPOSAL_REJECTED', _('Tree Proposal Rejected')
         PERSON_ACCOUNT_LINKED = 'PERSON_ACCOUNT_LINKED', _('Person Profile Linked to Account')
+        CROSS_SPACE_LINK_REQUESTED = 'CROSS_SPACE_LINK_REQUESTED', _('Cross-Space Identity Link Requested')
+        CROSS_SPACE_LINK_APPROVED = 'CROSS_SPACE_LINK_APPROVED', _('Cross-Space Identity Link Approved')
+        CROSS_SPACE_LINK_REJECTED = 'CROSS_SPACE_LINK_REJECTED', _('Cross-Space Identity Link Rejected')
+        CROSS_SPACE_LINK_REVOKED = 'CROSS_SPACE_LINK_REVOKED', _('Cross-Space Identity Link Revoked')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(

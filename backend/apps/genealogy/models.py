@@ -71,6 +71,9 @@ class Person(models.Model):
             models.Index(fields=['family', 'first_name']),
             models.Index(fields=['family', 'generation_level']),
         ]
+        constraints = [
+            models.UniqueConstraint(fields=['id', 'family'], name='uniq_person_id_family'),
+        ]
 
     @property
     def full_name(self) -> str:
@@ -242,3 +245,104 @@ class PendingTreeChange(models.Model):
 
     def __str__(self):
         return f"Proposal {self.change_type} by {self.proposed_by.email} ({self.status})"
+
+
+class CrossSpacePersonLink(models.Model):
+    """
+    Verified cross-space identity bridge stating that two separate Person profiles
+    in different Family Spaces represent the same real human being.
+    Never merges Person records or transfers roles, ownership, billing, or private access.
+    Requires independent approval by distinct authorized managers from both Family Spaces.
+    """
+    class LinkStatus(models.TextChoices):
+        PENDING = 'PENDING', _('Pending Two-Sided Verification')
+        APPROVED = 'APPROVED', _('Approved')
+        REJECTED = 'REJECTED', _('Rejected')
+        REVOKED = 'REVOKED', _('Revoked')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    person_a = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name='cross_space_links_as_a'
+    )
+    family_a = models.ForeignKey(
+        Family, on_delete=models.CASCADE, related_name='cross_space_links_as_a'
+    )
+    person_b = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name='cross_space_links_as_b'
+    )
+    family_b = models.ForeignKey(
+        Family, on_delete=models.CASCADE, related_name='cross_space_links_as_b'
+    )
+    canonical_pair_key = models.CharField(max_length=100, db_index=True)
+
+    status = models.CharField(
+        max_length=20, choices=LinkStatus.choices, default=LinkStatus.PENDING, db_index=True
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='requested_cross_space_links'
+    )
+
+    approved_by_a = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='approved_cross_space_links_a'
+    )
+    approved_at_a = models.DateTimeField(null=True, blank=True)
+
+    approved_by_b = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='approved_cross_space_links_b'
+    )
+    approved_at_b = models.DateTimeField(null=True, blank=True)
+
+    verification_note = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'genealogy_cross_space_person_links'
+        ordering = ['-created_at']
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(person_a=models.F('person_b')),
+                name='chk_cross_space_distinct_persons',
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(family_a=models.F('family_b')),
+                name='chk_cross_space_distinct_families',
+            ),
+            models.UniqueConstraint(
+                fields=['canonical_pair_key'],
+                condition=models.Q(status='PENDING'),
+                name='uniq_cross_space_pending_pair',
+            ),
+            models.UniqueConstraint(
+                fields=['canonical_pair_key'],
+                condition=models.Q(status='APPROVED'),
+                name='uniq_cross_space_approved_pair',
+            ),
+        ]
+
+    @staticmethod
+    def build_canonical_pair_key(person_a_id, person_b_id) -> str:
+        ids = sorted([str(person_a_id), str(person_b_id)])
+        return f"{ids[0]}:{ids[1]}"
+
+    def clean(self):
+        if self.person_a_id == self.person_b_id:
+            raise ValidationError(_("Cannot link a Person profile to itself."))
+        if self.person_a.family_id != self.family_a_id:
+            raise ValidationError(_("person_a does not belong to family_a."))
+        if self.person_b.family_id != self.family_b_id:
+            raise ValidationError(_("person_b does not belong to family_b."))
+        if self.family_a_id == self.family_b_id:
+            raise ValidationError(_("Cross-space identity links must connect Person profiles in different Family Spaces."))
+        self.canonical_pair_key = self.build_canonical_pair_key(self.person_a_id, self.person_b_id)
+
+    def save(self, *args, **kwargs):
+        if self.person_a_id and self.person_b_id:
+            self.canonical_pair_key = self.build_canonical_pair_key(self.person_a_id, self.person_b_id)
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.person_a.full_name} ({self.family_a.slug}) <-> {self.person_b.full_name} ({self.family_b.slug}) [{self.status}]"

@@ -57,7 +57,12 @@ class Family(UUIDModel, TimestampedModel):
                 "privacy": "MEMBERS_ONLY",
                 "allow_guest_uploads": True,
                 "require_reviewer_approval": True,
+                "allow_cross_space_linking": False,
+                "allow_cross_space_discovery": False,
             }
+        else:
+            self.settings.setdefault("allow_cross_space_linking", False)
+            self.settings.setdefault("allow_cross_space_discovery", False)
         super().save(*args, **kwargs)
 
 class FamilyRole(UUIDModel):

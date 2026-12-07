@@ -3,6 +3,7 @@ from django.urls import path, include
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from apps.families.urls import invitation_urlpatterns
 from apps.families.views import FamilyListCreateView
+from apps.genealogy.urls import network_urlpatterns
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -29,6 +30,7 @@ urlpatterns = [
     path('api/v1/payments/', include('apps.payments.urls')),
     path('api/v1/families/', include('apps.payments.urls')),
     path('api/v1/platform-admin/', include('apps.platform_admin.urls')),
+    path('api/v1/network/', include(network_urlpatterns)),
     path('api/v1/invitations/', include(invitation_urlpatterns)),
 
 ]

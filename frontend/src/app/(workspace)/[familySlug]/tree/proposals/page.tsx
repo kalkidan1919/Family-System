@@ -10,6 +10,7 @@ import {
   GitFork,
   Loader2,
   UserCheck,
+  Link2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
@@ -44,7 +45,7 @@ export default function TreeProposalsPage() {
   const slug = (params?.familySlug as string) || "family";
   const access = useWorkspaceAccess();
 
-  const [activeTab, setActiveTab] = useState<"pending" | "history">("pending");
+  const [activeTab, setActiveTab] = useState<"pending" | "history" | "cross_space">("pending");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -52,6 +53,18 @@ export default function TreeProposalsPage() {
   const [proposals, setProposals] = useState<TreeProposal[]>([]);
   const [pendingLinks, setPendingLinks] = useState<PersonLinkItem[]>([]);
   const [reviewNoteById, setReviewNoteById] = useState<Record<string, string>>({});
+
+  // Cross-Space Identity Linking state (Phase 2)
+  const [crossSpaceLinks, setCrossSpaceLinks] = useState<any[]>([]);
+  const [myFamilies, setMyFamilies] = useState<any[]>([]);
+  const [spaceASlug, setSpaceASlug] = useState<string>(slug);
+  const [spaceBSlug, setSpaceBSlug] = useState<string>("");
+  const [spaceAPersons, setSpaceAPersons] = useState<any[]>([]);
+  const [spaceBPersons, setSpaceBPersons] = useState<any[]>([]);
+  const [personAId, setPersonAId] = useState<string>("");
+  const [personBId, setPersonBId] = useState<string>("");
+  const [csNote, setCsNote] = useState<string>("");
+  const [csSubmitting, setCsSubmitting] = useState<boolean>(false);
 
   const canApprove =
     access.isSteward ||
@@ -119,9 +132,11 @@ export default function TreeProposalsPage() {
 
   const fetchProposalsAndLinks = useCallback(async () => {
     setLoading(true);
-    const [propRes, linksRes] = await Promise.all([
+    const [propRes, linksRes, csRes, famRes] = await Promise.all([
       apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/`),
       apiRequest(`/api/v1/families/by-slug/${slug}/person-links/`),
+      apiRequest(`/api/v1/families/by-slug/${slug}/cross-space-links/`),
+      apiRequest(`/api/v1/families/`),
     ]);
 
     if (propRes.success && Array.isArray(propRes.data)) {
@@ -151,12 +166,93 @@ export default function TreeProposalsPage() {
     if (linksRes.success && linksRes.data && Array.isArray(linksRes.data.links)) {
       setPendingLinks(linksRes.data.links.filter((l: PersonLinkItem) => !l.is_verified));
     }
+    if (csRes.success && Array.isArray(csRes.data)) {
+      setCrossSpaceLinks(csRes.data);
+    }
+    if (famRes.success && Array.isArray(famRes.data)) {
+      setMyFamilies(famRes.data);
+      const other = famRes.data.find((f: any) => f.slug !== slug);
+      if (other && !spaceBSlug) {
+        setSpaceBSlug(other.slug);
+      }
+    }
     setLoading(false);
   }, [slug]);
 
   useEffect(() => {
     fetchProposalsAndLinks();
   }, [fetchProposalsAndLinks]);
+
+  useEffect(() => {
+    async function loadPersonsA() {
+      if (!spaceASlug) {
+        setSpaceAPersons([]);
+        setPersonAId("");
+        return;
+      }
+      const res = await apiRequest(`/api/v1/families/by-slug/${spaceASlug}/persons/`);
+      if (res.success && Array.isArray(res.data)) {
+        setSpaceAPersons(res.data);
+        setPersonAId(res.data[0]?.id || "");
+      }
+    }
+    loadPersonsA();
+  }, [spaceASlug]);
+
+  useEffect(() => {
+    async function loadPersonsB() {
+      if (!spaceBSlug) {
+        setSpaceBPersons([]);
+        setPersonBId("");
+        return;
+      }
+      const res = await apiRequest(`/api/v1/families/by-slug/${spaceBSlug}/persons/`);
+      if (res.success && Array.isArray(res.data)) {
+        setSpaceBPersons(res.data);
+        setPersonBId(res.data[0]?.id || "");
+      }
+    }
+    loadPersonsB();
+  }, [spaceBSlug]);
+
+  const handleRequestCrossSpaceLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!personAId || !personBId) return;
+    setCsSubmitting(true);
+    setFeedback(null);
+    const res = await apiRequest(`/api/v1/network/identity-links/`, {
+      method: "POST",
+      body: JSON.stringify({
+        person_a_id: personAId,
+        person_b_id: personBId,
+        verification_note: csNote,
+      }),
+    });
+    setCsSubmitting(false);
+    if (res.success) {
+      setCsNote("");
+      setFeedback({ type: "success", text: res.message || "Cross-space identity link requested." });
+      await fetchProposalsAndLinks();
+    } else {
+      setFeedback({ type: "error", text: res.error?.message || "Could not submit cross-space link request." });
+    }
+  };
+
+  const handleCrossSpaceAction = async (linkId: string, action: "approve" | "reject" | "revoke") => {
+    setBusyId(linkId);
+    setFeedback(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/cross-space-links/${linkId}/${action}/`, {
+      method: "POST",
+      body: JSON.stringify({ review_note: reviewNoteById[linkId] || "" }),
+    });
+    setBusyId(null);
+    if (res.success) {
+      setFeedback({ type: "success", text: res.message || `Cross-space link ${action}d.` });
+      await fetchProposalsAndLinks();
+    } else {
+      setFeedback({ type: "error", text: res.error?.message || `Failed to ${action} cross-space link.` });
+    }
+  };
 
   const handleProposalAction = async (id: string, action: "approve" | "reject") => {
     setBusyId(id);
@@ -298,6 +394,16 @@ export default function TreeProposalsPage() {
         >
           Audit History &amp; Merged ({historyList.length})
         </button>
+        <button
+          onClick={() => setActiveTab("cross_space")}
+          className={`pb-3 transition-colors relative ${
+            activeTab === "cross_space"
+              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
+              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+          }`}
+        >
+          Cross-Space Identity Links ({crossSpaceLinks.length})
+        </button>
       </div>
 
       {loading ? (
@@ -387,7 +493,7 @@ export default function TreeProposalsPage() {
             ))
           )}
         </div>
-      ) : (
+      ) : activeTab === "history" ? (
         <div className="bg-white rounded-xl border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] overflow-hidden">
           {historyList.length === 0 ? (
             <p className="p-8 text-center text-xs text-[#7A7A7A]">
@@ -435,6 +541,212 @@ export default function TreeProposalsPage() {
               </table>
             </div>
           )}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Request Cross-Space Identity Connection */}
+          <div className="bg-white rounded-xl p-6 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
+            <div className="flex items-center space-x-2 pb-2 border-b border-[#F6F1E9]">
+              <Link2 className="w-4 h-4 text-[#C18B58]" />
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+                Request Cross-Space Person Identity Connection
+              </h2>
+            </div>
+            <p className="text-xs text-[#5A5A5A] font-light">
+              Verify that two separate Person profiles in two Family Spaces you belong to represent the same real individual. Person records remain completely separate, and both Family Spaces must approve before the link becomes active.
+            </p>
+
+            {myFamilies.length < 2 ? (
+              <p className="text-xs text-[#7A7A7A]">
+                You currently belong to only one Family Space. Join or create another Family Space to link shared person identities across spaces.
+              </p>
+            ) : (
+              <form onSubmit={handleRequestCrossSpaceLink} className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-3.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6] space-y-2.5">
+                    <label className="block font-semibold text-[#2B2B2B]">Family Space A</label>
+                    <select
+                      value={spaceASlug}
+                      onChange={(e) => setSpaceASlug(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    >
+                      {myFamilies.map((f) => (
+                        <option key={f.id} value={f.slug}>
+                          {f.name} ({f.settings?.allow_cross_space_linking ? "Linking enabled" : "Linking disabled"})
+                        </option>
+                      ))}
+                    </select>
+                    <label className="block font-medium text-[#5A5A5A]">Person in Space A</label>
+                    <select
+                      value={personAId}
+                      onChange={(e) => setPersonAId(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    >
+                      <option value="">-- Select person --</option>
+                      {spaceAPersons.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name} {p.birth_year ? `(${p.birth_year})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="p-3.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6] space-y-2.5">
+                    <label className="block font-semibold text-[#2B2B2B]">Family Space B</label>
+                    <select
+                      value={spaceBSlug}
+                      onChange={(e) => setSpaceBSlug(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    >
+                      <option value="">-- Select second Family Space --</option>
+                      {myFamilies
+                        .filter((f) => f.slug !== spaceASlug)
+                        .map((f) => (
+                          <option key={f.id} value={f.slug}>
+                            {f.name} ({f.settings?.allow_cross_space_linking ? "Linking enabled" : "Linking disabled"})
+                          </option>
+                        ))}
+                    </select>
+                    <label className="block font-medium text-[#5A5A5A]">Matching Person in Space B</label>
+                    <select
+                      value={personBId}
+                      onChange={(e) => setPersonBId(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    >
+                      <option value="">-- Select person --</option>
+                      {spaceBPersons.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name} {p.birth_year ? `(${p.birth_year})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">
+                    Verification Context / Family Note
+                  </label>
+                  <input
+                    type="text"
+                    value={csNote}
+                    onChange={(e) => setCsNote(e.target.value)}
+                    placeholder="e.g. Same Kidanemariam linking paternal (Mikres) and maternal (Atnafework Dagne) spaces"
+                    className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={csSubmitting || !personAId || !personBId}
+                    className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold disabled:opacity-50"
+                  >
+                    {csSubmitting ? "Submitting Request..." : "Request Cross-Space Connection"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Existing & Pending Cross-Space Identity Links for Current Space */}
+          <div className="space-y-4">
+            {crossSpaceLinks.length === 0 ? (
+              <div className="bg-white rounded-xl p-10 text-center text-xs text-[#7A7A7A] border border-[#EAE3D6]">
+                No cross-space identity link requests recorded for this Family Space yet.
+              </div>
+            ) : (
+              crossSpaceLinks.map((lnk) => (
+                <div
+                  key={lnk.id}
+                  className="bg-white rounded-xl p-6 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4 text-xs"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
+                        {lnk.person_a.full_name} ({lnk.family_a.name}) &harr; {lnk.person_b.full_name} ({lnk.family_b.name})
+                      </h3>
+                      <p className="text-[11px] text-[#5A5A5A]">
+                        Requested by {lnk.requested_by_name} · {new Date(lnk.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full w-fit ${
+                        lnk.status === "APPROVED"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : lnk.status === "REJECTED" || lnk.status === "REVOKED"
+                          ? "bg-red-100 text-red-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {lnk.status}
+                    </span>
+                  </div>
+
+                  {/* Two-Sided Approval Badges */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 rounded-lg bg-[#F6F1E9]/50 border border-[#EAE3D6]">
+                      <p className="font-semibold text-[#2B2B2B]">{lnk.family_a.name}</p>
+                      <p className="text-[11px] text-[#5A5A5A] mt-0.5">
+                        {lnk.approved_a
+                          ? `Approved by ${lnk.approved_by_a_name || "Manager"}`
+                          : "Awaiting Manager Approval"}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-[#F6F1E9]/50 border border-[#EAE3D6]">
+                      <p className="font-semibold text-[#2B2B2B]">{lnk.family_b.name}</p>
+                      <p className="text-[11px] text-[#5A5A5A] mt-0.5">
+                        {lnk.approved_b
+                          ? `Approved by ${lnk.approved_by_b_name || "Manager"}`
+                          : "Awaiting Manager Approval"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {lnk.verification_note && (
+                    <p className="text-[11px] text-[#5A5A5A] italic">
+                      Note: {lnk.verification_note}
+                    </p>
+                  )}
+
+                  {(lnk.can_caller_approve || lnk.can_caller_reject || lnk.can_caller_revoke) && (
+                    <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[#F6F1E9]">
+                      {lnk.can_caller_reject && (
+                        <button
+                          type="button"
+                          disabled={busyId === lnk.id}
+                          onClick={() => handleCrossSpaceAction(lnk.id, "reject")}
+                          className="px-3.5 py-1.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#7A7A7A] hover:text-red-600"
+                        >
+                          Reject
+                        </button>
+                      )}
+                      {lnk.can_caller_approve && (
+                        <button
+                          type="button"
+                          disabled={busyId === lnk.id}
+                          onClick={() => handleCrossSpaceAction(lnk.id, "approve")}
+                          className="px-4 py-1.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+                        >
+                          Approve This Space&apos;s Side
+                        </button>
+                      )}
+                      {lnk.can_caller_revoke && (
+                        <button
+                          type="button"
+                          disabled={busyId === lnk.id}
+                          onClick={() => handleCrossSpaceAction(lnk.id, "revoke")}
+                          className="px-3.5 py-1.5 rounded-md border border-red-200 text-xs font-medium text-red-700 hover:bg-red-50"
+                        >
+                          Revoke Connection
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
     </div>

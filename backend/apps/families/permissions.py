@@ -8,7 +8,7 @@ STEWARD_ROLE_CODES = {
 }
 
 FULL_CREATOR_PERMISSIONS = {
-    'tree.view', 'tree.edit', 'tree.approve',
+    'tree.view', 'tree.edit', 'tree.approve', 'tree.cross_space_link',
     'stories.view', 'stories.create',
     'timeline.view', 'heritage.view', 'events.view',
     'memories.view', 'memories.upload', 'albums.view',
@@ -24,7 +24,7 @@ DEFAULT_ROLE_PERMISSIONS = {
     FamilyRole.SystemRole.OWNER: FULL_CREATOR_PERMISSIONS,
     FamilyRole.SystemRole.LEGACY_STEWARD: FULL_CREATOR_PERMISSIONS,
     FamilyRole.SystemRole.ADMIN: {
-        'tree.view', 'tree.edit', 'tree.approve',
+        'tree.view', 'tree.edit', 'tree.approve', 'tree.cross_space_link',
         'stories.view', 'stories.create',
         'timeline.view', 'heritage.view', 'events.view',
         'memories.view', 'memories.upload', 'albums.view',

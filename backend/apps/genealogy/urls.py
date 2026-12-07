@@ -7,6 +7,15 @@ from apps.genealogy.views import (
     PersonAccountLinkListCreateView, PersonAccountLinkActionView,
     PersonPhotoUploadView, PersonPhotoServeView,
 )
+from apps.genealogy.cross_space import (
+    FamilyCrossSpaceLinkListView,
+    FamilyCrossSpaceLinkActionView,
+    NetworkIdentityLinkListCreateView,
+)
+
+network_urlpatterns = [
+    path('identity-links/', NetworkIdentityLinkListCreateView.as_view(), name='network-identity-links'),
+]
 
 urlpatterns = [
     # Slug-based routes (for Next.js App Router dynamic slug)
@@ -25,6 +34,8 @@ urlpatterns = [
     path('by-slug/<str:slug>/tree/proposals/<uuid:proposal_id>/<str:action>/', PendingTreeChangeActionView.as_view(), name='slug-genealogy-proposal-action'),
     path('by-slug/<str:slug>/person-links/', PersonAccountLinkListCreateView.as_view(), name='slug-genealogy-person-links'),
     path('by-slug/<str:slug>/person-links/<uuid:link_id>/<str:action>/', PersonAccountLinkActionView.as_view(), name='slug-genealogy-person-link-action'),
+    path('by-slug/<str:slug>/cross-space-links/', FamilyCrossSpaceLinkListView.as_view(), name='slug-genealogy-cross-space-links'),
+    path('by-slug/<str:slug>/cross-space-links/<uuid:link_id>/<str:action>/', FamilyCrossSpaceLinkActionView.as_view(), name='slug-genealogy-cross-space-link-action'),
 
     # UUID-based routes
     path('<uuid:id>/persons/', PersonListView.as_view(), name='genealogy-person-list'),
@@ -42,4 +53,6 @@ urlpatterns = [
     path('<uuid:id>/tree/proposals/<uuid:proposal_id>/<str:action>/', PendingTreeChangeActionView.as_view(), name='genealogy-proposal-action'),
     path('<uuid:id>/person-links/', PersonAccountLinkListCreateView.as_view(), name='genealogy-person-links'),
     path('<uuid:id>/person-links/<uuid:link_id>/<str:action>/', PersonAccountLinkActionView.as_view(), name='genealogy-person-link-action'),
+    path('<uuid:id>/cross-space-links/', FamilyCrossSpaceLinkListView.as_view(), name='genealogy-cross-space-links'),
+    path('<uuid:id>/cross-space-links/<uuid:link_id>/<str:action>/', FamilyCrossSpaceLinkActionView.as_view(), name='genealogy-cross-space-link-action'),
 ]
