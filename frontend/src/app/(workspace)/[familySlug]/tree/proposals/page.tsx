@@ -1,117 +1,192 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Check,
   X,
-  Clock,
   GitFork,
-  CheckCircle,
-  AlertCircle,
-  UserPlus,
-  Shield,
   Loader2,
+  UserCheck,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
 interface TreeProposal {
   id: string;
   type: string;
   personName: string;
+  proposedById: string;
   proposedBy: string;
   relationshipSummary: string;
   details: string;
+  relationships: any[];
+  reviewNotes: string;
   timestamp: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
 }
 
+interface PersonLinkItem {
+  id: string;
+  person_id: string;
+  person_name: string;
+  user_id: string;
+  user_name: string;
+  user_email: string;
+  is_verified: boolean;
+  created_at: string;
+}
+
 export default function TreeProposalsPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "family";
+  const access = useWorkspaceAccess();
 
   const [activeTab, setActiveTab] = useState<"pending" | "history">("pending");
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const [proposals, setProposals] = useState<TreeProposal[]>([
-    {
-      id: "prop-1",
-      type: "ADD_PERSON",
-      personName: "Kalkidan Bekele",
-      proposedBy: "Dawit Bekele (Admin)",
-      relationshipSummary: "Daughter of Dawit Mekonnen & Hana Mekonnen",
-      details: "Born in Addis Ababa, 1998. Adding as sibling of Selam and Yonas.",
-      timestamp: "Yesterday at 4:32 PM",
-      status: "PENDING",
-    },
-    {
-      id: "prop-2",
-      type: "CONNECT_PARENT_CHILD",
-      personName: "Meron Tesfaye",
-      proposedBy: "Tigist Alemu (Editor)",
-      relationshipSummary: "Child of Tigist Alemu and Abebe Tesfaye",
-      details: "Connecting maternal lineage branch to Elias Bekele.",
-      timestamp: "3 days ago",
-      status: "PENDING",
-    },
-    {
-      id: "prop-3",
-      type: "ADD_PERSON",
-      personName: "Aster Gebre",
-      proposedBy: "Selam Bekele (Owner)",
-      relationshipSummary: "Matriarch & Grandmother",
-      details: "Initial root genealogical registration.",
-      timestamp: "Nov 15, 2026",
-      status: "APPROVED",
-    },
-  ]);
+  const [proposals, setProposals] = useState<TreeProposal[]>([]);
+  const [pendingLinks, setPendingLinks] = useState<PersonLinkItem[]>([]);
+  const [reviewNoteById, setReviewNoteById] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    async function fetchProposals() {
-      setLoading(true);
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const liveProposals: TreeProposal[] = res.data.map((p: any) => ({
-          id: p.id,
-          type: p.change_type,
-          personName: p.target_person_name || p.payload?.first_name || "New Person",
-          proposedBy: p.proposed_by_email,
-          relationshipSummary: p.change_type.replace(/_/g, " "),
-          details: JSON.stringify(p.payload),
-          timestamp: new Date(p.created_at).toLocaleDateString(),
-          status: p.status,
-        }));
-        setProposals(liveProposals);
-      }
-      setLoading(false);
+  const canApprove =
+    access.isSteward ||
+    access.isOwner ||
+    access.roleCode === "FAMILY_ADMIN" ||
+    access.permissions.includes("tree.approve");
+  const canVerifyLinks =
+    access.isSteward || access.isOwner || access.roleCode === "FAMILY_ADMIN";
+
+  const formatProposalDetails = (p: any): { personName: string; summary: string; details: string; relationships: any[] } => {
+    const payload = p.payload || {};
+    if (p.change_type === "ADD_PERSON") {
+      const personObj = payload.person || payload;
+      const fullName = [personObj.first_name, personObj.father_name, personObj.grandfather_name]
+        .filter(Boolean)
+        .join(" ");
+      const rels = Array.isArray(payload.relationships) ? payload.relationships : [];
+      const relSummary =
+        rels.length > 0
+          ? rels
+              .map(
+                (r: any) =>
+                  `${r.relation_kind.replace(/_/g, " ").toLowerCase()} ${r.relative_name || r.relative_id} (${(r.relationship_type || "BIOLOGICAL").toLowerCase()})`
+              )
+              .join(", ")
+          : "Standalone relative (no initial link specified)";
+      const parts = [
+        personObj.gender ? `Gender: ${personObj.gender}` : null,
+        personObj.is_living === false ? "Deceased" : "Living",
+        personObj.birth_year ? `Born ${personObj.birth_year}` : null,
+        personObj.death_year ? `Died ${personObj.death_year}` : null,
+        personObj.birth_place ? `From ${personObj.birth_place}` : null,
+        personObj.biography ? `Bio: ${personObj.biography}` : null,
+      ].filter(Boolean);
+      return {
+        personName: p.target_person_name || fullName || "Proposed Relative",
+        summary: `New Relative · ${relSummary}`,
+        details: parts.join(" · "),
+        relationships: rels,
+      };
     }
-    fetchProposals();
-  }, [slug]);
 
-  const handleApprove = async (id: string) => {
-    // If real UUID, dispatch approval to backend
-    if (!id.startsWith("prop-")) {
-      await apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/${id}/approve/`, {
-        method: "POST",
-      });
+    if (p.change_type === "ADD_RELATIONSHIP") {
+      const summary =
+        payload.kind === "PARTNER"
+          ? `Partner/Spouse: ${payload.person1_name || payload.person1_id} & ${payload.person2_name || payload.person2_id} (${payload.relationship_type || "MARRIED"})`
+          : `Parent–Child: ${payload.parent_name || payload.parent_id} is parent of ${payload.child_name || payload.child_id} (${payload.relationship_type || "BIOLOGICAL"})`;
+      return {
+        personName: p.target_person_name || payload.child_name || payload.person1_name || "Relationship Connection",
+        summary,
+        details: "Relationship-only connection proposal.",
+        relationships: [],
+      };
     }
-    setProposals(
-      proposals.map((p) => (p.id === id ? { ...p, status: "APPROVED" } : p))
-    );
+
+    return {
+      personName: p.target_person_name || "Profile Edit",
+      summary: p.change_type.replace(/_/g, " "),
+      details: Object.entries(payload)
+        .map(([k, v]) => `${k}: ${String(v)}`)
+        .join(" · "),
+      relationships: [],
+    };
   };
 
-  const handleReject = async (id: string) => {
-    // If real UUID, dispatch rejection to backend
-    if (!id.startsWith("prop-")) {
-      await apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/${id}/reject/`, {
-        method: "POST",
+  const fetchProposalsAndLinks = useCallback(async () => {
+    setLoading(true);
+    const [propRes, linksRes] = await Promise.all([
+      apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/`),
+      apiRequest(`/api/v1/families/by-slug/${slug}/person-links/`),
+    ]);
+
+    if (propRes.success && Array.isArray(propRes.data)) {
+      const liveProposals: TreeProposal[] = propRes.data.map((p: any) => {
+        const formatted = formatProposalDetails(p);
+        return {
+          id: p.id,
+          type: p.change_type,
+          personName: formatted.personName,
+          proposedById: p.proposed_by_id || "",
+          proposedBy: p.proposed_by_name ? `${p.proposed_by_name} (${p.proposed_by_email})` : p.proposed_by_email,
+          relationshipSummary: formatted.summary,
+          details: formatted.details,
+          relationships: formatted.relationships,
+          reviewNotes: p.review_notes || "",
+          timestamp: new Date(p.created_at).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }),
+          status: p.status,
+        };
       });
+      setProposals(liveProposals);
     }
-    setProposals(
-      proposals.map((p) => (p.id === id ? { ...p, status: "REJECTED" } : p))
-    );
+
+    if (linksRes.success && linksRes.data && Array.isArray(linksRes.data.links)) {
+      setPendingLinks(linksRes.data.links.filter((l: PersonLinkItem) => !l.is_verified));
+    }
+    setLoading(false);
+  }, [slug]);
+
+  useEffect(() => {
+    fetchProposalsAndLinks();
+  }, [fetchProposalsAndLinks]);
+
+  const handleProposalAction = async (id: string, action: "approve" | "reject") => {
+    setBusyId(id);
+    setFeedback(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/${id}/${action}/`, {
+      method: "POST",
+      body: JSON.stringify({ review_notes: reviewNoteById[id] || "" }),
+    });
+    setBusyId(null);
+    if (res.success) {
+      setFeedback({ type: "success", text: res.message || `Proposal ${action}d.` });
+      await fetchProposalsAndLinks();
+    } else {
+      setFeedback({ type: "error", text: res.error?.message || `Failed to ${action} proposal.` });
+    }
+  };
+
+  const handleLinkAction = async (linkId: string, action: "approve" | "reject") => {
+    setBusyId(linkId);
+    setFeedback(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/person-links/${linkId}/${action}/`, {
+      method: "POST",
+    });
+    setBusyId(null);
+    if (res.success) {
+      setFeedback({ type: "success", text: res.message || `Profile link ${action}d.` });
+      await fetchProposalsAndLinks();
+    } else {
+      setFeedback({ type: "error", text: res.error?.message || `Failed to ${action} profile link.` });
+    }
   };
 
   const pendingList = proposals.filter((p) => p.status === "PENDING");
@@ -130,19 +205,76 @@ export default function TreeProposalsPage() {
             Back to Family Tree Canvas
           </Link>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">
-            Tree Change Proposals & Review Queue
+            Tree Change Proposals &amp; Review Queue
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            Review proposed genealogy additions, connections, and edits submitted by contributors before merging.
+            Review proposed genealogy additions, relationship connections, and account link requests before merging into the official family tree.
           </p>
         </div>
 
         <div className="flex items-center space-x-2 text-xs">
           <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
-            {pendingList.length} Pending Approval
+            {pendingList.length + pendingLinks.length} Pending Approval
           </span>
         </div>
       </div>
+
+      {feedback && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs ${
+            feedback.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-red-50 border-red-200 text-red-800"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      {/* Pending Account-to-Person Verification Requests */}
+      {pendingLinks.length > 0 && (
+        <div className="bg-[#FAF5EE] rounded-xl p-5 border border-[#EAE3D6] space-y-3">
+          <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
+            <UserCheck className="w-4 h-4 text-[#C18B58]" />
+            <span>Pending Account-to-Profile Link Requests ({pendingLinks.length})</span>
+          </div>
+          <div className="space-y-2.5">
+            {pendingLinks.map((lnk) => (
+              <div
+                key={lnk.id}
+                className="bg-white rounded-lg p-3.5 border border-[#EAE3D6] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+              >
+                <div>
+                  <p className="font-semibold text-[#2B2B2B]">
+                    {lnk.user_name} ({lnk.user_email}) requested link to tree profile{" "}
+                    <span className="text-[#C18B58]">{lnk.person_name}</span>
+                  </p>
+                </div>
+                {canVerifyLinks && (
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busyId === lnk.id}
+                      onClick={() => handleLinkAction(lnk.id, "reject")}
+                      className="px-3 py-1.5 rounded border border-[#D5C9B8] text-xs text-red-700 hover:bg-red-50"
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === lnk.id}
+                      onClick={() => handleLinkAction(lnk.id, "approve")}
+                      className="px-3.5 py-1.5 rounded bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+                    >
+                      Verify Link
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-[#EAE3D6] space-x-8 text-xs font-medium">
@@ -164,16 +296,20 @@ export default function TreeProposalsPage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          Audit History & Merged ({historyList.length})
+          Audit History &amp; Merged ({historyList.length})
         </button>
       </div>
 
-      {/* 1. PENDING QUEUE */}
-      {activeTab === "pending" && (
+      {loading ? (
+        <div className="bg-white rounded-xl p-12 border border-[#EAE3D6] flex flex-col items-center justify-center text-xs text-[#5A5A5A]">
+          <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
+          <span>Loading proposals...</span>
+        </div>
+      ) : activeTab === "pending" ? (
         <div className="space-y-4">
           {pendingList.length === 0 ? (
             <div className="bg-white rounded-xl p-12 text-center text-xs text-[#7A7A7A] border border-[#EAE3D6]">
-              All proposed changes have been reviewed and merged into the tree graph.
+              No pending tree change proposals awaiting review.
             </div>
           ) : (
             pendingList.map((prop) => (
@@ -189,7 +325,11 @@ export default function TreeProposalsPage() {
                     <div>
                       <div className="flex items-center space-x-2">
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F6F1E9] text-[#C18B58]">
-                          {prop.type === "ADD_PERSON" ? "New Relative" : "Relationship Connection"}
+                          {prop.type === "ADD_PERSON"
+                            ? "New Relative"
+                            : prop.type === "ADD_RELATIONSHIP"
+                            ? "Relationship Connection"
+                            : "Profile Edit"}
                         </span>
                         <span className="text-[11px] text-[#7A7A7A]">{prop.timestamp}</span>
                       </div>
@@ -205,68 +345,96 @@ export default function TreeProposalsPage() {
 
                 <div className="p-3.5 bg-[#F6F1E9]/50 rounded-lg border border-[#EAE3D6] text-xs space-y-1">
                   <p className="font-semibold text-[#2B2B2B]">{prop.relationshipSummary}</p>
-                  <p className="text-[#5A5A5A] font-light">{prop.details}</p>
+                  {prop.details && (
+                    <p className="text-[#5A5A5A] font-light">{prop.details}</p>
+                  )}
                 </div>
 
-                <div className="flex justify-end space-x-3 pt-2">
-                  <button
-                    onClick={() => handleReject(prop.id)}
-                    className="px-4 py-2 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#7A7A7A] hover:text-red-600 transition-colors"
-                  >
-                    Reject with Feedback
-                  </button>
-                  <button
-                    onClick={() => handleApprove(prop.id)}
-                    className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>Approve & Merge into Tree</span>
-                  </button>
-                </div>
+                {canApprove && (
+                  <div className="space-y-3 pt-1">
+                    <input
+                      type="text"
+                      value={reviewNoteById[prop.id] || ""}
+                      onChange={(e) =>
+                        setReviewNoteById({ ...reviewNoteById, [prop.id]: e.target.value })
+                      }
+                      placeholder="Optional review note (shown to proposer and saved in audit log)"
+                      className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] text-xs bg-white"
+                    />
+                    <div className="flex justify-end space-x-3">
+                      <button
+                        type="button"
+                        disabled={busyId === prop.id}
+                        onClick={() => handleProposalAction(prop.id, "reject")}
+                        className="px-4 py-2 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#7A7A7A] hover:text-red-600 transition-colors flex items-center space-x-1"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Reject</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === prop.id}
+                        onClick={() => handleProposalAction(prop.id, "approve")}
+                        className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Approve &amp; Merge into Tree</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))
           )}
         </div>
-      )}
-
-      {/* 2. AUDIT HISTORY TAB */}
-      {activeTab === "history" && (
+      ) : (
         <div className="bg-white rounded-xl border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#EAE3D6] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A]">
-                  <th className="py-3 px-6 font-semibold">Change</th>
-                  <th className="py-3 px-4 font-semibold">Proposed By</th>
-                  <th className="py-3 px-4 font-semibold">Date</th>
-                  <th className="py-3 px-4 font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F6F1E9]">
-                {historyList.map((item) => (
-                  <tr key={item.id} className="hover:bg-[#F6F1E9]/20">
-                    <td className="py-3 px-6">
-                      <p className="font-semibold text-[#2B2B2B]">{item.personName}</p>
-                      <p className="text-[11px] text-[#7A7A7A]">{item.relationshipSummary}</p>
-                    </td>
-                    <td className="py-3 px-4 text-[#5A5A5A]">{item.proposedBy}</td>
-                    <td className="py-3 px-4 text-[#7A7A7A]">{item.timestamp}</td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
-                          item.status === "APPROVED"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-red-100 text-red-800"
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                    </td>
+          {historyList.length === 0 ? (
+            <p className="p-8 text-center text-xs text-[#7A7A7A]">
+              No reviewed proposals recorded yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#EAE3D6] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A]">
+                    <th className="py-3 px-6 font-semibold">Change</th>
+                    <th className="py-3 px-4 font-semibold">Proposed By</th>
+                    <th className="py-3 px-4 font-semibold">Date</th>
+                    <th className="py-3 px-4 font-semibold">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[#F6F1E9]">
+                  {historyList.map((item) => (
+                    <tr key={item.id} className="hover:bg-[#F6F1E9]/20">
+                      <td className="py-3 px-6">
+                        <p className="font-semibold text-[#2B2B2B]">{item.personName}</p>
+                        <p className="text-[11px] text-[#7A7A7A]">{item.relationshipSummary}</p>
+                        {item.reviewNotes && (
+                          <p className="text-[11px] text-[#5A5A5A] italic mt-0.5">
+                            Note: {item.reviewNotes}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-[#5A5A5A]">{item.proposedBy}</td>
+                      <td className="py-3 px-4 text-[#7A7A7A]">{item.timestamp}</td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
+                            item.status === "APPROVED"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-red-100 text-red-800"
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>

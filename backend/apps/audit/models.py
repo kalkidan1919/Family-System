@@ -27,6 +27,12 @@ class AuditLog(models.Model):
         SUCCESSION_REQUESTED = 'SUCCESSION_REQUESTED', _('Succession Continuity Requested')
         SUCCESSION_CONFIRMED = 'SUCCESSION_CONFIRMED', _('Succession Continuity Confirmed')
         SUCCESSION_ACTIVATED = 'SUCCESSION_ACTIVATED', _('Succession Activated')
+        TREE_PERSON_ADDED = 'TREE_PERSON_ADDED', _('Tree Person Added')
+        TREE_RELATIONSHIP_ADDED = 'TREE_RELATIONSHIP_ADDED', _('Tree Relationship Added')
+        TREE_PROPOSAL_SUBMITTED = 'TREE_PROPOSAL_SUBMITTED', _('Tree Proposal Submitted')
+        TREE_PROPOSAL_APPROVED = 'TREE_PROPOSAL_APPROVED', _('Tree Proposal Approved')
+        TREE_PROPOSAL_REJECTED = 'TREE_PROPOSAL_REJECTED', _('Tree Proposal Rejected')
+        PERSON_ACCOUNT_LINKED = 'PERSON_ACCOUNT_LINKED', _('Person Profile Linked to Account')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(

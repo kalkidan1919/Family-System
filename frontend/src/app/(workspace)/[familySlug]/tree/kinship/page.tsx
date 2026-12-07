@@ -1,147 +1,167 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
-  Calculator,
-  GitFork,
   ArrowRight,
   Sparkles,
-  Users,
-  CheckCircle,
   Loader2,
+  Search,
+  UserCheck,
+  ExternalLink,
+  AlertCircle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
-interface RelativeOption {
+interface PersonOption {
   id: string;
-  name: string;
-  role: string;
+  full_name: string;
+  first_name: string;
+  gender: string;
+  is_living: boolean;
+  birth_year?: number | null;
+  death_year?: number | null;
+  birth_place?: string;
+  biography?: string;
+  avatar_url?: string;
+  generation_level?: number;
 }
 
-interface KinshipResult {
-  title: string;
-  amharic: string;
-  degree: string;
-  description?: string;
-  path: string[];
+interface PathNode {
+  id: string;
+  full_name: string;
+  gender: string;
+  is_living: boolean;
+  birth_year?: number | null;
+  avatar_url?: string;
 }
 
-export default function KinshipCalculatorPage() {
+interface KinshipApiResult {
+  relationship_code: string;
+  relationship_en: string;
+  detailed_title?: string;
+  relationship_am: string;
+  side?: string | null;
+  degree: number;
+  common_ancestor?: { id: string; name: string } | null;
+  description: string;
+  summary?: string;
+  path_nodes?: PathNode[];
+  explanation_sentences?: string[];
+}
+
+export default function FindMyRelationshipPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "family";
 
-  const [relatives, setRelatives] = useState<RelativeOption[]>([
-    { id: "p-selam", name: "Selam Mekonnen", role: "You" },
-    { id: "p-dawit", name: "Dawit Mekonnen", role: "Father" },
-    { id: "p-hana", name: "Hana Mekonnen", role: "Mother" },
-    { id: "p-elias", name: "Elias Bekele", role: "Grandfather" },
-    { id: "p-aster", name: "Aster Gebre", role: "Grandmother" },
-    { id: "p-tigist", name: "Tigist Alemu", role: "Aunt" },
-    { id: "p-abebe", name: "Abebe Tesfaye", role: "Uncle" },
-    { id: "p-yonas", name: "Yonas Mekonnen", role: "Brother" },
-    { id: "p-meron", name: "Meron Tesfaye", role: "Cousin" },
-  ]);
+  const [loading, setLoading] = useState(true);
+  const [relatives, setRelatives] = useState<PersonOption[]>([]);
+  const [myVerifiedPersonId, setMyVerifiedPersonId] = useState<string | null>(null);
+  const [myPendingLink, setMyPendingLink] = useState<any | null>(null);
+  const [linkClaimBusy, setLinkClaimBusy] = useState(false);
+  const [claimPersonId, setClaimPersonId] = useState("");
+  const [linkFeedback, setLinkFeedback] = useState<string | null>(null);
 
-  const [personA, setPersonA] = useState("p-selam");
-  const [personB, setPersonB] = useState("p-aster");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [personA, setPersonA] = useState("");
+  const [personB, setPersonB] = useState("");
   const [calculating, setCalculating] = useState(false);
-  const [liveResult, setLiveResult] = useState<KinshipResult | null>(null);
+  const [result, setResult] = useState<KinshipApiResult | null>(null);
 
-  // Fetch live persons list on mount
-  useEffect(() => {
-    async function fetchRelatives() {
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const liveRel: RelativeOption[] = res.data.map((p: any) => ({
-          id: p.id,
-          name: p.full_name || p.first_name,
-          role: p.cultural_titles || `Gen ${p.generation_level || 1}`,
-        }));
-        setRelatives(liveRel);
-        if (liveRel.length >= 2) {
-          setPersonA(liveRel[0].id);
-          setPersonB(liveRel[1].id);
-        }
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const [personsRes, linksRes] = await Promise.all([
+      apiRequest(`/api/v1/families/by-slug/${slug}/persons/`),
+      apiRequest(`/api/v1/families/by-slug/${slug}/person-links/`),
+    ]);
+
+    let verifiedPid: string | null = null;
+    if (linksRes.success && linksRes.data) {
+      const myLink = linksRes.data.my_link;
+      if (myLink?.is_verified) {
+        verifiedPid = myLink.person_id;
+        setMyVerifiedPersonId(verifiedPid);
+        setMyPendingLink(null);
+      } else if (myLink && !myLink.is_verified) {
+        setMyVerifiedPersonId(null);
+        setMyPendingLink(myLink);
+      } else {
+        setMyVerifiedPersonId(null);
+        setMyPendingLink(null);
       }
     }
-    fetchRelatives();
+
+    if (personsRes.success && Array.isArray(personsRes.data)) {
+      const list: PersonOption[] = personsRes.data;
+      setRelatives(list);
+      if (list.length > 0) {
+        const defaultA = verifiedPid || list[0].id;
+        setPersonA(defaultA);
+        setClaimPersonId(list[0].id);
+        const other = list.find((p) => p.id !== defaultA) || list[0];
+        setPersonB(other.id);
+      }
+    }
+    setLoading(false);
   }, [slug]);
 
-  // Dynamic kinship calculation
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
   useEffect(() => {
     async function computeKinship() {
-      if (!personA || !personB) return;
-      // If mock IDs, use client-side table fallback
-      if (personA.startsWith("p-") || personB.startsWith("p-")) {
-        setLiveResult(null);
+      if (!personA || !personB) {
+        setResult(null);
         return;
       }
-
       setCalculating(true);
       const res = await apiRequest(`/api/v1/families/by-slug/${slug}/kinship/calculate/`, {
         method: "POST",
         body: JSON.stringify({ person_a_id: personA, person_b_id: personB }),
       });
       setCalculating(false);
-
       if (res.success && res.data) {
-        setLiveResult({
-          title: res.data.relationship_en,
-          amharic: res.data.relationship_am,
-          degree: `${res.data.degree}th Degree Kinship (${res.data.relationship_code})`,
-          description: res.data.description,
-          path: res.data.common_ancestor
-            ? ["Person A", `Common Ancestor: ${res.data.common_ancestor.name}`, "Person B"]
-            : ["Direct Lineage Link"],
-        });
+        setResult(res.data);
       }
     }
     computeKinship();
   }, [slug, personA, personB]);
 
-  // Fallback client lookup engine
-  const getKinshipData = (a: string, b: string): KinshipResult => {
-    if (liveResult) return liveResult;
-
-    if (a === b) {
-      return {
-        title: "Self",
-        amharic: "እኔ (ራስ)",
-        degree: "Same Individual",
-        path: ["Identical Node"],
-      };
+  const handleRequestLink = async () => {
+    if (!claimPersonId) return;
+    setLinkClaimBusy(true);
+    setLinkFeedback(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/person-links/`, {
+      method: "POST",
+      body: JSON.stringify({ person_id: claimPersonId }),
+    });
+    setLinkClaimBusy(false);
+    if (res.success) {
+      setLinkFeedback(res.message || "Profile link updated.");
+      loadData();
+    } else {
+      setLinkFeedback(res.error?.message || "Failed to request profile link.");
     }
-
-    if ((a === "p-selam" && b === "p-aster") || (a === "p-aster" && b === "p-selam")) {
-      return {
-        title: a === "p-selam" ? "Paternal Grandmother" : "Granddaughter",
-        amharic: a === "p-selam" ? "አያት (የአባት እናት)" : "የልጅ ልጅ (የወንድ ልጅ ልጅ)",
-        degree: "2nd Degree Lineal Ancestor (Direct Descendant)",
-        path: ["Selam Mekonnen", "Dawit Mekonnen (Father)", "Aster Gebre (Mother of Dawit)"],
-      };
-    }
-
-    if ((a === "p-selam" && b === "p-elias") || (a === "p-elias" && b === "p-selam")) {
-      return {
-        title: a === "p-selam" ? "Paternal Grandfather" : "Granddaughter",
-        amharic: a === "p-selam" ? "አያት (የአባት አባት)" : "የልጅ ልጅ",
-        degree: "2nd Degree Lineal Ancestor",
-        path: ["Selam Mekonnen", "Dawit Mekonnen (Father)", "Elias Bekele (Father of Dawit)"],
-      };
-    }
-
-    return {
-      title: "Direct Family Relative",
-      amharic: "የቅርብ ቤተሰብ",
-      degree: "Blood Relation",
-      path: ["Relative A", "Shared Ancestor Node", "Relative B"],
-    };
   };
 
-  const kinshipResult = liveResult || getKinshipData(personA, personB);
+  const filteredTargets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return relatives;
+    return relatives.filter((r) => r.full_name.toLowerCase().includes(q));
+  }, [relatives, searchQuery]);
+
+  const targetPerson = useMemo(
+    () => relatives.find((r) => r.id === personB) || null,
+    [relatives, personB]
+  );
+
+  const focalPerson = useMemo(
+    () => relatives.find((r) => r.id === personA) || null,
+    [relatives, personA]
+  );
 
   return (
     <div className="max-w-3xl mx-auto space-y-8 pb-16">
@@ -155,111 +175,335 @@ export default function KinshipCalculatorPage() {
           Back to Family Tree Canvas
         </Link>
         <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">
-          Kinship Calculator & Lineage Path Finder
+          Find My Relationship
         </h1>
         <p className="text-xs text-[#5A5A5A] font-light mt-1">
-          Select two relatives to calculate their genealogical relationship degree and dual Ethiopian kinship title.
+          Search for any relative in your Family Space to discover your exact recorded relationship, lineage side, and connection path.
         </p>
       </div>
 
-      {/* Selectors */}
-      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
-              Person 1 (Focal Relative)
-            </label>
-            <select
-              value={personA}
-              onChange={(e) => setPersonA(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-            >
-              {relatives.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name} ({r.role})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
-              Person 2 (Target Relative)
-            </label>
-            <select
-              value={personB}
-              onChange={(e) => setPersonB(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-            >
-              {relatives.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name} ({r.role})
-                </option>
-              ))}
-            </select>
-          </div>
+      {loading ? (
+        <div className="bg-white rounded-2xl p-12 border border-[#EAE3D6] flex flex-col items-center justify-center text-xs text-[#5A5A5A]">
+          <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
+          <span>Loading family profiles...</span>
         </div>
+      ) : relatives.length === 0 ? (
+        <div className="bg-white rounded-2xl p-10 border border-[#EAE3D6] text-center space-y-3">
+          <p className="font-serif text-lg font-bold text-[#2B2B2B]">
+            No family tree profiles recorded yet.
+          </p>
+          <p className="text-xs text-[#5A5A5A]">
+            Add relatives to the Family Tree first to calculate family relationships.
+          </p>
+          <Link
+            href={`/${slug}/tree`}
+            className="inline-block px-4 py-2 rounded-md bg-[#C18B58] text-white text-xs font-semibold"
+          >
+            Go to Family Tree
+          </Link>
+        </div>
+      ) : (
+        <>
+          {/* Account-to-Person Linking Helper when not verified */}
+          {!myVerifiedPersonId && (
+            <div className="bg-[#FAF5EE] rounded-xl p-5 border border-[#EAE3D6] space-y-3 text-xs">
+              <div className="flex items-start space-x-2.5">
+                <UserCheck className="w-4 h-4 text-[#C18B58] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-[#2B2B2B]">
+                    {myPendingLink
+                      ? `Pending Link Verification: ${myPendingLink.person_name}`
+                      : "Connect Your Account to Your Tree Profile"}
+                  </p>
+                  <p className="text-[#5A5A5A] mt-0.5">
+                    {myPendingLink
+                      ? "Your account link request is awaiting verification by the Family Owner or Steward. You can still compare any two relatives below."
+                      : "Request to link your KinKeep account to your Person record so KinKeep always calculates relationships from your perspective automatically."}
+                  </p>
+                </div>
+              </div>
+              {linkFeedback && (
+                <p className="text-xs font-medium text-emerald-700">{linkFeedback}</p>
+              )}
+              {!myPendingLink && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <select
+                    value={claimPersonId}
+                    onChange={(e) => setClaimPersonId(e.target.value)}
+                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                  >
+                    {relatives.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.full_name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={linkClaimBusy}
+                    onClick={handleRequestLink}
+                    className="px-4 py-1.5 rounded bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+                  >
+                    {linkClaimBusy ? "Submitting..." : "Link My Account"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
-        {/* Calculation Result Banner */}
-        <div className="p-6 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] space-y-4">
-          <div className="flex items-center space-x-2 text-[10px] uppercase tracking-widest text-[#C18B58] font-bold">
-            <Sparkles className="w-4 h-4" />
-            <span>CALCULATED KINSHIP RELATION</span>
-          </div>
+          {/* Search & Selectors */}
+          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-6">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
+                Search for a Relative
+              </label>
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#7A7A7A]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    const q = e.target.value;
+                    setSearchQuery(q);
+                    const match = relatives.find((r) =>
+                      r.full_name.toLowerCase().includes(q.toLowerCase())
+                    );
+                    if (match && q.trim()) setPersonB(match.id);
+                  }}
+                  placeholder="Type a relative's name (e.g. Bekele Dawit)..."
+                  className="w-full pl-9 pr-4 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                />
+              </div>
+              {searchQuery.trim() && filteredTargets.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {filteredTargets.slice(0, 6).map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setPersonB(r.id)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] border ${
+                        personB === r.id
+                          ? "bg-[#C18B58] text-white border-[#C18B58]"
+                          : "bg-[#F6F1E9]/60 text-[#2B2B2B] border-[#EAE3D6] hover:border-[#C18B58]"
+                      }`}
+                    >
+                      {r.full_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-          <div>
-            <h2 className="font-serif text-3xl font-bold text-[#2B2B2B]">
-              {kinshipResult.title}
-            </h2>
-            <p className="font-serif text-lg text-[#C18B58] font-medium mt-0.5">
-              {kinshipResult.amharic}
-            </p>
-            <span className="text-xs text-[#7A7A7A] block mt-1">
-              Degree: {kinshipResult.degree}
-            </span>
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
+                  {myVerifiedPersonId ? "From You (Verified Profile)" : "From Relative (Person 1)"}
+                </label>
+                <select
+                  value={personA}
+                  onChange={(e) => setPersonA(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                >
+                  {relatives.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.full_name}
+                      {r.id === myVerifiedPersonId ? " (You)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {/* Traversal Path */}
-          <div className="pt-4 border-t border-[#EAE3D6] space-y-2">
-            <span className="text-[11px] font-semibold text-[#7A7A7A] uppercase tracking-wider">
-              Genealogical Traversal Path
-            </span>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {kinshipResult.path.map((step, idx) => (
-                <div key={idx} className="flex items-center space-x-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-md bg-white border border-[#D5C9B8] font-medium text-[#2B2B2B]">
-                    {step}
-                  </span>
-                  {idx < kinshipResult.path.length - 1 && (
-                    <ArrowRight className="w-3.5 h-3.5 text-[#C18B58]" />
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
+                  Target Relative (Person 2)
+                </label>
+                <select
+                  value={personB}
+                  onChange={(e) => setPersonB(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                >
+                  {filteredTargets.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Result Card */}
+            {calculating ? (
+              <div className="p-6 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] flex items-center space-x-2 text-xs text-[#5A5A5A]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+                <span>Calculating relationship path...</span>
+              </div>
+            ) : (
+              result &&
+              targetPerson && (
+                <div className="p-6 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center space-x-3.5">
+                      {targetPerson.avatar_url ? (
+                        <img
+                          src={targetPerson.avatar_url}
+                          alt={targetPerson.full_name}
+                          className="w-14 h-14 rounded-full object-cover border border-[#EAE3D6]"
+                        />
+                      ) : (
+                        <div className="w-14 h-14 rounded-full bg-[#8B5E3C] text-white flex items-center justify-center font-serif font-bold text-xl shrink-0">
+                          {targetPerson.first_name.charAt(0)}
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex items-center flex-wrap gap-2">
+                          <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">
+                            {targetPerson.full_name}
+                          </h2>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                              targetPerson.is_living
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-gray-100 text-gray-700 border border-gray-200"
+                            }`}
+                          >
+                            {targetPerson.is_living ? "Living" : "Deceased"}
+                          </span>
+                          {result.side && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF5EE] border border-[#C18B58]/40 text-[#9C6635] font-semibold">
+                              {result.side === "PATERNAL" ? "Paternal Side" : "Maternal Side"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#7A7A7A] mt-0.5">
+                          {targetPerson.birth_year || "Birth year unknown"}
+                          {!targetPerson.is_living && targetPerson.death_year
+                            ? ` – ${targetPerson.death_year}`
+                            : targetPerson.is_living
+                            ? " – Present"
+                            : ""}
+                          {targetPerson.birth_place ? ` · ${targetPerson.birth_place}` : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <Link
+                      href={`/${slug}/tree/person/${targetPerson.id}`}
+                      className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-md bg-white border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:border-[#C18B58] shrink-0"
+                    >
+                      <span>Open Full Profile</span>
+                      <ExternalLink className="w-3.5 h-3.5 text-[#C18B58]" />
+                    </Link>
+                  </div>
+
+                  {targetPerson.biography && (
+                    <p className="text-xs text-[#5A5A5A] leading-relaxed">
+                      {targetPerson.biography}
+                    </p>
+                  )}
+
+                  {result.relationship_code === "UNLINKED" ? (
+                    <div className="p-4 rounded-lg bg-white border border-[#EAE3D6] flex items-start space-x-2.5 text-xs text-[#5A5A5A]">
+                      <AlertCircle className="w-4 h-4 text-[#C18B58] shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-[#2B2B2B]">
+                          No confirmed relationship found in the recorded family tree.
+                        </p>
+                        <p className="text-[11px] text-[#7A7A7A] mt-0.5">
+                          This does not mean you are unrelated — parent or partner connections between{" "}
+                          {focalPerson?.full_name} and {targetPerson.full_name} have not been recorded and approved yet.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="p-4 rounded-lg bg-white border border-[#EAE3D6] space-y-1">
+                        <div className="flex items-center space-x-1.5 text-[10px] uppercase tracking-widest text-[#C18B58] font-bold">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>
+                            {personA === myVerifiedPersonId
+                              ? "YOUR RELATIONSHIP"
+                              : `RELATIONSHIP TO ${focalPerson?.full_name.toUpperCase()}`}
+                          </span>
+                        </div>
+                        <p className="font-serif text-2xl font-bold text-[#2B2B2B]">
+                          {personA === myVerifiedPersonId
+                            ? `Your ${(result.detailed_title || result.relationship_en).toLowerCase()}`
+                            : result.detailed_title || result.relationship_en}
+                        </p>
+                        <p className="font-serif text-sm text-[#C18B58] font-medium">
+                          {result.relationship_am}
+                        </p>
+                        <p className="text-xs text-[#5A5A5A] pt-0.5">
+                          {result.summary || result.description}
+                        </p>
+                      </div>
+
+                      {/* Visual Relationship Path */}
+                      {result.path_nodes && result.path_nodes.length > 0 && (
+                        <div className="space-y-2">
+                          <span className="text-[11px] font-semibold text-[#7A7A7A] uppercase tracking-wider">
+                            Visual Relationship Path
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {result.path_nodes.map((node, idx) => (
+                              <div key={`${node.id}-${idx}`} className="flex items-center space-x-2 text-xs">
+                                <Link
+                                  href={`/${slug}/tree/person/${node.id}`}
+                                  className="px-3 py-1.5 rounded-lg bg-white border border-[#D5C9B8] hover:border-[#C18B58] font-medium text-[#2B2B2B]"
+                                >
+                                  {node.full_name}
+                                </Link>
+                                {idx < result.path_nodes!.length - 1 && (
+                                  <ArrowRight className="w-3.5 h-3.5 text-[#C18B58]" />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Connection Explanation Sentences */}
+                      {result.explanation_sentences && result.explanation_sentences.length > 0 && (
+                        <div className="space-y-1.5 pt-2 border-t border-[#EAE3D6]">
+                          <span className="text-[11px] font-semibold text-[#7A7A7A] uppercase tracking-wider">
+                            Connection Explanation
+                          </span>
+                          <ul className="space-y-1 text-xs text-[#2B2B2B] list-disc list-inside">
+                            {result.explanation_sentences.map((s, i) => (
+                              <li key={i}>{s}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
-              ))}
+              )
+            )}
+          </div>
+
+          {/* Cultural Ethiopian Reference Table */}
+          <div className="bg-white rounded-xl p-6 border border-[#EAE3D6] space-y-3">
+            <h3 className="font-serif text-sm font-bold text-[#2B2B2B] uppercase tracking-wider">
+              Traditional Ethiopian Kinship Terminology Reference
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
+              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
+                <span className="font-bold text-[#2B2B2B]">አያት (Ayat)</span> &rarr; Grandparent (Maternal or Paternal)
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
+                <span className="font-bold text-[#2B2B2B]">አክስት (Akist)</span> &rarr; Aunt (Father&apos;s or Mother&apos;s Sister)
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
+                <span className="font-bold text-[#2B2B2B]">አጎት (Agot)</span> &rarr; Uncle (Father&apos;s or Mother&apos;s Brother)
+              </div>
+              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
+                <span className="font-bold text-[#2B2B2B]">የአጎት/የአክስት ልጅ</span> &rarr; First Cousin
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Cultural Ethiopian Reference Table */}
-      <div className="bg-white rounded-xl p-6 border border-[#EAE3D6] space-y-3">
-        <h3 className="font-serif text-sm font-bold text-[#2B2B2B] uppercase tracking-wider">
-          Traditional Ethiopian Kinship Terminology Reference
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-          <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
-            <span className="font-bold text-[#2B2B2B]">አያት (Ayat)</span> &rarr; Grandparent (Maternal or Paternal)
-          </div>
-          <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
-            <span className="font-bold text-[#2B2B2B]">አክስት (Akist)</span> &rarr; Aunt (Father's or Mother's Sister)
-          </div>
-          <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
-            <span className="font-bold text-[#2B2B2B]">አጎት (Agot)</span> &rarr; Uncle (Father's or Mother's Brother)
-          </div>
-          <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
-            <span className="font-bold text-[#2B2B2B]">የአጎት/የአክስት ልጅ</span> &rarr; First Cousin
-          </div>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

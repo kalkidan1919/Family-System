@@ -1,25 +1,214 @@
-from django.utils import timezone
+import os
+import re
+import uuid
+import datetime
+from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
+from django.http import FileResponse, Http404
+from django.utils import timezone
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from drf_spectacular.utils import extend_schema
 
-from apps.families.permissions import IsFamilyMember, IsFamilyAdmin
-from apps.families.models import FamilyRole
+from apps.audit.models import AuditLog
+from apps.audit.services import log_audit_event
 from apps.common.responses import success_response
+from apps.families.models import FamilyMembership, FamilyRole, RolePermission
+from apps.families.permissions import IsFamilyMember, STEWARD_ROLE_CODES, DEFAULT_ROLE_PERMISSIONS
 from apps.genealogy.models import (
-    Person, ParentChildRelationship, PartnerRelationship, PendingTreeChange
+    Person, ParentChildRelationship, PartnerRelationship, PersonAccountLink, PendingTreeChange
 )
 from apps.genealogy.serializers import (
-    PersonSerializer, CreatePersonSerializer,
+    PersonSerializer, CreatePersonSerializer, BundledRelationshipSerializer,
     ParentChildRelationshipSerializer, CreateParentChildSerializer,
     PartnerRelationshipSerializer, CreatePartnerSerializer,
-    KinshipCalculateSerializer, PendingTreeChangeSerializer
+    KinshipCalculateSerializer, PendingTreeChangeSerializer,
+    PersonAccountLinkSerializer,
 )
 from apps.genealogy.services import (
-    calculate_kinship, detect_potential_duplicates, export_family_tree_graph
+    calculate_kinship, detect_potential_duplicates, export_family_tree_graph,
+    recompute_family_generations, would_create_parent_child_cycle,
 )
+from apps.heritage.models import Story
+from apps.memories.models import Memory
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
+
+
+TREE_MANAGER_ROLES = STEWARD_ROLE_CODES | {FamilyRole.SystemRole.ADMIN}
+
+
+def _json_safe(value):
+    if isinstance(value, (datetime.date, datetime.datetime)):
+        return value.isoformat()
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(v) for v in value]
+    return value
+
+
+def _is_tree_manager(membership: FamilyMembership) -> bool:
+    return bool(membership and membership.role.code in TREE_MANAGER_ROLES)
+
+
+def _has_tree_permission(membership: FamilyMembership, perm_code: str) -> bool:
+    if not membership:
+        return False
+    if _is_tree_manager(membership):
+        return True
+    if RolePermission.objects.filter(role=membership.role, permission__code=perm_code).exists():
+        return True
+    return perm_code in DEFAULT_ROLE_PERMISSIONS.get(membership.role.code, set())
+
+
+def _can_approve_proposals(membership: FamilyMembership) -> bool:
+    return _has_tree_permission(membership, 'tree.approve')
+
+
+def _requires_approval(family, membership: FamilyMembership) -> bool:
+    if _is_tree_manager(membership):
+        return False
+    if family.settings.get('approval_mode') == 'IMMEDIATE' and _has_tree_permission(membership, 'tree.edit'):
+        return False
+    return True
+
+
+def _notify_tree_managers(family, actor, title: str, description: str, action_url: str):
+    managers = FamilyMembership.objects.filter(
+        family=family,
+        status=FamilyMembership.MembershipStatus.ACTIVE,
+        role__code__in=list(TREE_MANAGER_ROLES),
+    ).exclude(user=actor).select_related('user')
+    for m in managers:
+        create_notification(
+            family=family,
+            recipient=m.user,
+            actor=actor,
+            category=Notification.Category.TREE,
+            title=title,
+            description=description,
+            action_url=action_url,
+        )
+
+
+def _validate_bundled_relationships(family, raw_relationships):
+    if raw_relationships is None:
+        return []
+    if not isinstance(raw_relationships, list):
+        raise ValueError("relationships must be a list of connection objects.")
+
+    normalized = []
+    for item in raw_relationships:
+        ser = BundledRelationshipSerializer(data=item)
+        if not ser.is_valid():
+            raise ValueError(f"Invalid relationship definition: {ser.errors}")
+        v = ser.validated_data
+        relative = Person.objects.filter(id=v['relative_id'], family=family).first()
+        if not relative:
+            raise ValueError("Specified related person does not belong to this family workspace.")
+
+        kind = v['relation_kind']
+        rel_type = (v.get('relationship_type') or '').strip().upper()
+        if kind == 'SIBLING_OF':
+            parent_ids = list(
+                ParentChildRelationship.objects.filter(
+                    family=family, child=relative
+                ).values_list('parent_id', flat=True)
+            )
+            if not parent_ids:
+                raise ValueError(
+                    f"To connect a sibling of {relative.full_name} accurately in the family graph, "
+                    f"at least one shared parent must already be recorded for {relative.full_name}."
+                )
+        normalized.append({
+            'relative_id': str(relative.id),
+            'relative_name': relative.full_name,
+            'relation_kind': kind,
+            'relationship_type': rel_type,
+            'marriage_date': v.get('marriage_date').isoformat() if v.get('marriage_date') else None,
+            'marriage_place': v.get('marriage_place', ''),
+        })
+    return normalized
+
+
+def _apply_bundled_relationships(family, person: Person, normalized_rels):
+    for item in normalized_rels:
+        relative = Person.objects.filter(id=item['relative_id'], family=family).first()
+        if not relative:
+            continue
+        kind = item['relation_kind']
+        rel_type = item.get('relationship_type') or ''
+
+        if kind == 'CHILD_OF':
+            pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
+            ser = CreateParentChildSerializer(
+                data={'parent_id': str(relative.id), 'child_id': str(person.id), 'relationship_type': pc_type},
+                context={'family': family},
+            )
+            ser.is_valid(raise_exception=True)
+            ParentChildRelationship.objects.create(
+                family=family,
+                parent=ser.validated_data['parent'],
+                child=ser.validated_data['child'],
+                relationship_type=pc_type,
+            )
+        elif kind == 'PARENT_OF':
+            pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
+            ser = CreateParentChildSerializer(
+                data={'parent_id': str(person.id), 'child_id': str(relative.id), 'relationship_type': pc_type},
+                context={'family': family},
+            )
+            ser.is_valid(raise_exception=True)
+            ParentChildRelationship.objects.create(
+                family=family,
+                parent=ser.validated_data['parent'],
+                child=ser.validated_data['child'],
+                relationship_type=pc_type,
+            )
+        elif kind == 'PARTNER':
+            pt_type = rel_type if rel_type in PartnerRelationship.RelationshipType.values else PartnerRelationship.RelationshipType.MARRIED
+            ser = CreatePartnerSerializer(
+                data={
+                    'person1_id': str(person.id),
+                    'person2_id': str(relative.id),
+                    'relationship_type': pt_type,
+                    'marriage_date': item.get('marriage_date'),
+                    'marriage_place': item.get('marriage_place', ''),
+                },
+                context={'family': family},
+            )
+            ser.is_valid(raise_exception=True)
+            PartnerRelationship.objects.create(
+                family=family,
+                person1=ser.validated_data['person1'],
+                person2=ser.validated_data['person2'],
+                relationship_type=pt_type,
+                marriage_date=ser.validated_data.get('marriage_date'),
+                marriage_place=ser.validated_data.get('marriage_place', ''),
+            )
+        elif kind == 'SIBLING_OF':
+            pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
+            parent_edges = ParentChildRelationship.objects.filter(family=family, child=relative)
+            if not parent_edges.exists():
+                raise ValueError(f"Cannot establish sibling link without a shared parent for {relative.full_name}.")
+            for edge in parent_edges:
+                if not ParentChildRelationship.objects.filter(family=family, parent=edge.parent, child=person).exists():
+                    if not would_create_parent_child_cycle(edge.parent_id, person.id, family.id):
+                        ParentChildRelationship.objects.create(
+                            family=family,
+                            parent=edge.parent,
+                            child=person,
+                            relationship_type=pc_type,
+                        )
+
+    if normalized_rels:
+        recompute_family_generations(family.id)
 
 
 class PersonListView(APIView):
@@ -27,7 +216,7 @@ class PersonListView(APIView):
 
     @extend_schema(responses={200: PersonSerializer(many=True)})
     def get(self, request, id=None, slug=None):
-        """Lists and searches people belonging to this family workspace."""
+        """Lists and searches confirmed people belonging to this family workspace."""
         family = request.family
         queryset = Person.objects.filter(family=family)
 
@@ -57,36 +246,98 @@ class PersonListView(APIView):
 
     @extend_schema(request=CreatePersonSerializer, responses={201: PersonSerializer})
     def post(self, request, id=None, slug=None):
-        """Adds a new person to the family tree or queues a change proposal."""
+        """Adds a new person (with optional bundled relationships) or queues a proposal for Owner/Steward review."""
         family = request.family
-        serializer = CreatePersonSerializer(data=request.data)
+        raw_data = dict(request.data)
+        raw_relationships = raw_data.pop('relationships', None)
+        link_to_my_account = bool(raw_data.pop('link_to_my_account', False))
+
+        serializer = CreatePersonSerializer(data=raw_data)
         serializer.is_valid(raise_exception=True)
 
-        user_role = request.family_membership.role.code
-        requires_approval = (
-            family.settings.get('approval_mode') == 'ADMIN_APPROVAL' and
-            user_role not in [FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN]
-        )
+        try:
+            normalized_rels = _validate_bundled_relationships(family, raw_relationships)
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "RELATIONSHIP_INVALID", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        if requires_approval:
+        if _requires_approval(family, request.family_membership):
             proposal = PendingTreeChange.objects.create(
                 family=family,
                 proposed_by=request.user,
                 change_type=PendingTreeChange.ChangeType.ADD_PERSON,
-                payload=serializer.validated_data,
-                status=PendingTreeChange.Status.PENDING
+                payload=_json_safe({
+                    "person": serializer.validated_data,
+                    "relationships": normalized_rels,
+                    "link_to_my_account": link_to_my_account,
+                }),
+                status=PendingTreeChange.Status.PENDING,
+            )
+            full_label = " ".join(
+                p for p in [
+                    serializer.validated_data.get('first_name', ''),
+                    serializer.validated_data.get('father_name', ''),
+                ] if p
+            ).strip()
+            _notify_tree_managers(
+                family=family,
+                actor=request.user,
+                title="New Family Tree Proposal Submitted",
+                description=f"{request.user.full_name} proposed adding {full_label} to the {family.name} tree.",
+                action_url=f"/{family.slug}/tree/proposals",
+            )
+            log_audit_event(
+                action=AuditLog.ActionCategory.TREE_PROPOSAL_SUBMITTED,
+                target_type='Family',
+                target_id=str(family.id),
+                target_label=family.name,
+                actor=request.user,
+                details={'proposal_id': str(proposal.id), 'change_type': 'ADD_PERSON', 'person_name': full_label},
+                request=request,
             )
             return success_response(
                 data=PendingTreeChangeSerializer(proposal).data,
-                message="Tree change proposal submitted for administrator review.",
-                status_code=status.HTTP_202_ACCEPTED
+                message="Your proposed relative and relationships were submitted for Owner/Steward approval.",
+                status_code=status.HTTP_202_ACCEPTED,
             )
 
-        person = serializer.save(family=family, created_by=request.user)
+        with transaction.atomic():
+            person = serializer.save(family=family, created_by=request.user)
+            try:
+                _apply_bundled_relationships(family, person, normalized_rels)
+            except Exception as exc:
+                transaction.set_rollback(True)
+                return Response(
+                    {"success": False, "error": {"code": "RELATIONSHIP_INVALID", "message": str(exc)}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if link_to_my_account and not PersonAccountLink.objects.filter(family=family, user=request.user).exists():
+                PersonAccountLink.objects.create(
+                    family=family,
+                    person=person,
+                    user=request.user,
+                    is_verified=True,
+                    verified_by=request.user,
+                    verified_at=timezone.now(),
+                )
+
+        person.refresh_from_db()
+        log_audit_event(
+            action=AuditLog.ActionCategory.TREE_PERSON_ADDED,
+            target_type='Family',
+            target_id=str(family.id),
+            target_label=family.name,
+            actor=request.user,
+            details={'person_id': str(person.id), 'person_name': person.full_name, 'relationships_count': len(normalized_rels)},
+            request=request,
+        )
         return success_response(
             data=PersonSerializer(person).data,
             message=f"{person.full_name} added to family archive.",
-            status_code=status.HTTP_201_CREATED
+            status_code=status.HTTP_201_CREATED,
         )
 
 
@@ -94,96 +345,170 @@ class PersonDetailView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, person_id, id=None, slug=None):
-        """Retrieves complete profile details for a person including biological and partner relations."""
+        """Retrieves complete profile details, direct relationships, stories, memories, and caller kinship."""
         family = request.family
         person = Person.objects.filter(id=person_id, family=family).first()
         if not person:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Person not found in this family."}},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         data = PersonSerializer(person).data
 
-        # Load parents
-        parents = Person.objects.filter(
-            id__in=ParentChildRelationship.objects.filter(
-                family=family, child=person
-            ).values_list('parent_id', flat=True)
-        )
-        data['parents'] = PersonSerializer(parents, many=True).data
+        # Parents (include relationship_type)
+        parent_edges = ParentChildRelationship.objects.filter(family=family, child=person).select_related('parent')
+        data['parents'] = [
+            {**PersonSerializer(e.parent).data, "relationship_type": e.relationship_type, "relationship_type_display": e.get_relationship_type_display()}
+            for e in parent_edges
+        ]
 
-        # Load children
-        children = Person.objects.filter(
-            id__in=ParentChildRelationship.objects.filter(
-                family=family, parent=person
-            ).values_list('child_id', flat=True)
-        )
-        data['children'] = PersonSerializer(children, many=True).data
+        # Children
+        child_edges = ParentChildRelationship.objects.filter(family=family, parent=person).select_related('child')
+        data['children'] = [
+            {**PersonSerializer(e.child).data, "relationship_type": e.relationship_type, "relationship_type_display": e.get_relationship_type_display()}
+            for e in child_edges
+        ]
 
-        # Load partners
-        partner_p1 = PartnerRelationship.objects.filter(family=family, person1=person).values_list('person2_id', flat=True)
-        partner_p2 = PartnerRelationship.objects.filter(family=family, person2=person).values_list('person1_id', flat=True)
-        partner_ids = list(partner_p1) + list(partner_p2)
-        partners = Person.objects.filter(id__in=partner_ids)
-        data['partners'] = PersonSerializer(partners, many=True).data
+        # Partners
+        partner_edges = PartnerRelationship.objects.filter(family=family).filter(
+            Q(person1=person) | Q(person2=person)
+        ).select_related('person1', 'person2')
+        partners_list = []
+        for pe in partner_edges:
+            partner_p = pe.person2 if pe.person1_id == person.id else pe.person1
+            partners_list.append({
+                **PersonSerializer(partner_p).data,
+                "relationship_type": pe.relationship_type,
+                "relationship_type_display": pe.get_relationship_type_display(),
+                "marriage_date": pe.marriage_date.isoformat() if pe.marriage_date else None,
+                "marriage_place": pe.marriage_place,
+                "is_current": pe.is_current,
+            })
+        data['partners'] = partners_list
+
+        # Siblings (persons sharing at least one recorded parent)
+        parent_ids = [e.parent_id for e in parent_edges]
+        sibling_ids = set()
+        if parent_ids:
+            sibling_ids = set(
+                ParentChildRelationship.objects.filter(
+                    family=family, parent_id__in=parent_ids
+                ).exclude(child=person).values_list('child_id', flat=True)
+            )
+        siblings_qs = Person.objects.filter(id__in=sibling_ids, family=family)
+        data['siblings'] = [PersonSerializer(sib).data for sib in siblings_qs]
+
+        # Linked stories and memories (if authorized / published in this workspace)
+        stories = Story.objects.filter(
+            family=family, status=Story.StoryStatus.PUBLISHED, linked_persons=person
+        ).distinct()[:10]
+        data['linked_stories'] = [
+            {
+                "id": str(s.id),
+                "title": s.title,
+                "story_type": s.get_category_display(),
+                "summary": (s.summary or s.content or "")[:180],
+                "created_at": s.created_at.isoformat(),
+            }
+            for s in stories
+        ]
+        memories = Memory.objects.filter(
+            family=family, status=Memory.MemoryStatus.PUBLISHED, linked_persons=person
+        ).distinct()[:12]
+        data['tagged_memories'] = [
+            {
+                "id": str(m.id),
+                "title": m.title,
+                "media_type": m.media_type,
+                "date_display": str(m.taken_year) if m.taken_year else (m.taken_at.isoformat() if m.taken_at else ""),
+                "file_url": m.media_url,
+            }
+            for m in memories
+        ]
+
+        # Account link status for this Person
+        link = PersonAccountLink.objects.filter(family=family, person=person).select_related('user').first()
+        data['account_link'] = (
+            {
+                "id": str(link.id),
+                "user_id": str(link.user_id),
+                "user_name": link.user.full_name,
+                "user_email": link.user.email,
+                "is_verified": link.is_verified,
+            }
+            if link
+            else None
+        )
+
+        # Relationship from caller's linked Person profile to this Person
+        caller_link = PersonAccountLink.objects.filter(
+            family=family, user=request.user, is_verified=True
+        ).select_related('person').first()
+        data['caller_has_person_link'] = bool(caller_link)
+        data['caller_person_id'] = str(caller_link.person_id) if caller_link else None
+        data['relationship_to_caller'] = (
+            calculate_kinship(caller_link.person, person) if caller_link else None
+        )
 
         return success_response(data=data)
 
     def patch(self, request, person_id, id=None, slug=None):
-        """Updates person biographical details."""
+        """Updates person biographical details or queues an edit proposal."""
         family = request.family
         person = Person.objects.filter(id=person_id, family=family).first()
         if not person:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Person not found."}},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
-
-        user_role = request.family_membership.role.code
-        requires_approval = (
-            family.settings.get('approval_mode') == 'ADMIN_APPROVAL' and
-            user_role not in [FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN]
-        )
 
         serializer = CreatePersonSerializer(person, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
 
-        if requires_approval:
+        if _requires_approval(family, request.family_membership):
             proposal = PendingTreeChange.objects.create(
                 family=family,
                 proposed_by=request.user,
                 change_type=PendingTreeChange.ChangeType.EDIT_PERSON,
                 target_person=person,
-                payload=serializer.validated_data,
-                status=PendingTreeChange.Status.PENDING
+                payload=_json_safe(serializer.validated_data),
+                status=PendingTreeChange.Status.PENDING,
+            )
+            _notify_tree_managers(
+                family=family,
+                actor=request.user,
+                title="Tree Edit Proposal Submitted",
+                description=f"{request.user.full_name} proposed edits to {person.full_name}.",
+                action_url=f"/{family.slug}/tree/proposals",
             )
             return success_response(
                 data=PendingTreeChangeSerializer(proposal).data,
                 message="Edit proposal submitted for administrator approval.",
-                status_code=status.HTTP_202_ACCEPTED
+                status_code=status.HTTP_202_ACCEPTED,
             )
 
         updated_person = serializer.save()
         return success_response(data=PersonSerializer(updated_person).data, message="Person profile updated.")
 
     def delete(self, request, person_id, id=None, slug=None):
-        """Removes a person record (Admin only)."""
+        """Removes a person record (Owner / Steward / Admin only)."""
         family = request.family
-        if request.family_membership.role.code not in [FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN]:
+        if not _is_tree_manager(request.family_membership):
             return Response(
-                {"success": False, "error": {"code": "FORBIDDEN", "message": "Admin authorization required to delete person."}},
-                status=status.HTTP_403_FORBIDDEN
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to delete a person."}},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         person = Person.objects.filter(id=person_id, family=family).first()
         if not person:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Person not found."}},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         person.delete()
+        recompute_family_generations(family.id)
         return success_response(message="Person removed from family archive.")
 
 
@@ -191,9 +516,23 @@ class FamilyTreeGraphView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, id=None, slug=None):
-        """Returns nodes and edges formatted for the interactive React Flow canvas."""
+        """Returns approved nodes and edges formatted for the family tree visualization."""
         family = request.family
         graph_data = export_family_tree_graph(family.id)
+        caller_link = PersonAccountLink.objects.filter(
+            family=family, user=request.user, is_verified=True
+        ).first()
+        pending_link = PersonAccountLink.objects.filter(
+            family=family, user=request.user, is_verified=False
+        ).first()
+        pending_proposals_count = PendingTreeChange.objects.filter(
+            family=family, status=PendingTreeChange.Status.PENDING
+        ).count()
+        graph_data['caller_person_id'] = str(caller_link.person_id) if caller_link else None
+        graph_data['caller_pending_person_id'] = str(pending_link.person_id) if pending_link else None
+        graph_data['pending_proposals_count'] = pending_proposals_count
+        graph_data['can_direct_edit'] = not _requires_approval(family, request.family_membership)
+        graph_data['can_approve_proposals'] = _can_approve_proposals(request.family_membership)
         return success_response(data=graph_data)
 
 
@@ -202,34 +541,83 @@ class ParentChildRelationshipView(APIView):
 
     @extend_schema(request=CreateParentChildSerializer)
     def post(self, request, id=None, slug=None):
-        """Creates a parent-child directed relationship edge with cycle detection."""
+        """Creates a parent-child directed relationship edge or queues a relationship proposal."""
         family = request.family
         serializer = CreateParentChildSerializer(data=request.data, context={'family': family})
         serializer.is_valid(raise_exception=True)
 
+        parent = serializer.validated_data['parent']
+        child = serializer.validated_data['child']
+        rel_type = serializer.validated_data['relationship_type']
+
+        if _requires_approval(family, request.family_membership):
+            proposal = PendingTreeChange.objects.create(
+                family=family,
+                proposed_by=request.user,
+                change_type=PendingTreeChange.ChangeType.ADD_RELATIONSHIP,
+                target_person=child,
+                payload={
+                    'kind': 'PARENT_CHILD',
+                    'parent_id': str(parent.id),
+                    'parent_name': parent.full_name,
+                    'child_id': str(child.id),
+                    'child_name': child.full_name,
+                    'relationship_type': rel_type,
+                },
+                status=PendingTreeChange.Status.PENDING,
+            )
+            _notify_tree_managers(
+                family=family,
+                actor=request.user,
+                title="Tree Relationship Proposal Submitted",
+                description=f"{request.user.full_name} proposed connecting {parent.full_name} as parent of {child.full_name}.",
+                action_url=f"/{family.slug}/tree/proposals",
+            )
+            return success_response(
+                data=PendingTreeChangeSerializer(proposal).data,
+                message="Relationship proposal submitted for Owner/Steward approval.",
+                status_code=status.HTTP_202_ACCEPTED,
+            )
+
         edge = ParentChildRelationship.objects.create(
             family=family,
-            parent=serializer.validated_data['parent'],
-            child=serializer.validated_data['child'],
-            relationship_type=serializer.validated_data['relationship_type']
+            parent=parent,
+            child=child,
+            relationship_type=rel_type,
+        )
+        recompute_family_generations(family.id)
+        log_audit_event(
+            action=AuditLog.ActionCategory.TREE_RELATIONSHIP_ADDED,
+            target_type='Family',
+            target_id=str(family.id),
+            target_label=family.name,
+            actor=request.user,
+            details={'parent': parent.full_name, 'child': child.full_name, 'type': rel_type},
+            request=request,
         )
 
         return success_response(
             data=ParentChildRelationshipSerializer(edge).data,
             message="Parent-child relationship created successfully.",
-            status_code=status.HTTP_201_CREATED
+            status_code=status.HTTP_201_CREATED,
         )
 
     def delete(self, request, relationship_id, id=None, slug=None):
-        """Deletes a parent-child relationship edge."""
+        """Deletes a parent-child relationship edge (Owner / Steward / Admin only)."""
         family = request.family
+        if not _is_tree_manager(request.family_membership):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to remove relationships."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         edge = ParentChildRelationship.objects.filter(id=relationship_id, family=family).first()
         if not edge:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Relationship not found."}},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
         edge.delete()
+        recompute_family_generations(family.id)
         return success_response(message="Relationship removed.")
 
 
@@ -238,37 +626,89 @@ class PartnerRelationshipView(APIView):
 
     @extend_schema(request=CreatePartnerSerializer)
     def post(self, request, id=None, slug=None):
-        """Creates a spouse/partner relationship between two persons."""
+        """Creates a spouse/partner relationship or queues a relationship proposal."""
         family = request.family
         serializer = CreatePartnerSerializer(data=request.data, context={'family': family})
         serializer.is_valid(raise_exception=True)
 
+        p1 = serializer.validated_data['person1']
+        p2 = serializer.validated_data['person2']
+        rel_type = serializer.validated_data['relationship_type']
+
+        if _requires_approval(family, request.family_membership):
+            proposal = PendingTreeChange.objects.create(
+                family=family,
+                proposed_by=request.user,
+                change_type=PendingTreeChange.ChangeType.ADD_RELATIONSHIP,
+                target_person=p1,
+                payload=_json_safe({
+                    'kind': 'PARTNER',
+                    'person1_id': str(p1.id),
+                    'person1_name': p1.full_name,
+                    'person2_id': str(p2.id),
+                    'person2_name': p2.full_name,
+                    'relationship_type': rel_type,
+                    'marriage_date': serializer.validated_data.get('marriage_date'),
+                    'marriage_place': serializer.validated_data.get('marriage_place', ''),
+                    'is_current': serializer.validated_data.get('is_current', True),
+                }),
+                status=PendingTreeChange.Status.PENDING,
+            )
+            _notify_tree_managers(
+                family=family,
+                actor=request.user,
+                title="Tree Partner Proposal Submitted",
+                description=f"{request.user.full_name} proposed recording {p1.full_name} & {p2.full_name} as partners.",
+                action_url=f"/{family.slug}/tree/proposals",
+            )
+            return success_response(
+                data=PendingTreeChangeSerializer(proposal).data,
+                message="Partner relationship proposal submitted for Owner/Steward approval.",
+                status_code=status.HTTP_202_ACCEPTED,
+            )
+
         edge = PartnerRelationship.objects.create(
             family=family,
-            person1=serializer.validated_data['person1'],
-            person2=serializer.validated_data['person2'],
-            relationship_type=serializer.validated_data['relationship_type'],
+            person1=p1,
+            person2=p2,
+            relationship_type=rel_type,
             marriage_date=serializer.validated_data.get('marriage_date'),
             marriage_place=serializer.validated_data.get('marriage_place', ''),
-            is_current=serializer.validated_data.get('is_current', True)
+            is_current=serializer.validated_data.get('is_current', True),
+        )
+        recompute_family_generations(family.id)
+        log_audit_event(
+            action=AuditLog.ActionCategory.TREE_RELATIONSHIP_ADDED,
+            target_type='Family',
+            target_id=str(family.id),
+            target_label=family.name,
+            actor=request.user,
+            details={'person1': p1.full_name, 'person2': p2.full_name, 'type': rel_type},
+            request=request,
         )
 
         return success_response(
             data=PartnerRelationshipSerializer(edge).data,
             message="Partner relationship recorded successfully.",
-            status_code=status.HTTP_201_CREATED
+            status_code=status.HTTP_201_CREATED,
         )
 
     def delete(self, request, relationship_id, id=None, slug=None):
-        """Deletes a partner relationship edge."""
+        """Deletes a partner relationship edge (Owner / Steward / Admin only)."""
         family = request.family
+        if not _is_tree_manager(request.family_membership):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to remove relationships."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         edge = PartnerRelationship.objects.filter(id=relationship_id, family=family).first()
         if not edge:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Relationship not found."}},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
         edge.delete()
+        recompute_family_generations(family.id)
         return success_response(message="Partner relationship removed.")
 
 
@@ -277,7 +717,7 @@ class KinshipCalculateView(APIView):
 
     @extend_schema(request=KinshipCalculateSerializer)
     def post(self, request, id=None, slug=None):
-        """Calculates dynamic kinship degree and English + Amharic terms between two people."""
+        """Calculates dynamic kinship degree, maternal/paternal side, English + Amharic terms, and path explanation."""
         family = request.family
         serializer = KinshipCalculateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -288,7 +728,7 @@ class KinshipCalculateView(APIView):
         if not p1 or not p2:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Both persons must exist in this family."}},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         kinship_result = calculate_kinship(p1, p2)
@@ -311,62 +751,419 @@ class PendingTreeChangeListView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, id=None, slug=None):
-        """Lists pending tree modification proposals."""
+        """Lists pending and historical tree modification proposals."""
         family = request.family
-        proposals = PendingTreeChange.objects.filter(
-            family=family, status=PendingTreeChange.Status.PENDING
-        )
+        status_filter = request.query_params.get('status')
+        proposals = PendingTreeChange.objects.filter(family=family).select_related('proposed_by', 'reviewed_by', 'target_person')
+        if status_filter and status_filter.upper() in PendingTreeChange.Status.values:
+            proposals = proposals.filter(status=status_filter.upper())
         serializer = PendingTreeChangeSerializer(proposals, many=True)
         return success_response(data=serializer.data)
 
 
 class PendingTreeChangeActionView(APIView):
-    permission_classes = [IsFamilyAdmin]
+    permission_classes = [IsFamilyMember]
 
     def post(self, request, proposal_id, action, id=None, slug=None):
-        """Admin approves or rejects a tree change proposal."""
+        """Owner, Steward, or authorized Admin/Reviewer approves or rejects a tree change proposal."""
         family = request.family
+        if not _can_approve_proposals(request.family_membership):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the Family Owner, Family Steward, or authorized Administrators can review tree proposals."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         proposal = PendingTreeChange.objects.filter(
             id=proposal_id, family=family, status=PendingTreeChange.Status.PENDING
-        ).first()
+        ).select_related('proposed_by', 'target_person').first()
 
         if not proposal:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Pending proposal not found."}},
-                status=status.HTTP_404_NOT_FOUND
+                status=status.HTTP_404_NOT_FOUND,
             )
 
-        notes = request.data.get('review_notes', '')
+        notes = str(request.data.get('review_notes', '') or '').strip()
+        act = action.lower()
 
-        if action.lower() == 'approve':
-            # Execute the proposal payload into real records
-            if proposal.change_type == PendingTreeChange.ChangeType.ADD_PERSON:
-                serializer = CreatePersonSerializer(data=proposal.payload)
-                if serializer.is_valid():
-                    serializer.save(family=family, created_by=proposal.proposed_by)
-            elif proposal.change_type == PendingTreeChange.ChangeType.EDIT_PERSON and proposal.target_person:
-                serializer = CreatePersonSerializer(proposal.target_person, data=proposal.payload, partial=True)
-                if serializer.is_valid():
-                    serializer.save()
+        if act == 'approve':
+            if proposal.proposed_by_id == request.user.id:
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "You cannot approve your own tree change proposal."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
-            proposal.status = PendingTreeChange.Status.APPROVED
-            proposal.reviewed_by = request.user
-            proposal.reviewed_at = timezone.now()
-            proposal.review_notes = notes
-            proposal.save()
+            try:
+                with transaction.atomic():
+                    created_person = None
+                    if proposal.change_type == PendingTreeChange.ChangeType.ADD_PERSON:
+                        person_data = proposal.payload.get('person') if isinstance(proposal.payload, dict) and 'person' in proposal.payload else proposal.payload
+                        rel_items = proposal.payload.get('relationships', []) if isinstance(proposal.payload, dict) else []
+                        ser = CreatePersonSerializer(data=person_data)
+                        ser.is_valid(raise_exception=True)
+                        created_person = ser.save(family=family, created_by=proposal.proposed_by)
+                        _apply_bundled_relationships(family, created_person, rel_items)
 
-            return success_response(message="Proposal approved and merged into family graph.")
+                        if proposal.payload.get('link_to_my_account') and not PersonAccountLink.objects.filter(family=family, user=proposal.proposed_by).exists():
+                            PersonAccountLink.objects.create(
+                                family=family,
+                                person=created_person,
+                                user=proposal.proposed_by,
+                                is_verified=True,
+                                verified_by=request.user,
+                                verified_at=timezone.now(),
+                            )
 
-        elif action.lower() == 'reject':
+                    elif proposal.change_type == PendingTreeChange.ChangeType.EDIT_PERSON and proposal.target_person:
+                        ser = CreatePersonSerializer(proposal.target_person, data=proposal.payload, partial=True)
+                        ser.is_valid(raise_exception=True)
+                        ser.save()
+
+                    elif proposal.change_type == PendingTreeChange.ChangeType.ADD_RELATIONSHIP:
+                        payload = proposal.payload or {}
+                        kind = payload.get('kind')
+                        if kind == 'PARENT_CHILD':
+                            ser = CreateParentChildSerializer(
+                                data={
+                                    'parent_id': payload.get('parent_id'),
+                                    'child_id': payload.get('child_id'),
+                                    'relationship_type': payload.get('relationship_type', ParentChildRelationship.RelationshipType.BIOLOGICAL),
+                                },
+                                context={'family': family},
+                            )
+                            ser.is_valid(raise_exception=True)
+                            ParentChildRelationship.objects.create(
+                                family=family,
+                                parent=ser.validated_data['parent'],
+                                child=ser.validated_data['child'],
+                                relationship_type=ser.validated_data['relationship_type'],
+                            )
+                            recompute_family_generations(family.id)
+                        elif kind == 'PARTNER':
+                            ser = CreatePartnerSerializer(
+                                data={
+                                    'person1_id': payload.get('person1_id'),
+                                    'person2_id': payload.get('person2_id'),
+                                    'relationship_type': payload.get('relationship_type', PartnerRelationship.RelationshipType.MARRIED),
+                                    'marriage_date': payload.get('marriage_date'),
+                                    'marriage_place': payload.get('marriage_place', ''),
+                                    'is_current': payload.get('is_current', True),
+                                },
+                                context={'family': family},
+                            )
+                            ser.is_valid(raise_exception=True)
+                            PartnerRelationship.objects.create(
+                                family=family,
+                                person1=ser.validated_data['person1'],
+                                person2=ser.validated_data['person2'],
+                                relationship_type=ser.validated_data['relationship_type'],
+                                marriage_date=ser.validated_data.get('marriage_date'),
+                                marriage_place=ser.validated_data.get('marriage_place', ''),
+                                is_current=ser.validated_data.get('is_current', True),
+                            )
+                            recompute_family_generations(family.id)
+                        else:
+                            raise ValueError("Unsupported relationship proposal payload.")
+
+                    proposal.status = PendingTreeChange.Status.APPROVED
+                    proposal.reviewed_by = request.user
+                    proposal.reviewed_at = timezone.now()
+                    proposal.review_notes = notes
+                    if created_person:
+                        proposal.target_person = created_person
+                    proposal.save()
+            except Exception as exc:
+                return Response(
+                    {"success": False, "error": {"code": "INVALID_PROPOSAL", "message": str(exc)}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            create_notification(
+                family=family,
+                recipient=proposal.proposed_by,
+                actor=request.user,
+                category=Notification.Category.TREE,
+                title="Tree Proposal Approved",
+                description=f"Your family tree proposal in {family.name} was approved by {request.user.full_name}.",
+                action_url=f"/{family.slug}/tree",
+            )
+            log_audit_event(
+                action=AuditLog.ActionCategory.TREE_PROPOSAL_APPROVED,
+                target_type='Family',
+                target_id=str(family.id),
+                target_label=family.name,
+                actor=request.user,
+                details={'proposal_id': str(proposal.id), 'change_type': proposal.change_type, 'review_notes': notes},
+                request=request,
+            )
+            return success_response(
+                data=PendingTreeChangeSerializer(proposal).data,
+                message="Proposal approved and merged into family graph.",
+            )
+
+        elif act == 'reject':
             proposal.status = PendingTreeChange.Status.REJECTED
             proposal.reviewed_by = request.user
             proposal.reviewed_at = timezone.now()
             proposal.review_notes = notes
             proposal.save()
 
-            return success_response(message="Proposal rejected.")
+            create_notification(
+                family=family,
+                recipient=proposal.proposed_by,
+                actor=request.user,
+                category=Notification.Category.TREE,
+                title="Tree Proposal Rejected",
+                description=(
+                    f"Your family tree proposal in {family.name} was declined by {request.user.full_name}."
+                    + (f" Reason: {notes}" if notes else "")
+                ),
+                action_url=f"/{family.slug}/tree/proposals",
+            )
+            log_audit_event(
+                action=AuditLog.ActionCategory.TREE_PROPOSAL_REJECTED,
+                target_type='Family',
+                target_id=str(family.id),
+                target_label=family.name,
+                actor=request.user,
+                details={'proposal_id': str(proposal.id), 'change_type': proposal.change_type, 'review_notes': notes},
+                request=request,
+            )
+            return success_response(
+                data=PendingTreeChangeSerializer(proposal).data,
+                message="Proposal rejected.",
+            )
 
         return Response(
             {"success": False, "error": {"code": "BAD_REQUEST", "message": "Invalid action. Use 'approve' or 'reject'."}},
-            status=status.HTTP_400_BAD_REQUEST
+            status=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class PersonAccountLinkListCreateView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, id=None, slug=None):
+        """Lists the caller's person link plus workspace links (pending requests for Owner/Steward/Admin)."""
+        family = request.family
+        my_link = PersonAccountLink.objects.filter(family=family, user=request.user).select_related('person', 'user', 'verified_by').first()
+        all_links = PersonAccountLink.objects.filter(family=family).select_related('person', 'user', 'verified_by')
+        return success_response(data={
+            'my_link': PersonAccountLinkSerializer(my_link).data if my_link else None,
+            'links': PersonAccountLinkSerializer(all_links, many=True).data,
+        })
+
+    def post(self, request, id=None, slug=None):
+        """
+        Requests or assigns an Account-to-Person link.
+        - Never auto-links by name.
+        - Ordinary members submit a pending verification request (is_verified=False) for their own account.
+        - Owner/Steward/Admin can verify themselves or any active workspace member immediately.
+        """
+        family = request.family
+        person_id = request.data.get('person_id')
+        target_user_id = request.data.get('user_id')
+
+        if not person_id:
+            return Response({"success": False, "error": {"code": "VALIDATION_ERROR", "message": "person_id is required."}}, status=status.HTTP_400_BAD_REQUEST)
+
+        person = Person.objects.filter(id=person_id, family=family).first()
+        if not person:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Person not found in this Family Space."}}, status=status.HTTP_404_NOT_FOUND)
+
+        is_manager = _is_tree_manager(request.family_membership)
+        if target_user_id and str(target_user_id) != str(request.user.id) and not is_manager:
+            return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Only an Owner, Steward, or Admin can link another member's account."}}, status=status.HTTP_403_FORBIDDEN)
+
+        target_membership = (
+            FamilyMembership.objects.filter(family=family, user_id=target_user_id, status=FamilyMembership.MembershipStatus.ACTIVE).select_related('user').first()
+            if target_user_id
+            else request.family_membership
+        )
+        if not target_membership:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Target user is not an active member of this Family Space."}}, status=status.HTTP_404_NOT_FOUND)
+        target_user = target_membership.user
+
+        existing_on_person = PersonAccountLink.objects.filter(family=family, person=person).exclude(user=target_user).first()
+        if existing_on_person:
+            return Response(
+                {"success": False, "error": {"code": "ALREADY_LINKED", "message": "This family tree profile is already linked to another member account."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        existing_for_user = PersonAccountLink.objects.filter(family=family, user=target_user).first()
+        if existing_for_user and existing_for_user.is_verified and existing_for_user.person_id != person.id and not is_manager:
+            return Response(
+                {"success": False, "error": {"code": "ALREADY_LINKED", "message": "Your account is already verified and linked to a profile in this family tree."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if existing_for_user and existing_for_user.person_id != person.id:
+            existing_for_user.delete()
+            existing_for_user = None
+
+        now = timezone.now()
+        if is_manager:
+            link, _ = PersonAccountLink.objects.update_or_create(
+                family=family,
+                user=target_user,
+                defaults={
+                    'person': person,
+                    'is_verified': True,
+                    'verified_by': request.user,
+                    'verified_at': now,
+                },
+            )
+            log_audit_event(
+                action=AuditLog.ActionCategory.PERSON_ACCOUNT_LINKED,
+                target_type='Family',
+                target_id=str(family.id),
+                target_label=family.name,
+                actor=request.user,
+                details={'person': person.full_name, 'linked_user': target_user.email, 'verified': True},
+                request=request,
+            )
+            return success_response(
+                data=PersonAccountLinkSerializer(link).data,
+                message=f"Linked {target_user.full_name} to {person.full_name}.",
+                status_code=status.HTTP_201_CREATED,
+            )
+
+        link, _ = PersonAccountLink.objects.update_or_create(
+            family=family,
+            user=target_user,
+            defaults={
+                'person': person,
+                'is_verified': False,
+                'verified_by': None,
+                'verified_at': None,
+            },
+        )
+        _notify_tree_managers(
+            family=family,
+            actor=request.user,
+            title="Profile Link Verification Requested",
+            description=f"{request.user.full_name} requested to link their account to tree profile {person.full_name}.",
+            action_url=f"/{family.slug}/tree/proposals",
+        )
+        return success_response(
+            data=PersonAccountLinkSerializer(link).data,
+            message=f"Profile link request for {person.full_name} submitted for Owner/Steward verification.",
+            status_code=status.HTTP_202_ACCEPTED,
+        )
+
+
+class PersonAccountLinkActionView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, link_id, action, id=None, slug=None):
+        """Owner, Steward, or Admin approves or rejects a pending Account-to-Person link request."""
+        family = request.family
+        if not _is_tree_manager(request.family_membership):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the Family Owner, Steward, or Admin can verify account-to-person links."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        link = PersonAccountLink.objects.filter(id=link_id, family=family).select_related('person', 'user').first()
+        if not link:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Link request not found."}}, status=status.HTTP_404_NOT_FOUND)
+
+        act = action.lower()
+        if act == 'approve':
+            link.is_verified = True
+            link.verified_by = request.user
+            link.verified_at = timezone.now()
+            link.save(update_fields=['is_verified', 'verified_by', 'verified_at'])
+            create_notification(
+                family=family,
+                recipient=link.user,
+                actor=request.user,
+                category=Notification.Category.TREE,
+                title="Tree Profile Link Verified",
+                description=f"Your KinKeep account is now linked to {link.person.full_name} in {family.name}. You can now use Find My Relationship.",
+                action_url=f"/{family.slug}/tree/kinship",
+            )
+            log_audit_event(
+                action=AuditLog.ActionCategory.PERSON_ACCOUNT_LINKED,
+                target_type='Family',
+                target_id=str(family.id),
+                target_label=family.name,
+                actor=request.user,
+                details={'person': link.person.full_name, 'linked_user': link.user.email, 'verified': True},
+                request=request,
+            )
+            return success_response(data=PersonAccountLinkSerializer(link).data, message="Profile link verified.")
+
+        if act == 'reject':
+            user_rec = link.user
+            person_name = link.person.full_name
+            link.delete()
+            create_notification(
+                family=family,
+                recipient=user_rec,
+                actor=request.user,
+                category=Notification.Category.TREE,
+                title="Tree Profile Link Declined",
+                description=f"Your request to link to {person_name} in {family.name} was declined.",
+                action_url=f"/{family.slug}/tree",
+            )
+            return success_response(message="Profile link request declined.")
+
+        return Response({"success": False, "error": {"code": "BAD_REQUEST", "message": "Action must be 'approve' or 'reject'."}}, status=status.HTTP_400_BAD_REQUEST)
+
+
+SAFE_PHOTO_NAME_RE = re.compile(r'^[a-f0-9-]+\.(png|jpe?g|webp)$', re.IGNORECASE)
+
+
+class PersonPhotoUploadView(APIView):
+    permission_classes = [IsFamilyMember]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, id=None, slug=None):
+        """Uploads a profile photograph for a family tree person and returns its API URL."""
+        family = request.family
+        file_obj = request.FILES.get('file')
+        if not file_obj:
+            return Response({"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Image file is required."}}, status=status.HTTP_400_BAD_REQUEST)
+
+        if file_obj.size > 5 * 1024 * 1024:
+            return Response({"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Photo must be under 5 MB."}}, status=status.HTTP_400_BAD_REQUEST)
+
+        ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
+        if ext not in ('png', 'jpg', 'jpeg', 'webp'):
+            return Response({"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, and WebP images are supported."}}, status=status.HTTP_400_BAD_REQUEST)
+
+        filename = f"{uuid.uuid4()}.{ext}"
+        dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'person_photos', str(family.id))
+        os.makedirs(dest_dir, exist_ok=True)
+        dest_path = os.path.join(dest_dir, filename)
+        with open(dest_path, 'wb+') as dest:
+            for chunk in file_obj.chunks():
+                dest.write(chunk)
+
+        photo_url = f"/api/v1/families/by-slug/{family.slug}/persons/photo/{filename}/"
+        return success_response(data={"url": photo_url, "filename": filename}, status_code=status.HTTP_201_CREATED)
+
+
+class PersonPhotoServeView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, filename, id=None, slug=None):
+        """Serves an uploaded person profile photo safely by unguessable UUID filename."""
+        if not SAFE_PHOTO_NAME_RE.match(filename):
+            raise Http404("Invalid filename.")
+
+        from apps.families.models import Family
+        family = (
+            Family.objects.filter(slug=slug).first()
+            if slug
+            else Family.objects.filter(id=id).first()
+        )
+        if not family:
+            raise Http404("Family not found.")
+
+        file_path = os.path.join(str(settings.MEDIA_ROOT), 'person_photos', str(family.id), filename)
+        if not os.path.isfile(file_path):
+            raise Http404("Photo not found.")
+        return FileResponse(open(file_path, 'rb'))

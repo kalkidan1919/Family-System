@@ -32,8 +32,9 @@ export async function apiRequest<T = any>(
       ? localStorage.getItem("kinkeep_access_token")
       : null;
 
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     Accept: "application/json",
     ...(options.headers as Record<string, string>),
   };

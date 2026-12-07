@@ -5,7 +5,7 @@ from apps.genealogy.models import (
 from apps.genealogy.services import would_create_parent_child_cycle
 
 
-class PersonSerializer(models_serializer := serializers.ModelSerializer):
+class PersonSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(read_only=True)
 
     class Meta:
@@ -31,6 +31,23 @@ class CreatePersonSerializer(serializers.ModelSerializer):
             'death_place', 'biography', 'cultural_titles', 'avatar_url', 'generation_level',
             'privacy_level'
         ]
+
+    def validate_avatar_url(self, value):
+        val = (value or '').strip()
+        if not val:
+            return ''
+        if val.startswith('https://') or val.startswith('http://') or val.startswith('/api/'):
+            return val
+        raise serializers.ValidationError("Photo URL must start with https://, http://, or /api/.")
+
+
+class BundledRelationshipSerializer(serializers.Serializer):
+    RELATIVE_KINDS = ('CHILD_OF', 'PARENT_OF', 'PARTNER', 'SIBLING_OF')
+    relative_id = serializers.UUIDField()
+    relation_kind = serializers.ChoiceField(choices=RELATIVE_KINDS)
+    relationship_type = serializers.CharField(max_length=25, required=False, default='')
+    marriage_date = serializers.DateField(required=False, allow_null=True)
+    marriage_place = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
 
 
 class ParentChildRelationshipSerializer(serializers.ModelSerializer):
@@ -67,11 +84,9 @@ class CreateParentChildSerializer(serializers.Serializer):
         if not parent or not child:
             raise serializers.ValidationError("Both parent and child must exist within this family workspace.")
 
-        # Check existing edge
         if ParentChildRelationship.objects.filter(family=family, parent=parent, child=child).exists():
             raise serializers.ValidationError("This parent-child relationship already exists.")
 
-        # DAG Cycle Detection
         if would_create_parent_child_cycle(parent_id, child_id, family.id):
             raise serializers.ValidationError(
                 "Cannot add relationship: would create a circular loop in the family tree."
@@ -119,7 +134,6 @@ class CreatePartnerSerializer(serializers.Serializer):
         if not p1 or not p2:
             raise serializers.ValidationError("Both partners must exist within this family workspace.")
 
-        # Check existing partner edge in either orientation
         from django.db.models import Q
         exists = PartnerRelationship.objects.filter(
             family=family
@@ -141,14 +155,40 @@ class KinshipCalculateSerializer(serializers.Serializer):
 
 
 class PendingTreeChangeSerializer(serializers.ModelSerializer):
+    proposed_by_id = serializers.UUIDField(source='proposed_by.id', read_only=True)
     proposed_by_email = serializers.CharField(source='proposed_by.email', read_only=True)
+    proposed_by_name = serializers.CharField(source='proposed_by.full_name', read_only=True)
+    reviewed_by_email = serializers.SerializerMethodField()
     target_person_name = serializers.CharField(source='target_person.full_name', read_only=True)
 
     class Meta:
         model = PendingTreeChange
         fields = [
-            'id', 'family_id', 'proposed_by_email', 'change_type', 'target_person_name',
-            'target_person_id', 'payload', 'status', 'reviewed_by_id', 'review_notes',
+            'id', 'family_id', 'proposed_by_id', 'proposed_by_email', 'proposed_by_name',
+            'change_type', 'target_person_name', 'target_person_id', 'payload',
+            'status', 'reviewed_by_id', 'reviewed_by_email', 'review_notes',
             'created_at', 'reviewed_at'
         ]
         read_only_fields = ['id', 'family_id', 'status', 'reviewed_by_id', 'created_at', 'reviewed_at']
+
+    def get_reviewed_by_email(self, obj):
+        return obj.reviewed_by.email if obj.reviewed_by else None
+
+
+class PersonAccountLinkSerializer(serializers.ModelSerializer):
+    person_name = serializers.CharField(source='person.full_name', read_only=True)
+    person_gender = serializers.CharField(source='person.gender', read_only=True)
+    user_email = serializers.CharField(source='user.email', read_only=True)
+    user_name = serializers.CharField(source='user.full_name', read_only=True)
+    verified_by_email = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PersonAccountLink
+        fields = [
+            'id', 'family_id', 'person_id', 'person_name', 'person_gender',
+            'user_id', 'user_email', 'user_name', 'is_verified',
+            'verified_at', 'verified_by_email', 'created_at'
+        ]
+
+    def get_verified_by_email(self, obj):
+        return obj.verified_by.email if obj.verified_by else None

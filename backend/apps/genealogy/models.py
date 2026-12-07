@@ -52,7 +52,7 @@ class Person(models.Model):
         max_length=200, blank=True, default='',
         help_text="Traditional or honorary titles e.g. Fitawrari, Grazmach, Qes, Aba Geda"
     )
-    avatar_url = models.URLField(max_length=500, blank=True, default='')
+    avatar_url = models.CharField(max_length=1000, blank=True, default='')
     generation_level = models.IntegerField(default=1, help_text="Relative tree tier (1 for root ancestors)")
 
     privacy_level = models.CharField(

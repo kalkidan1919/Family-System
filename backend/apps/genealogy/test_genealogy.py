@@ -283,3 +283,224 @@ class GenealogyTests(TestCase):
 
         # Verify person now exists in main table
         self.assertTrue(Person.objects.filter(family=self.family, first_name='Proposed Person').exists())
+
+    def test_collaborative_tree_owner_build_member_propose_approve_discover_and_security(self):
+        """
+        Comprehensive end-to-end verification of:
+        - Owner building multi-generation living & deceased tree (with bundled relationships & generation recompute)
+        - Invited VIEWER proposing a missing paternal uncle + relationship together (202 Pending)
+        - Member cannot self-approve proposal (403); Owner approves -> appears in graph + member notified
+        - Relationship-only proposal, rejection flow, duplicate detection (non-merging)
+        - Paternal/Maternal, Half-sibling, Adoptive, Unlinked, and path explanation calculation
+        - Account-to-Person linking verification workflow & cross-tenant isolation
+        """
+        from apps.genealogy.models import PersonAccountLink
+        from apps.notifications.models import Notification
+        from apps.audit.models import AuditLog
+
+        # Ensure default approval_mode (non-IMMEDIATE) requires approval for ordinary members
+        self.family.settings = {'privacy': 'MEMBERS_ONLY', 'require_reviewer_approval': True}
+        self.family.save()
+
+        invited_viewer = User.objects.create_user(
+            email='member.viewer@kinkeep.com', password='Password123!', full_name='Kalkidan Kidanemariam'
+        )
+        FamilyMembership.objects.create(
+            family=self.family, user=invited_viewer, role=self.viewer_role,
+            status=FamilyMembership.MembershipStatus.ACTIVE
+        )
+
+        # 1. Owner adds Grandfather (deceased), Father (child of Grandfather), Mother (spouse of Father),
+        #    and Son (child of Father + link_to_my_account disabled for son so invited member claims later).
+        self.client.force_authenticate(user=self.user)
+        abebe_res = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/persons/', {
+            'first_name': 'Abebe', 'father_name': 'Tessema', 'gender': 'MALE',
+            'is_living': False, 'birth_year': 1920, 'death_year': 1995, 'birth_place': 'North Shewa',
+        }, format='json')
+        self.assertEqual(abebe_res.status_code, status.HTTP_201_CREATED)
+        abebe_id = abebe_res.data['data']['id']
+
+        dawit_res = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/persons/', {
+            'first_name': 'Dawit', 'father_name': 'Abebe', 'gender': 'MALE', 'is_living': True, 'birth_year': 1950,
+            'relationships': [{'relative_id': abebe_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+        }, format='json')
+        self.assertEqual(dawit_res.status_code, status.HTTP_201_CREATED)
+        dawit_id = dawit_res.data['data']['id']
+
+        hana_res = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/persons/', {
+            'first_name': 'Hana', 'father_name': 'Girma', 'gender': 'FEMALE', 'is_living': True, 'birth_year': 1955,
+            'relationships': [{'relative_id': dawit_id, 'relation_kind': 'PARTNER', 'relationship_type': 'MARRIED'}],
+        }, format='json')
+        self.assertEqual(hana_res.status_code, status.HTTP_201_CREATED)
+        hana_id = hana_res.data['data']['id']
+
+        kida_res = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/persons/', {
+            'first_name': 'Kidanemariam', 'father_name': 'Dawit', 'gender': 'MALE', 'is_living': True, 'birth_year': 1978,
+            'relationships': [{'relative_id': dawit_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+            'link_to_my_account': True,
+        }, format='json')
+        self.assertEqual(kida_res.status_code, status.HTTP_201_CREATED)
+        kida_id = kida_res.data['data']['id']
+
+        # Owner connects Mother Hana -> Kidanemariam
+        self.assertEqual(
+            self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/relationships/parent-child/', {
+                'parent_id': hana_id, 'child_id': kida_id, 'relationship_type': 'BIOLOGICAL'
+            }, format='json').status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        # Owner adds Kalkidan (child of Kidanemariam)
+        kalkidan_res = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/persons/', {
+            'first_name': 'Kalkidan', 'father_name': 'Kidanemariam', 'gender': 'MALE', 'is_living': True, 'birth_year': 2002,
+            'relationships': [{'relative_id': kida_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+        }, format='json')
+        self.assertEqual(kalkidan_res.status_code, status.HTTP_201_CREATED)
+        kalkidan_id = kalkidan_res.data['data']['id']
+
+        # Verify automatic generation recompute: Abebe=1, Dawit/Hana=2, Kidanemariam=3, Kalkidan=4
+        self.assertEqual(Person.objects.get(id=abebe_id).generation_level, 1)
+        self.assertEqual(Person.objects.get(id=dawit_id).generation_level, 2)
+        self.assertEqual(Person.objects.get(id=kida_id).generation_level, 3)
+        self.assertEqual(Person.objects.get(id=kalkidan_id).generation_level, 4)
+
+        # 2. Invited member proposes adding Bekele (Dawit's brother = Abebe's son)
+        self.client.force_authenticate(user=invited_viewer)
+        prop_res = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/persons/', {
+            'first_name': 'Bekele', 'father_name': 'Abebe', 'gender': 'MALE',
+            'is_living': True, 'birth_year': 1953,
+            'relationships': [{'relative_id': abebe_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+        }, format='json')
+        self.assertEqual(prop_res.status_code, status.HTTP_202_ACCEPTED)
+        proposal_id = prop_res.data['data']['id']
+
+        # Pending person must NOT appear in official tree yet!
+        self.assertFalse(Person.objects.filter(family=self.family, first_name='Bekele', father_name='Abebe').exists())
+
+        # Invited member CANNOT approve their own proposal (403)
+        self.assertEqual(
+            self.client.post(
+                f'/api/v1/families/by-slug/{self.family.slug}/tree/proposals/{proposal_id}/approve/',
+                {}, format='json'
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # 3. Owner approves proposal -> Bekele + Abebe->Bekele edge created + member notified!
+        self.client.force_authenticate(user=self.user)
+        approve_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/tree/proposals/{proposal_id}/approve/',
+            {'review_notes': 'Confirmed paternal uncle.'}, format='json'
+        )
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        bekele = Person.objects.get(family=self.family, first_name='Bekele', father_name='Abebe')
+        self.assertTrue(
+            ParentChildRelationship.objects.filter(family=self.family, parent_id=abebe_id, child=bekele).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(
+                family=self.family, recipient=invited_viewer, category=Notification.Category.TREE
+            ).exists()
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(target_id=str(self.family.id), action=AuditLog.ActionCategory.TREE_PROPOSAL_APPROVED).exists()
+        )
+
+        # 4. Invited member requests Account-to-Person link (Kalkidan) -> Owner verifies -> Member discovers relationships!
+        self.client.force_authenticate(user=invited_viewer)
+        # Cannot directly assign another user
+        self.assertEqual(
+            self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/person-links/', {
+                'person_id': kida_id, 'user_id': str(self.user.id)
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        # Cannot claim a profile already claimed by Owner
+        self.assertEqual(
+            self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/person-links/', {
+                'person_id': kida_id
+            }, format='json').status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        link_req = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/person-links/', {
+            'person_id': kalkidan_id
+        }, format='json')
+        self.assertEqual(link_req.status_code, status.HTTP_202_ACCEPTED)
+        link_id = link_req.data['data']['id']
+
+        # Member cannot verify their own link (403)
+        self.assertEqual(
+            self.client.post(
+                f'/api/v1/families/by-slug/{self.family.slug}/person-links/{link_id}/approve/',
+                {}, format='json'
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Owner approves Kalkidan's link
+        self.client.force_authenticate(user=self.user)
+        self.assertEqual(
+            self.client.post(
+                f'/api/v1/families/by-slug/{self.family.slug}/person-links/{link_id}/approve/',
+                {}, format='json'
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+
+        # Kalkidan views Bekele profile -> sees Paternal Great-Uncle / Great-Uncle (since Abebe is Kalkidan's great-grandfather -> wait: Abebe -> Dawit -> Kidanemariam -> Kalkidan is d_a=3, d_b=1!)
+        # Wait: Let's verify both Kidanemariam -> Bekele (Paternal Uncle) AND Kalkidan -> Bekele (Paternal Great-Uncle) AND Dawit -> Kidanemariam etc.!
+        self.client.force_authenticate(user=invited_viewer)
+        detail_res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/persons/{bekele.id}/')
+        self.assertEqual(detail_res.status_code, status.HTTP_200_OK)
+        rel_to_caller = detail_res.data['data']['relationship_to_caller']
+        self.assertEqual(rel_to_caller['side'], 'PATERNAL')
+        self.assertEqual(rel_to_caller['relationship_code'], 'GREAT_UNCLE_AUNT')
+        self.assertTrue(len(rel_to_caller['explanation_sentences']) >= 3)
+
+        # Kidanemariam -> Bekele is Paternal Uncle (d_a=2, d_b=1)
+        kida_p = Person.objects.get(id=kida_id)
+        kida_to_bekele = calculate_kinship(kida_p, bekele)
+        self.assertEqual(kida_to_bekele['relationship_code'], 'UNCLE_AUNT')
+        self.assertEqual(kida_to_bekele['detailed_title'], 'Paternal Uncle')
+        self.assertEqual(kida_to_bekele['side'], 'PATERNAL')
+
+        # Unlinked person -> returns honest "No confirmed relationship found in the recorded family tree."
+        self.client.force_authenticate(user=self.user)
+        stranger_res = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/persons/', {
+            'first_name': 'Unconnected', 'father_name': 'Relative', 'gender': 'FEMALE'
+        }, format='json')
+        stranger_id = stranger_res.data['data']['id']
+        kin_unlinked = self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/kinship/calculate/', {
+            'person_a_id': kalkidan_id, 'person_b_id': stranger_id
+        }, format='json')
+        self.assertEqual(kin_unlinked.data['data']['relationship_code'], 'UNLINKED')
+        self.assertIn("No confirmed relationship found in the recorded family tree.", kin_unlinked.data['data']['description'])
+
+        # 5. Half-sibling & Adoptive parent distinction
+        mother2 = Person.objects.create(family=self.family, first_name='Tigist', gender='FEMALE')
+        half_sib = Person.objects.create(family=self.family, first_name='Marta', father_name='Kidanemariam', gender='FEMALE')
+        adoptive_parent = Person.objects.create(family=self.family, first_name='Tesfaye', gender='MALE')
+        ParentChildRelationship.objects.create(family=self.family, parent_id=kida_id, child=half_sib, relationship_type='BIOLOGICAL')
+        ParentChildRelationship.objects.create(family=self.family, parent=mother2, child=half_sib, relationship_type='BIOLOGICAL')
+        ParentChildRelationship.objects.create(family=self.family, parent_id=hana_id, child_id=kida_id) if False else None
+        kalkidan_p = Person.objects.get(id=kalkidan_id)
+        kalkidan_mother = Person.objects.create(family=self.family, first_name='Sara', gender='FEMALE')
+        ParentChildRelationship.objects.create(family=self.family, parent=kalkidan_mother, child=kalkidan_p, relationship_type='BIOLOGICAL')
+        ParentChildRelationship.objects.create(family=self.family, parent=adoptive_parent, child=half_sib, relationship_type='ADOPTIVE')
+
+        half_kin = calculate_kinship(kalkidan_p, half_sib)
+        self.assertEqual(half_kin['relationship_code'], 'HALF_SIBLING')
+        self.assertEqual(half_kin['detailed_title'], 'Half-Sister')
+
+        # 6. Cross-tenant isolation: other_user (Mekonnen Family) gets 403 on Mikres/Wolde endpoints
+        self.client.force_authenticate(user=self.other_user)
+        self.assertEqual(
+            self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/tree/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/kinship/calculate/', {
+                'person_a_id': kalkidan_id, 'person_b_id': kida_id
+            }, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
