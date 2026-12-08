@@ -122,6 +122,7 @@ export default function FamilyTreePage() {
 
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"DUAL_SIDE" | "NETWORK">("DUAL_SIDE");
+  const hasInitializedViewRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGeneration, setSelectedGeneration] = useState<number | "ALL">("ALL");
   const [collapsedGenerations, setCollapsedGenerations] = useState<Record<number, boolean>>({});
@@ -258,11 +259,26 @@ export default function FamilyTreePage() {
         setEdges(liveEdges);
         setSelectedPerson((prev) => (prev ? liveNodes.find((n) => n.id === prev.id) || null : null));
 
+        if (!hasInitializedViewRef.current) {
+          hasInitializedViewRef.current = true;
+          if (!myPid) {
+            setViewMode("NETWORK");
+          }
+        }
+
         if (!focalParam) {
           if (myPid) {
             setFocusedPersonId(myPid);
           } else if (liveNodes.length > 0) {
-            setFocusedPersonId(liveNodes[0].id);
+            const bestNode = [...liveNodes].sort((a, b) => {
+              const scoreA =
+                a.parentIds.length + a.childIds.length + a.partnerIds.length + a.siblingClaimIds.length;
+              const scoreB =
+                b.parentIds.length + b.childIds.length + b.partnerIds.length + b.siblingClaimIds.length;
+              if (scoreB !== scoreA) return scoreB - scoreA;
+              return a.generation - b.generation;
+            })[0];
+            setFocusedPersonId(bestNode.id);
           }
         }
       }
@@ -1997,11 +2013,17 @@ export default function FamilyTreePage() {
                       className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
                       <option value="">-- Not selected / Unknown --</option>
-                      {persons.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.fullName} {p.gender !== "MALE" ? `(${p.gender.toLowerCase()})` : ""}
-                        </option>
-                      ))}
+                      {[...persons]
+                        .sort((a, b) => {
+                          const rank = (g: string) => (g === "MALE" ? 0 : g === "UNKNOWN" ? 1 : 2);
+                          const diff = rank(a.gender) - rank(b.gender);
+                          return diff !== 0 ? diff : a.fullName.localeCompare(b.fullName);
+                        })
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.fullName} {p.gender !== "MALE" ? `(${p.gender.toLowerCase()})` : ""}
+                          </option>
+                        ))}
                     </select>
                   </div>
                   <div className="sm:col-span-5">
@@ -2046,11 +2068,17 @@ export default function FamilyTreePage() {
                       className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
                       <option value="">-- Not selected / Unknown --</option>
-                      {persons.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.fullName} {p.gender !== "FEMALE" ? `(${p.gender.toLowerCase()})` : ""}
-                        </option>
-                      ))}
+                      {[...persons]
+                        .sort((a, b) => {
+                          const rank = (g: string) => (g === "FEMALE" ? 0 : g === "UNKNOWN" ? 1 : 2);
+                          const diff = rank(a.gender) - rank(b.gender);
+                          return diff !== 0 ? diff : a.fullName.localeCompare(b.fullName);
+                        })
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.fullName} {p.gender !== "FEMALE" ? `(${p.gender.toLowerCase()})` : ""}
+                          </option>
+                        ))}
                     </select>
                   </div>
                   <div className="sm:col-span-5">
@@ -2523,6 +2551,23 @@ function DualSideFamilyTreeView({
     return focusedPerson.partnerIds.map((pid) => personById[pid]).filter(Boolean);
   }, [focusedPerson, personById]);
 
+  const otherUnconnectedPersons = useMemo(() => {
+    const visible = new Set<string>([focusedPerson.id]);
+    for (const p of partners) visible.add(p.id);
+    for (const s of siblingsWithKind) visible.add(s.person.id);
+    for (const depth of Object.keys(ancestorLevels)) {
+      for (const entry of ancestorLevels[Number(depth)] || []) {
+        visible.add(entry.person.id);
+      }
+    }
+    for (const depth of Object.keys(descendantLevels)) {
+      for (const node of descendantLevels[Number(depth)] || []) {
+        visible.add(node.id);
+      }
+    }
+    return persons.filter((p) => !visible.has(p.id));
+  }, [focusedPerson.id, partners, siblingsWithKind, ancestorLevels, descendantLevels, persons]);
+
   const ancestorTierOrder = useMemo(() => {
     const shown = Math.max(1, Math.min(ancestorDepth, Math.max(maxRecordedAncestorDepth, 1)));
     const arr: number[] = [];
@@ -2869,6 +2914,49 @@ function DualSideFamilyTreeView({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* OTHER RECORDED FAMILY MEMBERS NOT YET LINKED TO FOCUSED PERSON */}
+      {otherUnconnectedPersons.length > 0 && (
+        <div className="space-y-4 pt-2">
+          <div className="flex items-center space-x-3">
+            <span className="text-[10px] uppercase font-bold tracking-[0.18em] text-[#7A7A7A]">
+              Other Recorded Family Members Not Yet Linked to {focusedPerson.firstName} (
+              {otherUnconnectedPersons.length})
+            </span>
+            <div className="flex-1 h-[1px] bg-[#EAE3D6]" />
+          </div>
+          <p className="text-xs text-[#6B6560]">
+            These relatives are saved in this Family Space but do not yet have a recorded connection path
+            to <span className="font-semibold text-[#2B2B2B]">{focusedPerson.fullName}</span>. Click a card
+            to link parents/partners/children or re-center the tree on them.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            {otherUnconnectedPersons.map((p) => (
+              <div key={p.id} className="space-y-1">
+                <PersonCard
+                  person={p}
+                  subtitle={
+                    p.parentNames.length > 0
+                      ? `Parents: ${p.parentNames.join(" & ")}`
+                      : p.childIds.length > 0
+                      ? `${p.childIds.length} recorded child${p.childIds.length > 1 ? "ren" : ""}`
+                      : "Parents & branch links not recorded yet"
+                  }
+                  isFocused={false}
+                  onSelect={() => onSelectPerson(p)}
+                />
+                <button
+                  type="button"
+                  onClick={() => onFocusPerson(p.id)}
+                  className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
+                >
+                  Focus tree on {p.firstName} &rarr;
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
