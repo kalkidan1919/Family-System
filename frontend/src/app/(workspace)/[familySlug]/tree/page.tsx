@@ -637,6 +637,10 @@ export default function FamilyTreePage() {
           parent_ids: parentIdsForCheck,
         }),
       });
+      if (!dupRes.success && dupRes.error?.code === "SESSION_EXPIRED") {
+        setModalError(dupRes.error.message);
+        return;
+      }
       if (dupRes.success && Array.isArray(dupRes.data) && dupRes.data.length > 0) {
         setDuplicates(dupRes.data);
         return;

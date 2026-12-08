@@ -13,9 +13,54 @@ export interface ApiResponse<T = any> {
   };
 }
 
+let inFlightRefresh: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  if (inFlightRefresh) return inFlightRefresh;
+
+  const refreshToken = localStorage.getItem("kinkeep_refresh_token");
+  if (!refreshToken) return null;
+
+  inFlightRefresh = (async () => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+        credentials: "include",
+      });
+      const raw = await res.text();
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (res.ok && parsed?.success && parsed?.data?.access_token) {
+        localStorage.setItem("kinkeep_access_token", parsed.data.access_token);
+        if (parsed.data.refresh_token) {
+          localStorage.setItem("kinkeep_refresh_token", parsed.data.refresh_token);
+        }
+        return parsed.data.access_token as string;
+      }
+    } catch {
+      // Refresh failed; caller handles clearing stale session
+    }
+    localStorage.removeItem("kinkeep_access_token");
+    localStorage.removeItem("kinkeep_refresh_token");
+    return null;
+  })();
+
+  try {
+    return await inFlightRefresh;
+  } finally {
+    inFlightRefresh = null;
+  }
+}
+
 export async function apiRequest<T = any>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  _retriedAfterRefresh = false
 ): Promise<ApiResponse<T>> {
   const isAuthOrPublicEndpoint =
     endpoint.includes("/auth/register") ||
@@ -67,15 +112,19 @@ export async function apiRequest<T = any>(
       };
     }
 
-    // Auto-clean stale or expired tokens from local storage
-    if (
-      !res.ok &&
-      typeof window !== "undefined" &&
-      (data.error?.message?.toLowerCase().includes("token has expired") ||
-        data.error?.code === "AUTHENTICATION_FAILED")
-    ) {
-      localStorage.removeItem("kinkeep_access_token");
-      localStorage.removeItem("kinkeep_refresh_token");
+    // Transparently rotate expired access token once via single-flight refresh
+    if (res.status === 401 && !isAuthOrPublicEndpoint && !_retriedAfterRefresh && typeof window !== "undefined") {
+      const refreshedToken = await refreshAccessToken();
+      if (refreshedToken) {
+        return apiRequest<T>(endpoint, options, true);
+      }
+      return {
+        success: false,
+        error: {
+          code: "SESSION_EXPIRED",
+          message: "Your session has expired. Please sign in again to save changes.",
+        },
+      };
     }
 
     return data;
