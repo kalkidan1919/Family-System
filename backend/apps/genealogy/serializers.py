@@ -1,18 +1,21 @@
 from rest_framework import serializers
 from apps.genealogy.models import (
-    Person, ParentChildRelationship, PartnerRelationship, PersonAccountLink, PendingTreeChange
+    Person, ParentChildRelationship, PartnerRelationship, PersonAccountLink, PendingTreeChange,
+    RelationshipClaim,
 )
 from apps.genealogy.services import would_create_parent_child_cycle
 
 
 class PersonSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(read_only=True)
+    alias_list = serializers.ListField(read_only=True)
 
     class Meta:
         model = Person
         fields = [
             'id', 'family_id', 'first_name', 'father_name', 'grandfather_name',
-            'full_name', 'nickname', 'maiden_name', 'gender', 'is_living',
+            'full_name', 'amharic_name', 'aliases', 'alias_list', 'nickname', 'maiden_name',
+            'gender', 'is_living',
             'birth_date', 'birth_year', 'birth_date_is_approximate', 'birth_place',
             'death_date', 'death_year', 'death_date_is_approximate', 'death_place',
             'biography', 'cultural_titles', 'avatar_url', 'generation_level',
@@ -25,7 +28,8 @@ class CreatePersonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Person
         fields = [
-            'first_name', 'father_name', 'grandfather_name', 'nickname', 'maiden_name',
+            'first_name', 'father_name', 'grandfather_name', 'amharic_name', 'aliases',
+            'nickname', 'maiden_name',
             'gender', 'is_living', 'birth_date', 'birth_year', 'birth_date_is_approximate',
             'birth_place', 'death_date', 'death_year', 'death_date_is_approximate',
             'death_place', 'biography', 'cultural_titles', 'avatar_url', 'generation_level',
@@ -46,6 +50,10 @@ class BundledRelationshipSerializer(serializers.Serializer):
     relative_id = serializers.UUIDField()
     relation_kind = serializers.ChoiceField(choices=RELATIVE_KINDS)
     relationship_type = serializers.CharField(max_length=25, required=False, default='')
+    shared_parent_ids = serializers.ListField(
+        child=serializers.UUIDField(), required=False, default=list
+    )
+    explanation = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
     marriage_date = serializers.DateField(required=False, allow_null=True)
     marriage_place = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
 
@@ -192,3 +200,25 @@ class PersonAccountLinkSerializer(serializers.ModelSerializer):
 
     def get_verified_by_email(self, obj):
         return obj.verified_by.email if obj.verified_by else None
+
+
+class RelationshipClaimSerializer(serializers.ModelSerializer):
+    person_a_name = serializers.CharField(source='person_a.full_name', read_only=True)
+    person_b_name = serializers.CharField(source='person_b.full_name', read_only=True)
+    proposed_by_id = serializers.UUIDField(source='proposed_by.id', read_only=True)
+    proposed_by_name = serializers.CharField(source='proposed_by.full_name', read_only=True)
+    proposed_by_email = serializers.CharField(source='proposed_by.email', read_only=True)
+    reviewed_by_email = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RelationshipClaim
+        fields = [
+            'id', 'family_id', 'person_a_id', 'person_a_name',
+            'person_b_id', 'person_b_name', 'claim_kind', 'relationship_label',
+            'status', 'explanation', 'metadata', 'proposed_by_id', 'proposed_by_name',
+            'proposed_by_email', 'reviewed_by_email', 'review_notes',
+            'created_at', 'reviewed_at',
+        ]
+
+    def get_reviewed_by_email(self, obj):
+        return obj.reviewed_by.email if obj.reviewed_by else None

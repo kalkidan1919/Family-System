@@ -6,6 +6,7 @@ from apps.genealogy.views import (
     PendingTreeChangeListView, PendingTreeChangeActionView,
     PersonAccountLinkListCreateView, PersonAccountLinkActionView,
     PersonPhotoUploadView, PersonPhotoServeView,
+    RelationshipClaimListCreateView, RelationshipClaimActionView,
 )
 from apps.genealogy.cross_space import (
     FamilyCrossSpaceLinkListView,
@@ -36,6 +37,8 @@ urlpatterns = [
     path('by-slug/<str:slug>/person-links/<uuid:link_id>/<str:action>/', PersonAccountLinkActionView.as_view(), name='slug-genealogy-person-link-action'),
     path('by-slug/<str:slug>/cross-space-links/', FamilyCrossSpaceLinkListView.as_view(), name='slug-genealogy-cross-space-links'),
     path('by-slug/<str:slug>/cross-space-links/<uuid:link_id>/<str:action>/', FamilyCrossSpaceLinkActionView.as_view(), name='slug-genealogy-cross-space-link-action'),
+    path('by-slug/<str:slug>/relationship-claims/', RelationshipClaimListCreateView.as_view(), name='slug-genealogy-relationship-claims'),
+    path('by-slug/<str:slug>/relationship-claims/<uuid:claim_id>/<str:action>/', RelationshipClaimActionView.as_view(), name='slug-genealogy-relationship-claim-action'),
 
     # UUID-based routes
     path('<uuid:id>/persons/', PersonListView.as_view(), name='genealogy-person-list'),
@@ -55,4 +58,6 @@ urlpatterns = [
     path('<uuid:id>/person-links/<uuid:link_id>/<str:action>/', PersonAccountLinkActionView.as_view(), name='genealogy-person-link-action'),
     path('<uuid:id>/cross-space-links/', FamilyCrossSpaceLinkListView.as_view(), name='genealogy-cross-space-links'),
     path('<uuid:id>/cross-space-links/<uuid:link_id>/<str:action>/', FamilyCrossSpaceLinkActionView.as_view(), name='genealogy-cross-space-link-action'),
+    path('<uuid:id>/relationship-claims/', RelationshipClaimListCreateView.as_view(), name='genealogy-relationship-claims'),
+    path('<uuid:id>/relationship-claims/<uuid:claim_id>/<str:action>/', RelationshipClaimActionView.as_view(), name='genealogy-relationship-claim-action'),
 ]

@@ -44,6 +44,13 @@ interface PartnerEdgeMeta {
   is_current?: boolean;
 }
 
+interface SiblingClaimMeta {
+  id: string;
+  person_id: string;
+  full_name: string;
+  relationship_label: string;
+}
+
 interface PersonNode {
   id: string;
   firstName: string;
@@ -51,6 +58,7 @@ interface PersonNode {
   familyName: string;
   fullName: string;
   amharicName?: string;
+  aliases?: string;
   birthYear: string;
   deathYear?: string;
   isLiving: boolean;
@@ -66,6 +74,8 @@ interface PersonNode {
   childIds: string[];
   partnerIds: string[];
   partners: PartnerEdgeMeta[];
+  siblingClaimIds: string[];
+  siblingClaims: SiblingClaimMeta[];
   relativeSide?: string | null;
   isCurrentUser?: boolean;
 }
@@ -76,6 +86,7 @@ interface TreeEdge {
   target: string;
   relationshipType: string;
   isPartner: boolean;
+  isClaim?: boolean;
   relativeSide?: string | null;
 }
 
@@ -84,17 +95,25 @@ interface SvgConnector {
   d: string;
   isPartner: boolean;
   isNonBio: boolean;
+  isClaim?: boolean;
   relativeSide?: string | null;
 }
 
 interface DuplicateCandidate {
   id: string;
   full_name: string;
+  amharic_name?: string;
+  aliases?: string;
+  gender?: string;
+  is_living?: boolean;
   birth_year?: number | null;
   birth_place?: string;
   generation_level: number;
   confidence_score: number;
   match_reasons: string[];
+  known_parents?: { id: string; full_name: string; relationship_type: string }[];
+  known_partners?: { id: string; full_name: string; relationship_type: string }[];
+  known_children?: { id: string; full_name: string }[];
 }
 
 export default function FamilyTreePage() {
@@ -130,6 +149,8 @@ export default function FamilyTreePage() {
   const [newFirstName, setNewFirstName] = useState("");
   const [newPatronymic, setNewPatronymic] = useState("");
   const [newFamilyName, setNewFamilyName] = useState("");
+  const [newAmharicName, setNewAmharicName] = useState("");
+  const [newAliases, setNewAliases] = useState("");
   const [newGender, setNewGender] = useState<"MALE" | "FEMALE" | "OTHER" | "UNKNOWN">("MALE");
   const [newIsLiving, setNewIsLiving] = useState(true);
   const [newBirthYear, setNewBirthYear] = useState("");
@@ -141,6 +162,9 @@ export default function FamilyTreePage() {
   const [newAvatarUrl, setNewAvatarUrl] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [linkToMyAccount, setLinkToMyAccount] = useState(false);
+  const [startingPersonId, setStartingPersonId] = useState("");
+  const [startingRelDirection, setStartingRelDirection] = useState<"" | "CHILD" | "PARENT" | "SIBLING" | "PARTNER">("");
+  const [relExplanation, setRelExplanation] = useState("");
 
   // Multi-Parent & Relationship Builder (never pre-picks persons[0])
   const [fatherId, setFatherId] = useState("");
@@ -167,10 +191,11 @@ export default function FamilyTreePage() {
 
   // Quick Connect Relationship form inside Drawer
   const [showConnectForm, setShowConnectForm] = useState(false);
-  const [connectKind, setConnectKind] = useState<"PARENT_OF" | "CHILD_OF" | "PARTNER">("CHILD_OF");
+  const [connectKind, setConnectKind] = useState<"PARENT_OF" | "CHILD_OF" | "PARTNER" | "SIBLING_CLAIM">("CHILD_OF");
   const [connectTargetId, setConnectTargetId] = useState("");
   const [connectRelType, setConnectRelType] = useState("BIOLOGICAL");
   const [connectConfirmed, setConnectConfirmed] = useState(false);
+  const [connectConflictInfo, setConnectConflictInfo] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -196,7 +221,8 @@ export default function FamilyTreePage() {
           patronymic: n.data.fatherName || "",
           familyName: n.data.grandfatherName || "",
           fullName: n.data.fullName || n.data.firstName || "Relative",
-          amharicName: n.data.culturalTitles || "",
+          amharicName: n.data.amharicName || "",
+          aliases: n.data.aliases || "",
           birthYear: n.data.birthYear ? String(n.data.birthYear) : "Unknown",
           deathYear: n.data.deathYear ? String(n.data.deathYear) : undefined,
           isLiving: n.data.isLiving !== false,
@@ -212,6 +238,8 @@ export default function FamilyTreePage() {
           childIds: Array.isArray(n.data.childIds) ? n.data.childIds : [],
           partnerIds: Array.isArray(n.data.partnerIds) ? n.data.partnerIds : [],
           partners: Array.isArray(n.data.partners) ? n.data.partners : [],
+          siblingClaimIds: Array.isArray(n.data.siblingClaimIds) ? n.data.siblingClaimIds : [],
+          siblingClaims: Array.isArray(n.data.siblingClaims) ? n.data.siblingClaims : [],
           relativeSide: n.data.relativeSide || null,
           isCurrentUser: myPid === n.id,
         }));
@@ -222,6 +250,7 @@ export default function FamilyTreePage() {
           target: e.target,
           relationshipType: e.data?.relationshipType || "BIOLOGICAL",
           isPartner: Boolean(e.data?.isPartner),
+          isClaim: Boolean(e.data?.isClaim),
           relativeSide: e.data?.relativeSide || null,
         }));
 
@@ -318,6 +347,7 @@ export default function FamilyTreePage() {
             d,
             isPartner: false,
             isNonBio: edge.relationshipType !== "BIOLOGICAL",
+            isClaim: Boolean(edge.isClaim),
             relativeSide: edge.relativeSide,
           });
         }
@@ -341,6 +371,8 @@ export default function FamilyTreePage() {
     setNewFirstName("");
     setNewPatronymic("");
     setNewFamilyName("");
+    setNewAmharicName("");
+    setNewAliases("");
     setNewGender(presetGender);
     setNewIsLiving(true);
     setNewBirthYear("");
@@ -351,6 +383,19 @@ export default function FamilyTreePage() {
     setNewBio("");
     setNewAvatarUrl("");
     setLinkToMyAccount(false);
+    setRelExplanation("");
+    setStartingPersonId(presetRelId || "");
+    setStartingRelDirection(
+      presetKind === "CHILD_OF"
+        ? "CHILD"
+        : presetKind === "PARENT_OF"
+        ? "PARENT"
+        : presetKind === "PARTNER"
+        ? "PARTNER"
+        : presetKind === "SIBLING_OF"
+        ? "SIBLING"
+        : ""
+    );
 
     setFatherId("");
     setFatherRelType("BIOLOGICAL");
@@ -386,6 +431,36 @@ export default function FamilyTreePage() {
     setModalError(null);
     setDuplicates([]);
     setSkipDuplicateWarning(false);
+  };
+
+  const applyStartingPersonDirection = (
+    pid: string,
+    dir: "" | "CHILD" | "PARENT" | "SIBLING" | "PARTNER"
+  ) => {
+    setStartingPersonId(pid);
+    setStartingRelDirection(dir);
+    setConfirmParentLinks(false);
+    setFatherId("");
+    setMotherId("");
+    setExtraRelKind("");
+    setExtraRelTargetId("");
+    if (!pid || !dir || !personById[pid]) return;
+    if (dir === "CHILD") {
+      if (personById[pid].gender === "FEMALE") setMotherId(pid);
+      else setFatherId(pid);
+    } else if (dir === "PARENT") {
+      setExtraRelKind("PARENT_OF");
+      setExtraRelTargetId(pid);
+      setExtraRelType("BIOLOGICAL");
+    } else if (dir === "SIBLING") {
+      setExtraRelKind("SIBLING_OF");
+      setExtraRelTargetId(pid);
+      setExtraRelType("BIOLOGICAL");
+    } else if (dir === "PARTNER") {
+      setExtraRelKind("PARTNER");
+      setExtraRelTargetId(pid);
+      setExtraRelType("MARRIED");
+    }
   };
 
   const openAddModal = (
@@ -483,11 +558,13 @@ export default function FamilyTreePage() {
 
   const buildBundledRelationships = () => {
     const rels: any[] = [];
+    const exp = relExplanation.trim();
     if (fatherId) {
       rels.push({
         relative_id: fatherId,
         relation_kind: "CHILD_OF",
         relationship_type: fatherRelType || "BIOLOGICAL",
+        explanation: exp,
       });
     }
     if (motherId) {
@@ -495,6 +572,7 @@ export default function FamilyTreePage() {
         relative_id: motherId,
         relation_kind: "CHILD_OF",
         relationship_type: motherRelType || "BIOLOGICAL",
+        explanation: exp,
       });
     }
     if (showExtraParent && extraParentId) {
@@ -502,12 +580,14 @@ export default function FamilyTreePage() {
         relative_id: extraParentId,
         relation_kind: "CHILD_OF",
         relationship_type: extraParentRelType || "ADOPTIVE",
+        explanation: exp,
       });
     }
     if (extraRelKind && extraRelTargetId) {
       rels.push({
         relative_id: extraRelTargetId,
         relation_kind: extraRelKind,
+        explanation: exp,
         relationship_type:
           extraRelKind === "PARTNER"
             ? extraRelType === "PARTNER" || extraRelType === "DIVORCED" || extraRelType === "WIDOWED"
@@ -550,6 +630,8 @@ export default function FamilyTreePage() {
           first_name: newFirstName.trim(),
           father_name: newPatronymic.trim(),
           grandfather_name: newFamilyName.trim(),
+          amharic_name: newAmharicName.trim(),
+          aliases: newAliases.trim(),
           birth_year: newBirthYear ? parseInt(newBirthYear, 10) : undefined,
           birth_place: newBirthPlace.trim(),
           parent_ids: parentIdsForCheck,
@@ -566,6 +648,8 @@ export default function FamilyTreePage() {
       first_name: newFirstName.trim(),
       father_name: newPatronymic.trim(),
       grandfather_name: newFamilyName.trim(),
+      amharic_name: newAmharicName.trim(),
+      aliases: newAliases.trim(),
       gender: newGender,
       is_living: newIsLiving,
       birth_year: newBirthYear ? parseInt(newBirthYear, 10) : null,
@@ -668,13 +752,28 @@ export default function FamilyTreePage() {
     }
   };
 
-  const handleConnectExistingRelationship = async (e: React.FormEvent) => {
+  const handleConnectExistingRelationship = async (
+    e: React.FormEvent,
+    conflictAction?: "QUEUE_CONFLICT"
+  ) => {
     e.preventDefault();
     if (!selectedPerson || !connectTargetId || !connectConfirmed) return;
     setSubmitting(true);
+    setConnectConflictInfo(null);
 
     let res;
-    if (connectKind === "PARTNER") {
+    if (connectKind === "SIBLING_CLAIM") {
+      res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationship-claims/`, {
+        method: "POST",
+        body: JSON.stringify({
+          person_a_id: selectedPerson.id,
+          person_b_id: connectTargetId,
+          claim_kind: "SIBLING_CLAIM",
+          relationship_label: "SIBLING",
+          explanation: "Recorded as siblings while shared parents are not yet known.",
+        }),
+      });
+    } else if (connectKind === "PARTNER") {
       res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/partner/`, {
         method: "POST",
         body: JSON.stringify({
@@ -695,6 +794,7 @@ export default function FamilyTreePage() {
           parent_id: parentId,
           child_id: childId,
           relationship_type: connectRelType || "BIOLOGICAL",
+          ...(conflictAction ? { conflict_action: conflictAction } : {}),
         }),
       });
     }
@@ -704,8 +804,11 @@ export default function FamilyTreePage() {
       setShowConnectForm(false);
       setConnectTargetId("");
       setConnectConfirmed(false);
+      setConnectConflictInfo(null);
       setBanner({ type: "success", text: res.message || "Relationship updated." });
       await loadTree();
+    } else if (res.error?.code === "BIOLOGICAL_PARENT_CONFLICT") {
+      setConnectConflictInfo(res.error?.message || "Conflicting biological parent recorded.");
     } else {
       setBanner({ type: "error", text: res.error?.message || "Failed to connect relationship." });
     }
@@ -1021,9 +1124,11 @@ export default function FamilyTreePage() {
                   key={line.id}
                   d={line.d}
                   fill="none"
-                  stroke={getEdgeStroke(line)}
-                  strokeWidth={2}
-                  strokeDasharray={line.isPartner ? "5 4" : line.isNonBio ? "6 3" : undefined}
+                  stroke={line.isClaim ? "#9C6635" : getEdgeStroke(line)}
+                  strokeWidth={line.isClaim ? 1.5 : 2}
+                  strokeDasharray={
+                    line.isPartner ? "5 4" : line.isClaim ? "3 3" : line.isNonBio ? "6 3" : undefined
+                  }
                   opacity={0.78}
                 />
               ))}
@@ -1330,6 +1435,18 @@ export default function FamilyTreePage() {
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add Parent for {selectedPerson.firstName}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetId = selectedPerson.id;
+                        setSelectedPerson(null);
+                        openAddModal(targetId, "SIBLING_OF");
+                      }}
+                      className="text-xs font-semibold text-[#6D4C7D] hover:underline flex items-center space-x-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Sibling for {selectedPerson.firstName}</span>
+                    </button>
                   </div>
                 </div>
 
@@ -1342,6 +1459,7 @@ export default function FamilyTreePage() {
                         setShowConnectForm(!showConnectForm);
                         setConnectTargetId("");
                         setConnectConfirmed(false);
+                        setConnectConflictInfo(null);
                       }}
                       className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center space-x-1"
                     >
@@ -1354,24 +1472,40 @@ export default function FamilyTreePage() {
                     </button>
 
                     {showConnectForm && (
-                      <form onSubmit={handleConnectExistingRelationship} className="p-3 rounded-xl bg-[#F6F1E9]/50 border border-[#EAE3D6] space-y-2.5">
+                      <form onSubmit={(e) => handleConnectExistingRelationship(e)} className="p-3 rounded-xl bg-[#F6F1E9]/50 border border-[#EAE3D6] space-y-2.5">
+                        {connectConflictInfo && (
+                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-2">
+                            <p className="font-semibold">Biological Parent Conflict Detected</p>
+                            <p>{connectConflictInfo}</p>
+                            <button
+                              type="button"
+                              onClick={(e) => handleConnectExistingRelationship(e as any, "QUEUE_CONFLICT")}
+                              className="px-2.5 py-1 rounded bg-amber-700 text-white font-semibold hover:bg-amber-800"
+                            >
+                              Queue Conflict for Manager Review (Preserve Existing)
+                            </button>
+                          </div>
+                        )}
                         <select
                           value={connectKind}
                           onChange={(e) => {
                             setConnectKind(e.target.value as any);
                             setConnectConfirmed(false);
+                            setConnectConflictInfo(null);
                           }}
                           className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
                           <option value="CHILD_OF">{selectedPerson.firstName} is Child of...</option>
                           <option value="PARENT_OF">{selectedPerson.firstName} is Parent of...</option>
                           <option value="PARTNER">{selectedPerson.firstName} is Spouse/Partner of...</option>
+                          <option value="SIBLING_CLAIM">{selectedPerson.firstName} is Sibling of (when parents unknown)...</option>
                         </select>
                         <select
                           value={connectTargetId}
                           onChange={(e) => {
                             setConnectTargetId(e.target.value);
                             setConnectConfirmed(false);
+                            setConnectConflictInfo(null);
                           }}
                           className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
@@ -1384,9 +1518,13 @@ export default function FamilyTreePage() {
                               </option>
                             ))}
                         </select>
+                        {connectKind !== "SIBLING_CLAIM" && (
                         <select
                           value={connectRelType}
-                          onChange={(e) => setConnectRelType(e.target.value)}
+                          onChange={(e) => {
+                            setConnectRelType(e.target.value);
+                            setConnectConflictInfo(null);
+                          }}
                           className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
                           {connectKind === "PARTNER" ? (
@@ -1405,6 +1543,7 @@ export default function FamilyTreePage() {
                             </>
                           )}
                         </select>
+                        )}
                         {connectTargetId && personById[connectTargetId] && (
                           <div className="p-2.5 rounded-lg bg-white border border-[#EAE3D6] space-y-2">
                             <p className="text-[11px] text-[#2B2B2B]">
@@ -1414,9 +1553,11 @@ export default function FamilyTreePage() {
                                   ? `${personById[connectTargetId].fullName} is parent of ${selectedPerson.fullName}`
                                   : connectKind === "PARENT_OF"
                                   ? `${selectedPerson.fullName} is parent of ${personById[connectTargetId].fullName}`
+                                  : connectKind === "SIBLING_CLAIM"
+                                  ? `${selectedPerson.fullName} & ${personById[connectTargetId].fullName} are siblings (parentage unconfirmed)`
                                   : `${selectedPerson.fullName} & ${personById[connectTargetId].fullName} are partners`}
-                              </strong>{" "}
-                              ({connectRelType.toLowerCase()}).
+                              </strong>
+                              {connectKind !== "SIBLING_CLAIM" ? ` (${connectRelType.toLowerCase()})` : ""}.
                             </p>
                             <label className="flex items-center space-x-2 text-[11px] text-[#2B2B2B] cursor-pointer">
                               <input
@@ -1526,23 +1667,57 @@ export default function FamilyTreePage() {
                   {duplicates.map((dup) => (
                     <div
                       key={dup.id}
-                      className="p-2.5 bg-white rounded-lg border border-amber-200 flex items-center justify-between gap-2"
+                      className="p-3 bg-white rounded-lg border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <div>
+                      <div className="space-y-1">
                         <p className="font-semibold text-[#2B2B2B]">
-                          {dup.full_name} {dup.birth_year ? `(${dup.birth_year})` : ""}
+                          {dup.full_name}
+                          {dup.amharic_name ? ` (${dup.amharic_name})` : ""}
+                          {dup.birth_year ? ` · Born ${dup.birth_year}` : ""}
+                          {dup.birth_place ? ` · ${dup.birth_place}` : ""}
                         </p>
+                        {dup.aliases && (
+                          <p className="text-[11px] text-[#7A7A7A]">Aliases: {dup.aliases}</p>
+                        )}
                         <p className="text-[11px] text-[#5A5A5A]">
                           {dup.match_reasons.join(" · ")} ({dup.confidence_score}% match)
                         </p>
+                        <div className="text-[11px] text-[#5A5A5A] flex flex-wrap gap-x-3 gap-y-0.5">
+                          <span>
+                            <strong>Parents:</strong>{" "}
+                            {dup.known_parents && dup.known_parents.length > 0
+                              ? dup.known_parents.map((p) => p.full_name).join(", ")
+                              : "None recorded"}
+                          </span>
+                          {dup.known_partners && dup.known_partners.length > 0 && (
+                            <span>
+                              <strong>Partners:</strong>{" "}
+                              {dup.known_partners.map((p) => p.full_name).join(", ")}
+                            </span>
+                          )}
+                          {dup.known_children && dup.known_children.length > 0 && (
+                            <span>
+                              <strong>Children:</strong>{" "}
+                              {dup.known_children.map((c) => c.full_name).join(", ")}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleUseExistingDuplicate(dup.id)}
-                        className="px-2.5 py-1.5 rounded bg-[#C18B58] text-white text-[11px] font-semibold shrink-0 hover:bg-[#b07d4b]"
-                      >
-                        Use Existing
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Link
+                          href={`/${slug}/tree/person/${dup.id}`}
+                          className="px-2.5 py-1.5 rounded border border-[#D5C9B8] text-[#2B2B2B] text-[11px] font-semibold hover:bg-[#F6F1E9]"
+                        >
+                          Inspect
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleUseExistingDuplicate(dup.id)}
+                          className="px-2.5 py-1.5 rounded bg-[#C18B58] text-white text-[11px] font-semibold hover:bg-[#b07d4b]"
+                        >
+                          Use Existing
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1597,6 +1772,34 @@ export default function FamilyTreePage() {
                     value={newFamilyName}
                     onChange={(e) => setNewFamilyName(e.target.value)}
                     placeholder="Optional"
+                    className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  />
+                </div>
+              </div>
+
+              {/* Ethiopian / Amharic Script & Alternate Names */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">
+                    Amharic / Local Script Name (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newAmharicName}
+                    onChange={(e) => setNewAmharicName(e.target.value)}
+                    placeholder="e.g. ኪዳነማርያም ሚክሬ"
+                    className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">
+                    Alternate Spellings / Aliases / Additional Names
+                  </label>
+                  <input
+                    type="text"
+                    value={newAliases}
+                    onChange={(e) => setNewAliases(e.target.value)}
+                    placeholder="Comma-separated e.g. Kal, Kalkidan M."
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
@@ -1696,10 +1899,45 @@ export default function FamilyTreePage() {
                       Parents &amp; Family Connections
                     </p>
                     <p className="text-[11px] text-[#7A7A7A]">
-                      Select both Father and Mother when known, or leave blank for incomplete/unknown ancestry.
+                      Start from any recorded relative in any direction, pick Father &amp; Mother separately, or leave unknown for incomplete ancestry.
                     </p>
                   </div>
                 </div>
+
+                {/* Member-Centered Starting Person Selector */}
+                {persons.length > 0 && (
+                  <div className="p-3 rounded-lg bg-white border border-[#EAE3D6] space-y-2">
+                    <p className="text-[11px] font-semibold text-[#2B2B2B]">
+                      Quick Connect From Any Starting Person (Optional)
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <select
+                        value={startingPersonId}
+                        onChange={(e) => applyStartingPersonDirection(e.target.value, startingRelDirection)}
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                      >
+                        <option value="">-- Choose starting person (or configure below) --</option>
+                        {persons.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            Starting from: {p.fullName}{p.isCurrentUser ? " (You)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={startingRelDirection}
+                        disabled={!startingPersonId}
+                        onChange={(e) => applyStartingPersonDirection(startingPersonId, e.target.value as any)}
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs disabled:opacity-50"
+                      >
+                        <option value="">-- Select relationship to starting person --</option>
+                        <option value="CHILD">Son / Daughter (child of starting person)</option>
+                        <option value="PARENT">Father / Mother (parent of starting person)</option>
+                        <option value="SIBLING">Brother / Sister (works even without parents)</option>
+                        <option value="PARTNER">Spouse / Partner</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
 
                 {/* Partner Suggestion when preset with one parent */}
                 {presetPrimaryParent && presetPrimaryParent.partnerIds.length > 0 && (
@@ -2021,10 +2259,21 @@ export default function FamilyTreePage() {
                             : extraRelKind === "PARENT_OF"
                             ? "Parent of"
                             : "Sibling of"}
-                          : <strong>{personById[extraRelTargetId].fullName}</strong> ({extraRelType.toLowerCase()})
+                          : <strong>{personById[extraRelTargetId].fullName}</strong> ({extraRelType.toLowerCase()}
+                          {extraRelKind === "SIBLING_OF" && personById[extraRelTargetId].parentIds.length === 0
+                            ? " — recorded as sibling claim without known parents"
+                            : ""}
+                          )
                         </li>
                       )}
                     </ul>
+                    <input
+                      type="text"
+                      value={relExplanation}
+                      onChange={(e) => setRelExplanation(e.target.value)}
+                      placeholder="Source / family note for these connections (optional, e.g. Oral history from aunt)"
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-[11px]"
+                    />
                     <label className="flex items-center space-x-2 pt-1 text-[11px] font-medium text-[#2B2B2B] cursor-pointer">
                       <input
                         type="checkbox"
@@ -2228,28 +2477,43 @@ function DualSideFamilyTreeView({
     return { descendantLevels: levels, maxRecordedDescendantDepth: maxDepth };
   }, [focusedPerson, personById]);
 
-  // Siblings & Half-Siblings relative to focusedPerson (only from shared recorded parentIds)
+  // Siblings & Half-Siblings relative to focusedPerson (from shared recorded parentIds + accepted unparented sibling claims)
   const siblingsWithKind = useMemo(() => {
-    if (focusedPerson.parentIds.length === 0) return [];
-    const myParents = new Set(focusedPerson.parentIds);
     const list: { person: PersonNode; label: string }[] = [];
+    const seenIds = new Set<string>();
 
-    for (const p of persons) {
-      if (p.id === focusedPerson.id) continue;
-      const shared = p.parentIds.filter((pid) => myParents.has(pid));
-      if (shared.length === 0) continue;
-      const pDistinct = p.parentIds.filter((pid) => !myParents.has(pid));
-      const myDistinct = focusedPerson.parentIds.filter((pid) => !p.parentIds.includes(pid));
-      const isHalf = shared.length === 1 && pDistinct.length > 0 && myDistinct.length > 0;
+    if (focusedPerson.parentIds.length > 0) {
+      const myParents = new Set(focusedPerson.parentIds);
+      for (const p of persons) {
+        if (p.id === focusedPerson.id) continue;
+        const shared = p.parentIds.filter((pid) => myParents.has(pid));
+        if (shared.length === 0) continue;
+        const pDistinct = p.parentIds.filter((pid) => !myParents.has(pid));
+        const myDistinct = focusedPerson.parentIds.filter((pid) => !p.parentIds.includes(pid));
+        const isHalf = shared.length === 1 && pDistinct.length > 0 && myDistinct.length > 0;
+        const genderWord =
+          p.gender === "MALE" ? "Brother" : p.gender === "FEMALE" ? "Sister" : "Sibling";
+        seenIds.add(p.id);
+        list.push({
+          person: p,
+          label: isHalf ? `Half-${genderWord}` : shared.length >= 2 ? `Full ${genderWord}` : genderWord,
+        });
+      }
+    }
+
+    for (const sc of focusedPerson.siblingClaims || []) {
+      const p = personById[sc.person_id];
+      if (!p || seenIds.has(p.id)) continue;
+      seenIds.add(p.id);
       const genderWord =
         p.gender === "MALE" ? "Brother" : p.gender === "FEMALE" ? "Sister" : "Sibling";
       list.push({
         person: p,
-        label: isHalf ? `Half-${genderWord}` : shared.length >= 2 ? `Full ${genderWord}` : genderWord,
+        label: `${genderWord} (Parents not recorded)`,
       });
     }
     return list;
-  }, [focusedPerson, persons]);
+  }, [focusedPerson, persons, personById]);
 
   const partners = useMemo(() => {
     return focusedPerson.partnerIds.map((pid) => personById[pid]).filter(Boolean);
@@ -2507,7 +2771,7 @@ function DualSideFamilyTreeView({
           {siblingsWithKind.length > 0 && (
             <div>
               <p className="text-[10px] uppercase font-bold text-[#7A7A7A] mb-1">
-                Siblings (Shared Recorded Parents)
+                Siblings
               </p>
               <div className="flex flex-wrap gap-3">
                 {siblingsWithKind.map(({ person: sib, label }) => (

@@ -31,6 +31,8 @@ export default function PersonProfilePage() {
   const [editFirstName, setEditFirstName] = useState("");
   const [editFatherName, setEditFatherName] = useState("");
   const [editGrandfatherName, setEditGrandfatherName] = useState("");
+  const [editAmharicName, setEditAmharicName] = useState("");
+  const [editAliases, setEditAliases] = useState("");
   const [editGender, setEditGender] = useState("UNKNOWN");
   const [editIsLiving, setEditIsLiving] = useState(true);
   const [editBirthYear, setEditBirthYear] = useState("");
@@ -66,6 +68,8 @@ export default function PersonProfilePage() {
     setEditFirstName(person.first_name || "");
     setEditFatherName(person.father_name || "");
     setEditGrandfatherName(person.grandfather_name || "");
+    setEditAmharicName(person.amharic_name || "");
+    setEditAliases(person.aliases || "");
     setEditGender(person.gender || "UNKNOWN");
     setEditIsLiving(person.is_living !== false);
     setEditBirthYear(person.birth_year ? String(person.birth_year) : "");
@@ -88,6 +92,8 @@ export default function PersonProfilePage() {
         first_name: editFirstName.trim(),
         father_name: editFatherName.trim(),
         grandfather_name: editGrandfatherName.trim(),
+        amharic_name: editAmharicName.trim(),
+        aliases: editAliases.trim(),
         gender: editGender,
         is_living: editIsLiving,
         birth_year: editBirthYear ? parseInt(editBirthYear, 10) : null,
@@ -224,6 +230,16 @@ export default function PersonProfilePage() {
             </span>
           </div>
 
+          {person.amharic_name && (
+            <p className="font-serif text-base text-[#C18B58] font-medium">
+              {person.amharic_name}
+            </p>
+          )}
+          {person.aliases && (
+            <p className="text-xs text-[#7A7A7A]">
+              Also known as: {person.aliases}
+            </p>
+          )}
           {person.cultural_titles && (
             <p className="font-serif text-sm text-[#7A7A7A] font-medium">
               {person.cultural_titles}
@@ -570,6 +586,16 @@ export default function PersonProfilePage() {
                 <div>
                   <label className="block font-medium text-[#2B2B2B] mb-1">Grandfather&apos;s Name</label>
                   <input type="text" value={editGrandfatherName} onChange={(e) => setEditGrandfatherName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Amharic / Local Script Name</label>
+                  <input type="text" value={editAmharicName} onChange={(e) => setEditAmharicName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Aliases / Alternate Spellings</label>
+                  <input type="text" value={editAliases} onChange={(e) => setEditAliases(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

@@ -25,10 +25,15 @@ class Person(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='persons')
 
-    # Ethiopian patronymic naming components
+    # Ethiopian patronymic naming & multi-script identity components
     first_name = models.CharField(max_length=100)
     father_name = models.CharField(max_length=100, blank=True, default='')
     grandfather_name = models.CharField(max_length=100, blank=True, default='')
+    amharic_name = models.CharField(max_length=200, blank=True, default='')
+    aliases = models.CharField(
+        max_length=300, blank=True, default='',
+        help_text="Additional names, transliterations, or alternative spellings (comma-separated)"
+    )
     nickname = models.CharField(max_length=100, blank=True, default='')
     maiden_name = models.CharField(max_length=100, blank=True, default='')
 
@@ -79,6 +84,10 @@ class Person(models.Model):
     def full_name(self) -> str:
         parts = [self.first_name, self.father_name, self.grandfather_name]
         return " ".join([p for p in parts if p]).strip() or self.first_name
+
+    @property
+    def alias_list(self) -> list:
+        return [a.strip() for a in (self.aliases or '').split(',') if a.strip()]
 
     def __str__(self):
         return f"{self.full_name} ({self.family.name})"
@@ -245,6 +254,68 @@ class PendingTreeChange(models.Model):
 
     def __str__(self):
         return f"Proposal {self.change_type} by {self.proposed_by.email} ({self.status})"
+
+
+class RelationshipClaim(models.Model):
+    """
+    Stores incomplete-ancestry relationship claims (such as siblings whose shared parents
+    are not yet recorded) and conflicting parent claims awaiting manager resolution.
+    Never invents fake parent records or overwrites existing confirmed relationships.
+    """
+    class ClaimKind(models.TextChoices):
+        SIBLING_CLAIM = 'SIBLING_CLAIM', _('Sibling Claim (Shared Parents Unrecorded)')
+        EXTENDED_CLAIM = 'EXTENDED_CLAIM', _('Extended Relative Claim (Missing Intermediate Link)')
+        PARENT_CONFLICT = 'PARENT_CONFLICT', _('Conflicting Parent Claim')
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', _('Pending Verification')
+        ACCEPTED_UNCONFIRMED_PARENTS = 'ACCEPTED_UNCONFIRMED_PARENTS', _('Accepted (Parentage Unconfirmed)')
+        RESOLVED = 'RESOLVED', _('Resolved / Superseded by Confirmed Edges')
+        CONFLICT = 'CONFLICT', _('Conflicting Claim Awaiting Review')
+        REJECTED = 'REJECTED', _('Rejected')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='relationship_claims')
+    person_a = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='claims_as_a')
+    person_b = models.ForeignKey(Person, on_delete=models.CASCADE, related_name='claims_as_b')
+    claim_kind = models.CharField(max_length=25, choices=ClaimKind.choices)
+    relationship_label = models.CharField(max_length=60, blank=True, default='')
+    status = models.CharField(max_length=35, choices=Status.choices, default=Status.PENDING, db_index=True)
+    explanation = models.TextField(blank=True, default='')
+    metadata = models.JSONField(default=dict, blank=True)
+
+    proposed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='proposed_relationship_claims'
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_relationship_claims'
+    )
+    review_notes = models.TextField(blank=True, default='')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(person_a=models.F('person_b')),
+                name='chk_claim_distinct_persons',
+            ),
+        ]
+
+    def clean(self):
+        if self.person_a_id == self.person_b_id:
+            raise ValidationError(_("A relationship claim cannot link a person to themselves."))
+        if self.person_a.family_id != self.family_id or self.person_b.family_id != self.family_id:
+            raise ValidationError(_("Both persons in a relationship claim must belong to the same Family Space."))
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.claim_kind}: {self.person_a.full_name} <-> {self.person_b.full_name} ({self.status})"
 
 
 class CrossSpacePersonLink(models.Model):

@@ -52,6 +52,7 @@ export default function TreeProposalsPage() {
 
   const [proposals, setProposals] = useState<TreeProposal[]>([]);
   const [pendingLinks, setPendingLinks] = useState<PersonLinkItem[]>([]);
+  const [relationshipClaims, setRelationshipClaims] = useState<any[]>([]);
   const [reviewNoteById, setReviewNoteById] = useState<Record<string, string>>({});
 
   // Cross-Space Identity Linking state (Phase 2)
@@ -132,11 +133,12 @@ export default function TreeProposalsPage() {
 
   const fetchProposalsAndLinks = useCallback(async () => {
     setLoading(true);
-    const [propRes, linksRes, csRes, famRes] = await Promise.all([
+    const [propRes, linksRes, csRes, famRes, claimsRes] = await Promise.all([
       apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/`),
       apiRequest(`/api/v1/families/by-slug/${slug}/person-links/`),
       apiRequest(`/api/v1/families/by-slug/${slug}/cross-space-links/`),
       apiRequest(`/api/v1/families/`),
+      apiRequest(`/api/v1/families/by-slug/${slug}/relationship-claims/`),
     ]);
 
     if (propRes.success && Array.isArray(propRes.data)) {
@@ -168,6 +170,9 @@ export default function TreeProposalsPage() {
     }
     if (csRes.success && Array.isArray(csRes.data)) {
       setCrossSpaceLinks(csRes.data);
+    }
+    if (claimsRes.success && Array.isArray(claimsRes.data)) {
+      setRelationshipClaims(claimsRes.data);
     }
     if (famRes.success && Array.isArray(famRes.data)) {
       setMyFamilies(famRes.data);
@@ -285,8 +290,34 @@ export default function TreeProposalsPage() {
     }
   };
 
+  const handleClaimAction = async (
+    claimId: string,
+    action: "approve" | "reject",
+    resolution?: "REPLACE_EXISTING" | "ADD_NON_BIO"
+  ) => {
+    setBusyId(claimId);
+    setFeedback(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationship-claims/${claimId}/${action}/`, {
+      method: "POST",
+      body: JSON.stringify({
+        review_notes: reviewNoteById[claimId] || "",
+        ...(resolution ? { resolution } : {}),
+      }),
+    });
+    setBusyId(null);
+    if (res.success) {
+      setFeedback({ type: "success", text: res.message || `Claim ${action}d.` });
+      await fetchProposalsAndLinks();
+    } else {
+      setFeedback({ type: "error", text: res.error?.message || `Failed to ${action} claim.` });
+    }
+  };
+
   const pendingList = proposals.filter((p) => p.status === "PENDING");
   const historyList = proposals.filter((p) => p.status !== "PENDING");
+  const activeClaimsList = relationshipClaims.filter(
+    (c) => c.status === "PENDING" || c.status === "CONFLICT"
+  );
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 pb-16">
@@ -413,7 +444,88 @@ export default function TreeProposalsPage() {
         </div>
       ) : activeTab === "pending" ? (
         <div className="space-y-4">
-          {pendingList.length === 0 ? (
+          {activeClaimsList.length > 0 && (
+            <div className="bg-amber-50/60 rounded-xl p-5 border border-amber-200 space-y-3">
+              <p className="text-xs font-bold text-amber-900 uppercase tracking-wider">
+                Parent Conflicts &amp; Incomplete-Ancestry Claims ({activeClaimsList.length})
+              </p>
+              {activeClaimsList.map((cl) => (
+                <div key={cl.id} className="bg-white rounded-lg p-4 border border-amber-200 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#2B2B2B]">
+                      {cl.claim_kind === "PARENT_CONFLICT"
+                        ? "Conflicting Biological Parent Claim"
+                        : cl.claim_kind === "SIBLING_CLAIM"
+                        ? "Sibling Claim (Parents Unrecorded)"
+                        : "Extended Relative Claim"}
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">
+                      {cl.status}
+                    </span>
+                  </div>
+                  <p className="text-[#2B2B2B] font-medium">
+                    {cl.person_a_name} &harr; {cl.person_b_name}
+                  </p>
+                  {cl.explanation && <p className="text-[#5A5A5A]">{cl.explanation}</p>}
+                  <p className="text-[11px] text-[#7A7A7A]">
+                    Submitted by {cl.proposed_by_name} ({cl.proposed_by_email})
+                  </p>
+                  {canApprove && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <input
+                        type="text"
+                        placeholder="Verification note (optional)"
+                        value={reviewNoteById[cl.id] || ""}
+                        onChange={(e) =>
+                          setReviewNoteById((prev) => ({ ...prev, [cl.id]: e.target.value }))
+                        }
+                        className="flex-1 min-w-[180px] px-2.5 py-1 rounded border border-[#D5C9B8]"
+                      />
+                      <button
+                        type="button"
+                        disabled={busyId === cl.id}
+                        onClick={() => handleClaimAction(cl.id, "reject")}
+                        className="px-3 py-1 rounded border border-[#D5C9B8] text-red-700 hover:bg-red-50 font-semibold"
+                      >
+                        Reject &amp; Preserve Existing
+                      </button>
+                      {cl.claim_kind === "PARENT_CONFLICT" ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyId === cl.id}
+                            onClick={() => handleClaimAction(cl.id, "approve", "ADD_NON_BIO")}
+                            className="px-3 py-1 rounded border border-[#2E6F64] text-[#2E6F64] font-semibold hover:bg-[#EBF5F2]"
+                          >
+                            Keep Existing + Add as Adoptive
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === cl.id}
+                            onClick={() => handleClaimAction(cl.id, "approve", "REPLACE_EXISTING")}
+                            className="px-3 py-1 rounded bg-[#C18B58] text-white font-semibold hover:bg-[#b07d4b]"
+                          >
+                            Replace Conflicting Parent
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyId === cl.id}
+                          onClick={() => handleClaimAction(cl.id, "approve")}
+                          className="px-3 py-1 rounded bg-[#C18B58] text-white font-semibold hover:bg-[#b07d4b]"
+                        >
+                          Accept Claim
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {pendingList.length === 0 && activeClaimsList.length === 0 ? (
             <div className="bg-white rounded-xl p-12 text-center text-xs text-[#7A7A7A] border border-[#EAE3D6]">
               No pending tree change proposals awaiting review.
             </div>

@@ -19,14 +19,15 @@ from apps.common.responses import success_response
 from apps.families.models import FamilyMembership, FamilyRole, RolePermission
 from apps.families.permissions import IsFamilyMember, STEWARD_ROLE_CODES, DEFAULT_ROLE_PERMISSIONS
 from apps.genealogy.models import (
-    Person, ParentChildRelationship, PartnerRelationship, PersonAccountLink, PendingTreeChange
+    Person, ParentChildRelationship, PartnerRelationship, PersonAccountLink, PendingTreeChange,
+    RelationshipClaim,
 )
 from apps.genealogy.serializers import (
     PersonSerializer, CreatePersonSerializer, BundledRelationshipSerializer,
     ParentChildRelationshipSerializer, CreateParentChildSerializer,
     PartnerRelationshipSerializer, CreatePartnerSerializer,
     KinshipCalculateSerializer, PendingTreeChangeSerializer,
-    PersonAccountLinkSerializer,
+    PersonAccountLinkSerializer, RelationshipClaimSerializer,
 )
 from apps.genealogy.services import (
     calculate_kinship, detect_potential_duplicates, export_family_tree_graph,
@@ -97,6 +98,87 @@ def _notify_tree_managers(family, actor, title: str, description: str, action_ur
         )
 
 
+def _detect_biological_parent_conflict(family, parent: Person, child: Person, rel_type: str):
+    """
+    Checks whether recording parent -> child as BIOLOGICAL conflicts with existing recorded
+    BIOLOGICAL parent(s) (same known gender or already >= 2 biological parents).
+    Returns list of conflicting ParentChildRelationship objects.
+    """
+    if rel_type != ParentChildRelationship.RelationshipType.BIOLOGICAL:
+        return []
+    existing_bio = list(
+        ParentChildRelationship.objects.filter(
+            family=family,
+            child=child,
+            relationship_type=ParentChildRelationship.RelationshipType.BIOLOGICAL,
+        ).exclude(parent=parent).select_related('parent')
+    )
+    if not existing_bio:
+        return []
+    if parent.gender in (Person.Gender.MALE, Person.Gender.FEMALE):
+        same_gender = [e for e in existing_bio if e.parent.gender == parent.gender]
+        if same_gender:
+            return same_gender
+    if len(existing_bio) >= 2:
+        return existing_bio
+    return []
+
+
+def _resolve_sibling_claims_if_parent_added(family, parent: Person, child: Person) -> None:
+    """Marks incomplete-parent sibling claims as RESOLVED once a shared parent edge confirms them."""
+    sibling_ids = list(
+        ParentChildRelationship.objects.filter(family=family, parent=parent)
+        .exclude(child=child)
+        .values_list('child_id', flat=True)
+    )
+    if not sibling_ids:
+        return
+    RelationshipClaim.objects.filter(
+        family=family,
+        claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+        status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+    ).filter(
+        Q(person_a=child, person_b_id__in=sibling_ids) |
+        Q(person_b=child, person_a_id__in=sibling_ids)
+    ).update(status=RelationshipClaim.Status.RESOLVED)
+
+
+def _create_parent_conflict_claim(family, parent: Person, child: Person, actor, existing_edges, explanation: str = ''):
+    existing_summary = [
+        {
+            'edge_id': str(e.id),
+            'parent_id': str(e.parent_id),
+            'parent_name': e.parent.full_name,
+            'parent_gender': e.parent.gender,
+            'relationship_type': e.relationship_type,
+        }
+        for e in existing_edges
+    ]
+    claim = RelationshipClaim.objects.create(
+        family=family,
+        person_a=parent,
+        person_b=child,
+        claim_kind=RelationshipClaim.ClaimKind.PARENT_CONFLICT,
+        relationship_label='BIOLOGICAL_PARENT',
+        status=RelationshipClaim.Status.CONFLICT,
+        explanation=explanation or (
+            f"Proposed {parent.full_name} as biological parent of {child.full_name}, "
+            f"conflicting with existing recorded biological parent(s): "
+            + ", ".join(x['parent_name'] for x in existing_summary)
+        ),
+        metadata={'conflicting_existing_parents': existing_summary},
+        proposed_by=actor,
+    )
+    _notify_tree_managers(
+        family=family,
+        actor=actor,
+        title="Conflicting Parent Claim Requires Review",
+        description=claim.explanation,
+        action_url=f"/{family.slug}/tree/proposals",
+    )
+    return claim
+
+
 def _validate_bundled_relationships(family, raw_relationships):
     if raw_relationships is None:
         return []
@@ -121,35 +203,30 @@ def _validate_bundled_relationships(family, raw_relationships):
         seen_pairs.add(pair_key)
 
         rel_type = (v.get('relationship_type') or '').strip().upper()
-        if kind == 'SIBLING_OF':
-            parent_ids = list(
-                ParentChildRelationship.objects.filter(
-                    family=family, child=relative
-                ).values_list('parent_id', flat=True)
-            )
-            if not parent_ids:
-                raise ValueError(
-                    f"To connect a sibling of {relative.full_name} accurately in the family graph, "
-                    f"at least one shared parent must already be recorded for {relative.full_name}."
-                )
+        shared_parent_ids = [str(pid) for pid in (v.get('shared_parent_ids') or [])]
         normalized.append({
             'relative_id': str(relative.id),
             'relative_name': relative.full_name,
             'relation_kind': kind,
             'relationship_type': rel_type,
+            'shared_parent_ids': shared_parent_ids,
+            'explanation': (v.get('explanation') or '').strip(),
             'marriage_date': v.get('marriage_date').isoformat() if v.get('marriage_date') else None,
             'marriage_place': v.get('marriage_place', ''),
         })
     return normalized
 
 
-def _apply_bundled_relationships(family, person: Person, normalized_rels):
+def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=None):
+    conflicts_created = []
+    claims_created = []
     for item in normalized_rels:
         relative = Person.objects.filter(id=item['relative_id'], family=family).first()
         if not relative:
             continue
         kind = item['relation_kind']
         rel_type = item.get('relationship_type') or ''
+        explanation = item.get('explanation') or ''
 
         if kind == 'CHILD_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
@@ -158,12 +235,19 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels):
                 context={'family': family},
             )
             ser.is_valid(raise_exception=True)
-            ParentChildRelationship.objects.create(
-                family=family,
-                parent=ser.validated_data['parent'],
-                child=ser.validated_data['child'],
-                relationship_type=pc_type,
-            )
+            conflicts = _detect_biological_parent_conflict(family, relative, person, pc_type)
+            if conflicts and actor:
+                conflicts_created.append(
+                    _create_parent_conflict_claim(family, relative, person, actor, conflicts, explanation)
+                )
+            else:
+                ParentChildRelationship.objects.create(
+                    family=family,
+                    parent=ser.validated_data['parent'],
+                    child=ser.validated_data['child'],
+                    relationship_type=pc_type,
+                )
+                _resolve_sibling_claims_if_parent_added(family, relative, person)
         elif kind == 'PARENT_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
             ser = CreateParentChildSerializer(
@@ -171,12 +255,19 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels):
                 context={'family': family},
             )
             ser.is_valid(raise_exception=True)
-            ParentChildRelationship.objects.create(
-                family=family,
-                parent=ser.validated_data['parent'],
-                child=ser.validated_data['child'],
-                relationship_type=pc_type,
-            )
+            conflicts = _detect_biological_parent_conflict(family, person, relative, pc_type)
+            if conflicts and actor:
+                conflicts_created.append(
+                    _create_parent_conflict_claim(family, person, relative, actor, conflicts, explanation)
+                )
+            else:
+                ParentChildRelationship.objects.create(
+                    family=family,
+                    parent=ser.validated_data['parent'],
+                    child=ser.validated_data['child'],
+                    relationship_type=pc_type,
+                )
+                _resolve_sibling_claims_if_parent_added(family, person, relative)
         elif kind == 'PARTNER':
             pt_type = rel_type if rel_type in PartnerRelationship.RelationshipType.values else PartnerRelationship.RelationshipType.MARRIED
             ser = CreatePartnerSerializer(
@@ -201,20 +292,41 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels):
         elif kind == 'SIBLING_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
             parent_edges = ParentChildRelationship.objects.filter(family=family, child=relative)
-            if not parent_edges.exists():
-                raise ValueError(f"Cannot establish sibling link without a shared parent for {relative.full_name}.")
-            for edge in parent_edges:
-                if not ParentChildRelationship.objects.filter(family=family, parent=edge.parent, child=person).exists():
-                    if not would_create_parent_child_cycle(edge.parent_id, person.id, family.id):
-                        ParentChildRelationship.objects.create(
-                            family=family,
-                            parent=edge.parent,
-                            child=person,
-                            relationship_type=pc_type,
-                        )
+            shared_ids = set(item.get('shared_parent_ids') or [])
+            if shared_ids:
+                parent_edges = parent_edges.filter(parent_id__in=shared_ids)
+
+            if parent_edges.exists():
+                for edge in parent_edges:
+                    if not ParentChildRelationship.objects.filter(family=family, parent=edge.parent, child=person).exists():
+                        if not would_create_parent_child_cycle(edge.parent_id, person.id, family.id):
+                            ParentChildRelationship.objects.create(
+                                family=family,
+                                parent=edge.parent,
+                                child=person,
+                                relationship_type=pc_type,
+                            )
+                            _resolve_sibling_claims_if_parent_added(family, edge.parent, person)
+            elif actor:
+                # Incomplete parent info: create a sibling claim without fabricating missing parents
+                claim = RelationshipClaim.objects.create(
+                    family=family,
+                    person_a=relative,
+                    person_b=person,
+                    claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+                    relationship_label='SIBLING',
+                    status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+                    explanation=explanation or (
+                        f"{person.full_name} recorded as sibling of {relative.full_name} "
+                        "while shared parents are not yet recorded."
+                    ),
+                    proposed_by=actor,
+                )
+                claims_created.append(claim)
 
     if normalized_rels:
         recompute_family_generations(family.id)
+    return {'conflicts': conflicts_created, 'claims': claims_created}
 
 
 class PersonListView(APIView):
@@ -232,6 +344,8 @@ class PersonListView(APIView):
                 Q(first_name__icontains=query) |
                 Q(father_name__icontains=query) |
                 Q(grandfather_name__icontains=query) |
+                Q(amharic_name__icontains=query) |
+                Q(aliases__icontains=query) |
                 Q(nickname__icontains=query)
             )
 
@@ -312,7 +426,7 @@ class PersonListView(APIView):
         with transaction.atomic():
             person = serializer.save(family=family, created_by=request.user)
             try:
-                _apply_bundled_relationships(family, person, normalized_rels)
+                apply_meta = _apply_bundled_relationships(family, person, normalized_rels, actor=request.user)
             except Exception as exc:
                 transaction.set_rollback(True)
                 return Response(
@@ -564,8 +678,31 @@ class ParentChildRelationshipView(APIView):
         parent = serializer.validated_data['parent']
         child = serializer.validated_data['child']
         rel_type = serializer.validated_data['relationship_type']
+        explanation = str(request.data.get('explanation', '') or '').strip()
+        conflict_action = str(request.data.get('conflict_action', '') or '').strip().upper()
+        conflicts = _detect_biological_parent_conflict(family, parent, child, rel_type)
 
         if _requires_approval(family, request.family_membership):
+            if conflicts:
+                existing_conflict = RelationshipClaim.objects.filter(
+                    family=family,
+                    person_a=parent,
+                    person_b=child,
+                    claim_kind=RelationshipClaim.ClaimKind.PARENT_CONFLICT,
+                    status=RelationshipClaim.Status.CONFLICT,
+                ).first()
+                if existing_conflict:
+                    return Response(
+                        {"success": False, "error": {"code": "DUPLICATE_CONFLICT", "message": "A conflicting parent claim for these two people is already awaiting manager review."}},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                claim = _create_parent_conflict_claim(family, parent, child, request.user, conflicts, explanation)
+                return success_response(
+                    data={**RelationshipClaimSerializer(claim).data, 'conflict': True},
+                    message="Conflicting biological parent detected. Queued as a conflict for Owner/Steward review without overwriting existing records.",
+                    status_code=status.HTTP_202_ACCEPTED,
+                )
+
             duplicate_pending = PendingTreeChange.objects.filter(
                 family=family,
                 change_type=PendingTreeChange.ChangeType.ADD_RELATIONSHIP,
@@ -591,6 +728,7 @@ class ParentChildRelationshipView(APIView):
                     'child_id': str(child.id),
                     'child_name': child.full_name,
                     'relationship_type': rel_type,
+                    'explanation': explanation,
                 },
                 status=PendingTreeChange.Status.PENDING,
             )
@@ -607,12 +745,43 @@ class ParentChildRelationshipView(APIView):
                 status_code=status.HTTP_202_ACCEPTED,
             )
 
+        if conflicts:
+            if conflict_action == 'QUEUE_CONFLICT':
+                claim = _create_parent_conflict_claim(family, parent, child, request.user, conflicts, explanation)
+                return success_response(
+                    data={**RelationshipClaimSerializer(claim).data, 'conflict': True},
+                    message="Conflicting biological parent queued for review without overwriting existing records.",
+                    status_code=status.HTTP_202_ACCEPTED,
+                )
+            if conflict_action == 'REPLACE_EXISTING':
+                for ce in conflicts:
+                    ce.delete()
+            else:
+                existing_names = ", ".join(e.parent.full_name for e in conflicts)
+                return Response(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": "BIOLOGICAL_PARENT_CONFLICT",
+                            "message": (
+                                f"{child.full_name} already has recorded biological parent(s): {existing_names}. "
+                                "Choose Adoptive/Step/Foster, queue a conflict for review, or explicitly replace."
+                            ),
+                            "conflicting_parents": [
+                                {"id": str(e.parent_id), "full_name": e.parent.full_name} for e in conflicts
+                            ],
+                        },
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+
         edge = ParentChildRelationship.objects.create(
             family=family,
             parent=parent,
             child=child,
             relationship_type=rel_type,
         )
+        _resolve_sibling_claims_if_parent_added(family, parent, child)
         recompute_family_generations(family.id)
         log_audit_event(
             action=AuditLog.ActionCategory.TREE_RELATIONSHIP_ADDED,
@@ -844,7 +1013,7 @@ class PendingTreeChangeActionView(APIView):
                         ser = CreatePersonSerializer(data=person_data)
                         ser.is_valid(raise_exception=True)
                         created_person = ser.save(family=family, created_by=proposal.proposed_by)
-                        _apply_bundled_relationships(family, created_person, rel_items)
+                        _apply_bundled_relationships(family, created_person, rel_items, actor=proposal.proposed_by)
 
                         if proposal.payload.get('link_to_my_account') and not PersonAccountLink.objects.filter(family=family, user=proposal.proposed_by).exists():
                             PersonAccountLink.objects.create(
@@ -874,13 +1043,26 @@ class PendingTreeChangeActionView(APIView):
                                 context={'family': family},
                             )
                             ser.is_valid(raise_exception=True)
-                            ParentChildRelationship.objects.create(
-                                family=family,
-                                parent=ser.validated_data['parent'],
-                                child=ser.validated_data['child'],
-                                relationship_type=ser.validated_data['relationship_type'],
-                            )
-                            recompute_family_generations(family.id)
+                            p_obj = ser.validated_data['parent']
+                            c_obj = ser.validated_data['child']
+                            pc_type = ser.validated_data['relationship_type']
+                            conflicts = _detect_biological_parent_conflict(family, p_obj, c_obj, pc_type)
+                            if conflicts and str(request.data.get('conflict_action', '')).upper() != 'REPLACE_EXISTING':
+                                _create_parent_conflict_claim(
+                                    family, p_obj, c_obj, proposal.proposed_by, conflicts,
+                                    payload.get('explanation', ''),
+                                )
+                            else:
+                                for ce in conflicts:
+                                    ce.delete()
+                                ParentChildRelationship.objects.create(
+                                    family=family,
+                                    parent=p_obj,
+                                    child=c_obj,
+                                    relationship_type=pc_type,
+                                )
+                                _resolve_sibling_claims_if_parent_added(family, p_obj, c_obj)
+                                recompute_family_generations(family.id)
                         elif kind == 'PARTNER':
                             ser = CreatePartnerSerializer(
                                 data={
@@ -1209,3 +1391,157 @@ class PersonPhotoServeView(APIView):
         if not os.path.isfile(file_path):
             raise Http404("Photo not found.")
         return FileResponse(open(file_path, 'rb'))
+
+
+class RelationshipClaimListCreateView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, id=None, slug=None):
+        """Lists sibling/extended claims and parent conflicts for this Family Space."""
+        family = request.family
+        claims = RelationshipClaim.objects.filter(family=family).select_related(
+            'person_a', 'person_b', 'proposed_by', 'reviewed_by'
+        )
+        return success_response(data=RelationshipClaimSerializer(claims, many=True).data)
+
+    def post(self, request, id=None, slug=None):
+        """
+        Records an incomplete-ancestry sibling/relative claim (or queues it for review)
+        without inventing missing parent records.
+        """
+        family = request.family
+        person_a_id = request.data.get('person_a_id')
+        person_b_id = request.data.get('person_b_id')
+        claim_kind = str(request.data.get('claim_kind') or RelationshipClaim.ClaimKind.SIBLING_CLAIM).upper()
+        relationship_label = str(request.data.get('relationship_label') or '').strip().upper()
+        explanation = str(request.data.get('explanation') or '').strip()
+
+        if claim_kind not in RelationshipClaim.ClaimKind.values:
+            return Response({"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Invalid claim_kind."}}, status=status.HTTP_400_BAD_REQUEST)
+        if not person_a_id or not person_b_id or str(person_a_id) == str(person_b_id):
+            return Response({"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Two distinct people in this Family Space are required."}}, status=status.HTTP_400_BAD_REQUEST)
+
+        person_a = Person.objects.filter(id=person_a_id, family=family).first()
+        person_b = Person.objects.filter(id=person_b_id, family=family).first()
+        if not person_a or not person_b:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Both persons must belong to this Family Space."}}, status=status.HTTP_404_NOT_FOUND)
+
+        is_manager = not _requires_approval(family, request.family_membership)
+        initial_status = (
+            RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS
+            if is_manager and claim_kind != RelationshipClaim.ClaimKind.PARENT_CONFLICT
+            else RelationshipClaim.Status.CONFLICT
+            if claim_kind == RelationshipClaim.ClaimKind.PARENT_CONFLICT
+            else RelationshipClaim.Status.PENDING
+        )
+
+        claim = RelationshipClaim.objects.create(
+            family=family,
+            person_a=person_a,
+            person_b=person_b,
+            claim_kind=claim_kind,
+            relationship_label=relationship_label,
+            status=initial_status,
+            explanation=explanation,
+            proposed_by=request.user,
+            reviewed_by=request.user if is_manager and initial_status == RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS else None,
+            reviewed_at=timezone.now() if is_manager and initial_status == RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS else None,
+        )
+        if claim_kind == RelationshipClaim.ClaimKind.SIBLING_CLAIM and initial_status == RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS:
+            recompute_family_generations(family.id)
+        if not is_manager:
+            _notify_tree_managers(
+                family=family,
+                actor=request.user,
+                title="Incomplete-Ancestry Relationship Claim Submitted",
+                description=f"{request.user.full_name} submitted a {claim.get_claim_kind_display()} between {person_a.full_name} and {person_b.full_name}.",
+                action_url=f"/{family.slug}/tree/proposals",
+            )
+        return success_response(
+            data=RelationshipClaimSerializer(claim).data,
+            message=(
+                "Relationship claim accepted (parentage marked unconfirmed)."
+                if initial_status == RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS
+                else "Relationship claim submitted for manager verification."
+            ),
+            status_code=status.HTTP_201_CREATED if initial_status == RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS else status.HTTP_202_ACCEPTED,
+        )
+
+
+class RelationshipClaimActionView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, claim_id, action, id=None, slug=None):
+        """Owner, Steward, or Admin reviews a pending incomplete-ancestry claim or resolves a parent conflict."""
+        family = request.family
+        if not _can_approve_proposals(request.family_membership):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Manager approval permissions required."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        claim = RelationshipClaim.objects.filter(
+            id=claim_id,
+            family=family,
+            status__in=[RelationshipClaim.Status.PENDING, RelationshipClaim.Status.CONFLICT],
+        ).select_related('person_a', 'person_b', 'proposed_by').first()
+        if not claim:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Pending claim or conflict not found."}}, status=status.HTTP_404_NOT_FOUND)
+
+        act = action.lower()
+        notes = str(request.data.get('review_notes') or '').strip()
+        resolution = str(request.data.get('resolution') or 'REPLACE_EXISTING').upper()
+
+        if act == 'approve':
+            if claim.proposed_by_id == request.user.id and claim.claim_kind != RelationshipClaim.ClaimKind.PARENT_CONFLICT:
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "You cannot approve your own relationship claim."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            with transaction.atomic():
+                if claim.claim_kind == RelationshipClaim.ClaimKind.PARENT_CONFLICT:
+                    if resolution == 'REPLACE_EXISTING':
+                        conflicts = _detect_biological_parent_conflict(
+                            family, claim.person_a, claim.person_b, ParentChildRelationship.RelationshipType.BIOLOGICAL
+                        )
+                        for ce in conflicts:
+                            ce.delete()
+                        if not ParentChildRelationship.objects.filter(family=family, parent=claim.person_a, child=claim.person_b).exists():
+                            ParentChildRelationship.objects.create(
+                                family=family,
+                                parent=claim.person_a,
+                                child=claim.person_b,
+                                relationship_type=ParentChildRelationship.RelationshipType.BIOLOGICAL,
+                            )
+                        _resolve_sibling_claims_if_parent_added(family, claim.person_a, claim.person_b)
+                        recompute_family_generations(family.id)
+                        claim.status = RelationshipClaim.Status.RESOLVED
+                    else:
+                        if not ParentChildRelationship.objects.filter(family=family, parent=claim.person_a, child=claim.person_b).exists():
+                            ParentChildRelationship.objects.create(
+                                family=family,
+                                parent=claim.person_a,
+                                child=claim.person_b,
+                                relationship_type=ParentChildRelationship.RelationshipType.ADOPTIVE,
+                            )
+                        recompute_family_generations(family.id)
+                        claim.status = RelationshipClaim.Status.RESOLVED
+                else:
+                    claim.status = RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS
+                    if claim.claim_kind == RelationshipClaim.ClaimKind.SIBLING_CLAIM:
+                        recompute_family_generations(family.id)
+                claim.reviewed_by = request.user
+                claim.reviewed_at = timezone.now()
+                claim.review_notes = notes
+                claim.save()
+            return success_response(data=RelationshipClaimSerializer(claim).data, message="Claim approved.")
+
+        if act == 'reject':
+            claim.status = RelationshipClaim.Status.REJECTED
+            claim.reviewed_by = request.user
+            claim.reviewed_at = timezone.now()
+            claim.review_notes = notes
+            claim.save()
+            return success_response(data=RelationshipClaimSerializer(claim).data, message="Claim rejected and existing tree preserved.")
+
+        return Response({"success": False, "error": {"code": "BAD_REQUEST", "message": "Action must be 'approve' or 'reject'."}}, status=status.HTTP_400_BAD_REQUEST)

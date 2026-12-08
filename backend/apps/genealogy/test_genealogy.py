@@ -851,3 +851,161 @@ class GenealogyTests(TestCase):
         self.assertEqual(f_nodes[mikre_id]['relativeSide'], 'PATERNAL')
         self.assertEqual(f_nodes[yailma_id]['relativeSide'], 'MATERNAL')
         self.assertEqual(set(f_nodes[me_id]['parentNames']), {kida.full_name, mother.full_name})
+
+    def test_multidirectional_ethiopian_genealogy_claims_conflicts_and_identities(self):
+        """
+        Tests Scenarios A-G:
+        - Scenario A: Kidanemariam adds son, daughter, brother, sister, and brother's child WITHOUT parents first.
+        - Scenario B: Later adds Kidanemariam's father, mother, and grandparents -> sibling claims resolve cleanly.
+        - Scenario C: Second member submits conflicting biological father -> queued as PARENT_CONFLICT (never overwrites).
+        - Scenario D: Two distinct people with identical Ethiopian names preserve separate UUIDs & show family connections in duplicate check.
+        - Ethiopian Amharic name + alias/transliteration duplicate matching + unverified claim isolation.
+        """
+        from apps.genealogy.models import RelationshipClaim
+
+        self.family.settings = {'privacy': 'MEMBERS_ONLY', 'approval_mode': 'ADMIN_APPROVAL'}
+        self.family.save()
+        base = f'/api/v1/families/by-slug/{self.family.slug}'
+
+        def add_person(payload):
+            r = self.client.post(f'{base}/persons/', payload, format='json')
+            self.assertEqual(r.status_code, status.HTTP_201_CREATED, msg=r.data)
+            return r.data['data']['id']
+
+        self.client.force_authenticate(user=self.user)
+
+        # Scenario A: Kidanemariam starts with NO parents recorded yet
+        kida_id = add_person({
+            'first_name': 'Kidanemariam',
+            'amharic_name': 'ኪዳነማርያም',
+            'gender': 'MALE',
+            'is_living': True,
+        })
+        son_id = add_person({
+            'first_name': 'Kalkidan', 'father_name': 'Kidanemariam', 'gender': 'MALE',
+            'relationships': [{'relative_id': kida_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+        })
+        daughter_id = add_person({
+            'first_name': 'Hana', 'father_name': 'Kidanemariam', 'gender': 'FEMALE',
+            'relationships': [{'relative_id': kida_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+        })
+        # Brother and Sister added WITHOUT parents recorded yet -> creates ACCEPTED_UNCONFIRMED_PARENTS sibling claim!
+        brother_id = add_person({
+            'first_name': 'Getye', 'gender': 'MALE', 'is_living': True,
+            'relationships': [{'relative_id': kida_id, 'relation_kind': 'SIBLING_OF', 'explanation': 'Oral family record'}],
+        })
+        sister_id = add_person({
+            'first_name': 'Tigist', 'gender': 'FEMALE', 'is_living': True,
+            'relationships': [{'relative_id': kida_id, 'relation_kind': 'SIBLING_OF'}],
+        })
+        nephew_id = add_person({
+            'first_name': 'Yordanos', 'father_name': 'Getye', 'gender': 'MALE',
+            'relationships': [{'relative_id': brother_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+        })
+
+        kida = Person.objects.get(id=kida_id)
+        brother = Person.objects.get(id=brother_id)
+        sister = Person.objects.get(id=sister_id)
+        nephew = Person.objects.get(id=nephew_id)
+        son = Person.objects.get(id=son_id)
+        daughter = Person.objects.get(id=daughter_id)
+
+        # Verify zero fake parents were invented
+        self.assertEqual(ParentChildRelationship.objects.filter(family=self.family, child=kida).count(), 0)
+        self.assertEqual(calculate_kinship(kida, son)['detailed_title'], 'Son')
+        self.assertEqual(calculate_kinship(kida, daughter)['detailed_title'], 'Daughter')
+
+        k_bro = calculate_kinship(kida, brother)
+        self.assertEqual(k_bro['relationship_code'], 'SIBLING_CLAIM')
+        self.assertIn('Brother', k_bro['detailed_title'])
+        self.assertTrue(k_bro['is_ambiguous'])
+
+        k_sis = calculate_kinship(kida, sister)
+        self.assertEqual(k_sis['relationship_code'], 'SIBLING_CLAIM')
+        self.assertIn('Sister', k_sis['detailed_title'])
+
+        k_neph = calculate_kinship(kida, nephew)
+        self.assertEqual(k_neph['relationship_code'], 'NIECE_NEPHEW_CLAIM')
+        self.assertIn('Nephew', k_neph['detailed_title'])
+
+        # Scenario B: Later add Kidanemariam's father, mother, and grandparents
+        mikre_id = add_person({
+            'first_name': 'Mikre', 'father_name': 'Gebrekirstos', 'gender': 'MALE', 'is_living': False,
+            'aliases': 'Mikre Gebrekristos',
+            'relationships': [
+                {'relative_id': kida_id, 'relation_kind': 'PARENT_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': brother_id, 'relation_kind': 'PARENT_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': sister_id, 'relation_kind': 'PARENT_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        })
+        atnafewerk_id = add_person({
+            'first_name': 'Atnafewerk', 'gender': 'FEMALE', 'is_living': False,
+            'relationships': [
+                {'relative_id': kida_id, 'relation_kind': 'PARENT_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': brother_id, 'relation_kind': 'PARENT_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': sister_id, 'relation_kind': 'PARENT_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        })
+        agazh_id = add_person({
+            'first_name': 'Gebrekirstos', 'father_name': 'Agazh', 'gender': 'MALE', 'is_living': False,
+            'relationships': [{'relative_id': mikre_id, 'relation_kind': 'PARENT_OF', 'relationship_type': 'BIOLOGICAL'}],
+        })
+
+        # Claims are now RESOLVED by real parent-child edges and exact kinship upgrades to confirmed Nephew & Grandfather!
+        self.assertFalse(
+            RelationshipClaim.objects.filter(
+                family=self.family, person_a=kida, person_b=brother,
+                status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS
+            ).exists()
+        )
+        self.assertEqual(calculate_kinship(kida, brother)['detailed_title'], 'Brother')
+        self.assertEqual(calculate_kinship(kida, nephew)['detailed_title'], 'Nephew')
+        self.assertEqual(calculate_kinship(son, Person.objects.get(id=mikre_id))['detailed_title'], 'Paternal Grandfather')
+        self.assertEqual(calculate_kinship(son, Person.objects.get(id=agazh_id))['detailed_title'], 'Paternal Great-Grandfather')
+
+        # Scenario C: Ordinary member proposes a conflicting biological father for Kalkidan -> queued as PARENT_CONFLICT (never overwrites!)
+        member2 = User.objects.create_user(email='conflict.member@kinkeep.com', password='Password123!', full_name='Member Two')
+        FamilyMembership.objects.create(
+            family=self.family, user=member2, role=self.viewer_role, status=FamilyMembership.MembershipStatus.ACTIVE
+        )
+        other_dad_id = add_person({'first_name': 'Dawit', 'gender': 'MALE', 'is_living': True})
+
+        self.client.force_authenticate(user=member2)
+        conflict_res = self.client.post(f'{base}/relationships/parent-child/', {
+            'parent_id': other_dad_id, 'child_id': son_id, 'relationship_type': 'BIOLOGICAL',
+            'explanation': 'Different oral memory',
+        }, format='json')
+        self.assertEqual(conflict_res.status_code, status.HTTP_202_ACCEPTED)
+        self.assertTrue(conflict_res.data['data']['conflict'])
+        # Original biological father (Kidanemariam) is STILL preserved untouched!
+        self.assertTrue(ParentChildRelationship.objects.filter(family=self.family, parent_id=kida_id, child_id=son_id).exists())
+        self.assertFalse(ParentChildRelationship.objects.filter(family=self.family, parent_id=other_dad_id, child_id=son_id).exists())
+
+        # Unverified sibling claim submitted by ordinary member does NOT appear in calculate_kinship until approved!
+        unverified_target = Person.objects.create(family=self.family, first_name='UnconfirmedPerson', gender='FEMALE')
+        claim_req = self.client.post(f'{base}/relationship-claims/', {
+            'person_a_id': sister_id, 'person_b_id': str(unverified_target.id),
+            'claim_kind': 'SIBLING_CLAIM', 'explanation': 'Needs manager check',
+        }, format='json')
+        self.assertEqual(claim_req.status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(calculate_kinship(sister, unverified_target)['relationship_code'], 'UNLINKED')
+
+        # Scenario D + Ethiopian transliteration/alias duplicate matching with known family connections
+        self.client.force_authenticate(user=self.user)
+        dup_check = self.client.post(f'{base}/persons/duplicates/', {
+            'first_name': 'Mikre',
+            'father_name': 'Gebrekristos',  # Transliteration variant of Gebrekirstos!
+        }, format='json')
+        self.assertEqual(dup_check.status_code, status.HTTP_200_OK)
+        self.assertTrue(len(dup_check.data['data']) >= 1)
+        top_dup = dup_check.data['data'][0]
+        self.assertEqual(top_dup['id'], mikre_id)
+        self.assertTrue(any(c['id'] == kida_id for c in top_dup['known_children']))
+        self.assertTrue(any(p['id'] == agazh_id for p in top_dup['known_parents']))
+
+        # Identical Ethiopian names can coexist as distinct Person IDs without auto-merge
+        clone_kida_id = add_person({
+            'first_name': 'Kidanemariam', 'father_name': 'Mikre', 'gender': 'MALE', 'birth_year': 1990
+        })
+        self.assertNotEqual(clone_kida_id, kida_id)
+        self.assertEqual(Person.objects.filter(family=self.family, first_name='Kidanemariam').count(), 2)

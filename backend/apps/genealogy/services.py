@@ -1,7 +1,10 @@
+import re
 from collections import deque
 from typing import Dict, List, Optional, Set, Tuple
 from django.db.models import Q
-from apps.genealogy.models import Person, ParentChildRelationship, PartnerRelationship
+from apps.genealogy.models import (
+    Person, ParentChildRelationship, PartnerRelationship, RelationshipClaim
+)
 
 
 def would_create_parent_child_cycle(parent_id, child_id, family_id) -> bool:
@@ -76,12 +79,20 @@ def recompute_family_generations(family_id) -> None:
             if in_degree[child_id] == 0:
                 queue.append(child_id)
 
-    # Collect partner and co-parent pairs (two parents sharing at least one child)
+    # Collect partner, co-parent, and accepted unparented sibling claim pairs
     union_pairs: List[Tuple[str, str]] = []
     for pe in partner_edges:
         p1_id, p2_id = str(pe.person1_id), str(pe.person2_id)
         if p1_id in gen and p2_id in gen:
             union_pairs.append((p1_id, p2_id))
+    for sc in RelationshipClaim.objects.filter(
+        family_id=family_id,
+        claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+        status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+    ):
+        a_id, b_id = str(sc.person_a_id), str(sc.person_b_id)
+        if a_id in gen and b_id in gen:
+            union_pairs.append((a_id, b_id))
     for c_id, p_list in parents_of.items():
         if len(p_list) >= 2:
             for idx in range(len(p_list) - 1):
@@ -600,6 +611,213 @@ def _find_partner_bridge_relationship(
     }
 
 
+def _find_claim_assisted_relationship(
+    person_a: Person,
+    person_b: Person,
+    person_map: Dict[str, Person],
+    pc_edges: List[ParentChildRelationship],
+    partner_edges: List[PartnerRelationship],
+    family_id,
+) -> Optional[Dict]:
+    """
+    Computes relationship paths that traverse accepted incomplete-parent sibling/extended claims
+    (status=ACCEPTED_UNCONFIRMED_PARENTS) combined with confirmed parent-child/partner edges.
+    Always flags parentage as unconfirmed so missing parent uncertainty is preserved honestly.
+    """
+    claims = list(
+        RelationshipClaim.objects.filter(
+            family_id=family_id,
+            status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+        )
+    )
+    if not claims:
+        return None
+
+    # Direct extended claim check (for e.g. aunt/uncle/cousin claimed when parents unknown)
+    start, target = str(person_a.id), str(person_b.id)
+    for cl in claims:
+        if cl.claim_kind == RelationshipClaim.ClaimKind.EXTENDED_CLAIM:
+            if (str(cl.person_a_id) == start and str(cl.person_b_id) == target) or (
+                str(cl.person_a_id) == target and str(cl.person_b_id) == start
+            ):
+                label = cl.relationship_label.replace('_', ' ').title() if cl.relationship_label else "Claimed Relative"
+                sent = (
+                    f"{person_a.full_name} and {person_b.full_name} have an accepted relative claim "
+                    f"({label}) recorded while intermediate parent links are still incomplete."
+                )
+                return {
+                    "relationship_code": "EXTENDED_CLAIM",
+                    "relationship_en": f"{label} (Parentage Unconfirmed)",
+                    "detailed_title": f"{label} (Parentage Unconfirmed)",
+                    "relationship_am": "የተመዘገበ ዝምድና (ወላጆች ገና አልተሟሉም)",
+                    "side": "UNDETERMINED",
+                    "side_label": _side_label("UNDETERMINED"),
+                    "degree": 2,
+                    "common_ancestor": None,
+                    "description": sent,
+                    "summary": sent,
+                    "path_nodes": [_serialize_path_node(person_a), _serialize_path_node(person_b)],
+                    "path_steps": [{
+                        "from_id": start,
+                        "from_name": person_a.full_name,
+                        "to_id": target,
+                        "to_name": person_b.full_name,
+                        "edge_type": "CLAIM",
+                        "relationship_type": cl.claim_kind,
+                        "sentence": sent,
+                    }],
+                    "explanation_sentences": [sent],
+                    "is_ambiguous": True,
+                    "ambiguity_notes": [
+                        "This relationship is based on an accepted relative claim; intermediate parent-child links are not yet recorded."
+                    ],
+                    "alternative_paths": [],
+                }
+
+    adj: Dict[str, List[Tuple[str, str, str]]] = {pid: [] for pid in person_map}
+    for e in pc_edges:
+        pid, cid = str(e.parent_id), str(e.child_id)
+        if pid in adj and cid in adj:
+            adj[cid].append((pid, 'PARENT', e.relationship_type))
+            adj[pid].append((cid, 'CHILD', e.relationship_type))
+    for pe in partner_edges:
+        p1, p2 = str(pe.person1_id), str(pe.person2_id)
+        if p1 in adj and p2 in adj:
+            adj[p1].append((p2, 'SPOUSE', pe.relationship_type))
+            adj[p2].append((p1, 'SPOUSE', pe.relationship_type))
+    for cl in claims:
+        if cl.claim_kind == RelationshipClaim.ClaimKind.SIBLING_CLAIM:
+            a_id, b_id = str(cl.person_a_id), str(cl.person_b_id)
+            if a_id in adj and b_id in adj:
+                adj[a_id].append((b_id, 'SIBLING_CLAIM', cl.relationship_label or 'SIBLING'))
+                adj[b_id].append((a_id, 'SIBLING_CLAIM', cl.relationship_label or 'SIBLING'))
+
+    queue = deque([(start, [])])
+    visited = {start}
+    found_path: Optional[List[Tuple[str, str, str, str]]] = None
+
+    while queue:
+        curr, path = queue.popleft()
+        if len(path) >= 5:
+            continue
+        for nxt, kind, rtype in adj.get(curr, []):
+            if nxt in visited:
+                continue
+            new_path = path + [(curr, nxt, kind, rtype)]
+            if nxt == target:
+                found_path = new_path
+                break
+            visited.add(nxt)
+            queue.append((nxt, new_path))
+        if found_path:
+            break
+
+    if not found_path or not any(step[2] == 'SIBLING_CLAIM' for step in found_path):
+        return None
+
+    sig = tuple(step[2] for step in found_path)
+    is_m = person_b.gender == Person.Gender.MALE
+    is_f = person_b.gender == Person.Gender.FEMALE
+
+    code = "CLAIM_RELATIVE"
+    en = "Relative (Parentage Unconfirmed)"
+    am = "ዘመድ (ወላጆች ገና አልተመዘገቡም)"
+    side: Optional[str] = "UNDETERMINED"
+
+    if sig == ('SIBLING_CLAIM',):
+        code = "SIBLING_CLAIM"
+        en = "Brother" if is_m else "Sister" if is_f else "Sibling"
+        am = "ወንድም" if is_m else "እህት" if is_f else "ወንድም/እህት"
+    elif sig == ('SIBLING_CLAIM', 'CHILD'):
+        code = "NIECE_NEPHEW_CLAIM"
+        en = "Nephew" if is_m else "Niece" if is_f else "Sibling's Child"
+        am = "የወንድም/እህት ልጅ"
+        side = None
+    elif sig == ('PARENT', 'SIBLING_CLAIM'):
+        code = "UNCLE_AUNT_CLAIM"
+        en = "Uncle" if is_m else "Aunt" if is_f else "Uncle/Aunt"
+        am = "አጎት" if is_m else "አክስት" if is_f else "አጎት/አክስት"
+        first_p = person_map.get(found_path[0][1])
+        side = (
+            'PATERNAL' if first_p and first_p.gender == Person.Gender.MALE
+            else 'MATERNAL' if first_p and first_p.gender == Person.Gender.FEMALE
+            else 'UNDETERMINED'
+        )
+    elif sig == ('PARENT', 'SIBLING_CLAIM', 'CHILD'):
+        code = "FIRST_COUSIN_CLAIM"
+        en = "First Cousin"
+        am = "የአጎት/አክስት ልጅ"
+        first_p = person_map.get(found_path[0][1])
+        side = (
+            'PATERNAL' if first_p and first_p.gender == Person.Gender.MALE
+            else 'MATERNAL' if first_p and first_p.gender == Person.Gender.FEMALE
+            else 'UNDETERMINED'
+        )
+    elif sig == ('PARENT', 'SIBLING_CLAIM', 'SPOUSE'):
+        code = "UNCLE_AUNT_BY_MARRIAGE_CLAIM"
+        en = "Uncle by Marriage" if is_m else "Aunt by Marriage" if is_f else "Uncle/Aunt by Marriage"
+        am = "አጎት/አክስት (በጋብቻ)"
+        first_p = person_map.get(found_path[0][1])
+        side = (
+            'PATERNAL' if first_p and first_p.gender == Person.Gender.MALE
+            else 'MATERNAL' if first_p and first_p.gender == Person.Gender.FEMALE
+            else 'UNDETERMINED'
+        )
+
+    side_prefix = "Paternal " if side == "PATERNAL" else "Maternal " if side == "MATERNAL" else ""
+    detailed = f"{side_prefix}{en} (Parents Not Yet Recorded)" if code != "SIBLING_CLAIM" else f"{en} (Parents Not Yet Recorded)"
+
+    nodes = [_serialize_path_node(person_a)]
+    steps = []
+    sentences = []
+    for frm, to, kind, rtype in found_path:
+        fp, tp = person_map[frm], person_map[to]
+        nodes.append(_serialize_path_node(tp))
+        if kind == 'PARENT':
+            s = f"{fp.full_name} is the {_gender_child_word(fp, rtype)} of {tp.full_name}."
+        elif kind == 'CHILD':
+            s = f"{tp.full_name} is the {_gender_child_word(tp, rtype)} of {fp.full_name}."
+        elif kind == 'SPOUSE':
+            s = f"{tp.full_name} is the spouse/partner of {fp.full_name}."
+        else:
+            s = f"{fp.full_name} and {tp.full_name} have a recorded sibling claim (shared parents not yet recorded)."
+        sentences.append(s)
+        steps.append({
+            "from_id": frm,
+            "from_name": fp.full_name,
+            "to_id": to,
+            "to_name": tp.full_name,
+            "edge_type": kind,
+            "relationship_type": rtype,
+            "sentence": s,
+        })
+
+    conclusion = f"{person_b.full_name} is {person_a.full_name}'s {detailed.lower()}."
+    sentences.append(f"Therefore, {conclusion}")
+
+    return {
+        "relationship_code": code,
+        "relationship_en": en,
+        "detailed_title": detailed,
+        "relationship_am": am,
+        "side": side,
+        "side_label": _side_label(side),
+        "degree": len(found_path),
+        "common_ancestor": None,
+        "description": conclusion,
+        "summary": conclusion,
+        "path_nodes": nodes,
+        "path_steps": steps,
+        "explanation_sentences": sentences,
+        "is_ambiguous": True,
+        "ambiguity_notes": [
+            "This path includes a sibling claim recorded before shared parents were added. "
+            "Record the shared Father and/or Mother later to confirm full vs. half-sibling parentage."
+        ],
+        "alternative_paths": [],
+    }
+
+
 def _classify_lca_relationship(
     d_a: int,
     d_b: int,
@@ -1073,6 +1291,18 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
     if bridge_result:
         return bridge_result
 
+    # 3b. Accepted incomplete-parent sibling/extended claims fallback (never invents parents)
+    claim_result = _find_claim_assisted_relationship(
+        person_a=person_a,
+        person_b=person_b,
+        person_map=person_map,
+        pc_edges=pc_edges,
+        partner_edges=partner_edges,
+        family_id=family_id,
+    )
+    if claim_result:
+        return claim_result
+
     # 4. No confirmed path recorded — check whether missing parent data could explain why
     missing_notes: List[str] = []
     if not parents_by_child.get(str(person_a.id)) or not parents_by_child.get(str(person_b.id)):
@@ -1100,69 +1330,179 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
     }
 
 
+def _normalize_ethiopian_token(value: str) -> str:
+    """
+    Normalizes common Ethiopian Latin transliteration variations for candidate comparison only.
+    Never used to auto-merge or infer confirmed relationships.
+    """
+    s = re.sub(r'[^a-z0-9\u1200-\u137f]+', '', (value or '').strip().lower())
+    if not s:
+        return ''
+    s = re.sub(r'(.)\1+', r'\1', s)
+    replacements = (
+        ('kirstos', 'kristos'),
+        ('kiristos', 'kristos'),
+        ('tz', 'ts'),
+        ('ph', 'f'),
+        ('yai', 'yi'),
+        ('ye', 'yi'),
+        ('ae', 'e'),
+        ('ou', 'u'),
+    )
+    for src, dst in replacements:
+        s = s.replace(src, dst)
+    return s
+
+
+def _tokens_similar(a: str, b: str) -> bool:
+    if not a or not b:
+        return False
+    na = _normalize_ethiopian_token(a)
+    nb = _normalize_ethiopian_token(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    if min(len(na), len(nb)) >= 3 and (na.startswith(nb) or nb.startswith(na)):
+        return True
+    return False
+
+
 def detect_potential_duplicates(data: dict, family_id, exclude_person_id=None) -> List[Dict]:
     """
-    Detects potential duplicate persons based on patronymic names, birth year, birth place,
-    and recorded parents within the same Family Space. Never auto-merges.
+    Detects potential duplicate persons across Ethiopian patronymic names, transliterations,
+    Amharic names, aliases, birth details, and recorded family connections within the same Family Space.
+    Includes known parents, partners, and children so users can verify identity before selecting or creating.
+    Never auto-merges or auto-links.
     """
     first_name = (data.get('first_name') or '').strip()
     father_name = (data.get('father_name') or '').strip()
     grandfather_name = (data.get('grandfather_name') or '').strip()
+    amharic_name = (data.get('amharic_name') or '').strip()
+    aliases_raw = (data.get('aliases') or '').strip()
     birth_year = data.get('birth_year')
+    birth_place = (data.get('birth_place') or '').strip()
     candidate_parent_ids = {str(pid) for pid in (data.get('parent_ids') or []) if pid}
 
-    if not first_name:
+    if not first_name and not amharic_name:
         return []
 
-    query = Q(family_id=family_id, first_name__iexact=first_name)
-    if father_name:
-        query &= Q(father_name__iexact=father_name)
-
-    candidates = Person.objects.filter(query)
+    persons_qs = Person.objects.filter(family_id=family_id)
     if exclude_person_id:
-        candidates = candidates.exclude(id=exclude_person_id)
+        persons_qs = persons_qs.exclude(id=exclude_person_id)
+    all_persons = list(persons_qs)
+    if not all_persons:
+        return []
 
+    person_map = {str(p.id): p for p in all_persons}
+    pc_edges = list(ParentChildRelationship.objects.filter(family_id=family_id))
+    partner_edges = list(PartnerRelationship.objects.filter(family_id=family_id))
+
+    parents_by_child: Dict[str, List[Dict]] = {}
+    children_by_parent: Dict[str, List[Dict]] = {}
+    for pc in pc_edges:
+        pid, cid = str(pc.parent_id), str(pc.child_id)
+        if pid in person_map and cid in person_map:
+            parents_by_child.setdefault(cid, []).append({
+                "id": pid,
+                "full_name": person_map[pid].full_name,
+                "relationship_type": pc.relationship_type,
+            })
+            children_by_parent.setdefault(pid, []).append({
+                "id": cid,
+                "full_name": person_map[cid].full_name,
+                "relationship_type": pc.relationship_type,
+            })
+
+    partners_by_person: Dict[str, List[Dict]] = {}
+    for pe in partner_edges:
+        p1, p2 = str(pe.person1_id), str(pe.person2_id)
+        if p1 in person_map and p2 in person_map:
+            partners_by_person.setdefault(p1, []).append({
+                "id": p2,
+                "full_name": person_map[p2].full_name,
+                "relationship_type": pe.relationship_type,
+            })
+            partners_by_person.setdefault(p2, []).append({
+                "id": p1,
+                "full_name": person_map[p1].full_name,
+                "relationship_type": pe.relationship_type,
+            })
+
+    input_alias_tokens = [t.strip() for t in aliases_raw.split(',') if t.strip()]
     duplicates = []
-    for candidate in candidates[:8]:
-        score = 55 if not father_name else 65
-        reasons = ["Matching first name" + (" and father's name" if father_name else "")]
+
+    for candidate in all_persons:
+        cand_id = str(candidate.id)
+        score = 0
+        reasons: List[str] = []
+
+        cand_names = [candidate.first_name] + candidate.alias_list + (
+            [candidate.amharic_name] if candidate.amharic_name else []
+        )
+        first_exact = bool(first_name and candidate.first_name.strip().lower() == first_name.lower())
+        first_fuzzy = bool(first_name and any(_tokens_similar(first_name, cn) for cn in cand_names))
+        amh_match = bool(
+            amharic_name and candidate.amharic_name and amharic_name.lower() == candidate.amharic_name.strip().lower()
+        )
+        alias_overlap = bool(
+            input_alias_tokens and any(_tokens_similar(inp, cn) for inp in input_alias_tokens for cn in cand_names)
+        )
+
+        if first_exact:
+            score += 45
+            reasons.append("Exact first name match")
+        elif first_fuzzy or amh_match or alias_overlap:
+            score += 35
+            reasons.append("Similar name, transliteration, or alias match")
+        else:
+            continue
+
+        if father_name and candidate.father_name:
+            if candidate.father_name.strip().lower() == father_name.lower():
+                score += 22
+                reasons.append(f"Matching father's name ({candidate.father_name})")
+            elif _tokens_similar(father_name, candidate.father_name):
+                score += 15
+                reasons.append(f"Similar father's name ({candidate.father_name})")
 
         if grandfather_name and candidate.grandfather_name:
             if grandfather_name.lower() == candidate.grandfather_name.strip().lower():
                 score += 15
-                reasons.append(f"Matching grandfather name ({candidate.grandfather_name})")
+                reasons.append(f"Matching grandfather's name ({candidate.grandfather_name})")
+            elif _tokens_similar(grandfather_name, candidate.grandfather_name):
+                score += 10
+                reasons.append(f"Similar grandfather's name ({candidate.grandfather_name})")
 
         if birth_year and candidate.birth_year:
             year_diff = abs(candidate.birth_year - int(birth_year))
             if year_diff == 0:
-                score += 25
+                score += 20
                 reasons.append(f"Identical birth year ({birth_year})")
             elif year_diff <= 2:
-                score += 15
+                score += 12
                 reasons.append(f"Close birth year (within {year_diff} years)")
 
-        if data.get('birth_place') and candidate.birth_place:
-            if data['birth_place'].strip().lower() == candidate.birth_place.strip().lower():
+        if birth_place and candidate.birth_place:
+            if birth_place.lower() == candidate.birth_place.strip().lower():
                 score += 10
                 reasons.append(f"Matching birth place ({candidate.birth_place})")
 
-        if candidate_parent_ids:
-            existing_parent_ids = {
-                str(pid)
-                for pid in ParentChildRelationship.objects.filter(
-                    family_id=family_id, child=candidate
-                ).values_list('parent_id', flat=True)
-            }
+        cand_parents = parents_by_child.get(cand_id, [])
+        if candidate_parent_ids and cand_parents:
+            existing_parent_ids = {p["id"] for p in cand_parents}
             if candidate_parent_ids.intersection(existing_parent_ids):
                 score += 20
                 reasons.append("Shares recorded parent(s)")
 
         duplicates.append({
-            "id": str(candidate.id),
+            "id": cand_id,
             "full_name": candidate.full_name,
             "first_name": candidate.first_name,
             "father_name": candidate.father_name,
             "grandfather_name": candidate.grandfather_name,
+            "amharic_name": candidate.amharic_name,
+            "aliases": candidate.aliases,
             "gender": candidate.gender,
             "is_living": candidate.is_living,
             "birth_year": candidate.birth_year,
@@ -1170,10 +1510,13 @@ def detect_potential_duplicates(data: dict, family_id, exclude_person_id=None) -
             "generation_level": candidate.generation_level,
             "confidence_score": min(score, 99),
             "match_reasons": reasons,
+            "known_parents": cand_parents,
+            "known_partners": partners_by_person.get(cand_id, []),
+            "known_children": children_by_parent.get(cand_id, []),
         })
 
     duplicates.sort(key=lambda d: d["confidence_score"], reverse=True)
-    return duplicates
+    return duplicates[:8]
 
 
 def _compute_lineage_sides(
@@ -1302,6 +1645,30 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -
             "is_current": part.is_current,
         })
 
+    accepted_sibling_claims = list(
+        RelationshipClaim.objects.filter(
+            family_id=family_id,
+            claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+            status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+        )
+    )
+    sibling_claims_lookup: Dict[str, List[Dict]] = {}
+    for sc in accepted_sibling_claims:
+        a_id, b_id = str(sc.person_a_id), str(sc.person_b_id)
+        if a_id in person_map and b_id in person_map:
+            sibling_claims_lookup.setdefault(a_id, []).append({
+                "id": str(sc.id),
+                "person_id": b_id,
+                "full_name": person_map[b_id].full_name,
+                "relationship_label": sc.relationship_label or "SIBLING",
+            })
+            sibling_claims_lookup.setdefault(b_id, []).append({
+                "id": str(sc.id),
+                "person_id": a_id,
+                "full_name": person_map[a_id].full_name,
+                "relationship_label": sc.relationship_label or "SIBLING",
+            })
+
     side_map = _compute_lineage_sides(
         str(focal_person_id) if focal_person_id else None,
         person_map,
@@ -1373,6 +1740,8 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -
                     "firstName": p.first_name,
                     "fatherName": p.father_name,
                     "grandfatherName": p.grandfather_name,
+                    "amharicName": p.amharic_name,
+                    "aliases": p.aliases,
                     "gender": p.gender,
                     "isLiving": p.is_living,
                     "birthYear": p.birth_year or (p.birth_date.year if p.birth_date else None),
@@ -1387,6 +1756,8 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -
                     "parentNames": [x["full_name"] for x in parents_lookup.get(pid, []) if x.get("full_name")],
                     "childIds": [x["person_id"] for x in children_lookup.get(pid, [])],
                     "partnerIds": [x["person_id"] for x in partners_lookup.get(pid, [])],
+                    "siblingClaimIds": [x["person_id"] for x in sibling_claims_lookup.get(pid, [])],
+                    "siblingClaims": sibling_claims_lookup.get(pid, []),
                     "parents": parents_lookup.get(pid, []),
                     "children": children_lookup.get(pid, []),
                     "partners": partners_lookup.get(pid, []),
@@ -1423,6 +1794,16 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -
             "type": "straight",
             "style": {"stroke": "#D5C9B8", "strokeWidth": 2, "strokeDasharray": "4 4"},
             "data": {"relationshipType": part.relationship_type, "isPartner": True},
+        })
+
+    for sc in accepted_sibling_claims:
+        edges.append({
+            "id": f"claim-{sc.id}",
+            "source": str(sc.person_a_id),
+            "target": str(sc.person_b_id),
+            "type": "straight",
+            "style": {"stroke": "#9C6635", "strokeWidth": 1.5, "strokeDasharray": "3 3"},
+            "data": {"relationshipType": sc.claim_kind, "isPartner": False, "isClaim": True},
         })
 
     return {
