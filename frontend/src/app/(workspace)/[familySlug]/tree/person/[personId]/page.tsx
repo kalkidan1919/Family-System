@@ -12,6 +12,8 @@ import {
   Loader2,
   Image as ImageIcon,
   AlertCircle,
+  Pencil,
+  X,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
@@ -25,23 +27,92 @@ export default function PersonProfilePage() {
   const [person, setPerson] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadPerson() {
-      if (!personId) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/${personId}/`);
-      if (res.success && res.data) {
-        setPerson(res.data);
-      } else {
-        setError(res.error?.message || "Person profile not found in this Family Space.");
-      }
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editFirstName, setEditFirstName] = useState("");
+  const [editFatherName, setEditFatherName] = useState("");
+  const [editGrandfatherName, setEditGrandfatherName] = useState("");
+  const [editGender, setEditGender] = useState("UNKNOWN");
+  const [editIsLiving, setEditIsLiving] = useState(true);
+  const [editBirthYear, setEditBirthYear] = useState("");
+  const [editDeathYear, setEditDeathYear] = useState("");
+  const [editBirthPlace, setEditBirthPlace] = useState("");
+  const [editDeathPlace, setEditDeathPlace] = useState("");
+  const [editTitles, setEditTitles] = useState("");
+  const [editBio, setEditBio] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editFeedback, setEditFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  async function loadPerson() {
+    if (!personId) {
       setLoading(false);
+      return;
     }
+    setLoading(true);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/${personId}/`);
+    if (res.success && res.data) {
+      setPerson(res.data);
+    } else {
+      setError(res.error?.message || "Person profile not found in this Family Space.");
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
     loadPerson();
   }, [slug, personId]);
+
+  const openEditModal = () => {
+    if (!person) return;
+    setEditFirstName(person.first_name || "");
+    setEditFatherName(person.father_name || "");
+    setEditGrandfatherName(person.grandfather_name || "");
+    setEditGender(person.gender || "UNKNOWN");
+    setEditIsLiving(person.is_living !== false);
+    setEditBirthYear(person.birth_year ? String(person.birth_year) : "");
+    setEditDeathYear(person.death_year ? String(person.death_year) : "");
+    setEditBirthPlace(person.birth_place || "");
+    setEditDeathPlace(person.death_place || "");
+    setEditTitles(person.cultural_titles || "");
+    setEditBio(person.biography || "");
+    setShowEditModal(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editFirstName.trim()) return;
+    setSavingEdit(true);
+    setEditFeedback(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/${personId}/`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        first_name: editFirstName.trim(),
+        father_name: editFatherName.trim(),
+        grandfather_name: editGrandfatherName.trim(),
+        gender: editGender,
+        is_living: editIsLiving,
+        birth_year: editBirthYear ? parseInt(editBirthYear, 10) : null,
+        death_year: !editIsLiving && editDeathYear ? parseInt(editDeathYear, 10) : null,
+        birth_place: editBirthPlace.trim(),
+        death_place: !editIsLiving ? editDeathPlace.trim() : "",
+        cultural_titles: editTitles.trim(),
+        biography: editBio.trim(),
+      }),
+    });
+    setSavingEdit(false);
+    if (res.success) {
+      setShowEditModal(false);
+      setEditFeedback({
+        type: "success",
+        text: res.message || "Profile update saved or submitted for approval.",
+      });
+      await loadPerson();
+    } else {
+      setEditFeedback({
+        type: "error",
+        text: res.error?.message || "Could not update profile.",
+      });
+    }
+  };
 
   if (loading) {
     return (
@@ -87,13 +158,38 @@ export default function PersonProfilePage() {
           <ArrowLeft className="w-3.5 h-3.5 mr-1" />
           Back to Family Tree Canvas
         </Link>
-        <Link
-          href={`/${slug}/tree/kinship`}
-          className="text-xs font-semibold text-[#C18B58] hover:underline"
-        >
-          Find My Relationship &rarr;
-        </Link>
+        <div className="flex items-center space-x-4">
+          <button
+            type="button"
+            onClick={openEditModal}
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white hover:bg-[#F6F1E9] text-xs font-semibold text-[#2B2B2B]"
+          >
+            <Pencil className="w-3.5 h-3.5 text-[#C18B58]" />
+            <span>Edit / Propose Details</span>
+          </button>
+          <Link
+            href={`/${slug}/tree/kinship`}
+            className="text-xs font-semibold text-[#C18B58] hover:underline"
+          >
+            Find My Relationship &rarr;
+          </Link>
+        </div>
       </div>
+
+      {editFeedback && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs flex items-center justify-between ${
+            editFeedback.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-red-50 border-red-200 text-red-800"
+          }`}
+        >
+          <span>{editFeedback.text}</span>
+          <button type="button" onClick={() => setEditFeedback(null)}>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Person Header Card */}
       <div className="bg-white rounded-2xl p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row items-center sm:items-start gap-6">
@@ -192,12 +288,27 @@ export default function PersonProfilePage() {
                   {rel.relationship_am}
                 </span>
               )}
-              {rel.side && (
+              {rel.side && rel.relationship_code !== "UNLINKED" && (
                 <span className="text-[10px] px-2 py-0.5 rounded bg-white border border-[#EAE3D6] text-[#5A5A5A] font-semibold">
-                  {rel.side === "PATERNAL" ? "Paternal Side" : "Maternal Side"}
+                  {rel.side_label ||
+                    (rel.side === "PATERNAL"
+                      ? "Paternal Side"
+                      : rel.side === "MATERNAL"
+                      ? "Maternal Side"
+                      : rel.side === "BOTH"
+                      ? "Both Paternal & Maternal Sides"
+                      : "Cannot be determined")}
                 </span>
               )}
             </div>
+
+            {Array.isArray(rel.ambiguity_notes) && rel.ambiguity_notes.length > 0 && (
+              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
+                {rel.ambiguity_notes.map((n: string, i: number) => (
+                  <p key={i}>{n}</p>
+                ))}
+              </div>
+            )}
 
             {Array.isArray(rel.path_nodes) && rel.path_nodes.length > 1 && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -428,6 +539,95 @@ export default function PersonProfilePage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Edit / Propose Profile Modal */}
+      {showEditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 border border-[#EAE3D6] shadow-2xl space-y-4 my-8">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-serif text-xl font-bold text-[#2B2B2B]">Edit Person Profile</h3>
+                <p className="text-[11px] text-[#7A7A7A]">
+                  Managers save directly; ordinary members submit an edit proposal for approval.
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowEditModal(false)} className="text-[#7A7A7A] hover:text-[#2B2B2B]">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">First Name *</label>
+                  <input type="text" required value={editFirstName} onChange={(e) => setEditFirstName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Father&apos;s Name</label>
+                  <input type="text" value={editFatherName} onChange={(e) => setEditFatherName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Grandfather&apos;s Name</label>
+                  <input type="text" value={editGrandfatherName} onChange={(e) => setEditGrandfatherName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Gender</label>
+                  <select value={editGender} onChange={(e) => setEditGender(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white">
+                    <option value="MALE">Male</option>
+                    <option value="FEMALE">Female</option>
+                    <option value="OTHER">Other</option>
+                    <option value="UNKNOWN">Unknown</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Status</label>
+                  <select value={editIsLiving ? "LIVING" : "DECEASED"} onChange={(e) => setEditIsLiving(e.target.value === "LIVING")} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white">
+                    <option value="LIVING">Living</option>
+                    <option value="DECEASED">Deceased</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Birth Year</label>
+                  <input type="number" value={editBirthYear} onChange={(e) => setEditBirthYear(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Birthplace</label>
+                  <input type="text" value={editBirthPlace} onChange={(e) => setEditBirthPlace(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+              </div>
+              {!editIsLiving && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-medium text-[#2B2B2B] mb-1">Death Year</label>
+                    <input type="number" value={editDeathYear} onChange={(e) => setEditDeathYear(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-[#2B2B2B] mb-1">Place of Passing</label>
+                    <input type="text" value={editDeathPlace} onChange={(e) => setEditDeathPlace(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                  </div>
+                </div>
+              )}
+              <div>
+                <label className="block font-medium text-[#2B2B2B] mb-1">Cultural / Honorary Titles</label>
+                <input type="text" value={editTitles} onChange={(e) => setEditTitles(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+              </div>
+              <div>
+                <label className="block font-medium text-[#2B2B2B] mb-1">Biography</label>
+                <textarea rows={3} value={editBio} onChange={(e) => setEditBio(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+              </div>
+              <div className="flex justify-end space-x-2 pt-2">
+                <button type="button" onClick={() => setShowEditModal(false)} className="px-3.5 py-1.5 rounded border border-[#D5C9B8]">Cancel</button>
+                <button type="submit" disabled={savingEdit} className="px-4 py-1.5 rounded bg-[#C18B58] text-white font-semibold hover:bg-[#b07d4b]">
+                  {savingEdit ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

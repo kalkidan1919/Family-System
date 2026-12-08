@@ -22,8 +22,27 @@ import {
   Upload,
   UserCheck,
   Users,
+  ChevronDown,
+  ChevronUp,
+  Layers,
+  Target,
+  CheckCircle2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+
+interface ParentEdgeMeta {
+  id: string;
+  person_id: string;
+  full_name?: string;
+  relationship_type: string;
+}
+
+interface PartnerEdgeMeta {
+  id: string;
+  person_id: string;
+  relationship_type: string;
+  is_current?: boolean;
+}
 
 interface PersonNode {
   id: string;
@@ -42,8 +61,12 @@ interface PersonNode {
   avatarUrl?: string;
   avatarColor: string;
   parentIds: string[];
+  parentNames: string[];
+  parents: ParentEdgeMeta[];
   childIds: string[];
   partnerIds: string[];
+  partners: PartnerEdgeMeta[];
+  relativeSide?: string | null;
   isCurrentUser?: boolean;
 }
 
@@ -53,6 +76,7 @@ interface TreeEdge {
   target: string;
   relationshipType: string;
   isPartner: boolean;
+  relativeSide?: string | null;
 }
 
 interface SvgConnector {
@@ -60,6 +84,7 @@ interface SvgConnector {
   d: string;
   isPartner: boolean;
   isNonBio: boolean;
+  relativeSide?: string | null;
 }
 
 interface DuplicateCandidate {
@@ -77,8 +102,12 @@ export default function FamilyTreePage() {
   const slug = (params?.familySlug as string) || "family";
 
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<"DUAL_SIDE" | "NETWORK">("DUAL_SIDE");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGeneration, setSelectedGeneration] = useState<number | "ALL">("ALL");
+  const [collapsedGenerations, setCollapsedGenerations] = useState<Record<number, boolean>>({});
+  const [ancestorDepth, setAncestorDepth] = useState(2);
+  const [descendantDepth, setDescendantDepth] = useState(2);
   const [zoomLevel, setZoomLevel] = useState(100);
   const [focusedPersonId, setFocusedPersonId] = useState<string>("");
   const [selectedPerson, setSelectedPerson] = useState<PersonNode | null>(null);
@@ -111,73 +140,107 @@ export default function FamilyTreePage() {
   const [newBio, setNewBio] = useState("");
   const [newAvatarUrl, setNewAvatarUrl] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [newRelationKind, setNewRelationKind] = useState<"" | "CHILD_OF" | "PARENT_OF" | "PARTNER" | "SIBLING_OF">("");
-  const [newRelatedPersonId, setNewRelatedPersonId] = useState("");
-  const [newRelationshipType, setNewRelationshipType] = useState("BIOLOGICAL");
   const [linkToMyAccount, setLinkToMyAccount] = useState(false);
+
+  // Multi-Parent & Relationship Builder (never pre-picks persons[0])
+  const [fatherId, setFatherId] = useState("");
+  const [fatherRelType, setFatherRelType] = useState("BIOLOGICAL");
+  const [motherId, setMotherId] = useState("");
+  const [motherRelType, setMotherRelType] = useState("BIOLOGICAL");
+  const [extraParentId, setExtraParentId] = useState("");
+  const [extraParentRelType, setExtraParentRelType] = useState("ADOPTIVE");
+  const [showExtraParent, setShowExtraParent] = useState(false);
+
+  const [extraRelKind, setExtraRelKind] = useState<"" | "PARTNER" | "PARENT_OF" | "SIBLING_OF">("");
+  const [extraRelTargetId, setExtraRelTargetId] = useState("");
+  const [extraRelType, setExtraRelType] = useState("MARRIED");
+  const [confirmParentLinks, setConfirmParentLinks] = useState(false);
+
+  // Inline Quick-Create Missing Parent inside Add Modal (for direct editors)
+  const [quickParentSlot, setQuickParentSlot] = useState<null | "FATHER" | "MOTHER">(null);
+  const [qpFirstName, setQpFirstName] = useState("");
+  const [qpFatherName, setQpFatherName] = useState("");
+  const [qpBirthYear, setQpBirthYear] = useState("");
+  const [qpIsLiving, setQpIsLiving] = useState(true);
+  const [qpBusy, setQpBusy] = useState(false);
+  const [qpError, setQpError] = useState<string | null>(null);
 
   // Quick Connect Relationship form inside Drawer
   const [showConnectForm, setShowConnectForm] = useState(false);
   const [connectKind, setConnectKind] = useState<"PARENT_OF" | "CHILD_OF" | "PARTNER">("CHILD_OF");
   const [connectTargetId, setConnectTargetId] = useState("");
   const [connectRelType, setConnectRelType] = useState("BIOLOGICAL");
+  const [connectConfirmed, setConnectConfirmed] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [svgLines, setSvgLines] = useState<SvgConnector[]>([]);
 
-  const loadTree = useCallback(async () => {
-    setLoading(true);
-    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/tree/`);
-    if (res.success && res.data) {
-      const myPid: string | null = res.data.caller_person_id || null;
-      setCallerPersonId(myPid);
-      setCallerPendingPersonId(res.data.caller_pending_person_id || null);
-      setPendingProposalsCount(res.data.pending_proposals_count || 0);
-      setCanDirectEdit(Boolean(res.data.can_direct_edit));
+  const loadTree = useCallback(
+    async (explicitFocalId?: string) => {
+      setLoading(true);
+      const focalParam = explicitFocalId ?? focusedPersonId;
+      const qs = focalParam ? `?focal_person_id=${encodeURIComponent(focalParam)}` : "";
+      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/tree/${qs}`);
+      if (res.success && res.data) {
+        const myPid: string | null = res.data.caller_person_id || null;
+        setCallerPersonId(myPid);
+        setCallerPendingPersonId(res.data.caller_pending_person_id || null);
+        setPendingProposalsCount(res.data.pending_proposals_count || 0);
+        setCanDirectEdit(Boolean(res.data.can_direct_edit));
 
-      const rawNodes = Array.isArray(res.data.nodes) ? res.data.nodes : [];
-      const liveNodes: PersonNode[] = rawNodes.map((n: any) => ({
-        id: n.id,
-        firstName: n.data.firstName || "Relative",
-        patronymic: n.data.fatherName || "",
-        familyName: n.data.grandfatherName || "",
-        fullName: n.data.fullName || n.data.firstName || "Relative",
-        amharicName: n.data.culturalTitles || "",
-        birthYear: n.data.birthYear ? String(n.data.birthYear) : "Unknown",
-        deathYear: n.data.deathYear ? String(n.data.deathYear) : undefined,
-        isLiving: n.data.isLiving !== false,
-        gender: n.data.gender || "UNKNOWN",
-        generation: Number(n.data.generationLevel || 1),
-        birthPlace: n.data.birthPlace || "",
-        bio: n.data.biography || "",
-        avatarUrl: n.data.avatarUrl || "",
-        avatarColor: n.data.gender === "FEMALE" ? "bg-[#B5838D]" : "bg-[#8B5E3C]",
-        parentIds: Array.isArray(n.data.parentIds) ? n.data.parentIds : [],
-        childIds: Array.isArray(n.data.childIds) ? n.data.childIds : [],
-        partnerIds: Array.isArray(n.data.partnerIds) ? n.data.partnerIds : [],
-        isCurrentUser: myPid === n.id,
-      }));
-      const rawEdges = Array.isArray(res.data.edges) ? res.data.edges : [];
-      const liveEdges: TreeEdge[] = rawEdges.map((e: any) => ({
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        relationshipType: e.data?.relationshipType || "BIOLOGICAL",
-        isPartner: Boolean(e.data?.isPartner),
-      }));
+        const rawNodes = Array.isArray(res.data.nodes) ? res.data.nodes : [];
+        const liveNodes: PersonNode[] = rawNodes.map((n: any) => ({
+          id: n.id,
+          firstName: n.data.firstName || "Relative",
+          patronymic: n.data.fatherName || "",
+          familyName: n.data.grandfatherName || "",
+          fullName: n.data.fullName || n.data.firstName || "Relative",
+          amharicName: n.data.culturalTitles || "",
+          birthYear: n.data.birthYear ? String(n.data.birthYear) : "Unknown",
+          deathYear: n.data.deathYear ? String(n.data.deathYear) : undefined,
+          isLiving: n.data.isLiving !== false,
+          gender: n.data.gender || "UNKNOWN",
+          generation: Number(n.data.generationLevel || 1),
+          birthPlace: n.data.birthPlace || "",
+          bio: n.data.biography || "",
+          avatarUrl: n.data.avatarUrl || "",
+          avatarColor: n.data.gender === "FEMALE" ? "bg-[#B5838D]" : "bg-[#8B5E3C]",
+          parentIds: Array.isArray(n.data.parentIds) ? n.data.parentIds : [],
+          parentNames: Array.isArray(n.data.parentNames) ? n.data.parentNames : [],
+          parents: Array.isArray(n.data.parents) ? n.data.parents : [],
+          childIds: Array.isArray(n.data.childIds) ? n.data.childIds : [],
+          partnerIds: Array.isArray(n.data.partnerIds) ? n.data.partnerIds : [],
+          partners: Array.isArray(n.data.partners) ? n.data.partners : [],
+          relativeSide: n.data.relativeSide || null,
+          isCurrentUser: myPid === n.id,
+        }));
+        const rawEdges = Array.isArray(res.data.edges) ? res.data.edges : [];
+        const liveEdges: TreeEdge[] = rawEdges.map((e: any) => ({
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          relationshipType: e.data?.relationshipType || "BIOLOGICAL",
+          isPartner: Boolean(e.data?.isPartner),
+          relativeSide: e.data?.relativeSide || null,
+        }));
 
-      setPersons(liveNodes);
-      setEdges(liveEdges);
-      setSelectedPerson((prev) => (prev ? liveNodes.find((n) => n.id === prev.id) || null : null));
-      if (myPid) {
-        setFocusedPersonId(myPid);
-      } else if (liveNodes.length > 0 && !focusedPersonId) {
-        setFocusedPersonId(liveNodes[0].id);
+        setPersons(liveNodes);
+        setEdges(liveEdges);
+        setSelectedPerson((prev) => (prev ? liveNodes.find((n) => n.id === prev.id) || null : null));
+
+        if (!focalParam) {
+          if (myPid) {
+            setFocusedPersonId(myPid);
+          } else if (liveNodes.length > 0) {
+            setFocusedPersonId(liveNodes[0].id);
+          }
+        }
       }
-    }
-    setLoading(false);
-  }, [slug]);
+      setLoading(false);
+    },
+    [slug, focusedPersonId]
+  );
 
   useEffect(() => {
     loadTree();
@@ -189,6 +252,12 @@ export default function FamilyTreePage() {
     return map;
   }, [persons]);
 
+  const focusedPerson = useMemo(() => {
+    if (focusedPersonId && personById[focusedPersonId]) return personById[focusedPersonId];
+    if (callerPersonId && personById[callerPersonId]) return personById[callerPersonId];
+    return persons[0] || null;
+  }, [focusedPersonId, callerPersonId, personById, persons]);
+
   const filteredPersons = useMemo(() => {
     return persons.filter((p) => {
       const matchesSearch = p.fullName.toLowerCase().includes(searchQuery.toLowerCase());
@@ -198,17 +267,19 @@ export default function FamilyTreePage() {
   }, [persons, searchQuery, selectedGeneration]);
 
   const generationNumbers = useMemo(() => {
-    const unique = Array.from(new Set(persons.map((p) => p.generation))).sort((a, b) => a - b);
-    return unique;
+    return Array.from(new Set(persons.map((p) => p.generation))).sort((a, b) => a - b);
   }, [persons]);
 
   const visibleGenerationNumbers = useMemo(() => {
-    const unique = Array.from(new Set(filteredPersons.map((p) => p.generation))).sort((a, b) => a - b);
-    return unique;
+    return Array.from(new Set(filteredPersons.map((p) => p.generation))).sort((a, b) => a - b);
   }, [filteredPersons]);
 
   // Compute SVG relationship connectors directly from approved edges & rendered DOM card centers
   useEffect(() => {
+    if (viewMode !== "NETWORK") {
+      setSvgLines([]);
+      return;
+    }
     const computeLines = () => {
       const container = canvasRef.current;
       if (!container) return;
@@ -234,7 +305,7 @@ export default function FamilyTreePage() {
           const y2 = (b.top + b.height / 2 - cRect.top) / scale;
           const mx = (x1 + x2) / 2;
           const d = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
-          nextLines.push({ id: edge.id, d, isPartner: true, isNonBio: false });
+          nextLines.push({ id: edge.id, d, isPartner: true, isNonBio: false, relativeSide: edge.relativeSide });
         } else {
           const x1 = (sRect.left + sRect.width / 2 - cRect.left) / scale;
           const y1 = (sRect.bottom - cRect.top) / scale;
@@ -247,6 +318,7 @@ export default function FamilyTreePage() {
             d,
             isPartner: false,
             isNonBio: edge.relationshipType !== "BIOLOGICAL",
+            relativeSide: edge.relativeSide,
           });
         }
       }
@@ -259,13 +331,17 @@ export default function FamilyTreePage() {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", computeLines);
     };
-  }, [edges, filteredPersons, zoomLevel, searchQuery, selectedGeneration]);
+  }, [viewMode, edges, filteredPersons, collapsedGenerations, zoomLevel, searchQuery, selectedGeneration]);
 
-  const resetModalForm = (presetRelId = "", presetKind: "" | "CHILD_OF" | "PARENT_OF" | "PARTNER" | "SIBLING_OF" = "") => {
+  const resetModalForm = (
+    presetRelId = "",
+    presetKind: "" | "CHILD_OF" | "PARENT_OF" | "PARTNER" | "SIBLING_OF" = "",
+    presetGender: "MALE" | "FEMALE" | "OTHER" | "UNKNOWN" = "MALE"
+  ) => {
     setNewFirstName("");
     setNewPatronymic("");
     setNewFamilyName("");
-    setNewGender("MALE");
+    setNewGender(presetGender);
     setNewIsLiving(true);
     setNewBirthYear("");
     setNewBirthDate("");
@@ -274,17 +350,50 @@ export default function FamilyTreePage() {
     setNewBirthPlace("");
     setNewBio("");
     setNewAvatarUrl("");
-    setNewRelationKind(presetKind);
-    setNewRelatedPersonId(presetRelId);
-    setNewRelationshipType(presetKind === "PARTNER" ? "MARRIED" : "BIOLOGICAL");
     setLinkToMyAccount(false);
+
+    setFatherId("");
+    setFatherRelType("BIOLOGICAL");
+    setMotherId("");
+    setMotherRelType("BIOLOGICAL");
+    setExtraParentId("");
+    setExtraParentRelType("ADOPTIVE");
+    setShowExtraParent(false);
+    setExtraRelKind("");
+    setExtraRelTargetId("");
+    setExtraRelType("MARRIED");
+
+    if (presetKind === "CHILD_OF" && presetRelId && personById[presetRelId]) {
+      const targetParent = personById[presetRelId];
+      if (targetParent.gender === "FEMALE") {
+        setMotherId(presetRelId);
+      } else {
+        setFatherId(presetRelId);
+      }
+    } else if (presetKind === "PARENT_OF" || presetKind === "PARTNER" || presetKind === "SIBLING_OF") {
+      setExtraRelKind(presetKind);
+      setExtraRelTargetId(presetRelId);
+      setExtraRelType(presetKind === "PARTNER" ? "MARRIED" : "BIOLOGICAL");
+    }
+
+    setConfirmParentLinks(false);
+    setQuickParentSlot(null);
+    setQpFirstName("");
+    setQpFatherName("");
+    setQpBirthYear("");
+    setQpIsLiving(true);
+    setQpError(null);
     setModalError(null);
     setDuplicates([]);
     setSkipDuplicateWarning(false);
   };
 
-  const openAddModal = (presetRelId = "", presetKind: "" | "CHILD_OF" | "PARENT_OF" | "PARTNER" | "SIBLING_OF" = "") => {
-    resetModalForm(presetRelId, presetKind);
+  const openAddModal = (
+    presetRelId = "",
+    presetKind: "" | "CHILD_OF" | "PARENT_OF" | "PARTNER" | "SIBLING_OF" = "",
+    presetGender: "MALE" | "FEMALE" | "OTHER" | "UNKNOWN" = "MALE"
+  ) => {
+    resetModalForm(presetRelId, presetKind, presetGender);
     setShowAddModal(true);
   };
 
@@ -305,23 +414,134 @@ export default function FamilyTreePage() {
     }
   };
 
+  const handleQuickCreateParent = async () => {
+    if (!quickParentSlot || !qpFirstName.trim()) {
+      setQpError("First name is required.");
+      return;
+    }
+    setQpError(null);
+    setQpBusy(true);
+
+    const dupRes = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/duplicates/`, {
+      method: "POST",
+      body: JSON.stringify({
+        first_name: qpFirstName.trim(),
+        father_name: qpFatherName.trim(),
+        birth_year: qpBirthYear ? parseInt(qpBirthYear, 10) : undefined,
+      }),
+    });
+    if (dupRes.success && Array.isArray(dupRes.data) && dupRes.data.length > 0) {
+      const top = dupRes.data[0];
+      setQpBusy(false);
+      setQpError(
+        `Possible existing relative found: "${top.full_name}" (${top.confidence_score}% match). Select them from the dropdown instead of creating a duplicate.`
+      );
+      return;
+    }
+
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/`, {
+      method: "POST",
+      body: JSON.stringify({
+        first_name: qpFirstName.trim(),
+        father_name: qpFatherName.trim(),
+        gender: quickParentSlot === "FATHER" ? "MALE" : "FEMALE",
+        is_living: qpIsLiving,
+        birth_year: qpBirthYear ? parseInt(qpBirthYear, 10) : null,
+      }),
+    });
+    setQpBusy(false);
+
+    if (!res.success || !res.data?.id) {
+      setQpError(res.error?.message || "Could not create parent profile.");
+      return;
+    }
+
+    const createdId = res.data.id as string;
+    await loadTree();
+    if (quickParentSlot === "FATHER") {
+      setFatherId(createdId);
+    } else {
+      setMotherId(createdId);
+    }
+    setQuickParentSlot(null);
+    setQpFirstName("");
+    setQpFatherName("");
+    setQpBirthYear("");
+  };
+
+  const selectedParentIds = useMemo(() => {
+    const ids: string[] = [];
+    if (fatherId) ids.push(fatherId);
+    if (motherId && !ids.includes(motherId)) ids.push(motherId);
+    if (showExtraParent && extraParentId && !ids.includes(extraParentId)) ids.push(extraParentId);
+    return ids;
+  }, [fatherId, motherId, showExtraParent, extraParentId]);
+
+  const hasAnyRelationshipSelected = useMemo(() => {
+    return Boolean(fatherId || motherId || (showExtraParent && extraParentId) || (extraRelKind && extraRelTargetId));
+  }, [fatherId, motherId, showExtraParent, extraParentId, extraRelKind, extraRelTargetId]);
+
+  const buildBundledRelationships = () => {
+    const rels: any[] = [];
+    if (fatherId) {
+      rels.push({
+        relative_id: fatherId,
+        relation_kind: "CHILD_OF",
+        relationship_type: fatherRelType || "BIOLOGICAL",
+      });
+    }
+    if (motherId) {
+      rels.push({
+        relative_id: motherId,
+        relation_kind: "CHILD_OF",
+        relationship_type: motherRelType || "BIOLOGICAL",
+      });
+    }
+    if (showExtraParent && extraParentId) {
+      rels.push({
+        relative_id: extraParentId,
+        relation_kind: "CHILD_OF",
+        relationship_type: extraParentRelType || "ADOPTIVE",
+      });
+    }
+    if (extraRelKind && extraRelTargetId) {
+      rels.push({
+        relative_id: extraRelTargetId,
+        relation_kind: extraRelKind,
+        relationship_type:
+          extraRelKind === "PARTNER"
+            ? extraRelType === "PARTNER" || extraRelType === "DIVORCED" || extraRelType === "WIDOWED"
+              ? extraRelType
+              : "MARRIED"
+            : extraRelType || "BIOLOGICAL",
+      });
+    }
+    return rels;
+  };
+
   const handleAddPerson = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFirstName.trim()) return;
     setModalError(null);
 
-    if (newRelationKind && !newRelatedPersonId) {
-      setModalError("Please select which existing family member this relative is connected to (or choose Standalone).");
+    if (fatherId && motherId && fatherId === motherId) {
+      setModalError("Father and Mother cannot be the same person.");
+      return;
+    }
+    if (extraRelKind && !extraRelTargetId) {
+      setModalError("Please select the family member for the additional relationship (or clear it).");
+      return;
+    }
+    if (hasAnyRelationshipSelected && !confirmParentLinks) {
+      setModalError("Please review and check the confirmation box confirming the selected family relationships.");
       return;
     }
 
     // 1. Duplicate Check before creation unless user explicitly confirmed creating a distinct person
     if (!skipDuplicateWarning) {
-      const parentIdsForCheck: string[] = [];
-      if (newRelationKind === "CHILD_OF" && newRelatedPersonId) {
-        parentIdsForCheck.push(newRelatedPersonId);
-      } else if (newRelationKind === "SIBLING_OF" && newRelatedPersonId && personById[newRelatedPersonId]) {
-        parentIdsForCheck.push(...personById[newRelatedPersonId].parentIds);
+      const parentIdsForCheck = [...selectedParentIds];
+      if (extraRelKind === "SIBLING_OF" && extraRelTargetId && personById[extraRelTargetId]) {
+        parentIdsForCheck.push(...personById[extraRelTargetId].parentIds);
       }
 
       const dupRes = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/duplicates/`, {
@@ -341,22 +561,7 @@ export default function FamilyTreePage() {
       }
     }
 
-    const relationships =
-      newRelationKind && newRelatedPersonId
-        ? [
-            {
-              relative_id: newRelatedPersonId,
-              relation_kind: newRelationKind,
-              relationship_type:
-                newRelationKind === "PARTNER"
-                  ? newRelationshipType === "PARTNER" || newRelationshipType === "DIVORCED" || newRelationshipType === "MARRIED"
-                    ? newRelationshipType
-                    : "MARRIED"
-                  : newRelationshipType,
-            },
-          ]
-        : [];
-
+    const relationships = buildBundledRelationships();
     const payload: Record<string, any> = {
       first_name: newFirstName.trim(),
       father_name: newPatronymic.trim(),
@@ -399,7 +604,8 @@ export default function FamilyTreePage() {
   };
 
   const handleUseExistingDuplicate = async (existingId: string) => {
-    if (!newRelationKind || !newRelatedPersonId) {
+    const rels = buildBundledRelationships();
+    if (rels.length === 0) {
       setShowAddModal(false);
       if (personById[existingId]) setSelectedPerson(personById[existingId]);
       return;
@@ -407,43 +613,42 @@ export default function FamilyTreePage() {
 
     setSubmitting(true);
     setModalError(null);
-    let res;
-    if (newRelationKind === "PARTNER") {
-      res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/partner/`, {
-        method: "POST",
-        body: JSON.stringify({
-          person1_id: existingId,
-          person2_id: newRelatedPersonId,
-          relationship_type:
-            newRelationshipType === "PARTNER" || newRelationshipType === "DIVORCED" ? newRelationshipType : "MARRIED",
-        }),
-      });
-    } else if (newRelationKind === "CHILD_OF" || newRelationKind === "PARENT_OF") {
-      const parentId = newRelationKind === "CHILD_OF" ? newRelatedPersonId : existingId;
-      const childId = newRelationKind === "CHILD_OF" ? existingId : newRelatedPersonId;
-      res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/parent-child/`, {
-        method: "POST",
-        body: JSON.stringify({
-          parent_id: parentId,
-          child_id: childId,
-          relationship_type: newRelationshipType || "BIOLOGICAL",
-        }),
-      });
-    } else {
-      setModalError("For sibling matches, select the existing person directly or pick Parent/Child connection.");
-      setSubmitting(false);
-      return;
+    let lastRes: any = { success: true };
+
+    for (const rel of rels) {
+      if (rel.relation_kind === "PARTNER") {
+        lastRes = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/partner/`, {
+          method: "POST",
+          body: JSON.stringify({
+            person1_id: existingId,
+            person2_id: rel.relative_id,
+            relationship_type: rel.relationship_type || "MARRIED",
+          }),
+        });
+      } else if (rel.relation_kind === "CHILD_OF" || rel.relation_kind === "PARENT_OF") {
+        const parentId = rel.relation_kind === "CHILD_OF" ? rel.relative_id : existingId;
+        const childId = rel.relation_kind === "CHILD_OF" ? existingId : rel.relative_id;
+        lastRes = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/parent-child/`, {
+          method: "POST",
+          body: JSON.stringify({
+            parent_id: parentId,
+            child_id: childId,
+            relationship_type: rel.relationship_type || "BIOLOGICAL",
+          }),
+        });
+      }
+      if (!lastRes.success) break;
     }
 
     setSubmitting(false);
-    if (!res.success) {
-      setModalError(res.error?.message || "Failed to connect existing person.");
+    if (!lastRes.success) {
+      setModalError(lastRes.error?.message || "Failed to connect existing person.");
       return;
     }
     setShowAddModal(false);
     setBanner({
       type: "success",
-      text: res.message || "Connected existing relative without creating a duplicate.",
+      text: lastRes.message || "Connected existing relative without creating a duplicate.",
     });
     await loadTree();
   };
@@ -465,7 +670,7 @@ export default function FamilyTreePage() {
 
   const handleConnectExistingRelationship = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPerson || !connectTargetId) return;
+    if (!selectedPerson || !connectTargetId || !connectConfirmed) return;
     setSubmitting(true);
 
     let res;
@@ -475,7 +680,10 @@ export default function FamilyTreePage() {
         body: JSON.stringify({
           person1_id: selectedPerson.id,
           person2_id: connectTargetId,
-          relationship_type: connectRelType === "PARTNER" || connectRelType === "DIVORCED" ? connectRelType : "MARRIED",
+          relationship_type:
+            connectRelType === "PARTNER" || connectRelType === "DIVORCED" || connectRelType === "WIDOWED"
+              ? connectRelType
+              : "MARRIED",
         }),
       });
     } else {
@@ -494,6 +702,8 @@ export default function FamilyTreePage() {
     setSubmitting(false);
     if (res.success) {
       setShowConnectForm(false);
+      setConnectTargetId("");
+      setConnectConfirmed(false);
       setBanner({ type: "success", text: res.message || "Relationship updated." });
       await loadTree();
     } else {
@@ -519,13 +729,34 @@ export default function FamilyTreePage() {
   };
 
   const getRelationshipBadgeForCard = (p: PersonNode) => {
-    if (p.isCurrentUser) return "Your Linked Profile";
+    if (focusedPerson && p.id === focusedPerson.id) {
+      return p.isCurrentUser ? "Your Linked Profile · Focus" : "Tree Focus";
+    }
+    if (p.parentNames.length > 0) {
+      return `Parents: ${p.parentNames.join(" & ")}`;
+    }
     const parts: string[] = [];
-    if (p.parentIds.length > 0) parts.push(`${p.parentIds.length} parent${p.parentIds.length > 1 ? "s" : ""}`);
     if (p.partnerIds.length > 0) parts.push("Partnered");
     if (p.childIds.length > 0) parts.push(`${p.childIds.length} child${p.childIds.length > 1 ? "ren" : ""}`);
-    return parts.length > 0 ? parts.join(" · ") : p.amharicName || `Generation ${p.generation}`;
+    return parts.length > 0 ? parts.join(" · ") : "Parents not recorded";
   };
+
+  const getEdgeStroke = (line: SvgConnector) => {
+    if (line.isPartner) return "#7A7A7A";
+    if (line.relativeSide === "MATERNAL") return "#2E6F64";
+    if (line.relativeSide === "BOTH") return "#6D4C7D";
+    if (line.relativeSide === "PATERNAL") return "#C18B58";
+    if (line.relativeSide === "DESCENDANT") return "#8B5E3C";
+    return "#C18B58";
+  };
+
+  // Suggested partner when clicking "Add Child for <Name>"
+  const presetPrimaryParent = useMemo(() => {
+    if (!fatherId && !motherId) return null;
+    if (fatherId && !motherId) return personById[fatherId] || null;
+    if (motherId && !fatherId) return personById[motherId] || null;
+    return null;
+  }, [fatherId, motherId, personById]);
 
   return (
     <div className="space-y-6 pb-16">
@@ -542,7 +773,7 @@ export default function FamilyTreePage() {
           </div>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">Our Family Tree</h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            Every generation, one shared story. Click any relative to explore their biography, photos, and exact relationship.
+            Explore paternal and maternal ancestry together across generations. Click any relative to inspect relationships or re-center the tree.
           </p>
         </div>
 
@@ -605,82 +836,133 @@ export default function FamilyTreePage() {
         </div>
       )}
 
-      {/* 2. CONTROLS BAR: SEARCH, FILTERS & ZOOM */}
-      <div className="bg-white p-3.5 rounded-xl border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] flex flex-wrap items-center justify-between gap-4">
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#7A7A7A]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search family by name…"
-            className="w-full pl-8 pr-4 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58] bg-white"
-          />
-        </div>
-
-        <div className="flex items-center space-x-2 text-xs">
-          <span className="text-[#7A7A7A] text-[11px]">Filter:</span>
-          <select
-            value={selectedGeneration}
-            onChange={(e) =>
-              setSelectedGeneration(e.target.value === "ALL" ? "ALL" : Number(e.target.value))
-            }
-            className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+      {/* 2. CONTROLS BAR: VIEW MODE, FOCUS SELECTOR, SEARCH, FILTERS & ZOOM */}
+      <div className="bg-white p-3.5 rounded-xl border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] flex flex-wrap items-center justify-between gap-3">
+        {/* View Mode Switcher */}
+        <div className="flex items-center rounded-lg border border-[#D5C9B8] p-0.5 bg-[#F6F1E9]/60 text-xs">
+          <button
+            type="button"
+            onClick={() => setViewMode("DUAL_SIDE")}
+            className={`px-3 py-1.5 rounded-md font-semibold flex items-center space-x-1.5 transition-colors ${
+              viewMode === "DUAL_SIDE"
+                ? "bg-[#C18B58] text-white shadow-xs"
+                : "text-[#5A5A5A] hover:text-[#2B2B2B]"
+            }`}
           >
-            <option value="ALL">All Generations ({generationNumbers.length || 0})</option>
-            {generationNumbers.map((g) => (
-              <option key={g} value={g}>
-                Generation {g}
-              </option>
-            ))}
-          </select>
+            <Layers className="w-3.5 h-3.5" />
+            <span>Dual-Side Ancestry View</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("NETWORK")}
+            className={`px-3 py-1.5 rounded-md font-semibold flex items-center space-x-1.5 transition-colors ${
+              viewMode === "NETWORK"
+                ? "bg-[#C18B58] text-white shadow-xs"
+                : "text-[#5A5A5A] hover:text-[#2B2B2B]"
+            }`}
+          >
+            <GitFork className="w-3.5 h-3.5" />
+            <span>Full Network Grid</span>
+          </button>
         </div>
 
-        <div className="flex items-center space-x-2 text-xs">
-          {callerPersonId && (
-            <button
-              onClick={() => {
-                setFocusedPersonId(callerPersonId);
-                if (personById[callerPersonId]) setSelectedPerson(personById[callerPersonId]);
+        {/* Center Person Selector */}
+        {persons.length > 0 && (
+          <div className="flex items-center space-x-2 text-xs">
+            <Target className="w-3.5 h-3.5 text-[#C18B58]" />
+            <select
+              value={focusedPerson?.id || ""}
+              onChange={(e) => {
+                setFocusedPersonId(e.target.value);
               }}
-              className="px-3 py-1.5 rounded-md border border-[#D5C9B8] text-[#2B2B2B] hover:bg-[#F6F1E9] text-xs font-medium flex items-center space-x-1"
+              className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+              aria-label="Center tree on relative"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#C18B58]" />
-              <span>Focus on me</span>
-            </button>
-          )}
-
-          <div className="flex items-center border border-[#D5C9B8] rounded-md overflow-hidden bg-white">
-            <button
-              onClick={() => setZoomLevel(Math.max(50, zoomLevel - 15))}
-              className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A]"
-              title="Zoom out"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <span className="px-2 text-[11px] font-mono text-[#2B2B2B] border-x border-[#D5C9B8]">
-              {zoomLevel}%
-            </span>
-            <button
-              onClick={() => setZoomLevel(Math.min(150, zoomLevel + 15))}
-              className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A]"
-              title="Zoom in"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => setZoomLevel(100)}
-              className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A] border-l border-[#D5C9B8]"
-              title="Reset Zoom"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
+              {persons.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Focus: {p.fullName}
+                  {p.isCurrentUser ? " (You)" : ""}
+                </option>
+              ))}
+            </select>
+            {callerPersonId && focusedPerson?.id !== callerPersonId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusedPersonId(callerPersonId);
+                }}
+                className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] text-[#2B2B2B] hover:bg-[#F6F1E9] text-xs font-medium flex items-center space-x-1"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#C18B58]" />
+                <span>Focus on me</span>
+              </button>
+            )}
           </div>
-        </div>
+        )}
+
+        {viewMode === "NETWORK" && (
+          <>
+            <div className="relative w-full sm:w-56">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#7A7A7A]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search family by name…"
+                className="w-full pl-8 pr-4 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58] bg-white"
+              />
+            </div>
+
+            <div className="flex items-center space-x-2 text-xs">
+              <span className="text-[#7A7A7A] text-[11px]">Filter:</span>
+              <select
+                value={selectedGeneration}
+                onChange={(e) =>
+                  setSelectedGeneration(e.target.value === "ALL" ? "ALL" : Number(e.target.value))
+                }
+                className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+              >
+                <option value="ALL">All Generations ({generationNumbers.length || 0})</option>
+                {generationNumbers.map((g) => (
+                  <option key={g} value={g}>
+                    Generation {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center border border-[#D5C9B8] rounded-md overflow-hidden bg-white">
+              <button
+                onClick={() => setZoomLevel(Math.max(50, zoomLevel - 15))}
+                className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A]"
+                title="Zoom out"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-2 text-[11px] font-mono text-[#2B2B2B] border-x border-[#D5C9B8]">
+                {zoomLevel}%
+              </span>
+              <button
+                onClick={() => setZoomLevel(Math.min(150, zoomLevel + 15))}
+                className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A]"
+                title="Zoom in"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => setZoomLevel(100)}
+                className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A] border-l border-[#D5C9B8]"
+                title="Reset Zoom"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* 3. VISUAL FAMILY TREE CANVAS */}
-      <div className="bg-white rounded-2xl border border-[#EAE3D6] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-6 sm:p-10 overflow-x-auto min-h-[540px]">
+      <div className="bg-white rounded-2xl border border-[#EAE3D6] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-6 sm:p-8 overflow-x-auto min-h-[540px]">
         {loading ? (
           <div className="min-h-[400px] flex flex-col items-center justify-center text-xs text-[#5A5A5A]">
             <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
@@ -705,10 +987,28 @@ export default function FamilyTreePage() {
               <span>+ Add Your First Family Member</span>
             </button>
           </div>
+        ) : viewMode === "DUAL_SIDE" && focusedPerson ? (
+          <DualSideFamilyTreeView
+            focusedPerson={focusedPerson}
+            persons={persons}
+            personById={personById}
+            ancestorDepth={ancestorDepth}
+            descendantDepth={descendantDepth}
+            onChangeAncestorDepth={setAncestorDepth}
+            onChangeDescendantDepth={setDescendantDepth}
+            onSelectPerson={(p) => {
+              setSelectedPerson(p);
+              setShowConnectForm(false);
+            }}
+            onFocusPerson={(pid) => {
+              setFocusedPersonId(pid);
+            }}
+            onQuickAddParent={(childId, gender) => openAddModal(childId, "PARENT_OF", gender)}
+          />
         ) : (
           <div
             ref={canvasRef}
-            className="relative w-max min-w-full mx-auto space-y-16 transition-all"
+            className="relative w-max min-w-full mx-auto space-y-12 transition-all"
             style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: "top center" }}
           >
             {/* SVG Overlay strictly drawing approved parent-child & spouse connections */}
@@ -721,10 +1021,10 @@ export default function FamilyTreePage() {
                   key={line.id}
                   d={line.d}
                   fill="none"
-                  stroke={line.isPartner ? "#7A7A7A" : "#C18B58"}
+                  stroke={getEdgeStroke(line)}
                   strokeWidth={2}
                   strokeDasharray={line.isPartner ? "5 4" : line.isNonBio ? "6 3" : undefined}
-                  opacity={0.75}
+                  opacity={0.78}
                 />
               ))}
             </svg>
@@ -732,36 +1032,57 @@ export default function FamilyTreePage() {
             {visibleGenerationNumbers.map((gen) => {
               const tierPersons = filteredPersons.filter((p) => p.generation === gen);
               if (tierPersons.length === 0) return null;
+              const isCollapsed = Boolean(collapsedGenerations[gen]);
               return (
                 <div key={gen} className="relative z-10 space-y-5">
                   <div className="flex items-center space-x-3 pb-2 border-b border-[#F6F1E9]">
                     <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#C18B58]">
-                      GENERATION {gen}
+                      GENERATION {gen} ({tierPersons.length})
                     </span>
                     <div className="flex-1 h-[1px] bg-[#EAE3D6]" />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollapsedGenerations((prev) => ({ ...prev, [gen]: !prev[gen] }))
+                      }
+                      className="text-[11px] font-medium text-[#5A5A5A] hover:text-[#2B2B2B] inline-flex items-center space-x-1"
+                    >
+                      {isCollapsed ? (
+                        <>
+                          <ChevronDown className="w-3.5 h-3.5" />
+                          <span>Expand</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronUp className="w-3.5 h-3.5" />
+                          <span>Collapse</span>
+                        </>
+                      )}
+                    </button>
                   </div>
 
-                  {/* Keep every person of the same generation strictly on one horizontal row */}
-                  <div className="flex flex-nowrap justify-center items-center gap-6 px-2">
-                    {tierPersons.map((person) => (
-                      <div
-                        key={person.id}
-                        ref={(el) => {
-                          cardRefs.current[person.id] = el;
-                        }}
-                      >
-                        <PersonCard
-                          person={person}
-                          subtitle={getRelationshipBadgeForCard(person)}
-                          isFocused={focusedPersonId === person.id}
-                          onSelect={() => {
-                            setSelectedPerson(person);
-                            setShowConnectForm(false);
+                  {!isCollapsed && (
+                    <div className="flex flex-nowrap justify-center items-center gap-6 px-2">
+                      {tierPersons.map((person) => (
+                        <div
+                          key={person.id}
+                          ref={(el) => {
+                            cardRefs.current[person.id] = el;
                           }}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                        >
+                          <PersonCard
+                            person={person}
+                            subtitle={getRelationshipBadgeForCard(person)}
+                            isFocused={focusedPerson?.id === person.id}
+                            onSelect={() => {
+                              setSelectedPerson(person);
+                              setShowConnectForm(false);
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -775,15 +1096,19 @@ export default function FamilyTreePage() {
         )}
 
         {/* Tree Canvas Legend */}
-        <div className="mt-12 pt-6 border-t border-[#EAE3D6] flex flex-wrap items-center justify-between text-xs text-[#7A7A7A] gap-4">
-          <div className="flex flex-wrap items-center space-x-6 gap-y-2">
+        <div className="mt-10 pt-5 border-t border-[#EAE3D6] flex flex-wrap items-center justify-between text-xs text-[#7A7A7A] gap-4">
+          <div className="flex flex-wrap items-center space-x-5 gap-y-2">
             <div className="flex items-center space-x-2">
               <div className="w-4 h-[2px] bg-[#C18B58]" />
-              <span>Parent–child lineage</span>
+              <span>Paternal lineage</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-4 h-[2px] bg-[#2E6F64]" />
+              <span>Maternal lineage</span>
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-4 h-[2px] border-t-2 border-dashed border-[#7A7A7A]" />
-              <span>Spouse / Union</span>
+              <span>Spouse / Union or Non-biological edge</span>
             </div>
             <div className="flex items-center space-x-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
@@ -791,7 +1116,7 @@ export default function FamilyTreePage() {
             </div>
           </div>
           <span className="text-[11px] italic">
-            Click any relative to view profile, connections, or link your account
+            All sides and links strictly reflect confirmed database relationships relative to the focused person
           </span>
         </div>
       </div>
@@ -818,7 +1143,7 @@ export default function FamilyTreePage() {
                     </div>
                   )}
                   <div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center flex-wrap gap-2">
                       <h3 className="font-serif text-xl font-bold text-[#2B2B2B]">
                         {selectedPerson.fullName}
                       </h3>
@@ -845,6 +1170,20 @@ export default function FamilyTreePage() {
 
               {/* Drawer Content */}
               <div className="p-6 space-y-5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pid = selectedPerson.id;
+                    setFocusedPersonId(pid);
+                    setViewMode("DUAL_SIDE");
+                    setSelectedPerson(null);
+                  }}
+                  className="w-full py-2 px-3 rounded-md bg-[#FAF5EE] border border-[#C18B58]/50 text-[#9C6635] hover:bg-[#F3E9DB] font-semibold flex items-center justify-center space-x-1.5"
+                >
+                  <Target className="w-3.5 h-3.5" />
+                  <span>Focus Tree on {selectedPerson.firstName}</span>
+                </button>
+
                 <div className="space-y-2 p-3.5 bg-[#F6F1E9]/40 rounded-xl border border-[#EAE3D6]">
                   <div className="flex items-center justify-between">
                     <span className="text-[#5A5A5A] flex items-center">
@@ -966,36 +1305,50 @@ export default function FamilyTreePage() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const targetId = selectedPerson.id;
-                      setSelectedPerson(null);
-                      openAddModal(targetId, "CHILD_OF");
-                    }}
-                    className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center space-x-1 pt-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Child for {selectedPerson.firstName}</span>
-                  </button>
+                  <div className="flex flex-wrap gap-4 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetId = selectedPerson.id;
+                        setSelectedPerson(null);
+                        openAddModal(targetId, "CHILD_OF");
+                      }}
+                      className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center space-x-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Child for {selectedPerson.firstName}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetId = selectedPerson.id;
+                        setSelectedPerson(null);
+                        openAddModal(targetId, "PARENT_OF");
+                      }}
+                      className="text-xs font-semibold text-[#2E6F64] hover:underline flex items-center space-x-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Parent for {selectedPerson.firstName}</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Connect to another existing relative */}
+                {/* Connect to another existing relative (never silently selects persons[0]) */}
                 {persons.length > 1 && (
                   <div className="space-y-2 pt-1 border-t border-[#F6F1E9]">
                     <button
                       type="button"
                       onClick={() => {
                         setShowConnectForm(!showConnectForm);
-                        const other = persons.find((x) => x.id !== selectedPerson.id);
-                        if (other) setConnectTargetId(other.id);
+                        setConnectTargetId("");
+                        setConnectConfirmed(false);
                       }}
                       className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center space-x-1"
                     >
                       <Users className="w-3.5 h-3.5" />
                       <span>
                         {canDirectEdit
-                          ? "Connect to Another Relative"
+                          ? "Connect to Another Existing Relative"
                           : "Propose Connection to Existing Relative"}
                       </span>
                     </button>
@@ -1004,7 +1357,10 @@ export default function FamilyTreePage() {
                       <form onSubmit={handleConnectExistingRelationship} className="p-3 rounded-xl bg-[#F6F1E9]/50 border border-[#EAE3D6] space-y-2.5">
                         <select
                           value={connectKind}
-                          onChange={(e) => setConnectKind(e.target.value as any)}
+                          onChange={(e) => {
+                            setConnectKind(e.target.value as any);
+                            setConnectConfirmed(false);
+                          }}
                           className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
                           <option value="CHILD_OF">{selectedPerson.firstName} is Child of...</option>
@@ -1013,9 +1369,13 @@ export default function FamilyTreePage() {
                         </select>
                         <select
                           value={connectTargetId}
-                          onChange={(e) => setConnectTargetId(e.target.value)}
+                          onChange={(e) => {
+                            setConnectTargetId(e.target.value);
+                            setConnectConfirmed(false);
+                          }}
                           className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
+                          <option value="">-- Select relative explicitly --</option>
                           {persons
                             .filter((p) => p.id !== selectedPerson.id)
                             .map((p) => (
@@ -1034,6 +1394,7 @@ export default function FamilyTreePage() {
                               <option value="MARRIED">Married</option>
                               <option value="PARTNER">Partner</option>
                               <option value="DIVORCED">Divorced</option>
+                              <option value="WIDOWED">Widowed</option>
                             </>
                           ) : (
                             <>
@@ -1044,10 +1405,34 @@ export default function FamilyTreePage() {
                             </>
                           )}
                         </select>
+                        {connectTargetId && personById[connectTargetId] && (
+                          <div className="p-2.5 rounded-lg bg-white border border-[#EAE3D6] space-y-2">
+                            <p className="text-[11px] text-[#2B2B2B]">
+                              Confirm:{" "}
+                              <strong>
+                                {connectKind === "CHILD_OF"
+                                  ? `${personById[connectTargetId].fullName} is parent of ${selectedPerson.fullName}`
+                                  : connectKind === "PARENT_OF"
+                                  ? `${selectedPerson.fullName} is parent of ${personById[connectTargetId].fullName}`
+                                  : `${selectedPerson.fullName} & ${personById[connectTargetId].fullName} are partners`}
+                              </strong>{" "}
+                              ({connectRelType.toLowerCase()}).
+                            </p>
+                            <label className="flex items-center space-x-2 text-[11px] text-[#2B2B2B] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={connectConfirmed}
+                                onChange={(e) => setConnectConfirmed(e.target.checked)}
+                                className="rounded border-[#D5C9B8] text-[#C18B58]"
+                              />
+                              <span>I confirm this relationship connection</span>
+                            </label>
+                          </div>
+                        )}
                         <button
                           type="submit"
-                          disabled={submitting}
-                          className="w-full py-1.5 rounded bg-[#2B2B2B] text-white text-xs font-semibold hover:bg-black"
+                          disabled={submitting || !connectTargetId || !connectConfirmed}
+                          className="w-full py-1.5 rounded bg-[#2B2B2B] text-white text-xs font-semibold hover:bg-black disabled:opacity-50"
                         >
                           {submitting
                             ? "Saving..."
@@ -1085,7 +1470,7 @@ export default function FamilyTreePage() {
                 href={`/${slug}/tree/person/${selectedPerson.id}`}
                 className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold text-center block transition-colors shadow-sm"
               >
-                View Full Family Member Profile &rarr;
+                View &amp; Edit Full Family Member Profile &rarr;
               </Link>
               <button
                 onClick={() => setSelectedPerson(null)}
@@ -1101,7 +1486,7 @@ export default function FamilyTreePage() {
       {/* 5. ADD / PROPOSE PERSON MODAL DIALOG */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-7 border border-[#EAE3D6] shadow-2xl space-y-5 my-8 max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-7 border border-[#EAE3D6] shadow-2xl space-y-5 my-8 max-h-[92vh] overflow-y-auto">
             <div className="flex justify-between items-start">
               <div>
                 <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold">
@@ -1201,7 +1586,7 @@ export default function FamilyTreePage() {
                       setDuplicates([]);
                       setSkipDuplicateWarning(false);
                     }}
-                    placeholder="e.g. Dawit"
+                    placeholder="e.g. Mikre"
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
@@ -1303,81 +1688,355 @@ export default function FamilyTreePage() {
                 </div>
               )}
 
-              {/* Relationship Builder */}
-              {persons.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-[#FAF5EE] border border-[#EAE3D6] space-y-3">
-                  <p className="font-semibold text-[#2B2B2B]">
-                    Relationship to an Existing Family Member
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <select
-                      value={newRelationKind}
-                      onChange={(e) => setNewRelationKind(e.target.value as any)}
-                      className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
-                    >
-                      <option value="">Standalone (connect later)</option>
-                      <option value="CHILD_OF">Child of</option>
-                      <option value="PARENT_OF">Parent of</option>
-                      <option value="PARTNER">Spouse / Partner of</option>
-                      <option value="SIBLING_OF">Sibling of (via shared parent)</option>
-                    </select>
-
-                    {newRelationKind && (
-                      <>
-                        <select
-                          value={newRelatedPersonId}
-                          onChange={(e) => setNewRelatedPersonId(e.target.value)}
-                          className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
-                        >
-                          <option value="">-- Select family member --</option>
-                          {persons.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.fullName}
-                            </option>
-                          ))}
-                        </select>
-
-                        <select
-                          value={newRelationshipType}
-                          onChange={(e) => setNewRelationshipType(e.target.value)}
-                          className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
-                        >
-                          {newRelationKind === "PARTNER" ? (
-                            <>
-                              <option value="MARRIED">Married</option>
-                              <option value="PARTNER">Partner</option>
-                              <option value="DIVORCED">Divorced</option>
-                            </>
-                          ) : (
-                            <>
-                              <option value="BIOLOGICAL">Biological</option>
-                              <option value="ADOPTIVE">Adoptive</option>
-                              <option value="STEP">Step</option>
-                              <option value="FOSTER">Foster</option>
-                            </>
-                          )}
-                        </select>
-                      </>
-                    )}
-                  </div>
-                  {newRelationKind && newRelatedPersonId && personById[newRelatedPersonId] && (
-                    <p className="text-[11px] text-[#9C6635] font-medium">
-                      Will record: <strong>{newFirstName.trim() || "New relative"}</strong> as{" "}
-                      <strong>
-                        {newRelationKind === "CHILD_OF"
-                          ? "Child of"
-                          : newRelationKind === "PARENT_OF"
-                          ? "Parent of"
-                          : newRelationKind === "PARTNER"
-                          ? "Spouse / Partner of"
-                          : "Sibling of"}
-                      </strong>{" "}
-                      <strong>{personById[newRelatedPersonId].fullName}</strong> (
-                      {newRelationshipType.toLowerCase()}).
+              {/* Parents & Multi-Relationship Builder */}
+              <div className="p-4 rounded-xl bg-[#FAF5EE] border border-[#EAE3D6] space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-[#2B2B2B]">
+                      Parents &amp; Family Connections
                     </p>
+                    <p className="text-[11px] text-[#7A7A7A]">
+                      Select both Father and Mother when known, or leave blank for incomplete/unknown ancestry.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Partner Suggestion when preset with one parent */}
+                {presetPrimaryParent && presetPrimaryParent.partnerIds.length > 0 && (
+                  <div className="p-2.5 rounded-lg bg-white border border-[#EAE3D6] flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="text-[#5A5A5A]">
+                      Recorded partner(s) of <strong>{presetPrimaryParent.firstName}</strong>:
+                    </span>
+                    {presetPrimaryParent.partnerIds.map((pid) => {
+                      const pt = personById[pid];
+                      if (!pt) return null;
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          onClick={() => {
+                            if (fatherId === presetPrimaryParent.id) setMotherId(pid);
+                            else setFatherId(pid);
+                            setConfirmParentLinks(false);
+                          }}
+                          className="px-2 py-0.5 rounded bg-[#FAF5EE] border border-[#C18B58] text-[#9C6635] font-semibold hover:bg-[#F3E9DB]"
+                        >
+                          + Also select {pt.fullName} as {fatherId === presetPrimaryParent.id ? "Mother" : "Father"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Father / Parent 1 */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                  <div className="sm:col-span-7">
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="font-medium text-[#2B2B2B]">Father (Paternal Parent)</label>
+                      {canDirectEdit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickParentSlot(quickParentSlot === "FATHER" ? null : "FATHER");
+                            setQpError(null);
+                          }}
+                          className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                        >
+                          {quickParentSlot === "FATHER" ? "Close quick add" : "+ New Father"}
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      value={fatherId}
+                      onChange={(e) => {
+                        setFatherId(e.target.value);
+                        setConfirmParentLinks(false);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    >
+                      <option value="">-- Not selected / Unknown --</option>
+                      {persons.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.fullName} {p.gender !== "MALE" ? `(${p.gender.toLowerCase()})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="block font-medium text-[#5A5A5A] mb-1">Parent Type</label>
+                    <select
+                      value={fatherRelType}
+                      onChange={(e) => setFatherRelType(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    >
+                      <option value="BIOLOGICAL">Biological</option>
+                      <option value="ADOPTIVE">Adoptive</option>
+                      <option value="STEP">Step</option>
+                      <option value="FOSTER">Foster</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Mother / Parent 2 */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                  <div className="sm:col-span-7">
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="font-medium text-[#2B2B2B]">Mother (Maternal Parent)</label>
+                      {canDirectEdit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickParentSlot(quickParentSlot === "MOTHER" ? null : "MOTHER");
+                            setQpError(null);
+                          }}
+                          className="text-[11px] font-semibold text-[#2E6F64] hover:underline"
+                        >
+                          {quickParentSlot === "MOTHER" ? "Close quick add" : "+ New Mother"}
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      value={motherId}
+                      onChange={(e) => {
+                        setMotherId(e.target.value);
+                        setConfirmParentLinks(false);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    >
+                      <option value="">-- Not selected / Unknown --</option>
+                      {persons.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.fullName} {p.gender !== "FEMALE" ? `(${p.gender.toLowerCase()})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="block font-medium text-[#5A5A5A] mb-1">Parent Type</label>
+                    <select
+                      value={motherRelType}
+                      onChange={(e) => setMotherRelType(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    >
+                      <option value="BIOLOGICAL">Biological</option>
+                      <option value="ADOPTIVE">Adoptive</option>
+                      <option value="STEP">Step</option>
+                      <option value="FOSTER">Foster</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Inline Quick Parent Creator */}
+                {quickParentSlot && canDirectEdit && (
+                  <div className="p-3 rounded-lg bg-white border border-[#C18B58]/50 space-y-2.5">
+                    <p className="font-semibold text-[#2B2B2B]">
+                      Quick Create Missing {quickParentSlot === "FATHER" ? "Father" : "Mother"}
+                    </p>
+                    {qpError && <p className="text-[11px] text-red-700">{qpError}</p>}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <input
+                        type="text"
+                        placeholder="First name *"
+                        value={qpFirstName}
+                        onChange={(e) => setQpFirstName(e.target.value)}
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8]"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Father's name"
+                        value={qpFatherName}
+                        onChange={(e) => setQpFatherName(e.target.value)}
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8]"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Birth year"
+                        value={qpBirthYear}
+                        onChange={(e) => setQpBirthYear(e.target.value)}
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8]"
+                      />
+                      <select
+                        value={qpIsLiving ? "LIVING" : "DECEASED"}
+                        onChange={(e) => setQpIsLiving(e.target.value === "LIVING")}
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white"
+                      >
+                        <option value="LIVING">Living</option>
+                        <option value="DECEASED">Deceased</option>
+                      </select>
+                    </div>
+                    <div className="flex justify-end space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => setQuickParentSlot(null)}
+                        className="px-2.5 py-1 rounded border border-[#D5C9B8] text-[#5A5A5A]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={qpBusy}
+                        onClick={handleQuickCreateParent}
+                        className="px-3 py-1 rounded bg-[#2B2B2B] text-white font-semibold"
+                      >
+                        {qpBusy ? "Creating..." : "Create & Select Parent"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Optional 3rd Adoptive/Step/Foster Parent */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowExtraParent(!showExtraParent)}
+                    className="text-[11px] font-semibold text-[#5A5A5A] hover:text-[#2B2B2B] underline"
+                  >
+                    {showExtraParent ? "Hide additional adoptive/step parent" : "+ Add Adoptive / Step / Foster Parent"}
+                  </button>
+                  {showExtraParent && (
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 mt-2">
+                      <select
+                        value={extraParentId}
+                        onChange={(e) => {
+                          setExtraParentId(e.target.value);
+                          setConfirmParentLinks(false);
+                        }}
+                        className="sm:col-span-7 px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                      >
+                        <option value="">-- Select additional parent --</option>
+                        {persons.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.fullName}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={extraParentRelType}
+                        onChange={(e) => setExtraParentRelType(e.target.value)}
+                        className="sm:col-span-5 px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                      >
+                        <option value="ADOPTIVE">Adoptive</option>
+                        <option value="STEP">Step</option>
+                        <option value="FOSTER">Foster</option>
+                        <option value="BIOLOGICAL">Biological</option>
+                      </select>
+                    </div>
                   )}
                 </div>
-              )}
+
+                {/* Additional Partner / Child / Sibling Relationship */}
+                {persons.length > 0 && (
+                  <div className="pt-2 border-t border-[#EAE3D6] space-y-2">
+                    <p className="font-medium text-[#2B2B2B]">
+                      Optional Partner / Child / Sibling Link
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <select
+                        value={extraRelKind}
+                        onChange={(e) => {
+                          const val = e.target.value as any;
+                          setExtraRelKind(val);
+                          setExtraRelType(val === "PARTNER" ? "MARRIED" : "BIOLOGICAL");
+                          setConfirmParentLinks(false);
+                        }}
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                      >
+                        <option value="">None (only parents above)</option>
+                        <option value="PARTNER">Spouse / Partner of</option>
+                        <option value="PARENT_OF">Parent of (existing relative)</option>
+                        <option value="SIBLING_OF">Sibling of (via shared parent)</option>
+                      </select>
+
+                      {extraRelKind && (
+                        <>
+                          <select
+                            value={extraRelTargetId}
+                            onChange={(e) => {
+                              setExtraRelTargetId(e.target.value);
+                              setConfirmParentLinks(false);
+                            }}
+                            className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                          >
+                            <option value="">-- Select relative --</option>
+                            {persons.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.fullName}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={extraRelType}
+                            onChange={(e) => setExtraRelType(e.target.value)}
+                            className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                          >
+                            {extraRelKind === "PARTNER" ? (
+                              <>
+                                <option value="MARRIED">Married</option>
+                                <option value="PARTNER">Partner</option>
+                                <option value="DIVORCED">Divorced</option>
+                                <option value="WIDOWED">Widowed</option>
+                              </>
+                            ) : (
+                              <>
+                                <option value="BIOLOGICAL">Biological</option>
+                                <option value="ADOPTIVE">Adoptive</option>
+                                <option value="STEP">Step</option>
+                                <option value="FOSTER">Foster</option>
+                              </>
+                            )}
+                          </select>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Explicit Confirmation Summary when relationships selected */}
+                {hasAnyRelationshipSelected && (
+                  <div className="p-3 rounded-lg bg-white border border-[#C18B58]/60 space-y-2">
+                    <div className="flex items-center space-x-1.5 font-semibold text-[#9C6635]">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Confirm Relationships for {newFirstName.trim() || "New Relative"}</span>
+                    </div>
+                    <ul className="list-disc list-inside text-[11px] text-[#2B2B2B] space-y-0.5">
+                      {fatherId && personById[fatherId] && (
+                        <li>
+                          Father: <strong>{personById[fatherId].fullName}</strong> ({fatherRelType.toLowerCase()})
+                        </li>
+                      )}
+                      {motherId && personById[motherId] && (
+                        <li>
+                          Mother: <strong>{personById[motherId].fullName}</strong> ({motherRelType.toLowerCase()})
+                        </li>
+                      )}
+                      {showExtraParent && extraParentId && personById[extraParentId] && (
+                        <li>
+                          Additional Parent: <strong>{personById[extraParentId].fullName}</strong> ({extraParentRelType.toLowerCase()})
+                        </li>
+                      )}
+                      {extraRelKind && extraRelTargetId && personById[extraRelTargetId] && (
+                        <li>
+                          {extraRelKind === "PARTNER"
+                            ? "Spouse / Partner of"
+                            : extraRelKind === "PARENT_OF"
+                            ? "Parent of"
+                            : "Sibling of"}
+                          : <strong>{personById[extraRelTargetId].fullName}</strong> ({extraRelType.toLowerCase()})
+                        </li>
+                      )}
+                    </ul>
+                    <label className="flex items-center space-x-2 pt-1 text-[11px] font-medium text-[#2B2B2B] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={confirmParentLinks}
+                        onChange={(e) => setConfirmParentLinks(e.target.checked)}
+                        className="rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                      />
+                      <span>I confirm the selected parent and relationship connections above are accurate.</span>
+                    </label>
+                  </div>
+                )}
+              </div>
 
               {/* Profile Photo */}
               <div className="space-y-1.5">
@@ -1409,7 +2068,7 @@ export default function FamilyTreePage() {
               {/* Biography */}
               <div>
                 <label className="block font-medium text-[#2B2B2B] mb-1">
-                  Biography & Additional Notes
+                  Biography &amp; Additional Notes
                 </label>
                 <textarea
                   rows={2}
@@ -1442,8 +2101,8 @@ export default function FamilyTreePage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-semibold disabled:opacity-60"
+                  disabled={submitting || (hasAnyRelationshipSelected && !confirmParentLinks)}
+                  className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-semibold disabled:opacity-50"
                 >
                   {submitting
                     ? "Submitting..."
@@ -1460,23 +2119,519 @@ export default function FamilyTreePage() {
   );
 }
 
+interface AncestorLevelEntry {
+  person: PersonNode;
+  side: "PATERNAL" | "MATERNAL" | "BOTH" | "UNDETERMINED";
+  viaChildName: string;
+  relationshipType: string;
+}
+
+function DualSideFamilyTreeView({
+  focusedPerson,
+  persons,
+  personById,
+  ancestorDepth,
+  descendantDepth,
+  onChangeAncestorDepth,
+  onChangeDescendantDepth,
+  onSelectPerson,
+  onFocusPerson,
+  onQuickAddParent,
+}: {
+  focusedPerson: PersonNode;
+  persons: PersonNode[];
+  personById: Record<string, PersonNode>;
+  ancestorDepth: number;
+  descendantDepth: number;
+  onChangeAncestorDepth: (d: number) => void;
+  onChangeDescendantDepth: (d: number) => void;
+  onSelectPerson: (p: PersonNode) => void;
+  onFocusPerson: (pid: string) => void;
+  onQuickAddParent: (childId: string, gender: "MALE" | "FEMALE") => void;
+}) {
+  // Compute multi-generation ancestor levels strictly from ParentChild edges
+  const { ancestorLevels, maxRecordedAncestorDepth } = useMemo(() => {
+    const levels: Record<number, AncestorLevelEntry[]> = {};
+    let currentLayer: { person: PersonNode; side: "PATERNAL" | "MATERNAL" | "BOTH" | "UNDETERMINED" }[] = [
+      { person: focusedPerson, side: "UNDETERMINED" },
+    ];
+    let maxDepth = 0;
+
+    for (let depth = 1; depth <= 12; depth++) {
+      const nextByPersonId: Record<string, AncestorLevelEntry> = {};
+      const nextQueue: { person: PersonNode; side: "PATERNAL" | "MATERNAL" | "BOTH" | "UNDETERMINED" }[] = [];
+
+      for (const item of currentLayer) {
+        const parentEdges = item.person.parents;
+        for (const pe of parentEdges) {
+          const pNode = personById[pe.person_id];
+          if (!pNode) continue;
+
+          let branchSide: "PATERNAL" | "MATERNAL" | "BOTH" | "UNDETERMINED";
+          if (depth === 1) {
+            branchSide =
+              pNode.gender === "MALE"
+                ? "PATERNAL"
+                : pNode.gender === "FEMALE"
+                ? "MATERNAL"
+                : "UNDETERMINED";
+          } else {
+            branchSide = item.side;
+          }
+
+          if (!nextByPersonId[pNode.id]) {
+            nextByPersonId[pNode.id] = {
+              person: pNode,
+              side: branchSide,
+              viaChildName: item.person.firstName,
+              relationshipType: pe.relationship_type,
+            };
+            nextQueue.push({ person: pNode, side: branchSide });
+          } else if (nextByPersonId[pNode.id].side !== branchSide) {
+            nextByPersonId[pNode.id].side = "BOTH";
+          }
+        }
+      }
+
+      const entries = Object.values(nextByPersonId);
+      if (entries.length === 0) break;
+      levels[depth] = entries;
+      maxDepth = depth;
+      currentLayer = nextQueue;
+    }
+
+    return { ancestorLevels: levels, maxRecordedAncestorDepth: maxDepth };
+  }, [focusedPerson, personById]);
+
+  // Compute multi-generation descendant levels strictly from childIds
+  const { descendantLevels, maxRecordedDescendantDepth } = useMemo(() => {
+    const levels: Record<number, PersonNode[]> = {};
+    const seen = new Set<string>([focusedPerson.id]);
+    let current = [focusedPerson];
+    let maxDepth = 0;
+
+    for (let depth = 1; depth <= 12; depth++) {
+      const next: PersonNode[] = [];
+      for (const node of current) {
+        for (const cid of node.childIds) {
+          if (!seen.has(cid) && personById[cid]) {
+            seen.add(cid);
+            next.push(personById[cid]);
+          }
+        }
+      }
+      if (next.length === 0) break;
+      levels[depth] = next;
+      maxDepth = depth;
+      current = next;
+    }
+    return { descendantLevels: levels, maxRecordedDescendantDepth: maxDepth };
+  }, [focusedPerson, personById]);
+
+  // Siblings & Half-Siblings relative to focusedPerson (only from shared recorded parentIds)
+  const siblingsWithKind = useMemo(() => {
+    if (focusedPerson.parentIds.length === 0) return [];
+    const myParents = new Set(focusedPerson.parentIds);
+    const list: { person: PersonNode; label: string }[] = [];
+
+    for (const p of persons) {
+      if (p.id === focusedPerson.id) continue;
+      const shared = p.parentIds.filter((pid) => myParents.has(pid));
+      if (shared.length === 0) continue;
+      const pDistinct = p.parentIds.filter((pid) => !myParents.has(pid));
+      const myDistinct = focusedPerson.parentIds.filter((pid) => !p.parentIds.includes(pid));
+      const isHalf = shared.length === 1 && pDistinct.length > 0 && myDistinct.length > 0;
+      const genderWord =
+        p.gender === "MALE" ? "Brother" : p.gender === "FEMALE" ? "Sister" : "Sibling";
+      list.push({
+        person: p,
+        label: isHalf ? `Half-${genderWord}` : shared.length >= 2 ? `Full ${genderWord}` : genderWord,
+      });
+    }
+    return list;
+  }, [focusedPerson, persons]);
+
+  const partners = useMemo(() => {
+    return focusedPerson.partnerIds.map((pid) => personById[pid]).filter(Boolean);
+  }, [focusedPerson, personById]);
+
+  const ancestorTierOrder = useMemo(() => {
+    const shown = Math.max(1, Math.min(ancestorDepth, Math.max(maxRecordedAncestorDepth, 1)));
+    const arr: number[] = [];
+    for (let d = shown; d >= 1; d--) arr.push(d);
+    return arr;
+  }, [ancestorDepth, maxRecordedAncestorDepth]);
+
+  const ancestorLabel = (depth: number) => {
+    if (depth === 1) return "PARENTS (FATHER & MOTHER)";
+    if (depth === 2) return "GRANDPARENTS (PATERNAL & MATERNAL)";
+    if (depth === 3) return "GREAT-GRANDPARENTS";
+    return `ANCESTORS (+${depth} GENERATIONS)`;
+  };
+
+  const descendantLabel = (depth: number) => {
+    if (depth === 1) return "CHILDREN";
+    if (depth === 2) return "GRANDCHILDREN";
+    if (depth === 3) return "GREAT-GRANDCHILDREN";
+    return `DESCENDANTS (+${depth} GENERATIONS)`;
+  };
+
+  const hasFatherRecorded = (ancestorLevels[1] || []).some(
+    (e) => e.person.gender === "MALE" || e.side === "PATERNAL"
+  );
+  const hasMotherRecorded = (ancestorLevels[1] || []).some(
+    (e) => e.person.gender === "FEMALE" || e.side === "MATERNAL"
+  );
+
+  return (
+    <div className="space-y-8">
+      {/* Ancestor Expand/Collapse Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF5EE] border border-[#EAE3D6] text-xs">
+        <div className="flex items-center space-x-2">
+          <span className="font-semibold text-[#2B2B2B]">Ancestor Generations Shown:</span>
+          <span className="px-2 py-0.5 rounded bg-white border border-[#D5C9B8] font-bold text-[#9C6635]">
+            {ancestorDepth} {maxRecordedAncestorDepth > 0 ? `/ ${maxRecordedAncestorDepth} recorded` : ""}
+          </span>
+        </div>
+        <div className="flex items-center space-x-2">
+          <button
+            type="button"
+            disabled={ancestorDepth <= 1}
+            onClick={() => onChangeAncestorDepth(Math.max(1, ancestorDepth - 1))}
+            className="px-2.5 py-1 rounded border border-[#D5C9B8] bg-white hover:bg-[#F6F1E9] disabled:opacity-40"
+          >
+            Collapse (-1)
+          </button>
+          <button
+            type="button"
+            disabled={ancestorDepth >= maxRecordedAncestorDepth}
+            onClick={() => onChangeAncestorDepth(ancestorDepth + 1)}
+            className="px-2.5 py-1 rounded border border-[#C18B58] bg-white text-[#9C6635] font-semibold hover:bg-[#F6F1E9] disabled:opacity-40"
+          >
+            Expand Ancestors (+1)
+          </button>
+        </div>
+      </div>
+
+      {/* UPPER ANCESTOR TIERS (Paternal on Left, Maternal on Right) */}
+      <div className="space-y-6">
+        {ancestorTierOrder.map((depth) => {
+          const entries = ancestorLevels[depth] || [];
+          const paternal = entries.filter((e) => e.side === "PATERNAL");
+          const centerEntries = entries.filter((e) => e.side === "BOTH" || e.side === "UNDETERMINED");
+          const maternal = entries.filter((e) => e.side === "MATERNAL");
+
+          return (
+            <div key={`anc-${depth}`} className="space-y-3">
+              <div className="flex items-center space-x-3">
+                <span className="text-[10px] uppercase font-bold tracking-[0.18em] text-[#7A7A7A]">
+                  {ancestorLabel(depth)}
+                </span>
+                <div className="flex-1 h-[1px] bg-[#EAE3D6]" />
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* PATERNAL LANE */}
+                <div className="p-4 rounded-xl bg-[#FAF5EE]/70 border border-[#C18B58]/30 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#C18B58] text-white">
+                      Paternal Side (Father&apos;s Line)
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {paternal.map((entry) => (
+                      <div key={entry.person.id} className="space-y-1.5">
+                        <PersonCard
+                          person={entry.person}
+                          subtitle={`Parent of ${entry.viaChildName}${
+                            entry.relationshipType !== "BIOLOGICAL"
+                              ? ` (${entry.relationshipType.toLowerCase()})`
+                              : ""
+                          }`}
+                          isFocused={false}
+                          accentSide="PATERNAL"
+                          onSelect={() => onSelectPerson(entry.person)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onFocusPerson(entry.person.id)}
+                          className="text-[10px] font-semibold text-[#9C6635] hover:underline pl-1"
+                        >
+                          Focus tree on {entry.person.firstName} &rarr;
+                        </button>
+                      </div>
+                    ))}
+                    {depth === 1 && !hasFatherRecorded && (
+                      <button
+                        type="button"
+                        onClick={() => onQuickAddParent(focusedPerson.id, "MALE")}
+                        className="p-4 rounded-xl border border-dashed border-[#C18B58]/60 bg-white/70 hover:bg-white text-left min-w-[205px] space-y-1"
+                      >
+                        <p className="text-xs font-semibold text-[#9C6635]">Father not recorded</p>
+                        <p className="text-[11px] text-[#7A7A7A]">+ Add or connect Father</p>
+                      </button>
+                    )}
+                    {depth > 1 && paternal.length === 0 && (
+                      <p className="text-[11px] text-[#7A7A7A] italic">
+                        No paternal ancestors recorded at this generation yet.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* MATERNAL LANE */}
+                <div className="p-4 rounded-xl bg-[#EBF5F2]/60 border border-[#2E6F64]/30 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#2E6F64] text-white">
+                      Maternal Side (Mother&apos;s Line)
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {maternal.map((entry) => (
+                      <div key={entry.person.id} className="space-y-1.5">
+                        <PersonCard
+                          person={entry.person}
+                          subtitle={`Parent of ${entry.viaChildName}${
+                            entry.relationshipType !== "BIOLOGICAL"
+                              ? ` (${entry.relationshipType.toLowerCase()})`
+                              : ""
+                          }`}
+                          isFocused={false}
+                          accentSide="MATERNAL"
+                          onSelect={() => onSelectPerson(entry.person)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onFocusPerson(entry.person.id)}
+                          className="text-[10px] font-semibold text-[#2E6F64] hover:underline pl-1"
+                        >
+                          Focus tree on {entry.person.firstName} &rarr;
+                        </button>
+                      </div>
+                    ))}
+                    {depth === 1 && !hasMotherRecorded && (
+                      <button
+                        type="button"
+                        onClick={() => onQuickAddParent(focusedPerson.id, "FEMALE")}
+                        className="p-4 rounded-xl border border-dashed border-[#2E6F64]/60 bg-white/70 hover:bg-white text-left min-w-[205px] space-y-1"
+                      >
+                        <p className="text-xs font-semibold text-[#2E6F64]">Mother not recorded</p>
+                        <p className="text-[11px] text-[#7A7A7A]">+ Add or connect Mother</p>
+                      </button>
+                    )}
+                    {depth > 1 && maternal.length === 0 && (
+                      <p className="text-[11px] text-[#7A7A7A] italic">
+                        No maternal ancestors recorded at this generation yet.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {centerEntries.length > 0 && (
+                <div className="p-3 rounded-xl bg-gray-50 border border-[#EAE3D6] flex flex-wrap gap-3">
+                  {centerEntries.map((entry) => (
+                    <PersonCard
+                      key={entry.person.id}
+                      person={entry.person}
+                      subtitle={`${
+                        entry.side === "BOTH" ? "Both Sides · " : ""
+                      }Parent of ${entry.viaChildName}`}
+                      isFocused={false}
+                      onSelect={() => onSelectPerson(entry.person)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* CENTER FOCAL PERSON, PARTNERS & SIBLINGS */}
+      <div className="p-5 rounded-2xl bg-[#FAF5EE]/50 border-2 border-[#C18B58]/50 space-y-4">
+        <div className="flex items-center space-x-2 text-[10px] uppercase font-bold tracking-[0.18em] text-[#C18B58]">
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>FOCUSED GENERATION · {focusedPerson.fullName.toUpperCase()}</span>
+        </div>
+
+        <div className="flex flex-wrap items-start gap-5">
+          <div>
+            <p className="text-[10px] uppercase font-bold text-[#9C6635] mb-1">Focused Person</p>
+            <PersonCard
+              person={focusedPerson}
+              subtitle={
+                focusedPerson.parentNames.length > 0
+                  ? `Parents: ${focusedPerson.parentNames.join(" & ")}`
+                  : "Parents not recorded"
+              }
+              isFocused={true}
+              onSelect={() => onSelectPerson(focusedPerson)}
+            />
+          </div>
+
+          {partners.length > 0 && (
+            <div>
+              <p className="text-[10px] uppercase font-bold text-[#7A7A7A] mb-1">
+                Spouse / Partner{partners.length > 1 ? "s" : ""}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {partners.map((pt) => {
+                  const ptMeta = focusedPerson.partners.find((x) => x.person_id === pt.id);
+                  return (
+                    <div key={pt.id} className="space-y-1">
+                      <PersonCard
+                        person={pt}
+                        subtitle={
+                          ptMeta
+                            ? `Partner (${ptMeta.relationship_type.toLowerCase()})`
+                            : "Partner / Spouse"
+                        }
+                        isFocused={false}
+                        onSelect={() => onSelectPerson(pt)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onFocusPerson(pt.id)}
+                        className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
+                      >
+                        Focus tree on {pt.firstName} &rarr;
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {siblingsWithKind.length > 0 && (
+            <div>
+              <p className="text-[10px] uppercase font-bold text-[#7A7A7A] mb-1">
+                Siblings (Shared Recorded Parents)
+              </p>
+              <div className="flex flex-wrap gap-3">
+                {siblingsWithKind.map(({ person: sib, label }) => (
+                  <div key={sib.id} className="space-y-1">
+                    <PersonCard
+                      person={sib}
+                      subtitle={label}
+                      isFocused={false}
+                      onSelect={() => onSelectPerson(sib)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onFocusPerson(sib.id)}
+                      className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
+                    >
+                      Focus tree on {sib.firstName} &rarr;
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* LOWER DESCENDANT TIERS */}
+      {maxRecordedDescendantDepth > 0 && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F6F1E9]/60 border border-[#EAE3D6] text-xs">
+            <span className="font-semibold text-[#2B2B2B]">
+              Descendant Generations Shown: {Math.min(descendantDepth, maxRecordedDescendantDepth)} /{" "}
+              {maxRecordedDescendantDepth} recorded
+            </span>
+            <div className="flex items-center space-x-2">
+              <button
+                type="button"
+                disabled={descendantDepth <= 1}
+                onClick={() => onChangeDescendantDepth(Math.max(1, descendantDepth - 1))}
+                className="px-2.5 py-1 rounded border border-[#D5C9B8] bg-white hover:bg-[#F6F1E9] disabled:opacity-40"
+              >
+                Collapse (-1)
+              </button>
+              <button
+                type="button"
+                disabled={descendantDepth >= maxRecordedDescendantDepth}
+                onClick={() => onChangeDescendantDepth(descendantDepth + 1)}
+                className="px-2.5 py-1 rounded border border-[#C18B58] bg-white text-[#9C6635] font-semibold hover:bg-[#F6F1E9] disabled:opacity-40"
+              >
+                Expand Descendants (+1)
+              </button>
+            </div>
+          </div>
+
+          {Array.from(
+            { length: Math.min(descendantDepth, maxRecordedDescendantDepth) },
+            (_, idx) => idx + 1
+          ).map((depth) => {
+            const list = descendantLevels[depth] || [];
+            if (list.length === 0) return null;
+            return (
+              <div key={`desc-${depth}`} className="space-y-3">
+                <div className="flex items-center space-x-3">
+                  <span className="text-[10px] uppercase font-bold tracking-[0.18em] text-[#7A7A7A]">
+                    {descendantLabel(depth)}
+                  </span>
+                  <div className="flex-1 h-[1px] bg-[#EAE3D6]" />
+                </div>
+                <div className="flex flex-wrap gap-4">
+                  {list.map((child) => (
+                    <div key={child.id} className="space-y-1">
+                      <PersonCard
+                        person={child}
+                        subtitle={
+                          child.parentNames.length > 0
+                            ? `Parents: ${child.parentNames.join(" & ")}`
+                            : "Descendant"
+                        }
+                        isFocused={false}
+                        onSelect={() => onSelectPerson(child)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onFocusPerson(child.id)}
+                        className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
+                      >
+                        Focus tree on {child.firstName} &rarr;
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PersonCard({
   person,
   subtitle,
   isFocused,
+  accentSide,
   onSelect,
 }: {
   person: PersonNode;
   subtitle: string;
   isFocused: boolean;
+  accentSide?: "PATERNAL" | "MATERNAL";
   onSelect: () => void;
 }) {
+  const borderClass = isFocused
+    ? "border-[#C18B58] ring-2 ring-[#C18B58]/30 shadow-md"
+    : accentSide === "PATERNAL"
+    ? "border-[#C18B58]/50"
+    : accentSide === "MATERNAL"
+    ? "border-[#2E6F64]/50"
+    : "border-[#EAE3D6]";
+
   return (
     <div
       onClick={onSelect}
-      className={`p-4 rounded-xl border bg-white cursor-pointer transition-all duration-200 min-w-[215px] max-w-[250px] shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 relative group ${
-        isFocused ? "border-[#C18B58] ring-2 ring-[#C18B58]/30 shadow-md" : "border-[#EAE3D6]"
-      }`}
+      className={`p-4 rounded-xl border bg-white cursor-pointer transition-all duration-200 min-w-[215px] max-w-[255px] shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 relative group ${borderClass}`}
     >
       <div className="flex items-center space-x-3 mb-2.5">
         {person.avatarUrl ? (
@@ -1487,7 +2642,9 @@ function PersonCard({
           />
         ) : (
           <div
-            className={`w-10 h-10 rounded-full ${person.avatarColor} text-white flex items-center justify-center font-serif font-bold text-sm shadow-xs shrink-0`}
+            className={`w-10 h-10 rounded-full ${
+              accentSide === "MATERNAL" ? "bg-[#2E6F64]" : person.avatarColor
+            } text-white flex items-center justify-center font-serif font-bold text-sm shadow-xs shrink-0`}
           >
             {person.firstName.charAt(0)}
           </div>
@@ -1502,14 +2659,16 @@ function PersonCard({
         </div>
       </div>
 
-      <div className="pt-2 border-t border-[#F6F1E9] flex items-center justify-between text-[11px]">
-        <span className="font-medium text-[#5A5A5A] truncate">{subtitle}</span>
+      <div className="pt-2 border-t border-[#F6F1E9] flex items-center justify-between gap-2 text-[11px]">
+        <span className="font-medium text-[#5A5A5A] truncate" title={subtitle}>
+          {subtitle}
+        </span>
         {person.isCurrentUser ? (
           <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold shrink-0">
             You
           </span>
         ) : (
-          <span className="text-[#C18B58] opacity-0 group-hover:opacity-100 transition-opacity">
+          <span className="text-[#C18B58] opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
             &rarr;
           </span>
         )}

@@ -38,7 +38,8 @@ def would_create_parent_child_cycle(parent_id, child_id, family_id) -> bool:
 def recompute_family_generations(family_id) -> None:
     """
     Recomputes topological generation_level tiers from recorded parent-child roots (starting at 1),
-    aligning partners onto the same tier when possible.
+    aligning partners, co-parents, and asymmetric maternal/paternal ancestor branches cleanly
+    while preserving gen[parent] < gen[child] for every recorded edge.
     """
     persons = list(Person.objects.filter(family_id=family_id))
     if not persons:
@@ -49,6 +50,7 @@ def recompute_family_generations(family_id) -> None:
     partner_edges = list(PartnerRelationship.objects.filter(family_id=family_id))
 
     children_of: Dict[str, List[str]] = {pid: [] for pid in person_map}
+    parents_of: Dict[str, List[str]] = {pid: [] for pid in person_map}
     in_degree: Dict[str, int] = {pid: 0 for pid in person_map}
 
     for edge in pc_edges:
@@ -56,9 +58,10 @@ def recompute_family_generations(family_id) -> None:
         c_id = str(edge.child_id)
         if p_id in person_map and c_id in person_map:
             children_of[p_id].append(c_id)
+            parents_of[c_id].append(p_id)
             in_degree[c_id] += 1
 
-    # Longest path from DAG roots determines base generation tier
+    # 1. Longest path from DAG roots determines base generation tier
     gen: Dict[str, int] = {pid: 1 for pid in person_map}
     queue = deque([pid for pid, deg in in_degree.items() if deg == 0])
     processed = 0
@@ -73,31 +76,93 @@ def recompute_family_generations(family_id) -> None:
             if in_degree[child_id] == 0:
                 queue.append(child_id)
 
-    # Align partners with no conflicting ancestors to the higher partner tier
+    # Collect partner and co-parent pairs (two parents sharing at least one child)
+    union_pairs: List[Tuple[str, str]] = []
     for pe in partner_edges:
-        p1_id = str(pe.person1_id)
-        p2_id = str(pe.person2_id)
+        p1_id, p2_id = str(pe.person1_id), str(pe.person2_id)
         if p1_id in gen and p2_id in gen:
-            p1_has_parents = any(str(e.child_id) == p1_id for e in pc_edges)
-            p2_has_parents = any(str(e.child_id) == p2_id for e in pc_edges)
-            if not p1_has_parents and p2_has_parents:
-                gen[p1_id] = max(gen[p1_id], gen[p2_id])
-            elif not p2_has_parents and p1_has_parents:
-                gen[p2_id] = max(gen[p1_id], gen[p2_id])
+            union_pairs.append((p1_id, p2_id))
+    for c_id, p_list in parents_of.items():
+        if len(p_list) >= 2:
+            for idx in range(len(p_list) - 1):
+                union_pairs.append((p_list[idx], p_list[idx + 1]))
 
-    # Push descendants down if partner alignment shifted a parent
-    if processed == len(person_map):
+    def _propagate_down() -> None:
+        if processed != len(person_map):
+            return
         changed = True
         iterations = 0
         while changed and iterations < len(person_map):
             changed = False
             iterations += 1
             for edge in pc_edges:
-                p_id = str(edge.parent_id)
-                c_id = str(edge.child_id)
-                if gen[c_id] <= gen[p_id]:
+                p_id, c_id = str(edge.parent_id), str(edge.child_id)
+                if p_id in gen and c_id in gen and gen[c_id] <= gen[p_id]:
                     gen[c_id] = gen[p_id] + 1
                     changed = True
+
+    def _is_ancestor(maybe_anc: str, node: str) -> bool:
+        seen = set()
+        q = deque(parents_of.get(node, []))
+        while q:
+            curr = q.popleft()
+            if curr == maybe_anc:
+                return True
+            if curr in seen:
+                continue
+            seen.add(curr)
+            for nxt in parents_of.get(curr, []):
+                if nxt not in seen:
+                    q.append(nxt)
+        return False
+
+    # 2. Align partners & co-parents onto the higher partner/co-parent tier
+    #    (supports e.g. Mother aligning with Father even when one side has more ancestor tiers)
+    for _ in range(3):
+        shifted = False
+        for u_id, v_id in union_pairs:
+            if gen[u_id] != gen[v_id] and not _is_ancestor(u_id, v_id) and not _is_ancestor(v_id, u_id):
+                target = max(gen[u_id], gen[v_id])
+                gen[u_id] = target
+                gen[v_id] = target
+                shifted = True
+        if shifted:
+            _propagate_down()
+        else:
+            break
+
+    # 3. Pull parents (and their other children/partners) up to meet lowered children
+    #    so maternal and paternal grandparents sit on the same visual generation tier.
+    for _ in range(len(person_map)):
+        pulled = False
+        for pid in list(person_map.keys()):
+            ch = children_of.get(pid, [])
+            if not ch:
+                continue
+            min_child_gen = min(gen[c] for c in ch)
+            if gen[pid] < min_child_gen - 1:
+                gen[pid] = min_child_gen - 1
+                pulled = True
+        if pulled:
+            _propagate_down()
+        else:
+            break
+
+    # Final partner alignment pass for standalone spouses of newly pulled parents
+    for u_id, v_id in union_pairs:
+        if gen[u_id] != gen[v_id] and not _is_ancestor(u_id, v_id) and not _is_ancestor(v_id, u_id):
+            if not children_of.get(u_id) and not parents_of.get(u_id):
+                gen[u_id] = gen[v_id]
+            elif not children_of.get(v_id) and not parents_of.get(v_id):
+                gen[v_id] = gen[u_id]
+    _propagate_down()
+
+    # Normalize so minimum generation_level starts at 1
+    min_gen = min(gen.values())
+    if min_gen != 1:
+        offset = 1 - min_gen
+        for pid in gen:
+            gen[pid] += offset
 
     to_update = []
     for pid, p in person_map.items():
@@ -188,12 +253,58 @@ def _serialize_path_node(p: Person) -> Dict:
     }
 
 
+SIDE_LABELS = {
+    'PATERNAL': 'Paternal Side',
+    'MATERNAL': 'Maternal Side',
+    'BOTH': 'Both Paternal & Maternal Sides',
+    'UNDETERMINED': 'Cannot be determined',
+}
+
+
+def _side_label(side: Optional[str]) -> Optional[str]:
+    return SIDE_LABELS.get(side) if side else None
+
+
+def _ordinal_word(n: int) -> str:
+    special = {1: 'First', 2: 'Second', 3: 'Third', 4: 'Fourth', 5: 'Fifth', 6: 'Sixth', 7: 'Seventh', 8: 'Eighth', 9: 'Ninth', 10: 'Tenth'}
+    if n in special:
+        return special[n]
+    if 11 <= (n % 100) <= 13:
+        return f"{n}th"
+    suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
+    return f"{n}{suffix}"
+
+
+def _great_prefix(count: int) -> str:
+    if count <= 0:
+        return ''
+    if count == 1:
+        return 'Great-'
+    if count == 2:
+        return 'Great-Great-'
+    return f'{count}x-Great-'
+
+
+def _removed_suffix(removed: int) -> str:
+    if removed <= 0:
+        return ''
+    if removed == 1:
+        return ' Once Removed'
+    if removed == 2:
+        return ' Twice Removed'
+    return f' {removed} Times Removed'
+
+
 def _determine_side(
     person_a_paths: List[List[Tuple[str, str, str]]],
     person_map: Dict[str, Person],
-) -> Optional[str]:
-    """Determines PATERNAL vs MATERNAL side only when unambiguous across shortest paths."""
+) -> Tuple[Optional[str], Optional[str]]:
+    """
+    Determines PATERNAL, MATERNAL, BOTH, or UNDETERMINED relative to person_a
+    across all candidate ancestor paths.
+    """
     genders = set()
+    unknown_parents: List[str] = []
     for path in person_a_paths:
         if len(path) >= 2:
             first_parent_id = path[0][1]
@@ -202,11 +313,27 @@ def _determine_side(
                 genders.add(parent_obj.gender)
             else:
                 genders.add('UNKNOWN')
+                if parent_obj:
+                    unknown_parents.append(parent_obj.full_name)
+
+    if not genders:
+        return None, None
     if genders == {Person.Gender.MALE}:
-        return 'PATERNAL'
+        return 'PATERNAL', None
     if genders == {Person.Gender.FEMALE}:
-        return 'MATERNAL'
-    return None
+        return 'MATERNAL', None
+    if genders == {Person.Gender.MALE, Person.Gender.FEMALE}:
+        return 'BOTH', None
+
+    if Person.Gender.MALE in genders and Person.Gender.FEMALE in genders:
+        return 'BOTH', "Some connecting parents also have unspecified gender."
+    names = ", ".join(dict.fromkeys(unknown_parents))
+    note = (
+        f"Parent ({names}) does not have a male/female gender recorded, so paternal or maternal side cannot be determined."
+        if names
+        else "Parent gender is unspecified, so paternal or maternal side cannot be determined."
+    )
+    return 'UNDETERMINED', note
 
 
 def _build_lca_explanation(
@@ -304,7 +431,8 @@ def _find_partner_bridge_relationship(
 ) -> Optional[Dict]:
     """
     Handles valid family relationships that pass through a PartnerRelationship edge
-    (e.g., step-parents, step-siblings, in-laws, aunt/uncle by marriage) up to 3 hops.
+    (e.g., step-parents, step-siblings, in-laws, aunt/uncle by marriage, cousin's spouse)
+    across up to 6 hops.
     """
     adj: Dict[str, List[Tuple[str, str, str]]] = {pid: [] for pid in person_map}
     for e in pc_edges:
@@ -323,7 +451,7 @@ def _find_partner_bridge_relationship(
 
     while queue:
         curr, path = queue.popleft()
-        if len(path) >= 3:
+        if len(path) >= 6:
             continue
         for nxt, kind, rtype in adj.get(curr, []):
             if nxt in visited:
@@ -351,13 +479,22 @@ def _find_partner_bridge_relationship(
     detailed = "Relative by Marriage"
     side = None
 
+    def _side_from_first_parent() -> Optional[str]:
+        if found_path and found_path[0][2] == 'PARENT':
+            fp = person_map.get(found_path[0][1])
+            if fp and fp.gender == Person.Gender.MALE:
+                return 'PATERNAL'
+            if fp and fp.gender == Person.Gender.FEMALE:
+                return 'MATERNAL'
+            return 'UNDETERMINED'
+        return None
+
     if sig == ('PARENT', 'SPOUSE'):
         code = "STEP_PARENT"
         en = "Stepfather" if is_m else "Stepmother" if is_f else "Step-Parent"
         am = "የእንጀራ አባት" if is_m else "የእንጀራ እናት" if is_f else "የእንጀራ ወላጅ"
         detailed = en
-        first_p = person_map[found_path[0][1]]
-        side = 'PATERNAL' if first_p.gender == Person.Gender.MALE else 'MATERNAL' if first_p.gender == Person.Gender.FEMALE else None
+        side = _side_from_first_parent()
     elif sig == ('SPOUSE', 'CHILD'):
         code = "STEP_CHILD"
         en = "Stepson" if is_m else "Stepdaughter" if is_f else "Stepchild"
@@ -378,17 +515,44 @@ def _find_partner_bridge_relationship(
         en = "Son-in-law" if is_m else "Daughter-in-law" if is_f else "Child-in-law"
         am = "አማች"
         detailed = en
-    elif sig in (('PARENT', 'PARENT', 'SPOUSE'), ('PARENT', 'CHILD', 'SPOUSE')):
-        # Note: ('PARENT', 'PARENT', 'SPOUSE') is step-grandparent; uncle's spouse is ('PARENT', 'PARENT', 'CHILD', 'SPOUSE') (4 hops)
-        if sig == ('PARENT', 'PARENT', 'SPOUSE'):
-            code = "STEP_GRANDPARENT"
-            en = "Step-Grandfather" if is_m else "Step-Grandmother" if is_f else "Step-Grandparent"
-            am = "አያት (በጋብቻ)"
-        else:
-            code = "IN_LAW"
-            en = "Brother-in-law" if is_m else "Sister-in-law" if is_f else "Sibling-in-law"
-            am = "አማች"
+    elif sig == ('PARENT', 'PARENT', 'SPOUSE'):
+        code = "STEP_GRANDPARENT"
+        en = "Step-Grandfather" if is_m else "Step-Grandmother" if is_f else "Step-Grandparent"
+        am = "አያት (በጋብቻ)"
+        side = _side_from_first_parent()
+        side_prefix = "Paternal " if side == 'PATERNAL' else "Maternal " if side == 'MATERNAL' else ""
+        detailed = f"{side_prefix}{en}"
+    elif sig in (('PARENT', 'CHILD', 'SPOUSE'), ('SPOUSE', 'PARENT', 'CHILD')):
+        code = "IN_LAW"
+        en = "Brother-in-law" if is_m else "Sister-in-law" if is_f else "Sibling-in-law"
+        am = "አማች"
         detailed = en
+    elif sig == ('PARENT', 'PARENT', 'CHILD', 'SPOUSE'):
+        code = "UNCLE_AUNT_BY_MARRIAGE"
+        en = "Uncle by Marriage" if is_m else "Aunt by Marriage" if is_f else "Uncle/Aunt by Marriage"
+        am = "አጎት (በጋብቻ)" if is_m else "አክስት (በጋብቻ)" if is_f else "አጎት/አክስት (በጋብቻ)"
+        side = _side_from_first_parent()
+        side_prefix = "Paternal " if side == 'PATERNAL' else "Maternal " if side == 'MATERNAL' else ""
+        detailed = f"{side_prefix}{en}"
+    elif sig == ('SPOUSE', 'PARENT', 'PARENT'):
+        code = "IN_LAW"
+        en = "Spouse's Grandfather" if is_m else "Spouse's Grandmother" if is_f else "Spouse's Grandparent"
+        am = "የትዳር አጋር አያት"
+        detailed = en
+    elif sig == ('CHILD', 'CHILD', 'SPOUSE'):
+        code = "IN_LAW"
+        en = "Grandson-in-law" if is_m else "Granddaughter-in-law" if is_f else "Grandchild's Spouse"
+        am = "የልጅ ልጅ ትዳር አጋር"
+        detailed = en
+    elif sig == ('PARENT', 'PARENT', 'PARENT', 'CHILD', 'SPOUSE'):
+        code = "GREAT_UNCLE_AUNT_BY_MARRIAGE"
+        en = "Great-Uncle by Marriage" if is_m else "Great-Aunt by Marriage" if is_f else "Great-Uncle/Aunt by Marriage"
+        am = "ታላቅ አጎት/አክስት (በጋብቻ)"
+        side = _side_from_first_parent()
+        side_prefix = "Paternal " if side == 'PATERNAL' else "Maternal " if side == 'MATERNAL' else ""
+        detailed = f"{side_prefix}{en}"
+    elif sig[0] == 'PARENT':
+        side = _side_from_first_parent()
 
     nodes = [_serialize_path_node(person_a)]
     steps = []
@@ -422,6 +586,7 @@ def _find_partner_bridge_relationship(
         "detailed_title": detailed,
         "relationship_am": am,
         "side": side,
+        "side_label": _side_label(side),
         "degree": len(found_path),
         "common_ancestor": None,
         "description": conclusion,
@@ -429,14 +594,201 @@ def _find_partner_bridge_relationship(
         "path_nodes": nodes,
         "path_steps": steps,
         "explanation_sentences": sentences,
+        "is_ambiguous": False,
+        "ambiguity_notes": [],
+        "alternative_paths": [],
     }
+
+
+def _classify_lca_relationship(
+    d_a: int,
+    d_b: int,
+    person_a: Person,
+    person_b: Person,
+    best_path_a: List[Tuple[str, str, str]],
+    best_path_b: List[Tuple[str, str, str]],
+    parents_by_child: Dict[str, List[Tuple[str, str]]],
+    person_map: Dict[str, Person],
+    side: Optional[str],
+) -> Tuple[str, str, str, str, Optional[str], List[Person], List[str]]:
+    """
+    Classifies any (d_a, d_b) LCA relationship dynamically across unlimited generations.
+    Returns (code, en, detailed, am, effective_side, shared_parents_list, extra_notes).
+    """
+    b_gender = person_b.gender
+    is_male = b_gender == Person.Gender.MALE
+    is_female = b_gender == Person.Gender.FEMALE
+    side_prefix = "Paternal " if side == "PATERNAL" else "Maternal " if side == "MATERNAL" else ""
+    shared_parents_list: List[Person] = []
+    extra_notes: List[str] = []
+    effective_side = side
+
+    if d_a == 1 and d_b == 0:
+        rel_type = best_path_a[0][2]
+        if rel_type == ParentChildRelationship.RelationshipType.ADOPTIVE:
+            en = "Adoptive Father" if is_male else "Adoptive Mother" if is_female else "Adoptive Parent"
+            am = "የጉዲፈቻ አባት" if is_male else "የጉዲፈቻ እናት" if is_female else "የጉዲፈቻ ወላጅ"
+        elif rel_type == ParentChildRelationship.RelationshipType.STEP:
+            en = "Stepfather" if is_male else "Stepmother" if is_female else "Step-Parent"
+            am = "የእንጀራ አባት" if is_male else "የእንጀራ እናት" if is_female else "የእንጀራ ወላጅ"
+        elif rel_type == ParentChildRelationship.RelationshipType.FOSTER:
+            en = "Foster Father" if is_male else "Foster Mother" if is_female else "Foster Parent"
+            am = "አሳዳጊ አባት" if is_male else "አሳዳጊ እናት" if is_female else "አሳዳጊ ወላጅ"
+        else:
+            en = "Father" if is_male else "Mother" if is_female else "Parent"
+            am = "አባት" if is_male else "እናት" if is_female else "ወላጅ"
+        return "PARENT", en, en, am, None, shared_parents_list, extra_notes
+
+    if d_a == 0 and d_b == 1:
+        rel_type = best_path_b[0][2]
+        if rel_type == ParentChildRelationship.RelationshipType.ADOPTIVE:
+            en = "Adopted Son" if is_male else "Adopted Daughter" if is_female else "Adopted Child"
+            am = "የጉዲፈቻ ልጅ"
+        elif rel_type == ParentChildRelationship.RelationshipType.STEP:
+            en = "Stepson" if is_male else "Stepdaughter" if is_female else "Stepchild"
+            am = "የእንጀራ ልጅ"
+        elif rel_type == ParentChildRelationship.RelationshipType.FOSTER:
+            en = "Foster Son" if is_male else "Foster Daughter" if is_female else "Foster Child"
+            am = "አሳዳጊ ልጅ"
+        else:
+            en = "Son" if is_male else "Daughter" if is_female else "Child"
+            am = "ወንድ ልጅ" if is_male else "ሴት ልጅ" if is_female else "ልጅ"
+        return "CHILD", en, en, am, None, shared_parents_list, extra_notes
+
+    if d_a >= 2 and d_b == 0:
+        base_en = "Grandfather" if is_male else "Grandmother" if is_female else "Grandparent"
+        en = f"{_great_prefix(d_a - 2)}{base_en}"
+        if d_a == 2:
+            code = "GRANDPARENT"
+            am = "አያት (ወንድ)" if is_male else "አያት (ሴት)" if is_female else "አያት"
+        elif d_a == 3:
+            code = "GREAT_GRANDPARENT"
+            am = "ቅድመ አያት"
+        elif d_a == 4:
+            code = "GREAT_GREAT_GRANDPARENT"
+            am = "ቅድመ ቅድመ አያት"
+        else:
+            code = "ANCESTOR"
+            am = f"ቅድመ አያት ({d_a}ኛ ትውልድ)"
+        detailed = f"{side_prefix}{en}" if side_prefix else en
+        return code, en, detailed, am, effective_side, shared_parents_list, extra_notes
+
+    if d_a == 0 and d_b >= 2:
+        base_en = "Grandson" if is_male else "Granddaughter" if is_female else "Grandchild"
+        en = f"{_great_prefix(d_b - 2)}{base_en}"
+        if d_b == 2:
+            code = "GRANDCHILD"
+            am = "የልጅ ልጅ (ወንድ)" if is_male else "የልጅ ልጅ (ሴት)" if is_female else "የልጅ ልጅ"
+        elif d_b == 3:
+            code = "GREAT_GRANDCHILD"
+            am = "የቅድመ አያት ልጅ"
+        elif d_b == 4:
+            code = "GREAT_GREAT_GRANDCHILD"
+            am = "የቅድመ ቅድመ አያት ልጅ"
+        else:
+            code = "DESCENDANT"
+            am = f"የልጅ ዘር ({d_b}ኛ ትውልድ)"
+        return code, en, en, am, None, shared_parents_list, extra_notes
+
+    if d_a == 1 and d_b == 1:
+        p_edges_a = parents_by_child.get(str(person_a.id), [])
+        p_edges_b = parents_by_child.get(str(person_b.id), [])
+        parent_ids_a = {pid for pid, _ in p_edges_a}
+        parent_ids_b = {pid for pid, _ in p_edges_b}
+        shared_ids = sorted(parent_ids_a.intersection(parent_ids_b))
+        shared_parents_list = [person_map[sid] for sid in shared_ids if sid in person_map]
+
+        any_step = any(rt == ParentChildRelationship.RelationshipType.STEP for pid, rt in p_edges_a + p_edges_b if pid in shared_ids)
+        any_adopt = any(rt == ParentChildRelationship.RelationshipType.ADOPTIVE for pid, rt in p_edges_a + p_edges_b if pid in shared_ids)
+        non_shared_a = parent_ids_a - set(shared_ids)
+        non_shared_b = parent_ids_b - set(shared_ids)
+
+        if any_step:
+            en = "Stepbrother" if is_male else "Stepsister" if is_female else "Step-Sibling"
+            am = "የእንጀራ ወንድም" if is_male else "የእንጀራ እህት" if is_female else "የእንጀራ ወንድም/እህት"
+            code = "STEP_SIBLING"
+            effective_side = None
+        elif any_adopt:
+            en = "Adoptive Brother" if is_male else "Adoptive Sister" if is_female else "Adoptive Sibling"
+            am = "የጉዲፈቻ ወንድም" if is_male else "የጉዲፈቻ እህት" if is_female else "የጉዲፈቻ ወንድም/እህት"
+            code = "ADOPTIVE_SIBLING"
+            effective_side = None
+        elif len(shared_ids) == 1 and non_shared_a and non_shared_b:
+            en = "Half-Brother" if is_male else "Half-Sister" if is_female else "Half-Sibling"
+            am = "የግማሽ ወንድም" if is_male else "የግማሽ እህት" if is_female else "የግማሽ ወንድም/እህት"
+            code = "HALF_SIBLING"
+            sp = shared_parents_list[0] if shared_parents_list else None
+            if sp and sp.gender == Person.Gender.MALE:
+                effective_side = 'PATERNAL'
+            elif sp and sp.gender == Person.Gender.FEMALE:
+                effective_side = 'MATERNAL'
+            else:
+                effective_side = 'UNDETERMINED'
+        else:
+            en = "Brother" if is_male else "Sister" if is_female else "Sibling"
+            am = "ወንድም" if is_male else "እህት" if is_female else "የስጋ ዘመድ"
+            code = "SIBLING"
+            if len(shared_ids) >= 2:
+                effective_side = 'BOTH'
+            elif len(shared_ids) == 1:
+                sp = shared_parents_list[0] if shared_parents_list else None
+                effective_side = (
+                    'PATERNAL' if sp and sp.gender == Person.Gender.MALE
+                    else 'MATERNAL' if sp and sp.gender == Person.Gender.FEMALE
+                    else 'UNDETERMINED'
+                )
+                extra_notes.append(
+                    "Only one shared parent is recorded for both siblings. If an unrecorded second parent differs, this relationship is a half-sibling."
+                )
+        return code, en, en, am, effective_side, shared_parents_list, extra_notes
+
+    if d_a >= 2 and d_b == 1:
+        base_en = "Uncle" if is_male else "Aunt" if is_female else "Uncle/Aunt"
+        en = f"{_great_prefix(d_a - 2)}{base_en}"
+        code = "UNCLE_AUNT" if d_a == 2 else "GREAT_UNCLE_AUNT"
+        if d_a == 2:
+            am = "አጎት" if is_male else "አክስት" if is_female else "አጎት/አክስት"
+        else:
+            am = "ታላቅ አጎት" if is_male else "ታላቅ አክስት" if is_female else "ታላቅ አጎት/አክስት"
+        detailed = f"{side_prefix}{en}" if side_prefix else en
+        return code, en, detailed, am, effective_side, shared_parents_list, extra_notes
+
+    if d_a == 1 and d_b >= 2:
+        base_en = "Nephew" if is_male else "Niece" if is_female else "Sibling's Child"
+        en = f"{_great_prefix(d_b - 2)}{base_en}"
+        code = "NIECE_NEPHEW" if d_b == 2 else "GREAT_NIECE_NEPHEW"
+        am = (
+            ("የወንድም/እህት ልጅ (ወንድ)" if is_male else "የወንድም/እህት ልጅ (ሴት)" if is_female else "የወንድም/እህት ልጅ")
+            if d_b == 2
+            else "የወንድም/እህት የልጅ ልጅ"
+        )
+        return code, en, en, am, None, shared_parents_list, extra_notes
+
+    # General Cousins across unlimited generations (d_a >= 2 and d_b >= 2)
+    cousin_degree = min(d_a, d_b) - 1
+    removed = abs(d_a - d_b)
+    en = f"{_ordinal_word(cousin_degree)} Cousin{_removed_suffix(removed)}"
+    if d_a == 2 and d_b == 2:
+        code = "FIRST_COUSIN"
+        am = "የአጎት/አክስት ልጅ"
+    elif d_a == 3 and d_b == 3:
+        code = "SECOND_COUSIN"
+        am = "ሁለተኛ ደረጃ የአጎት/አክስት ልጅ"
+    elif (d_a == 2 and d_b == 3) or (d_a == 3 and d_b == 2):
+        code = "COUSIN_ONCE_REMOVED"
+        am = "የመጀመሪያ ደረጃ ዘመድ ልጅ"
+    else:
+        code = "EXTENDED_COUSIN"
+        am = f"የሩቅ የአጎት/አክስት ልጅ ({cousin_degree}ኛ ደረጃ)"
+    detailed = f"{side_prefix}{en}" if side_prefix else en
+    return code, en, detailed, am, effective_side, shared_parents_list, extra_notes
 
 
 def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
     """
     Computes exact kinship relation between person_a and person_b from approved graph relationships.
-    Returns English & Amharic titles, maternal/paternal side (when determinable), degree,
-    common ancestor, visual path nodes, and step-by-step explanation sentences.
+    Supports unlimited generations, paternal/maternal/both/undetermined sides, partner/marriage bridges,
+    and explicitly reports multiple relationship paths or missing-parent ambiguities.
     """
     if person_a.family_id != person_b.family_id:
         return {
@@ -445,12 +797,16 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
             "detailed_title": "Different Families",
             "relationship_am": "የተለያየ ቤተሰብ",
             "side": None,
+            "side_label": None,
             "degree": -1,
             "description": "Persons belong to different workspaces.",
             "summary": "Persons belong to different workspaces.",
             "path_nodes": [],
             "path_steps": [],
             "explanation_sentences": [],
+            "is_ambiguous": False,
+            "ambiguity_notes": [],
+            "alternative_paths": [],
         }
 
     if person_a.id == person_b.id:
@@ -460,12 +816,16 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
             "detailed_title": "Yourself",
             "relationship_am": "ራሴ",
             "side": None,
+            "side_label": None,
             "degree": 0,
             "description": f"{person_a.full_name} (Your profile).",
             "summary": f"This is your own profile ({person_a.full_name}).",
             "path_nodes": [_serialize_path_node(person_a)],
             "path_steps": [],
             "explanation_sentences": [f"{person_a.full_name} is your own linked family profile."],
+            "is_ambiguous": False,
+            "ambiguity_notes": [],
+            "alternative_paths": [],
         }
 
     family_id = person_a.family_id
@@ -489,6 +849,7 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
             "detailed_title": en_title,
             "relationship_am": am_title,
             "side": None,
+            "side_label": None,
             "degree": 1,
             "common_ancestor": None,
             "description": f"{person_b.full_name} is the {en_title.lower()} of {person_a.full_name}.",
@@ -504,6 +865,9 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
                 "sentence": sent,
             }],
             "explanation_sentences": [sent],
+            "is_ambiguous": False,
+            "ambiguity_notes": [],
+            "alternative_paths": [],
         }
 
     # Load all persons and edges for graph analysis
@@ -524,8 +888,27 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
     common_ancestors = set(anc_a.keys()).intersection(set(anc_b.keys()))
 
     if common_ancestors:
-        best_lca_id = min(
-            common_ancestors,
+        # Filter to minimal (non-redundant) LCAs: exclude ancestors reachable ONLY by passing through another common ancestor
+        minimal_lcas: List[str] = []
+        for aid in common_ancestors:
+            is_above_closer_lca = False
+            for other_id in common_ancestors:
+                if other_id == aid:
+                    continue
+                if anc_a[other_id] < anc_a[aid] and anc_b[other_id] < anc_b[aid]:
+                    # Check if paths to aid actually traverse other_id
+                    if any(other_id in {e[0] for e in p} | {e[1] for e in p} for p in paths_a[aid]) and any(
+                        other_id in {e[0] for e in p} | {e[1] for e in p} for p in paths_b[aid]
+                    ):
+                        is_above_closer_lca = True
+                        break
+            if not is_above_closer_lca:
+                minimal_lcas.append(aid)
+
+        if not minimal_lcas:
+            minimal_lcas = list(common_ancestors)
+
+        minimal_lcas.sort(
             key=lambda aid: (
                 anc_a[aid] + anc_b[aid],
                 0
@@ -535,181 +918,115 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
                 )
                 else 1,
                 aid,
-            ),
+            )
         )
+
+        best_lca_id = minimal_lcas[0]
         d_a = anc_a[best_lca_id]
         d_b = anc_b[best_lca_id]
+        best_dist = d_a + d_b
         lca_person = person_map[best_lca_id]
-
         best_path_a = paths_a[best_lca_id][0]
         best_path_b = paths_b[best_lca_id][0]
 
+        tied_lca_ids = [aid for aid in minimal_lcas if anc_a[aid] + anc_b[aid] == best_dist]
         tied_paths_a: List[List[Tuple[str, str, str]]] = []
-        for aid in common_ancestors:
-            if (anc_a[aid], anc_b[aid]) == (d_a, d_b):
-                tied_paths_a.extend(paths_a[aid])
+        for aid in tied_lca_ids:
+            tied_paths_a.extend(paths_a[aid])
 
-        b_gender = person_b.gender
-        is_male = b_gender == Person.Gender.MALE
-        is_female = b_gender == Person.Gender.FEMALE
-        side = _determine_side(tied_paths_a, person_map) if d_a >= 2 else None
-        side_prefix = "Paternal " if side == "PATERNAL" else "Maternal " if side == "MATERNAL" else ""
+        side, side_note = _determine_side(tied_paths_a, person_map) if d_a >= 2 else (None, None)
 
-        shared_parents_list: List[Person] = []
-        detailed = ""
+        code, en, detailed, am, effective_side, shared_parents_list, extra_notes = _classify_lca_relationship(
+            d_a=d_a,
+            d_b=d_b,
+            person_a=person_a,
+            person_b=person_b,
+            best_path_a=best_path_a,
+            best_path_b=best_path_b,
+            parents_by_child=parents_by_child,
+            person_map=person_map,
+            side=side,
+        )
 
-        if d_a == 1 and d_b == 0:
-            rel_type = best_path_a[0][2]
-            if rel_type == ParentChildRelationship.RelationshipType.ADOPTIVE:
-                en = "Adoptive Father" if is_male else "Adoptive Mother" if is_female else "Adoptive Parent"
-                am = "የጉዲፈቻ አባት" if is_male else "የጉዲፈቻ እናት" if is_female else "የጉዲፈቻ ወላጅ"
-            elif rel_type == ParentChildRelationship.RelationshipType.STEP:
-                en = "Stepfather" if is_male else "Stepmother" if is_female else "Step-Parent"
-                am = "የእንጀራ አባት" if is_male else "የእንጀራ እናት" if is_female else "የእንጀራ ወላጅ"
-            else:
-                en = "Father" if is_male else "Mother" if is_female else "Parent"
-                am = "አባት" if is_male else "እናት" if is_female else "ወላጅ"
-            code = "PARENT"
-            detailed = en
+        ambiguity_notes: List[str] = list(extra_notes)
+        if side_note:
+            ambiguity_notes.append(side_note)
 
-        elif d_a == 0 and d_b == 1:
-            rel_type = best_path_b[0][2]
-            if rel_type == ParentChildRelationship.RelationshipType.ADOPTIVE:
-                en = "Adopted Son" if is_male else "Adopted Daughter" if is_female else "Adopted Child"
-                am = "የጉዲፈቻ ልጅ"
-            elif rel_type == ParentChildRelationship.RelationshipType.STEP:
-                en = "Stepson" if is_male else "Stepdaughter" if is_female else "Stepchild"
-                am = "የእንጀራ ልጅ"
-            else:
-                en = "Son" if is_male else "Daughter" if is_female else "Child"
-                am = "ወንድ ልጅ" if is_male else "ሴት ልጅ" if is_female else "ልጅ"
-            code = "CHILD"
-            detailed = en
+        # Build alternative paths when distinct relationship branches exist
+        # (ignoring co-parent partners of the exact same side and exact same (d_a, d_b))
+        partner_pair_set = {
+            (str(pe.person1_id), str(pe.person2_id)) for pe in partner_edges
+        } | {(str(pe.person2_id), str(pe.person1_id)) for pe in partner_edges}
 
-        elif d_a == 2 and d_b == 0:
-            en = "Grandfather" if is_male else "Grandmother" if is_female else "Grandparent"
-            am = "አያት (ወንድ)" if is_male else "አያት (ሴት)" if is_female else "አያት"
-            code = "GRANDPARENT"
-            detailed = f"{side_prefix}{en}"
+        alternative_paths: List[Dict] = []
+        seen_alt_signatures: Set[Tuple] = set()
+        for alt_aid in minimal_lcas[1:]:
+            alt_da = anc_a[alt_aid]
+            alt_db = anc_b[alt_aid]
+            alt_pa = paths_a[alt_aid][0]
+            alt_pb = paths_b[alt_aid][0]
+            alt_side, _ = _determine_side([alt_pa], person_map) if alt_da >= 2 else (None, None)
 
-        elif d_a == 0 and d_b == 2:
-            en = "Grandson" if is_male else "Granddaughter" if is_female else "Grandchild"
-            am = "የልጅ ልጅ (ወንድ)" if is_male else "የልጅ ልጅ (ሴት)" if is_female else "የልጅ ልጅ"
-            code = "GRANDCHILD"
-            detailed = en
+            # Skip trivial partner-of-best-LCA at identical degree and identical side (normal couple grandparents/parents)
+            if (best_lca_id, alt_aid) in partner_pair_set and (alt_da, alt_db) == (d_a, d_b) and alt_side == side:
+                continue
 
-        elif d_a == 1 and d_b == 1:
-            p_edges_a = parents_by_child.get(str(person_a.id), [])
-            p_edges_b = parents_by_child.get(str(person_b.id), [])
-            parent_ids_a = {pid for pid, _ in p_edges_a}
-            parent_ids_b = {pid for pid, _ in p_edges_b}
-            shared_ids = sorted(parent_ids_a.intersection(parent_ids_b))
-            shared_parents_list = [person_map[sid] for sid in shared_ids if sid in person_map]
+            alt_sig = (alt_da, alt_db, alt_side)
+            if alt_sig in seen_alt_signatures and (alt_da, alt_db) == (d_a, d_b):
+                continue
+            seen_alt_signatures.add(alt_sig)
 
-            any_step = any(
-                rt == ParentChildRelationship.RelationshipType.STEP
-                for pid, rt in p_edges_a + p_edges_b
-                if pid in shared_ids
+            alt_lca = person_map[alt_aid]
+            _, alt_en, alt_detailed, alt_am, alt_eff_side, alt_shared, _ = _classify_lca_relationship(
+                d_a=alt_da,
+                d_b=alt_db,
+                person_a=person_a,
+                person_b=person_b,
+                best_path_a=alt_pa,
+                best_path_b=alt_pb,
+                parents_by_child=parents_by_child,
+                person_map=person_map,
+                side=alt_side,
             )
-            any_adopt = any(
-                rt == ParentChildRelationship.RelationshipType.ADOPTIVE
-                for pid, rt in p_edges_a + p_edges_b
-                if pid in shared_ids
+            alt_conclusion = f"{person_b.full_name} is {person_a.full_name}'s {alt_detailed.lower()}."
+            alt_nodes, alt_steps, alt_sents = _build_lca_explanation(
+                person_a=person_a,
+                person_b=person_b,
+                lca=alt_lca,
+                path_a=alt_pa,
+                path_b=alt_pb,
+                person_map=person_map,
+                conclusion_phrase=alt_conclusion,
+                shared_parents_for_siblings=alt_shared,
             )
+            alternative_paths.append({
+                "relationship_en": alt_en,
+                "detailed_title": alt_detailed,
+                "relationship_am": alt_am,
+                "side": alt_eff_side,
+                "side_label": _side_label(alt_eff_side),
+                "degree": alt_da + alt_db,
+                "common_ancestor": {"id": str(alt_lca.id), "name": alt_lca.full_name},
+                "summary": alt_conclusion,
+                "path_nodes": alt_nodes,
+                "path_steps": alt_steps,
+                "explanation_sentences": alt_sents,
+            })
 
-            non_shared_a = parent_ids_a - set(shared_ids)
-            non_shared_b = parent_ids_b - set(shared_ids)
-            # Detect half-siblings only when BOTH siblings have another distinct recorded parent
-            if any_step:
-                en = "Stepbrother" if is_male else "Stepsister" if is_female else "Step-Sibling"
-                am = "የእንጀራ ወንድም" if is_male else "የእንጀራ እህት" if is_female else "የእንጀራ ወንድም/እህት"
-                code = "STEP_SIBLING"
-            elif any_adopt:
-                en = "Adoptive Brother" if is_male else "Adoptive Sister" if is_female else "Adoptive Sibling"
-                am = "የጉዲፈቻ ወንድም" if is_male else "የጉዲፈቻ እህት" if is_female else "የጉዲፈቻ ወንድም/እህት"
-                code = "ADOPTIVE_SIBLING"
-            elif len(shared_ids) == 1 and non_shared_a and non_shared_b:
-                en = "Half-Brother" if is_male else "Half-Sister" if is_female else "Half-Sibling"
-                am = "የግማሽ ወንድም" if is_male else "የግማሽ እህት" if is_female else "የግማሽ ወንድም/እህት"
-                code = "HALF_SIBLING"
+        if alternative_paths:
+            alt_titles = "; ".join(
+                f"{ap['detailed_title']} (via {ap['common_ancestor']['name']})" for ap in alternative_paths
+            )
+            if effective_side == 'BOTH':
+                ambiguity_notes.append(
+                    f"Multiple equal-distance paths connect through both paternal and maternal sides: "
+                    f"also connected as {alt_titles}."
+                )
             else:
-                en = "Brother" if is_male else "Sister" if is_female else "Sibling"
-                am = "ወንድም" if is_male else "እህት" if is_female else "የስጋ ዘመድ"
-                code = "SIBLING"
-            detailed = en
-
-        elif d_a == 2 and d_b == 1:
-            en = "Uncle" if is_male else "Aunt" if is_female else "Uncle/Aunt"
-            am = "አጎት" if is_male else "አክስት" if is_female else "አጎት/አክስት"
-            code = "UNCLE_AUNT"
-            detailed = f"{side_prefix}{en}"
-
-        elif d_a == 1 and d_b == 2:
-            en = "Nephew" if is_male else "Niece" if is_female else "Sibling's Child"
-            am = "የወንድም/እህት ልጅ (ወንድ)" if is_male else "የወንድም/እህት ልጅ (ሴት)" if is_female else "የወንድም/እህት ልጅ"
-            code = "NIECE_NEPHEW"
-            detailed = en
-
-        elif d_a == 2 and d_b == 2:
-            en = "First Cousin"
-            am = "የአጎት/አክስት ልጅ"
-            code = "FIRST_COUSIN"
-            detailed = f"{side_prefix}First Cousin" if side_prefix else "First Cousin"
-
-        elif d_a == 3 and d_b == 0:
-            en = "Great-Grandfather" if is_male else "Great-Grandmother" if is_female else "Great-Grandparent"
-            am = "ቅድመ አያት"
-            code = "GREAT_GRANDPARENT"
-            detailed = f"{side_prefix}{en}"
-
-        elif d_a == 0 and d_b == 3:
-            en = "Great-Grandson" if is_male else "Great-Granddaughter" if is_female else "Great-Grandchild"
-            am = "የቅድመ አያት ልጅ"
-            code = "GREAT_GRANDCHILD"
-            detailed = en
-
-        elif d_a == 3 and d_b == 1:
-            en = "Great-Uncle" if is_male else "Great-Aunt" if is_female else "Great-Uncle/Aunt"
-            am = "ታላቅ አጎት" if is_male else "ታላቅ አክስት" if is_female else "ታላቅ አጎት/አክስት"
-            code = "GREAT_UNCLE_AUNT"
-            detailed = f"{side_prefix}{en}"
-
-        elif d_a == 1 and d_b == 3:
-            en = "Great-Nephew" if is_male else "Great-Niece" if is_female else "Great-Nephew/Niece"
-            am = "የወንድም/እህት የልጅ ልጅ"
-            code = "GREAT_NIECE_NEPHEW"
-            detailed = en
-
-        elif d_a == 3 and d_b == 3:
-            en = "Second Cousin"
-            am = "ሁለተኛ ደረጃ የአጎት/አክስት ልጅ"
-            code = "SECOND_COUSIN"
-            detailed = f"{side_prefix}Second Cousin" if side_prefix else "Second Cousin"
-
-        elif (d_a == 2 and d_b == 3) or (d_a == 3 and d_b == 2):
-            en = "First Cousin Once Removed"
-            am = "የመጀመሪያ ደረጃ ዘመድ ልጅ"
-            code = "COUSIN_ONCE_REMOVED"
-            detailed = f"{side_prefix}First Cousin Once Removed" if side_prefix else en
-
-        elif d_a == 4 and d_b == 0:
-            en = "Great-Great-Grandfather" if is_male else "Great-Great-Grandmother" if is_female else "Great-Great-Grandparent"
-            am = "ቅድመ ቅድመ አያት"
-            code = "GREAT_GREAT_GRANDPARENT"
-            detailed = f"{side_prefix}{en}"
-
-        elif d_a == 0 and d_b == 4:
-            en = "Great-Great-Grandson" if is_male else "Great-Great-Granddaughter" if is_female else "Great-Great-Grandchild"
-            am = "የቅድመ ቅድመ አያት ልጅ"
-            code = "GREAT_GREAT_GRANDCHILD"
-            detailed = en
-
-        else:
-            degree = d_a + d_b
-            en = f"Extended Relative ({degree}th degree)"
-            am = f"የሩቅ ዘመድ ({degree}ኛ ደረጃ)"
-            code = "EXTENDED_RELATIVE"
-            detailed = en
+                ambiguity_notes.append(
+                    f"Multiple recorded relationship paths exist: shortest path shows {detailed}; "
+                    f"additional recorded connection: {alt_titles}."
+                )
 
         conclusion = f"{person_b.full_name} is {person_a.full_name}'s {detailed.lower()}."
         path_nodes, path_steps, sentences = _build_lca_explanation(
@@ -728,7 +1045,8 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
             "relationship_en": en,
             "detailed_title": detailed,
             "relationship_am": am,
-            "side": side,
+            "side": effective_side,
+            "side_label": _side_label(effective_side),
             "degree": d_a + d_b,
             "common_ancestor": {
                 "id": str(lca_person.id),
@@ -739,9 +1057,12 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
             "path_nodes": path_nodes,
             "path_steps": path_steps,
             "explanation_sentences": sentences,
+            "is_ambiguous": bool(ambiguity_notes or alternative_paths),
+            "ambiguity_notes": ambiguity_notes,
+            "alternative_paths": alternative_paths,
         }
 
-    # 3. Marriage / Partner-linked Fallback (step-parents, step-siblings, in-laws)
+    # 3. Marriage / Partner-linked Fallback (step-parents, step-siblings, in-laws, aunts/uncles by marriage)
     bridge_result = _find_partner_bridge_relationship(
         person_a=person_a,
         person_b=person_b,
@@ -752,13 +1073,20 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
     if bridge_result:
         return bridge_result
 
-    # 4. No confirmed path recorded — do not guess or claim unrelated
+    # 4. No confirmed path recorded — check whether missing parent data could explain why
+    missing_notes: List[str] = []
+    if not parents_by_child.get(str(person_a.id)) or not parents_by_child.get(str(person_b.id)):
+        missing_notes.append(
+            "One or both profiles have incomplete parent records, so an unrecorded connection may still exist."
+        )
+
     return {
         "relationship_code": "UNLINKED",
         "relationship_en": "No confirmed relationship found",
         "detailed_title": "No confirmed relationship found",
         "relationship_am": "የተረጋገጠ ዝምድና አልተገኘም",
-        "side": None,
+        "side": "UNDETERMINED",
+        "side_label": _side_label("UNDETERMINED"),
         "degree": 99,
         "common_ancestor": None,
         "description": "No confirmed relationship found in the recorded family tree.",
@@ -766,6 +1094,9 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
         "path_nodes": [],
         "path_steps": [],
         "explanation_sentences": [],
+        "is_ambiguous": False,
+        "ambiguity_notes": missing_notes,
+        "alternative_paths": [],
     }
 
 
@@ -845,48 +1176,176 @@ def detect_potential_duplicates(data: dict, family_id, exclude_person_id=None) -
     return duplicates
 
 
-def export_family_tree_graph(family_id) -> Dict:
+def _compute_lineage_sides(
+    focal_id: Optional[str],
+    person_map: Dict[str, Person],
+    pc_edges: List[ParentChildRelationship],
+    partner_edges: List[PartnerRelationship],
+) -> Dict[str, str]:
+    """
+    Dynamically computes lineage side labels relative to `focal_id` without ever storing
+    fixed side labels on Person records.
+    """
+    if not focal_id or focal_id not in person_map:
+        return {}
+
+    parents_of: Dict[str, List[str]] = {}
+    children_of: Dict[str, List[str]] = {}
+    for e in pc_edges:
+        pid, cid = str(e.parent_id), str(e.child_id)
+        parents_of.setdefault(cid, []).append(pid)
+        children_of.setdefault(pid, []).append(cid)
+
+    side_map: Dict[str, str] = {focal_id: 'SELF'}
+    paternal_anc: Set[str] = set()
+    maternal_anc: Set[str] = set()
+    other_anc: Set[str] = set()
+
+    def _collect_up(start_id: str, target_set: Set[str]) -> None:
+        q = deque([start_id])
+        while q:
+            curr = q.popleft()
+            if curr in target_set:
+                continue
+            target_set.add(curr)
+            for nxt in parents_of.get(curr, []):
+                if nxt not in target_set:
+                    q.append(nxt)
+
+    for pid in parents_of.get(focal_id, []):
+        p_obj = person_map.get(pid)
+        if p_obj and p_obj.gender == Person.Gender.MALE:
+            _collect_up(pid, paternal_anc)
+        elif p_obj and p_obj.gender == Person.Gender.FEMALE:
+            _collect_up(pid, maternal_anc)
+        else:
+            _collect_up(pid, other_anc)
+
+    for pid in paternal_anc | maternal_anc | other_anc:
+        in_p = pid in paternal_anc
+        in_m = pid in maternal_anc
+        if in_p and in_m:
+            side_map[pid] = 'BOTH'
+        elif in_p:
+            side_map[pid] = 'PATERNAL'
+        elif in_m:
+            side_map[pid] = 'MATERNAL'
+        else:
+            side_map[pid] = 'UNDETERMINED'
+
+    # Descendants below focal person
+    q_down = deque(children_of.get(focal_id, []))
+    while q_down:
+        curr = q_down.popleft()
+        if curr not in side_map:
+            side_map[curr] = 'DESCENDANT'
+        for nxt in children_of.get(curr, []):
+            if nxt not in side_map:
+                q_down.append(nxt)
+
+    # Partners of focal person
+    for pe in partner_edges:
+        p1, p2 = str(pe.person1_id), str(pe.person2_id)
+        if p1 == focal_id and p2 not in side_map:
+            side_map[p2] = 'PARTNER'
+        elif p2 == focal_id and p1 not in side_map:
+            side_map[p1] = 'PARTNER'
+
+    return side_map
+
+
+def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -> Dict:
     """
     Aggregates approved persons and relationship edges formatted for Family Tree visualization.
-    Includes parentIds and partnerIds per node so rendered links strictly reflect approved DB edges.
+    Includes parentIds, partnerIds, topological family-unit clustering within each generation tier,
+    and dynamic relativeSide annotations relative to focal_person_id.
     """
     persons = list(Person.objects.filter(family_id=family_id).order_by('generation_level', 'birth_year', 'first_name'))
+    person_map: Dict[str, Person] = {str(p.id): p for p in persons}
     parent_child_edges = list(ParentChildRelationship.objects.filter(family_id=family_id))
     partner_edges = list(PartnerRelationship.objects.filter(family_id=family_id))
 
     parents_lookup: Dict[str, List[Dict]] = {}
     children_lookup: Dict[str, List[Dict]] = {}
     for pc in parent_child_edges:
+        p_obj = person_map.get(str(pc.parent_id))
+        c_obj = person_map.get(str(pc.child_id))
         parents_lookup.setdefault(str(pc.child_id), []).append({
             "id": str(pc.id),
             "person_id": str(pc.parent_id),
+            "full_name": p_obj.full_name if p_obj else "",
             "relationship_type": pc.relationship_type,
         })
         children_lookup.setdefault(str(pc.parent_id), []).append({
             "id": str(pc.id),
             "person_id": str(pc.child_id),
+            "full_name": c_obj.full_name if c_obj else "",
             "relationship_type": pc.relationship_type,
         })
 
     partners_lookup: Dict[str, List[Dict]] = {}
+    partner_adj: Dict[str, List[str]] = {}
     for part in partner_edges:
-        partners_lookup.setdefault(str(part.person1_id), []).append({
+        p1, p2 = str(part.person1_id), str(part.person2_id)
+        partner_adj.setdefault(p1, []).append(p2)
+        partner_adj.setdefault(p2, []).append(p1)
+        partners_lookup.setdefault(p1, []).append({
             "id": str(part.id),
-            "person_id": str(part.person2_id),
+            "person_id": p2,
             "relationship_type": part.relationship_type,
             "is_current": part.is_current,
         })
-        partners_lookup.setdefault(str(part.person2_id), []).append({
+        partners_lookup.setdefault(p2, []).append({
             "id": str(part.id),
-            "person_id": str(part.person1_id),
+            "person_id": p1,
             "relationship_type": part.relationship_type,
             "is_current": part.is_current,
         })
+
+    side_map = _compute_lineage_sides(
+        str(focal_person_id) if focal_person_id else None,
+        person_map,
+        parent_child_edges,
+        partner_edges,
+    )
 
     tiers: Dict[int, List[Person]] = {}
     for p in persons:
         gen = p.generation_level or 1
         tiers.setdefault(gen, []).append(p)
+
+    # Order within each tier: cluster partners side-by-side and sort paternal left, maternal right
+    side_order = {'PATERNAL': 0, 'BOTH': 1, 'SELF': 1, 'PARTNER': 2, 'DESCENDANT': 2, 'UNDETERMINED': 3, 'MATERNAL': 4}
+    ordered_tiers: Dict[int, List[Person]] = {}
+    tier_index_lookup: Dict[str, int] = {}
+
+    for gen in sorted(tiers.keys()):
+        raw_tier = list(tiers[gen])
+        raw_tier.sort(
+            key=lambda p: (
+                side_order.get(side_map.get(str(p.id), ''), 2),
+                min((tier_index_lookup.get(x["person_id"], 9999) for x in parents_lookup.get(str(p.id), [])), default=9999),
+                p.birth_year or 9999,
+                p.first_name.lower(),
+            )
+        )
+        # Keep partner pairs adjacent within the same tier
+        visited_tier: Set[str] = set()
+        clustered: List[Person] = []
+        tier_id_set = {str(p.id) for p in raw_tier}
+        for p in raw_tier:
+            pid = str(p.id)
+            if pid in visited_tier:
+                continue
+            visited_tier.add(pid)
+            clustered.append(p)
+            for partner_id in partner_adj.get(pid, []):
+                if partner_id in tier_id_set and partner_id not in visited_tier:
+                    visited_tier.add(partner_id)
+                    clustered.append(person_map[partner_id])
+        ordered_tiers[gen] = clustered
+        for i, p in enumerate(clustered):
+            tier_index_lookup[str(p.id)] = i
 
     nodes = []
     NODE_WIDTH = 260
@@ -894,7 +1353,7 @@ def export_family_tree_graph(family_id) -> Dict:
     HORIZONTAL_GAP = 60
     VERTICAL_GAP = 180
 
-    for gen, tier_persons in tiers.items():
+    for gen, tier_persons in ordered_tiers.items():
         total_in_tier = len(tier_persons)
         total_width = total_in_tier * NODE_WIDTH + (total_in_tier - 1) * HORIZONTAL_GAP
         start_x = -total_width // 2
@@ -923,7 +1382,9 @@ def export_family_tree_graph(family_id) -> Dict:
                     "culturalTitles": p.cultural_titles,
                     "avatarUrl": p.avatar_url,
                     "generationLevel": p.generation_level,
+                    "relativeSide": side_map.get(pid),
                     "parentIds": [x["person_id"] for x in parents_lookup.get(pid, [])],
+                    "parentNames": [x["full_name"] for x in parents_lookup.get(pid, []) if x.get("full_name")],
                     "childIds": [x["person_id"] for x in children_lookup.get(pid, [])],
                     "partnerIds": [x["person_id"] for x in partners_lookup.get(pid, [])],
                     "parents": parents_lookup.get(pid, []),
@@ -934,14 +1395,24 @@ def export_family_tree_graph(family_id) -> Dict:
 
     edges = []
     for pc in parent_child_edges:
+        pid = str(pc.parent_id)
+        cid = str(pc.child_id)
+        edge_side = None
+        if side_map:
+            p_side = side_map.get(pid)
+            c_side = side_map.get(cid)
+            if c_side in ('SELF', 'PATERNAL', 'MATERNAL', 'BOTH', 'UNDETERMINED') and p_side in ('PATERNAL', 'MATERNAL', 'BOTH', 'UNDETERMINED'):
+                edge_side = p_side if p_side != 'BOTH' else c_side
+            elif p_side == 'SELF' or c_side == 'DESCENDANT':
+                edge_side = 'DESCENDANT'
         edges.append({
             "id": f"pc-{pc.id}",
-            "source": str(pc.parent_id),
-            "target": str(pc.child_id),
+            "source": pid,
+            "target": cid,
             "type": "smoothstep",
             "animated": False,
             "style": {"stroke": "#C18B58", "strokeWidth": 2},
-            "data": {"relationshipType": pc.relationship_type},
+            "data": {"relationshipType": pc.relationship_type, "relativeSide": edge_side},
         })
 
     for part in partner_edges:
@@ -958,5 +1429,6 @@ def export_family_tree_graph(family_id) -> Dict:
         "nodes": nodes,
         "edges": edges,
         "total_persons": len(nodes),
-        "total_generations": len(tiers),
+        "total_generations": len(ordered_tiers),
+        "focal_person_id": str(focal_person_id) if focal_person_id else None,
     }

@@ -104,6 +104,7 @@ def _validate_bundled_relationships(family, raw_relationships):
         raise ValueError("relationships must be a list of connection objects.")
 
     normalized = []
+    seen_pairs = set()
     for item in raw_relationships:
         ser = BundledRelationshipSerializer(data=item)
         if not ser.is_valid():
@@ -114,6 +115,11 @@ def _validate_bundled_relationships(family, raw_relationships):
             raise ValueError("Specified related person does not belong to this family workspace.")
 
         kind = v['relation_kind']
+        pair_key = (str(relative.id), kind)
+        if pair_key in seen_pairs:
+            raise ValueError(f"Duplicate relationship entry for {relative.full_name} ({kind.replace('_', ' ').lower()}).")
+        seen_pairs.add(pair_key)
+
         rel_type = (v.get('relationship_type') or '').strip().upper()
         if kind == 'SIBLING_OF':
             parent_ids = list(
@@ -518,13 +524,22 @@ class FamilyTreeGraphView(APIView):
     def get(self, request, id=None, slug=None):
         """Returns approved nodes and edges formatted for the family tree visualization."""
         family = request.family
-        graph_data = export_family_tree_graph(family.id)
         caller_link = PersonAccountLink.objects.filter(
             family=family, user=request.user, is_verified=True
         ).first()
         pending_link = PersonAccountLink.objects.filter(
             family=family, user=request.user, is_verified=False
         ).first()
+        requested_focal = (request.query_params.get('focal_person_id') or '').strip()
+        focal_id = None
+        if requested_focal:
+            focal_person = Person.objects.filter(id=requested_focal, family=family).first()
+            if focal_person:
+                focal_id = str(focal_person.id)
+        elif caller_link:
+            focal_id = str(caller_link.person_id)
+
+        graph_data = export_family_tree_graph(family.id, focal_person_id=focal_id)
         pending_proposals_count = PendingTreeChange.objects.filter(
             family=family, status=PendingTreeChange.Status.PENDING
         ).count()
@@ -551,6 +566,19 @@ class ParentChildRelationshipView(APIView):
         rel_type = serializer.validated_data['relationship_type']
 
         if _requires_approval(family, request.family_membership):
+            duplicate_pending = PendingTreeChange.objects.filter(
+                family=family,
+                change_type=PendingTreeChange.ChangeType.ADD_RELATIONSHIP,
+                status=PendingTreeChange.Status.PENDING,
+                payload__kind='PARENT_CHILD',
+                payload__parent_id=str(parent.id),
+                payload__child_id=str(child.id),
+            ).exists()
+            if duplicate_pending:
+                return Response(
+                    {"success": False, "error": {"code": "DUPLICATE_PROPOSAL", "message": "A pending proposal for this parent-child relationship already exists."}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             proposal = PendingTreeChange.objects.create(
                 family=family,
                 proposed_by=request.user,
@@ -636,6 +664,20 @@ class PartnerRelationshipView(APIView):
         rel_type = serializer.validated_data['relationship_type']
 
         if _requires_approval(family, request.family_membership):
+            duplicate_pending = PendingTreeChange.objects.filter(
+                family=family,
+                change_type=PendingTreeChange.ChangeType.ADD_RELATIONSHIP,
+                status=PendingTreeChange.Status.PENDING,
+                payload__kind='PARTNER',
+            ).filter(
+                Q(payload__person1_id=str(p1.id), payload__person2_id=str(p2.id)) |
+                Q(payload__person1_id=str(p2.id), payload__person2_id=str(p1.id))
+            ).exists()
+            if duplicate_pending:
+                return Response(
+                    {"success": False, "error": {"code": "DUPLICATE_PROPOSAL", "message": "A pending proposal for this partner relationship already exists."}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             proposal = PendingTreeChange.objects.create(
                 family=family,
                 proposed_by=request.user,

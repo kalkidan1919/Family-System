@@ -38,18 +38,35 @@ interface PathNode {
   avatar_url?: string;
 }
 
+interface AlternativePath {
+  relationship_en: string;
+  detailed_title?: string;
+  relationship_am: string;
+  side?: string | null;
+  side_label?: string | null;
+  degree: number;
+  common_ancestor?: { id: string; name: string } | null;
+  summary: string;
+  path_nodes?: PathNode[];
+  explanation_sentences?: string[];
+}
+
 interface KinshipApiResult {
   relationship_code: string;
   relationship_en: string;
   detailed_title?: string;
   relationship_am: string;
   side?: string | null;
+  side_label?: string | null;
   degree: number;
   common_ancestor?: { id: string; name: string } | null;
   description: string;
   summary?: string;
   path_nodes?: PathNode[];
   explanation_sentences?: string[];
+  is_ambiguous?: boolean;
+  ambiguity_notes?: string[];
+  alternative_paths?: AlternativePath[];
 }
 
 export default function FindMyRelationshipPage() {
@@ -97,11 +114,9 @@ export default function FindMyRelationshipPage() {
       const list: PersonOption[] = personsRes.data;
       setRelatives(list);
       if (list.length > 0) {
-        const defaultA = verifiedPid || list[0].id;
-        setPersonA(defaultA);
-        setClaimPersonId(list[0].id);
-        const other = list.find((p) => p.id !== defaultA) || list[0];
-        setPersonB(other.id);
+        setPersonA(verifiedPid || "");
+        setClaimPersonId("");
+        setPersonB("");
       }
     }
     setLoading(false);
@@ -232,6 +247,7 @@ export default function FindMyRelationshipPage() {
                     onChange={(e) => setClaimPersonId(e.target.value)}
                     className="flex-1 min-w-[200px] px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                   >
+                    <option value="">-- Select your profile in the tree --</option>
                     {relatives.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.full_name}
@@ -240,7 +256,7 @@ export default function FindMyRelationshipPage() {
                   </select>
                   <button
                     type="button"
-                    disabled={linkClaimBusy}
+                    disabled={linkClaimBusy || !claimPersonId}
                     onClick={handleRequestLink}
                     className="px-4 py-1.5 rounded bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
                   >
@@ -304,6 +320,7 @@ export default function FindMyRelationshipPage() {
                   onChange={(e) => setPersonA(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 >
+                  <option value="">-- Select starting person --</option>
                   {relatives.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.full_name}
@@ -322,6 +339,7 @@ export default function FindMyRelationshipPage() {
                   onChange={(e) => setPersonB(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 >
+                  <option value="">-- Select target relative --</option>
                   {filteredTargets.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.full_name}
@@ -330,6 +348,12 @@ export default function FindMyRelationshipPage() {
                 </select>
               </div>
             </div>
+
+            {(!personA || !personB) && (
+              <div className="p-5 rounded-xl bg-[#FAF5EE] border border-[#EAE3D6] text-xs text-[#5A5A5A]">
+                Select both <strong>Person 1</strong> and <strong>Target Relative (Person 2)</strong> above (or search by name) to calculate their confirmed relationship path.
+              </div>
+            )}
 
             {/* Result Card */}
             {calculating ? (
@@ -368,9 +392,26 @@ export default function FindMyRelationshipPage() {
                           >
                             {targetPerson.is_living ? "Living" : "Deceased"}
                           </span>
-                          {result.side && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF5EE] border border-[#C18B58]/40 text-[#9C6635] font-semibold">
-                              {result.side === "PATERNAL" ? "Paternal Side" : "Maternal Side"}
+                          {result.side && result.relationship_code !== "UNLINKED" && (
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
+                                result.side === "PATERNAL"
+                                  ? "bg-[#FAF5EE] border-[#C18B58]/40 text-[#9C6635]"
+                                  : result.side === "MATERNAL"
+                                  ? "bg-[#EBF5F2] border-[#2E6F64]/40 text-[#2E6F64]"
+                                  : result.side === "BOTH"
+                                  ? "bg-purple-50 border-purple-200 text-purple-800"
+                                  : "bg-gray-100 border-gray-200 text-gray-700"
+                              }`}
+                            >
+                              {result.side_label ||
+                                (result.side === "PATERNAL"
+                                  ? "Paternal Side"
+                                  : result.side === "MATERNAL"
+                                  ? "Maternal Side"
+                                  : result.side === "BOTH"
+                                  ? "Both Paternal & Maternal Sides"
+                                  : "Cannot be determined")}
                             </span>
                           )}
                         </div>
@@ -412,6 +453,13 @@ export default function FindMyRelationshipPage() {
                           This does not mean you are unrelated — parent or partner connections between{" "}
                           {focalPerson?.full_name} and {targetPerson.full_name} have not been recorded and approved yet.
                         </p>
+                        {result.ambiguity_notes && result.ambiguity_notes.length > 0 && (
+                          <ul className="mt-1.5 list-disc list-inside text-[11px] text-[#5A5A5A]">
+                            {result.ambiguity_notes.map((n, i) => (
+                              <li key={i}>{n}</li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -473,6 +521,63 @@ export default function FindMyRelationshipPage() {
                               <li key={i}>{s}</li>
                             ))}
                           </ul>
+                        </div>
+                      )}
+
+                      {/* Ambiguity / Multiple Paths / Missing Data Notes */}
+                      {((result.ambiguity_notes && result.ambiguity_notes.length > 0) ||
+                        (result.alternative_paths && result.alternative_paths.length > 0)) && (
+                        <div className="p-4 rounded-lg bg-amber-50/70 border border-amber-200 space-y-3 text-xs">
+                          <div className="flex items-center space-x-1.5 text-amber-900 font-semibold">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                            <span>Multiple Paths or Missing Ancestry Notes</span>
+                          </div>
+                          {result.ambiguity_notes && result.ambiguity_notes.length > 0 && (
+                            <ul className="space-y-1 text-amber-900 list-disc list-inside">
+                              {result.ambiguity_notes.map((note, idx) => (
+                                <li key={idx}>{note}</li>
+                              ))}
+                            </ul>
+                          )}
+                          {result.alternative_paths && result.alternative_paths.length > 0 && (
+                            <div className="space-y-2 pt-1">
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
+                                Additional Recorded Relationship Paths
+                              </span>
+                              {result.alternative_paths.map((alt, aIdx) => (
+                                <div key={aIdx} className="p-3 rounded-lg bg-white border border-amber-200/80 space-y-1.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-serif font-bold text-[#2B2B2B]">
+                                      {alt.detailed_title || alt.relationship_en}
+                                    </span>
+                                    {alt.side_label && (
+                                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF5EE] border border-[#EAE3D6] text-[#9C6635] font-medium">
+                                        {alt.side_label}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[#5A5A5A]">{alt.summary}</p>
+                                  {alt.path_nodes && alt.path_nodes.length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                      {alt.path_nodes.map((pn, pIdx) => (
+                                        <span key={`${pn.id}-${pIdx}`} className="inline-flex items-center gap-1.5">
+                                          <Link
+                                            href={`/${slug}/tree/person/${pn.id}`}
+                                            className="px-2 py-0.5 rounded bg-[#FAF5EE] border border-[#D5C9B8] text-[11px] font-medium text-[#2B2B2B]"
+                                          >
+                                            {pn.full_name}
+                                          </Link>
+                                          {pIdx < alt.path_nodes!.length - 1 && (
+                                            <ArrowRight className="w-3 h-3 text-[#C18B58]" />
+                                          )}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
                     </>

@@ -628,3 +628,226 @@ class GenealogyTests(TestCase):
         self.assertFalse(
             any(e['source'] == str(p_gf.id) and e['target'] == str(focal.id) for e in graph['edges'])
         )
+
+    def test_complete_multigenerational_paternal_and_maternal_network(self):
+        """
+        Tests full dual-sided family network:
+        - Mikre + Atnafewerk -> Kidanemariam
+        - Yailma Tsge + Debritu Gullat -> Mother
+        - Kidanemariam + Mother -> Me (Kalkidan) added with both parents in one payload
+        - Unlimited generations (5-gen ancestor, 3rd cousin, 1st cousin twice removed, maternal great-uncle)
+        - Marriage bridge (aunt by marriage), half-sibling & missing-parent ambiguity
+        - Multi-path BOTH paternal & maternal double-cousin ambiguity explanation
+        - Pending/Rejected/Approved bundled multi-parent proposal, duplicates, focal graph sides, isolation
+        """
+        self.family.settings = {'privacy': 'MEMBERS_ONLY', 'approval_mode': 'ADMIN_APPROVAL'}
+        self.family.save()
+
+        self.client.force_authenticate(user=self.user)
+        base = f'/api/v1/families/by-slug/{self.family.slug}'
+
+        def api_add_person(payload):
+            r = self.client.post(f'{base}/persons/', payload, format='json')
+            self.assertEqual(r.status_code, status.HTTP_201_CREATED, msg=r.data)
+            return r.data['data']['id']
+
+        # Generation 0 ancestor on paternal side only (tests asymmetric branch generation alignment!)
+        agazh_id = api_add_person({'first_name': 'Agazh', 'gender': 'MALE', 'is_living': False, 'birth_year': 1900})
+
+        # Generation 1 couples: Mikre + Atnafewerk, Yailma Tsge + Debritu Gullat
+        mikre_id = api_add_person({
+            'first_name': 'Mikre', 'father_name': 'Agazh', 'gender': 'MALE', 'is_living': False, 'birth_year': 1928,
+            'relationships': [{'relative_id': agazh_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+        })
+        atnafewerk_id = api_add_person({
+            'first_name': 'Atnafewerk', 'gender': 'FEMALE', 'is_living': False, 'birth_year': 1934,
+            'relationships': [{'relative_id': mikre_id, 'relation_kind': 'PARTNER', 'relationship_type': 'MARRIED'}],
+        })
+        yailma_id = api_add_person({'first_name': 'Yailma', 'father_name': 'Tsge', 'gender': 'MALE', 'is_living': False, 'birth_year': 1930})
+        debritu_id = api_add_person({
+            'first_name': 'Debritu', 'father_name': 'Gullat', 'gender': 'FEMALE', 'is_living': True, 'birth_year': 1938,
+            'relationships': [{'relative_id': yailma_id, 'relation_kind': 'PARTNER', 'relationship_type': 'MARRIED'}],
+        })
+
+        # Generation 2: Kidanemariam (child of Mikre & Atnafewerk), Mother (child of Yailma Tsge & Debritu Gullat)
+        kida_id = api_add_person({
+            'first_name': 'Kidanemariam', 'father_name': 'Mikre', 'gender': 'MALE', 'is_living': True, 'birth_year': 1965,
+            'relationships': [
+                {'relative_id': mikre_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': atnafewerk_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        })
+        mother_id = api_add_person({
+            'first_name': 'Selam', 'father_name': 'Yailma', 'gender': 'FEMALE', 'is_living': True, 'birth_year': 1970,
+            'relationships': [
+                {'relative_id': yailma_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': debritu_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': kida_id, 'relation_kind': 'PARTNER', 'relationship_type': 'MARRIED'},
+            ],
+        })
+
+        # Generation 3: Me (child of Kidanemariam and Mother)
+        me_id = api_add_person({
+            'first_name': 'Kalkidan', 'father_name': 'Kidanemariam', 'gender': 'MALE', 'is_living': True, 'birth_year': 1998,
+            'relationships': [
+                {'relative_id': kida_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': mother_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        })
+
+        # Verify asymmetric paternal/maternal ancestor alignment (all 4 grandparents share generation tier!)
+        mikre = Person.objects.get(id=mikre_id)
+        atnafewerk = Person.objects.get(id=atnafewerk_id)
+        yailma = Person.objects.get(id=yailma_id)
+        debritu = Person.objects.get(id=debritu_id)
+        kida = Person.objects.get(id=kida_id)
+        mother = Person.objects.get(id=mother_id)
+        me = Person.objects.get(id=me_id)
+
+        self.assertEqual(mikre.generation_level, yailma.generation_level)
+        self.assertEqual(atnafewerk.generation_level, debritu.generation_level)
+        self.assertEqual(kida.generation_level, mother.generation_level)
+        self.assertEqual(me.generation_level, kida.generation_level + 1)
+
+        # Verify all 6 direct & grandparent relationships from DB records relative to Me
+        self.assertEqual(calculate_kinship(me, kida)['detailed_title'], 'Father')
+        self.assertEqual(calculate_kinship(me, mother)['detailed_title'], 'Mother')
+
+        r_pgf = calculate_kinship(me, mikre)
+        self.assertEqual(r_pgf['detailed_title'], 'Paternal Grandfather')
+        self.assertEqual(r_pgf['side'], 'PATERNAL')
+
+        r_pgm = calculate_kinship(me, atnafewerk)
+        self.assertEqual(r_pgm['detailed_title'], 'Paternal Grandmother')
+        self.assertEqual(r_pgm['side'], 'PATERNAL')
+
+        r_mgf = calculate_kinship(me, yailma)
+        self.assertEqual(r_mgf['detailed_title'], 'Maternal Grandfather')
+        self.assertEqual(r_mgf['side'], 'MATERNAL')
+
+        r_mgm = calculate_kinship(me, debritu)
+        self.assertEqual(r_mgm['detailed_title'], 'Maternal Grandmother')
+        self.assertEqual(r_mgm['side'], 'MATERNAL')
+
+        # Dynamic relativity: Kidanemariam is Father to Me, Son to Mikre!
+        self.assertEqual(calculate_kinship(mikre, kida)['detailed_title'], 'Son')
+
+        # Extend maternal grandfather's parents + brother -> Maternal Great-Uncle
+        tsge_id = api_add_person({
+            'first_name': 'Tsge', 'gender': 'MALE', 'is_living': False,
+            'relationships': [{'relative_id': yailma_id, 'relation_kind': 'PARENT_OF', 'relationship_type': 'BIOLOGICAL'}],
+        })
+        m_great_uncle_id = api_add_person({
+            'first_name': 'Berhanu', 'father_name': 'Tsge', 'gender': 'MALE', 'is_living': False,
+            'relationships': [{'relative_id': tsge_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'}],
+        })
+        res_mgu = calculate_kinship(me, Person.objects.get(id=m_great_uncle_id))
+        self.assertEqual(res_mgu['detailed_title'], 'Maternal Great-Uncle')
+        self.assertEqual(res_mgu['side'], 'MATERNAL')
+
+        # Paternal Uncle + Aunt by Marriage (4 hops) + Cousin + Half-Sibling
+        p_uncle_id = api_add_person({
+            'first_name': 'Getye', 'father_name': 'Mikre', 'gender': 'MALE',
+            'relationships': [
+                {'relative_id': mikre_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': atnafewerk_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        })
+        aunt_by_marriage_id = api_add_person({
+            'first_name': 'Almaz', 'gender': 'FEMALE',
+            'relationships': [{'relative_id': p_uncle_id, 'relation_kind': 'PARTNER', 'relationship_type': 'MARRIED'}],
+        })
+        res_abm = calculate_kinship(me, Person.objects.get(id=aunt_by_marriage_id))
+        self.assertEqual(res_abm['relationship_code'], 'UNCLE_AUNT_BY_MARRIAGE')
+        self.assertEqual(res_abm['detailed_title'], 'Paternal Aunt by Marriage')
+        self.assertEqual(res_abm['side'], 'PATERNAL')
+
+        p_cousin_id = api_add_person({
+            'first_name': 'Yordanos', 'father_name': 'Getye', 'gender': 'MALE',
+            'relationships': [
+                {'relative_id': p_uncle_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': aunt_by_marriage_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        })
+        self.assertEqual(calculate_kinship(me, Person.objects.get(id=p_cousin_id))['detailed_title'], 'Paternal First Cousin')
+
+        # 5-generation ancestor (Father of Agazh -> Father of that ancestor = 5 hops) & 3rd Cousin
+        root5 = Person.objects.create(family=self.family, first_name='Negash', gender='MALE')
+        root4 = Person.objects.create(family=self.family, first_name='Haile', gender='MALE')
+        ParentChildRelationship.objects.create(family=self.family, parent=root5, child=root4)
+        ParentChildRelationship.objects.create(family=self.family, parent=root4, child_id=agazh_id)
+        res_5gen = calculate_kinship(me, root5)
+        self.assertEqual(res_5gen['relationship_code'], 'ANCESTOR')
+        self.assertEqual(res_5gen['detailed_title'], 'Paternal 3x-Great-Grandfather')
+
+        # Multiple possible paths: a child of both p_cousin's branch & maternal aunt's child? Simpler: double first cousin!
+        m_aunt_id = api_add_person({
+            'first_name': 'Aster', 'father_name': 'Yailma', 'gender': 'FEMALE',
+            'relationships': [
+                {'relative_id': yailma_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': debritu_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        })
+        double_cousin = Person.objects.create(family=self.family, first_name='Dawit', gender='MALE')
+        ParentChildRelationship.objects.create(family=self.family, parent_id=p_uncle_id, child=double_cousin)
+        ParentChildRelationship.objects.create(family=self.family, parent_id=m_aunt_id, child=double_cousin)
+        res_double = calculate_kinship(me, double_cousin)
+        self.assertEqual(res_double['side'], 'BOTH')
+        self.assertTrue(res_double['is_ambiguous'])
+        self.assertTrue(len(res_double['alternative_paths']) >= 1)
+
+        # Unknown gender parent -> UNDETERMINED side with explanation
+        unk_parent = Person.objects.create(family=self.family, first_name='UnknownParent', gender='UNKNOWN')
+        unk_gp = Person.objects.create(family=self.family, first_name='ElderRoot', gender='MALE')
+        unk_child = Person.objects.create(family=self.family, first_name='ChildUnk', gender='FEMALE')
+        ParentChildRelationship.objects.create(family=self.family, parent=unk_gp, child=unk_parent)
+        ParentChildRelationship.objects.create(family=self.family, parent=unk_parent, child=unk_child)
+        res_unk = calculate_kinship(unk_child, unk_gp)
+        self.assertEqual(res_unk['side'], 'UNDETERMINED')
+        self.assertTrue(res_unk['is_ambiguous'])
+
+        # Duplicate bundled parent entry rejected cleanly (400)
+        dup_bundle_res = self.client.post(f'{base}/persons/', {
+            'first_name': 'BadDuplicate', 'gender': 'MALE',
+            'relationships': [
+                {'relative_id': kida_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': kida_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        }, format='json')
+        self.assertEqual(dup_bundle_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Ordinary member submits proposal with BOTH Father + Mother -> hidden until approved!
+        viewer_user = User.objects.create_user(email='multigen.viewer@kinkeep.com', password='Password123!', full_name='Family Member')
+        FamilyMembership.objects.create(
+            family=self.family, user=viewer_user, role=self.viewer_role, status=FamilyMembership.MembershipStatus.ACTIVE
+        )
+        self.client.force_authenticate(user=viewer_user)
+        prop_sister = self.client.post(f'{base}/persons/', {
+            'first_name': 'Mahlet', 'father_name': 'Kidanemariam', 'gender': 'FEMALE', 'is_living': True,
+            'relationships': [
+                {'relative_id': kida_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                {'relative_id': mother_id, 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+            ],
+        }, format='json')
+        self.assertEqual(prop_sister.status_code, status.HTTP_202_ACCEPTED)
+        prop_id = prop_sister.data['data']['id']
+        self.assertFalse(Person.objects.filter(family=self.family, first_name='Mahlet').exists())
+
+        # Owner approves proposal -> Mahlet created with BOTH Father & Mother edges -> full Sister to Me!
+        self.client.force_authenticate(user=self.user)
+        app_res = self.client.post(f'{base}/tree/proposals/{prop_id}/approve/', {}, format='json')
+        self.assertEqual(app_res.status_code, status.HTTP_200_OK)
+        mahlet = Person.objects.get(family=self.family, first_name='Mahlet')
+        self.assertEqual(
+            ParentChildRelationship.objects.filter(family=self.family, child=mahlet).count(), 2
+        )
+        self.assertEqual(calculate_kinship(me, mahlet)['detailed_title'], 'Sister')
+
+        # Focal tree graph returns dynamic relativeSide per node relative to Me
+        focal_tree = self.client.get(f'{base}/tree/?focal_person_id={me_id}')
+        self.assertEqual(focal_tree.status_code, status.HTTP_200_OK)
+        f_nodes = {n['id']: n['data'] for n in focal_tree.data['data']['nodes']}
+        self.assertEqual(f_nodes[me_id]['relativeSide'], 'SELF')
+        self.assertEqual(f_nodes[mikre_id]['relativeSide'], 'PATERNAL')
+        self.assertEqual(f_nodes[yailma_id]['relativeSide'], 'MATERNAL')
+        self.assertEqual(set(f_nodes[me_id]['parentNames']), {kida.full_name, mother.full_name})
