@@ -1,296 +1,306 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Users,
   Search,
-  Filter,
   CheckCircle2,
   XCircle,
-  MoreVertical,
   ChevronRight,
   Mail,
   ShieldAlert,
-  ArrowUpDown,
-  Lock
+  ShieldCheck,
+  Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
 interface AdminUser {
   id: string;
-  name: string;
   email: string;
-  status: "active" | "suspended";
-  registeredDate: string;
-  lastActivity: string;
-  workspacesCount: number;
+  full_name: string;
+  phone_number?: string | null;
+  status: string;
+  is_verified: boolean;
+  is_staff: boolean;
+  is_superuser: boolean;
+  family_count: number;
+  last_login_at?: string | null;
+  created_at: string;
 }
 
-const MOCK_ADMIN_USERS: AdminUser[] = [
-  {
-    id: "USR-24892",
-    name: "Emma Wilson",
-    email: "emma.wilson@example.com",
-    status: "active",
-    registeredDate: "Nov 17, 2026",
-    lastActivity: "2 mins ago",
-    workspacesCount: 2
-  },
-  {
-    id: "USR-24881",
-    name: "James Patel",
-    email: "james.patel@example.com",
-    status: "active",
-    registeredDate: "Nov 16, 2026",
-    lastActivity: "1 hour ago",
-    workspacesCount: 1
-  },
-  {
-    id: "USR-24834",
-    name: "Olivia Chen",
-    email: "olivia.chen@example.com",
-    status: "active",
-    registeredDate: "Nov 15, 2026",
-    lastActivity: "Yesterday",
-    workspacesCount: 1
-  },
-  {
-    id: "USR-24802",
-    name: "Daniel Brooks",
-    email: "daniel.brooks@example.com",
-    status: "suspended",
-    registeredDate: "Nov 14, 2026",
-    lastActivity: "Nov 18, 2026",
-    workspacesCount: 1
-  },
-  {
-    id: "USR-24761",
-    name: "Sofia Martinez",
-    email: "sofia.m@example.com",
-    status: "active",
-    registeredDate: "Nov 12, 2026",
-    lastActivity: "3 days ago",
-    workspacesCount: 3
-  },
-  {
-    id: "USR-24719",
-    name: "Noah Anderson",
-    email: "noah.a@example.com",
-    status: "active",
-    registeredDate: "Nov 10, 2026",
-    lastActivity: "5 days ago",
-    workspacesCount: 1
-  },
-  {
-    id: "USR-24680",
-    name: "Amelia Taylor",
-    email: "amelia.t@example.com",
-    status: "active",
-    registeredDate: "Nov 08, 2026",
-    lastActivity: "1 week ago",
-    workspacesCount: 2
-  },
-  {
-    id: "USR-24622",
-    name: "Ethan Kim",
-    email: "ethan.kim@example.com",
-    status: "active",
-    registeredDate: "Nov 05, 2026",
-    lastActivity: "2 weeks ago",
-    workspacesCount: 1
-  }
-];
-
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<AdminUser[]>(MOCK_ADMIN_USERS);
-  const [filterTab, setFilterTab] = useState<"all" | "active" | "suspended">("all");
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [staffFilter, setStaffFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<{ count: number; total_pages: number; current_page: number }>({
+    count: 0,
+    total_pages: 1,
+    current_page: 1,
+  });
 
   useEffect(() => {
-    async function loadUsers() {
-      const res = await apiRequest(`/api/v1/platform-admin/users/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const live: AdminUser[] = res.data.map((u: any) => ({
-          id: u.id,
-          name: u.full_name || u.email,
-          email: u.email,
-          status: u.status === "SUSPENDED" ? "suspended" : "active",
-          registeredDate: new Date(u.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
-          lastActivity: "Recently active",
-          workspacesCount: u.family_count || 1
-        }));
-        setUsers(live);
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("search");
+      if (q) {
+        setSearchQuery(q);
+        setDebouncedSearch(q);
       }
     }
-    loadUsers();
   }, []);
 
-  const filteredUsers = users.filter((u) => {
-    if (filterTab !== "all" && u.status !== filterTab) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      setDebouncedSearch(searchQuery.trim());
+    }, 250);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    const params = new URLSearchParams({ page: String(page) });
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (staffFilter === "STAFF") params.set("is_staff", "true");
+    if (staffFilter === "STANDARD") params.set("is_staff", "false");
+    if (debouncedSearch) params.set("search", debouncedSearch);
+
+    const res: any = await apiRequest(`/api/v1/platform-admin/users/?${params.toString()}`);
+    setLoading(false);
+    if (res.success && Array.isArray(res.data)) {
+      setUsers(res.data);
+      if (res.pagination) {
+        setPagination(res.pagination);
+      }
+    } else {
+      setUsers([]);
+      setErrorMsg(res.error?.message || "Failed to load platform users.");
+    }
+  }, [page, statusFilter, staffFilter, debouncedSearch]);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
+  const statusBadge = (st: string) => {
+    if (st === "ACTIVE") {
       return (
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.id.toLowerCase().includes(q)
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF3EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A7C59]">
+          <CheckCircle2 className="h-3 w-3" />
+          Active
+        </span>
       );
     }
-    return true;
-  });
+    if (st === "SUSPENDED") {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF2F2] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A3B3B]">
+          <XCircle className="h-3 w-3" />
+          Suspended
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+        {st}
+      </span>
+    );
+  };
 
   return (
     <div className="p-6 md:p-10">
-      {/* Page Title */}
-      <div>
-        <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-          Platform Users
-        </h1>
-        <p className="mt-1 text-xs text-[#736B5E]">
-          Manage platform accounts, access and account communications.
-        </p>
-      </div>
-
-      {/* KPI Cards (Matching PDF Page 2) */}
-      <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-          <p className="text-xs font-semibold text-[#736B5E]">Total users</p>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-serif text-3xl font-bold text-[#2B2B2B]">
-              24,892
-            </span>
-            <span className="text-xs font-semibold text-[#4A7C59]">
-              +12.8% this month
-            </span>
-          </div>
-          <p className="mt-1 text-[11px] text-[#A89F91]">All registered accounts</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
+            Platform Users
+          </h1>
+          <p className="mt-1 text-xs text-[#736B5E]">
+            Search registered KinKeep accounts, review platform roles and verification, or manage account status.
+          </p>
         </div>
-
-        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-          <p className="text-xs font-semibold text-[#736B5E]">Active users</p>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-serif text-3xl font-bold text-[#4A7C59]">
-              24,431
-            </span>
-            <span className="text-xs text-[#736B5E]">
-              98.1% of all accounts
-            </span>
-          </div>
-          <p className="mt-1 text-[11px] text-[#A89F91]">Access enabled</p>
+        <div className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs text-[#736B5E]">
+          Total matching: <strong className="text-[#2B2B2B]">{pagination.count}</strong>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="mt-8 flex flex-col gap-4 rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          {(["all", "active", "suspended"] as const).map((tab) => (
+      {/* Filters & Search */}
+      <div className="mt-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          {["ALL", "ACTIVE", "PENDING", "SUSPENDED"].map((st) => (
             <button
-              key={tab}
-              onClick={() => setFilterTab(tab)}
-              className={`rounded-xl px-4 py-1.5 text-xs font-semibold capitalize transition ${
-                filterTab === tab
+              key={st}
+              type="button"
+              onClick={() => {
+                setPage(1);
+                setStatusFilter(st);
+              }}
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                statusFilter === st
                   ? "bg-[#C18B58] text-white shadow-sm"
-                  : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#736B5E] hover:border-[#C18B58]"
+                  : "border border-[#EAE3D6] bg-white text-[#736B5E] hover:border-[#C18B58]"
               }`}
             >
-              {tab === "all" ? "All Users (24,892)" : tab}
+              {st === "ALL" ? "All Statuses" : st}
             </button>
           ))}
+
+          <select
+            value={staffFilter}
+            onChange={(e) => {
+              setPage(1);
+              setStaffFilter(e.target.value);
+            }}
+            className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E] focus:border-[#C18B58] focus:outline-none"
+          >
+            <option value="ALL">All Platform Roles</option>
+            <option value="STAFF">Platform Staff / Superuser</option>
+            <option value="STANDARD">Standard Users Only</option>
+          </select>
         </div>
 
-        <div className="relative min-w-[280px]">
+        <div className="relative w-full lg:w-72">
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
           <input
             type="text"
-            placeholder="Search by name, email, or USR-ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] py-2 pl-9 pr-4 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+            placeholder="Search name, email, or phone..."
+            className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
           />
         </div>
       </div>
 
-      {/* Users Table (Matching PDF Page 2 layout) */}
-      <div className="mt-6 overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
-              <tr>
-                <th className="py-3.5 pl-6 pr-3">User Name & ID</th>
-                <th className="px-3 py-3.5">Email Address</th>
-                <th className="px-3 py-3.5">Account Status</th>
-                <th className="px-3 py-3.5">Workspaces</th>
-                <th className="px-3 py-3.5">Registered Date</th>
-                <th className="py-3.5 pl-3 pr-6 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAE3D6] text-[#2B2B2B]">
-              {filteredUsers.map((user) => (
-                <tr key={user.id} className="transition hover:bg-[#FAF8F5]">
-                  <td className="py-4 pl-6 pr-3">
-                    <Link
-                      href={`/admin/users/${user.id}`}
-                      className="font-semibold text-[#2B2B2B] hover:text-[#C18B58]"
-                    >
-                      {user.name}
-                    </Link>
-                    <p className="font-mono text-[10px] text-[#A89F91]">{user.id}</p>
-                  </td>
-                  <td className="px-3 py-4 text-[#736B5E]">{user.email}</td>
-                  <td className="px-3 py-4">
-                    {user.status === "active" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF3EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A7C59]">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Active
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF2F2] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A3B3B]">
-                        <XCircle className="h-3 w-3" />
-                        Suspended
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-4 text-[#736B5E]">
-                    {user.workspacesCount} workspace{user.workspacesCount > 1 ? "s" : ""}
-                  </td>
-                  <td className="px-3 py-4 text-[#736B5E]">{user.registeredDate}</td>
-                  <td className="py-4 pl-3 pr-6 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Link
-                        href={`/admin/users/${user.id}/notice`}
-                        className="rounded-xl border border-[#EAE3D6] bg-white p-1.5 text-[#736B5E] hover:text-[#C18B58]"
-                        title="Send Notice"
-                      >
-                        <Mail className="h-3.5 w-3.5" />
-                      </Link>
-                      <Link
-                        href={`/admin/users/${user.id}`}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#C18B58] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#A97544]"
-                      >
-                        <span>Details</span>
-                        <ChevronRight className="h-3 w-3" />
-                      </Link>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {errorMsg && (
+        <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
+      )}
 
-        {/* Footer Pagination */}
-        <div className="flex items-center justify-between border-t border-[#EAE3D6] bg-[#FAF8F5] px-6 py-3 text-xs text-[#736B5E]">
-          <span>Showing 1–{filteredUsers.length} of 24,892 users</span>
+      {/* Users Table */}
+      <div className="mt-6 overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
+        {loading ? (
+          <div className="p-10 flex items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+          </div>
+        ) : users.length === 0 ? (
+          <div className="p-10 text-center text-xs text-[#736B5E]">
+            No users matched the current filter criteria.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
+                <tr>
+                  <th className="py-3.5 pl-6 pr-3">Account</th>
+                  <th className="px-3 py-3.5">Status</th>
+                  <th className="px-3 py-3.5">Platform Privilege</th>
+                  <th className="px-3 py-3.5">Workspaces</th>
+                  <th className="px-3 py-3.5">Registered</th>
+                  <th className="py-3.5 pl-3 pr-6 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAE3D6] text-[#2B2B2B]">
+                {users.map((u) => (
+                  <tr key={u.id} className="transition hover:bg-[#FAF8F5]">
+                    <td className="py-4 pl-6 pr-3">
+                      <Link
+                        href={`/admin/users/${u.id}`}
+                        className="font-serif font-bold text-sm text-[#2B2B2B] hover:text-[#C18B58]"
+                      >
+                        {u.full_name || u.email}
+                      </Link>
+                      <p className="text-[11px] text-[#736B5E]">
+                        {u.email} {u.is_verified ? "· Verified" : "· Unverified"}
+                      </p>
+                    </td>
+                    <td className="px-3 py-4">{statusBadge(u.status)}</td>
+                    <td className="px-3 py-4">
+                      {u.is_superuser ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] border border-[#C18B58]/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#9C6635]">
+                          <ShieldCheck className="h-3 w-3" />
+                          Root Superuser
+                        </span>
+                      ) : u.is_staff ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#C18B58]">
+                          Platform Staff
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-[#736B5E]">Standard User</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-4 text-[#736B5E]">{u.family_count}</td>
+                    <td className="px-3 py-4 text-[#736B5E]">
+                      {new Date(u.created_at).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </td>
+                    <td className="py-4 pl-3 pr-6 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <Link
+                          href={`/admin/users/${u.id}/notice`}
+                          title="Send notice"
+                          className="rounded-lg border border-[#EAE3D6] p-1.5 text-[#736B5E] hover:border-[#C18B58] hover:text-[#C18B58]"
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                        </Link>
+                        <Link
+                          href={`/admin/users/${u.id}/suspend`}
+                          title={u.status === "SUSPENDED" ? "Activate account" : "Suspend account"}
+                          className="rounded-lg border border-[#EAE3D6] p-1.5 text-[#736B5E] hover:border-[#9A3B3B] hover:text-[#9A3B3B]"
+                        >
+                          <ShieldAlert className="h-3.5 w-3.5" />
+                        </Link>
+                        <Link
+                          href={`/admin/users/${u.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#FAF5EE] px-2.5 py-1.5 font-semibold text-[#C18B58] hover:bg-[#F3E9DC]"
+                        >
+                          <span>Inspect</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Pagination */}
+      {pagination.total_pages > 1 && (
+        <div className="mt-5 flex items-center justify-between text-xs text-[#736B5E]">
+          <span>
+            Page {pagination.current_page} of {pagination.total_pages}
+          </span>
           <div className="flex items-center gap-2">
-            <button className="rounded-lg border border-[#EAE3D6] bg-white px-2.5 py-1 text-xs disabled:opacity-50" disabled>
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-1.5 font-semibold disabled:opacity-40"
+            >
               Previous
             </button>
-            <button className="rounded-lg border border-[#EAE3D6] bg-white px-2.5 py-1 text-xs hover:bg-[#FAF8F5]">
+            <button
+              type="button"
+              disabled={page >= pagination.total_pages}
+              onClick={() => setPage((p) => p + 1)}
+              className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-1.5 font-semibold disabled:opacity-40"
+            >
               Next
             </button>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

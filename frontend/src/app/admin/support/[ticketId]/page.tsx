@@ -1,64 +1,97 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import {
-  ArrowLeft,
-  Send,
-  CheckCircle2,
-  Clock,
-  Building2,
-  Mail,
-  User,
-  Check
-} from "lucide-react";
-
-interface TicketMessage {
-  id: string;
-  sender: string;
-  role: "user" | "admin";
-  time: string;
-  body: string;
-}
+import { ArrowLeft, Send, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { apiRequest } from "@/services/api";
 
 export default function AdminTicketDetailPage() {
   const params = useParams();
-  const ticketId = (params?.ticketId as string) || "TCK-4819";
+  const ticketId = params?.ticketId as string;
 
-  const [messages, setMessages] = useState<TicketMessage[]>([
-    {
-      id: "msg-1",
-      sender: "Tadesse Wolde",
-      role: "user",
-      time: "25 mins ago",
-      body: "Hello Support, I initiated a 2,900 ETB subscription upgrade via Telebirr on my mobile phone. The USSD PIN prompt completed successfully on Ethio Telecom, but my workspace is still showing as awaiting payment. Can you please verify the transaction reference TXN-9402?"
-    }
-  ]);
-
+  const [ticket, setTicket] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const [replyText, setReplyText] = useState("");
-  const [ticketStatus, setTicketStatus] = useState<"open" | "in_progress" | "resolved">("open");
-  const [isSending, setIsSending] = useState(false);
+  const [isInternalNote, setIsInternalNote] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState("IN_PROGRESS");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
-  const handleSendReply = (e: React.FormEvent) => {
+  const loadTicket = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    const res = await apiRequest(`/api/v1/platform-admin/support/${ticketId}/`);
+    setLoading(false);
+    if (res.success && res.data) {
+      setTicket(res.data);
+      setSelectedStatus(res.data.status || "OPEN");
+    } else {
+      setErrorMsg(res.error?.message || "Failed to load ticket.");
+    }
+  }, [ticketId]);
+
+  useEffect(() => {
+    loadTicket();
+  }, [loadTicket]);
+
+  const handleSubmitUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyText.trim()) return;
+    if (!ticket) return;
+    if (
+      (selectedStatus === "RESOLVED" || selectedStatus === "CLOSED") &&
+      ticket.status !== selectedStatus &&
+      !window.confirm(`Mark ticket ${ticket.ticket_number} as ${selectedStatus}?`)
+    ) {
+      return;
+    }
 
-    setIsSending(true);
-    setTimeout(() => {
-      const newMsg: TicketMessage = {
-        id: `msg-${Date.now()}`,
-        sender: "KinKeep Support Team",
-        role: "admin",
-        time: "Just now",
-        body: replyText
-      };
-      setMessages([...messages, newMsg]);
-      setReplyText("");
-      setTicketStatus("resolved");
-      setIsSending(false);
-    }, 600);
+    setSubmitting(true);
+    setErrorMsg(null);
+    setFeedback(null);
+    const res = await apiRequest(`/api/v1/platform-admin/support/${ticketId}/`, {
+      method: "POST",
+      body: JSON.stringify({
+        message: replyText.trim(),
+        is_internal_note: isInternalNote,
+        status: selectedStatus,
+      }),
+    });
+    setSubmitting(false);
+
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Failed to update ticket.");
+      return;
+    }
+
+    setReplyText("");
+    setIsInternalNote(false);
+    setFeedback(res.message || "Ticket updated.");
+    loadTicket();
   };
+
+  if (loading) {
+    return (
+      <div className="p-10 flex justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+      </div>
+    );
+  }
+
+  if (errorMsg && !ticket) {
+    return (
+      <div className="p-6 md:p-10 space-y-4">
+        <Link href="/admin/support" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E]">
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Support Tickets</span>
+        </Link>
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">{errorMsg}</div>
+      </div>
+    );
+  }
+
+  const messages: any[] = Array.isArray(ticket.messages) ? ticket.messages : [];
 
   return (
     <div className="p-6 md:p-10">
@@ -70,83 +103,126 @@ export default function AdminTicketDetailPage() {
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
-            <span>Support</span>
-            <span>/</span>
-            <span>{ticketId}</span>
-          </div>
-          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">
-            Telebirr Payment Confirmation Inquiry
-          </h1>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+            Support / {ticket.ticket_number}
+          </p>
+          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">{ticket.subject}</h1>
         </div>
       </div>
 
-      <div className="mt-8 max-w-4xl space-y-6">
-        {/* Ticket Header & Status */}
-        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-[#F2ECE1] pb-4">
-            <div>
-              <p className="font-semibold text-sm text-[#2B2B2B]">Submitter: Tadesse Wolde</p>
-              <p className="text-xs text-[#736B5E]">Email: tadesse.wolde@example.com • Workspace: Tadesse & Wolde Lineage</p>
-            </div>
+      {feedback && (
+        <div className="mt-6 max-w-4xl rounded-2xl border border-[#4A7C59]/40 bg-[#EAF3EC] p-4 text-xs text-[#2B5338] flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{feedback}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="mt-6 max-w-4xl rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-[#736B5E]">Status:</span>
-              <select
-                value={ticketStatus}
-                onChange={(e) => setTicketStatus(e.target.value as any)}
-                className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B]"
-              >
-                <option value="open">Open</option>
-                <option value="in_progress">In Progress</option>
-                <option value="resolved">Resolved</option>
-              </select>
+      <div className="mt-8 max-w-4xl space-y-6">
+        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#F2ECE1] pb-4 text-xs">
+            <div>
+              <p className="font-semibold text-sm text-[#2B2B2B]">
+                Submitter: {ticket.user_name || ticket.user_email || "Customer"}
+              </p>
+              <p className="text-[#736B5E]">
+                {ticket.user_email} · Workspace: {ticket.family_name || "General"} · Category: {ticket.category}
+              </p>
             </div>
+            <span className="rounded-full bg-[#FAF5EE] px-3 py-1 font-semibold text-[#C18B58]">
+              {ticket.status} ({ticket.priority})
+            </span>
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 text-xs text-[#2B2B2B]">
+            <p className="font-semibold text-[#736B5E] mb-1">Initial Description</p>
+            <p className="whitespace-pre-wrap">{ticket.description}</p>
           </div>
 
           {/* Conversation Thread */}
-          <div className="mt-6 space-y-4">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`rounded-2xl p-4 text-xs ${
-                  msg.role === "admin"
-                    ? "border border-[#C18B58]/30 bg-[#FAF5EE] ml-8"
-                    : "border border-[#EAE3D6] bg-white mr-8"
-                }`}
-              >
-                <div className="flex items-center justify-between font-semibold text-[#2B2B2B] mb-1.5">
-                  <span className={msg.role === "admin" ? "text-[#C18B58]" : ""}>
-                    {msg.sender} {msg.role === "admin" && "(Platform Support)"}
-                  </span>
-                  <span className="text-[10px] text-[#A89F91] font-normal">{msg.time}</span>
+          <div className="mt-6 space-y-3">
+            {messages.length === 0 ? (
+              <p className="text-xs text-[#736B5E]">No replies posted yet.</p>
+            ) : (
+              messages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-2xl p-4 text-xs border ${
+                    m.is_internal_note
+                      ? "border-amber-200 bg-amber-50/70"
+                      : "border-[#EAE3D6] bg-white"
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-semibold mb-1">
+                    <span>
+                      {m.sender_name}{" "}
+                      {m.is_internal_note && (
+                        <span className="ml-1 rounded bg-amber-200/70 px-1.5 py-0.5 text-[10px] text-amber-900">
+                          Internal Staff Note
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[11px] font-normal text-[#A89F91]">
+                      {new Date(m.created_at).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="whitespace-pre-wrap text-[#2B2B2B]">{m.message}</p>
                 </div>
-                <p className="leading-relaxed text-[#736B5E]">{msg.body}</p>
-              </div>
-            ))}
+              ))
+            )}
           </div>
 
-          {/* Reply Textarea */}
-          <form onSubmit={handleSendReply} className="mt-6 border-t border-[#F2ECE1] pt-4 space-y-3">
-            <label className="block text-xs font-semibold text-[#2B2B2B]">
-              Send Official Response to Tadesse
-            </label>
+          {/* Reply & Status Form */}
+          <form onSubmit={handleSubmitUpdate} className="mt-6 border-t border-[#F2ECE1] pt-5 space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Update Status</label>
+                <select
+                  value={selectedStatus}
+                  onChange={(e) => setSelectedStatus(e.target.value)}
+                  className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="OPEN">OPEN</option>
+                  <option value="IN_PROGRESS">IN_PROGRESS</option>
+                  <option value="WAITING_USER">WAITING_USER</option>
+                  <option value="RESOLVED">RESOLVED</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
+              </div>
+              <div className="flex items-end pb-1">
+                <label className="flex items-center gap-2 font-semibold text-[#5A5A5A]">
+                  <input
+                    type="checkbox"
+                    checked={isInternalNote}
+                    onChange={(e) => setIsInternalNote(e.target.checked)}
+                    className="h-4 w-4 rounded border-[#D5C9B8]"
+                  />
+                  <span>Mark reply as Internal Staff Note</span>
+                </label>
+              </div>
+            </div>
+
             <textarea
               rows={4}
-              required
-              placeholder="Type your resolution or transaction verification details..."
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
-              className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+              placeholder="Write administrative response or internal verification note..."
+              className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs focus:border-[#C18B58] focus:bg-white focus:outline-none"
             />
+
             <div className="flex justify-end">
               <button
                 type="submit"
-                disabled={isSending || !replyText.trim()}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>{isSending ? "Sending..." : "Send Reply & Resolve"}</span>
+                <span>{submitting ? "Saving..." : "Submit Update"}</span>
               </button>
             </div>
           </form>

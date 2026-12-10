@@ -1,0 +1,62 @@
+"use client";
+
+import React, { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { apiRequest } from "@/services/api";
+
+const ALLOWED_DURING_MAINTENANCE = [
+  "/maintenance",
+  "/admin",
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+];
+
+export function PlatformStatusGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    let active = true;
+
+    async function verifyPlatformAvailability() {
+      const currentPath = pathname || "/";
+      const isExemptRoute = ALLOWED_DURING_MAINTENANCE.some((prefix) =>
+        currentPath.startsWith(prefix)
+      );
+
+      const statusRes = await apiRequest("/api/v1/platform-admin/status/");
+      if (!active || !statusRes.success || !statusRes.data) return;
+
+      const maintenanceMode = Boolean(statusRes.data.maintenance_mode);
+      if (!maintenanceMode) return;
+      if (isExemptRoute) return;
+
+      // Allow active Platform Super Admins (is_staff / is_superuser) to bypass maintenance lock
+      const hasToken =
+        typeof window !== "undefined" && Boolean(localStorage.getItem("kinkeep_access_token"));
+      if (hasToken) {
+        const meRes = await apiRequest("/api/v1/auth/me");
+        if (
+          active &&
+          meRes.success &&
+          meRes.data &&
+          (meRes.data.is_staff || meRes.data.is_superuser)
+        ) {
+          return;
+        }
+      }
+
+      if (active) {
+        router.replace("/maintenance");
+      }
+    }
+
+    verifyPlatformAvailability();
+    return () => {
+      active = false;
+    };
+  }, [pathname, router]);
+
+  return <>{children}</>;
+}

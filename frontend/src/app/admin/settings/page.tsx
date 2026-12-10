@@ -1,193 +1,375 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Link from "next/link";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  Settings,
-  ShieldCheck,
+  Save,
   CheckCircle2,
-  HardDrive,
-  CreditCard,
-  Lock,
-  Sparkles,
-  Save
+  AlertTriangle,
+  Loader2,
+  Bell,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
 export default function AdminSettingsPage() {
   const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState(
+    "KinKeep is currently undergoing scheduled platform maintenance. Family archives are safe and access will resume shortly."
+  );
   const [allowRegistrations, setAllowRegistrations] = useState(true);
   const [defaultStorageQuota, setDefaultStorageQuota] = useState(5);
   const [sessionTimeoutHours, setSessionTimeoutHours] = useState(24);
-  const [savedFeedback, setSavedFeedback] = useState(false);
+
+  const [notices, setNotices] = useState<any[]>([]);
+  const [noticeTitle, setNoticeTitle] = useState("");
+  const [noticeType, setNoticeType] = useState("FEATURE");
+  const [noticeBody, setNoticeBody] = useState("");
+  const [savingNotice, setSavingNotice] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savedFeedback, setSavedFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadSettings() {
-      try {
-        const res = await apiRequest("/platform-admin/settings/");
-        if (res?.data && Array.isArray(res.data)) {
-          const general = res.data.find((s: any) => s.key === "general_operations");
-          if (general?.value) {
-            if (general.value.maintenance_mode !== undefined) {
-              setMaintenanceMode(general.value.maintenance_mode);
-            }
-            if (general.value.allow_registrations !== undefined) {
-              setAllowRegistrations(general.value.allow_registrations);
-            }
-            if (general.value.default_storage_quota_gb !== undefined) {
-              setDefaultStorageQuota(general.value.default_storage_quota_gb);
-            }
-            if (general.value.session_timeout_hours !== undefined) {
-              setSessionTimeoutHours(general.value.session_timeout_hours);
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load platform settings:", err);
-      } finally {
-        setLoading(false);
-      }
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    const [sRes, nRes] = await Promise.all([
+      apiRequest("/api/v1/platform-admin/settings/"),
+      apiRequest("/api/v1/platform-admin/notices/"),
+    ]);
+    setLoading(false);
+
+    if (sRes.success && sRes.data) {
+      const cfg = sRes.data.effective_general_operations || {};
+      setMaintenanceMode(Boolean(cfg.maintenance_mode));
+      if (cfg.maintenance_message) setMaintenanceMessage(cfg.maintenance_message);
+      if (cfg.allow_registrations !== undefined) setAllowRegistrations(Boolean(cfg.allow_registrations));
+      if (cfg.default_storage_quota_gb !== undefined) setDefaultStorageQuota(Number(cfg.default_storage_quota_gb));
+      if (cfg.session_timeout_hours !== undefined) setSessionTimeoutHours(Number(cfg.session_timeout_hours));
+    } else {
+      setErrorMsg(sRes.error?.message || "Failed to load platform settings.");
     }
-    loadSettings();
+
+    if (nRes.success && Array.isArray(nRes.data)) {
+      setNotices(nRes.data);
+    }
   }, []);
 
-  const handleSave = async (e: React.FormEvent) => {
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      maintenanceMode &&
+      !window.confirm(
+        "Confirm enabling Maintenance Mode? Ordinary users will be blocked from workspace APIs and directed to the maintenance page. Super Admins retain access."
+      )
+    ) {
+      return;
+    }
+
     setSaving(true);
-    try {
-      await apiRequest("/platform-admin/settings/", {
-        method: "POST",
-        body: JSON.stringify({
-          key: "general_operations",
-          value: {
-            maintenance_mode: maintenanceMode,
-            allow_registrations: allowRegistrations,
-            default_storage_quota_gb: defaultStorageQuota,
-            session_timeout_hours: sessionTimeoutHours,
-          },
-          description: "System-wide general operational thresholds and flags",
-        }),
-      });
-      setSavedFeedback(true);
-      setTimeout(() => setSavedFeedback(false), 3000);
-    } catch (err) {
-      console.error("Failed to save settings:", err);
-    } finally {
-      setSaving(false);
+    setErrorMsg(null);
+    setSavedFeedback(null);
+
+    const res = await apiRequest("/api/v1/platform-admin/settings/", {
+      method: "POST",
+      body: JSON.stringify({
+        key: "general_operations",
+        value: {
+          maintenance_mode: maintenanceMode,
+          maintenance_message: maintenanceMessage.trim(),
+          allow_registrations: allowRegistrations,
+          default_storage_quota_gb: Number(defaultStorageQuota),
+          session_timeout_hours: Number(sessionTimeoutHours),
+        },
+        description: "System-wide maintenance, registration, quota, and session settings",
+      }),
+    });
+
+    setSaving(false);
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Failed to save platform settings.");
+      return;
+    }
+    setSavedFeedback(res.message || "Platform settings saved and enforced.");
+  };
+
+  const handleCreateNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingNotice(true);
+    setErrorMsg(null);
+    const res = await apiRequest("/api/v1/platform-admin/notices/", {
+      method: "POST",
+      body: JSON.stringify({
+        title: noticeTitle.trim(),
+        notice_type: noticeType,
+        message: noticeBody.trim(),
+        is_active: true,
+      }),
+    });
+    setSavingNotice(false);
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Failed to publish platform notice.");
+      return;
+    }
+    setNoticeTitle("");
+    setNoticeBody("");
+    setSavedFeedback("Platform notice published.");
+    loadAll();
+  };
+
+  const handleToggleNotice = async (notice: any) => {
+    const res = await apiRequest(`/api/v1/platform-admin/notices/${notice.id}/`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_active: !notice.is_active }),
+    });
+    if (res.success) {
+      loadAll();
+    } else {
+      setErrorMsg(res.error?.message || "Failed to update notice.");
     }
   };
+
+  const handleDeleteNotice = async (notice: any) => {
+    if (!window.confirm(`Delete platform notice "${notice.title}"?`)) return;
+    const res = await apiRequest(`/api/v1/platform-admin/notices/${notice.id}/`, {
+      method: "DELETE",
+    });
+    if (res.success) {
+      loadAll();
+    } else {
+      setErrorMsg(res.error?.message || "Failed to delete notice.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-10 flex justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 md:p-10">
       <div>
         <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-          Platform Settings & Configurations
+          Platform Settings &amp; Notices
         </h1>
         <p className="mt-1 text-xs text-[#736B5E]">
-          Configure system-wide operational parameters, regional payment gateways, and security thresholds.
+          Enforce system-wide Maintenance Mode, public registration controls, default quotas, and platform notices.
         </p>
       </div>
 
+      {errorMsg && (
+        <div className="mt-6 max-w-3xl rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+      {savedFeedback && (
+        <div className="mt-6 max-w-3xl rounded-2xl border border-[#4A7C59]/40 bg-[#EAF3EC] p-4 text-xs text-[#2B5338] flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{savedFeedback}</span>
+        </div>
+      )}
+
       <div className="mt-8 max-w-3xl space-y-8">
-        <form onSubmit={handleSave} className="space-y-6">
-          {/* General Policies */}
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
+        <form onSubmit={handleSaveSettings} className="space-y-6">
+          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8 space-y-5">
             <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
-              General Platform Operations
+              Platform Operations &amp; Access Controls
             </h3>
 
-            <div className="mt-5 space-y-4">
-              <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
-                <div>
-                  <h4 className="text-xs font-bold text-[#2B2B2B]">
-                    Allow New Workspace Registrations
-                  </h4>
-                  <p className="text-[11px] text-[#736B5E]">
-                    Permit public users to register accounts and create new family archives.
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={allowRegistrations}
-                  onChange={(e) => setAllowRegistrations(e.target.checked)}
-                  className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
-                />
+            <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
+              <div>
+                <h4 className="text-xs font-bold text-[#2B2B2B]">
+                  Allow New User Registrations
+                </h4>
+                <p className="text-[11px] text-[#736B5E]">
+                  Controls public sign-up and new Google OAuth account creation. Existing users can always log in.
+                </p>
               </div>
+              <input
+                type="checkbox"
+                checked={allowRegistrations}
+                onChange={(e) => setAllowRegistrations(e.target.checked)}
+                className="h-4 w-4 rounded text-[#C18B58]"
+              />
+            </div>
 
-              <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+              <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-[#2B2B2B]">
-                    Platform Maintenance Mode
-                  </h4>
-                  <p className="text-[11px] text-[#736B5E]">
-                    Display scheduled maintenance notice to non-admin users during database migrations.
+                  <h4 className="text-xs font-bold text-amber-950">Maintenance Mode</h4>
+                  <p className="text-[11px] text-amber-900">
+                    Blocks ordinary workspace APIs with HTTP 503 and routes ordinary users to the Maintenance page. Super Admins keep full access.
                   </p>
                 </div>
                 <input
                   type="checkbox"
                   checked={maintenanceMode}
                   onChange={(e) => setMaintenanceMode(e.target.checked)}
-                  className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
+                  className="h-4 w-4 rounded text-amber-700"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-amber-950 mb-1">
+                  Public Maintenance Message
+                </label>
+                <input
+                  type="text"
+                  value={maintenanceMessage}
+                  onChange={(e) => setMaintenanceMessage(e.target.value)}
+                  className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-[#2B2B2B]"
                 />
               </div>
             </div>
-          </div>
 
-          {/* Quotas & Security */}
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-            <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
-              Quotas & Session Thresholds
-            </h3>
-
-            <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Default Free Tier Storage (GB)
+                <label className="block font-semibold text-[#2B2B2B] mb-1">
+                  Default Free Storage Quota (GB)
                 </label>
                 <input
                   type="number"
+                  min={1}
+                  required
                   value={defaultStorageQuota}
                   onChange={(e) => setDefaultStorageQuota(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
+                  className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Admin Session Timeout (Hours)
+                <label className="block font-semibold text-[#2B2B2B] mb-1">
+                  Session Timeout (Hours)
                 </label>
                 <input
                   type="number"
+                  min={1}
+                  required
                   value={sessionTimeoutHours}
                   onChange={(e) => setSessionTimeoutHours(Number(e.target.value))}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
+                  className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2"
                 />
               </div>
             </div>
-          </div>
 
-          {/* Save Button */}
-          <div className="flex items-center justify-between">
-            {savedFeedback ? (
-              <span className="text-xs font-semibold text-[#4A7C59]">
-                ✓ Platform configurations saved successfully!
-              </span>
-            ) : (
-              <div />
-            )}
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
-            >
-              <Save className="h-4 w-4" />
-              <span>{saving ? "Saving..." : "Save System Settings"}</span>
-            </button>
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{saving ? "Saving..." : "Save Platform Settings"}</span>
+              </button>
+            </div>
           </div>
         </form>
+
+        {/* Platform Notices Manager */}
+        <div id="notices" className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8 space-y-6">
+          <div className="flex items-center gap-2">
+            <Bell className="h-5 w-5 text-[#C18B58]" />
+            <div>
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">Platform Notices</h3>
+              <p className="text-xs text-[#736B5E]">
+                Publish announcements visible through the public platform status API and maintenance banner.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleCreateNotice} className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                type="text"
+                required
+                value={noticeTitle}
+                onChange={(e) => setNoticeTitle(e.target.value)}
+                placeholder="Notice headline..."
+                className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-white px-3 py-2"
+              />
+              <select
+                value={noticeType}
+                onChange={(e) => setNoticeType(e.target.value)}
+                className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 font-semibold"
+              >
+                <option value="FEATURE">FEATURE</option>
+                <option value="MAINTENANCE">MAINTENANCE</option>
+                <option value="SECURITY">SECURITY</option>
+                <option value="POLICY">POLICY</option>
+              </select>
+            </div>
+            <textarea
+              rows={2}
+              required
+              value={noticeBody}
+              onChange={(e) => setNoticeBody(e.target.value)}
+              placeholder="Notice message body..."
+              className="w-full rounded-xl border border-[#EAE3D6] bg-white p-3"
+            />
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingNotice}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B2B2B] px-4 py-2 font-semibold text-white hover:bg-black disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{savingNotice ? "Publishing..." : "Publish Notice"}</span>
+              </button>
+            </div>
+          </form>
+
+          {notices.length === 0 ? (
+            <p className="text-xs text-[#736B5E]">No platform notices created yet.</p>
+          ) : (
+            <div className="divide-y divide-[#EAE3D6] text-xs">
+              {notices.map((n) => (
+                <div key={n.id} className="py-3.5 flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded bg-[#FAF5EE] px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
+                        {n.notice_type}
+                      </span>
+                      <span className="font-semibold text-[#2B2B2B]">{n.title}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          n.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] text-[#736B5E]"
+                        }`}
+                      >
+                        {n.is_active ? "Active" : "Inactive"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[#736B5E]">{n.message}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleNotice(n)}
+                      className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#736B5E] hover:text-[#2B2B2B]"
+                    >
+                      {n.is_active ? "Deactivate" : "Activate"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteNotice(n)}
+                      title="Delete notice"
+                      className="rounded-xl border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

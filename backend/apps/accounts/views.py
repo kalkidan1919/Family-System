@@ -12,6 +12,7 @@ from apps.accounts.serializers import (
     GoogleOAuthCallbackSerializer, PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer, UserSerializer, UserUpdateSerializer
 )
+from apps.platform_admin.services import is_registration_allowed
 from apps.accounts.services import (
     EmailDeliveryError, GoogleAuthError,
     create_user_session, rotate_refresh_token, revoke_session,
@@ -55,6 +56,13 @@ class RegisterView(APIView):
         responses={201: OpenApiResponse(description="User registered successfully")}
     )
     def post(self, request):
+        if not is_registration_allowed():
+            return _error_response(
+                code="REGISTRATION_DISABLED",
+                message="New user registration is currently disabled by platform administration.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -154,6 +162,13 @@ class GoogleOAuthUrlView(APIView):
     def get(self, request):
         redirect_uri = request.query_params.get('redirect_uri') or None
         mode = request.query_params.get('mode', 'login')
+
+        if mode == 'register' and not is_registration_allowed():
+            return _error_response(
+                code="REGISTRATION_DISABLED",
+                message="New user registration is currently disabled by platform administration.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
 
         try:
             auth_url, state = build_google_authorization_url(redirect_uri=redirect_uri, mode=mode)

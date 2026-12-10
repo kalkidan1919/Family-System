@@ -22,6 +22,7 @@ export default function RegisterPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nextPath, setNextPath] = useState<string | null>(null);
+  const [registrationsDisabled, setRegistrationsDisabled] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -34,6 +35,14 @@ export default function RegisterPage() {
     if (emailParam) {
       setEmail((prev) => prev || emailParam);
     }
+    apiRequest("/api/v1/platform-admin/status/").then((res) => {
+      if (res.success && res.data && res.data.allow_registrations === false) {
+        setRegistrationsDisabled(true);
+        setErrorMsg(
+          "New user registration is currently disabled by platform administration. Existing members can still sign in."
+        );
+      }
+    });
   }, []);
 
   // Live Password Criteria (Figma Page 2 & 25)
@@ -279,11 +288,11 @@ export default function RegisterPage() {
         {/* Submit Button */}
         <button
           type="submit"
-          disabled={loading}
-          className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70 mt-2"
+          disabled={loading || registrationsDisabled}
+          className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-50 mt-2"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          <span>Create Account</span>
+          <span>{registrationsDisabled ? "Registrations Temporarily Closed" : "Create Account"}</span>
         </button>
 
         {/* Divider */}
@@ -299,9 +308,9 @@ export default function RegisterPage() {
         {/* Google OAuth Button */}
         <button
           type="button"
-          disabled={loading || googleLoading}
+          disabled={loading || googleLoading || registrationsDisabled}
           onClick={handleGoogleRegister}
-          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-medium hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-2.5 disabled:opacity-70"
+          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-medium hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-2.5 disabled:opacity-50"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
             <path

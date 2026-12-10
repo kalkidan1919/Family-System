@@ -527,6 +527,13 @@ def authenticate_or_register_google_user(
             UserProfile.objects.get_or_create(user=user)
             is_new_user = False
         else:
+            from apps.platform_admin.services import is_registration_allowed
+            if not is_registration_allowed():
+                raise GoogleAuthError(
+                    "New user registration is currently disabled by platform administration.",
+                    code='REGISTRATION_DISABLED',
+                    status_code=403,
+                )
             user = User.objects.create_user(
                 email=email,
                 password=None,
