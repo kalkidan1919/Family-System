@@ -1358,16 +1358,38 @@ class PersonPhotoUploadView(APIView):
         if ext not in ('png', 'jpg', 'jpeg', 'webp'):
             return Response({"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, and WebP images are supported."}}, status=status.HTTP_400_BAD_REQUEST)
 
+        from apps.media_storage.services import check_family_storage_quota, record_person_photo_asset
+        quota_ok, quota_err = check_family_storage_quota(family, file_obj.size)
+        if not quota_ok:
+            return Response({"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": quota_err}}, status=status.HTTP_400_BAD_REQUEST)
+
+        import hashlib
         filename = f"{uuid.uuid4()}.{ext}"
         dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'person_photos', str(family.id))
         os.makedirs(dest_dir, exist_ok=True)
         dest_path = os.path.join(dest_dir, filename)
+        hasher = hashlib.sha256()
+        written_bytes = 0
         with open(dest_path, 'wb+') as dest:
             for chunk in file_obj.chunks():
                 dest.write(chunk)
+                hasher.update(chunk)
+                written_bytes += len(chunk)
 
         photo_url = f"/api/v1/families/by-slug/{family.slug}/persons/photo/{filename}/"
-        return success_response(data={"url": photo_url, "filename": filename}, status_code=status.HTTP_201_CREATED)
+        asset = record_person_photo_asset(
+            family=family,
+            filename=filename,
+            mime_type=getattr(file_obj, 'content_type', '') or f"image/{'jpeg' if ext == 'jpg' else ext}",
+            file_size_bytes=written_bytes,
+            checksum_sha256=hasher.hexdigest(),
+            photo_url=photo_url,
+            user=request.user,
+        )
+        return success_response(
+            data={"url": photo_url, "filename": filename, "media_asset_id": str(asset.id), "file_size_bytes": written_bytes},
+            status_code=status.HTTP_201_CREATED,
+        )
 
 
 class PersonPhotoServeView(APIView):

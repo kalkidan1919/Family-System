@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -16,27 +16,36 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
+const RANGE_OPTIONS = [
+  { id: "7d", label: "Last 7d" },
+  { id: "30d", label: "Last 30d" },
+  { id: "90d", label: "Last 90d" },
+  { id: "1y", label: "Last 1y" },
+  { id: "all", label: "All Time" },
+] as const;
+
 export default function AdminDashboardPage() {
+  const [range, setRange] = useState<string>("30d");
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const loadStats = async () => {
+  const loadStats = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
-    const res = await apiRequest(`/api/v1/platform-admin/dashboard/`);
+    const res = await apiRequest(`/api/v1/platform-admin/dashboard/?range=${encodeURIComponent(range)}`);
     setLoading(false);
     if (res.success && res.data) {
       setDashboardData(res.data);
     } else {
       setErrorMsg(res.error?.message || "Failed to load platform analytics.");
     }
-  };
+  }, [range]);
 
   useEffect(() => {
     loadStats();
-  }, []);
+  }, [loadStats]);
 
   const handleExportAuditCsv = async () => {
     setExporting(true);
@@ -65,7 +74,7 @@ export default function AdminDashboardPage() {
     }
   };
 
-  if (loading) {
+  if (loading && !dashboardData) {
     return (
       <div className="p-10 flex items-center justify-center min-h-[50vh]">
         <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
@@ -95,6 +104,7 @@ export default function AdminDashboardPage() {
 
   const metrics = dashboardData?.metrics || {};
   const health = dashboardData?.system_health || {};
+  const storageByType = dashboardData?.storage_by_type || {};
   const monthlyRevenue: any[] = Array.isArray(dashboardData?.monthly_revenue)
     ? dashboardData.monthly_revenue
     : [];
@@ -102,30 +112,46 @@ export default function AdminDashboardPage() {
     ? dashboardData.recent_audit_logs
     : [];
 
-  const maxEtb = Math.max(
+  const maxTrend = Math.max(
     1,
     ...monthlyRevenue.map((m) => Number(m.etb || 0) + Number(m.usd || 0) * 120)
   );
 
   return (
     <div className="p-6 md:p-10">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
             Platform Dashboard
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Live operational analytics across all KinKeep users, Family Workspaces, subscriptions, and payments.
+            Live operational analytics (UTC) across KinKeep users, Family Workspaces, subscriptions, storage, and verified payments.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1 rounded-xl border border-[#EAE3D6] bg-white p-1">
+            {RANGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRange(opt.id)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                  range === opt.id
+                    ? "bg-[#C18B58] text-white"
+                    : "text-[#736B5E] hover:text-[#2B2B2B]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={loadStats}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
           <button
@@ -140,6 +166,12 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      {errorMsg && (
+        <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+          {errorMsg}
+        </div>
+      )}
+
       {/* KPI 4-Metric Grid (100% Real Database Metrics) */}
       <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
@@ -151,8 +183,8 @@ export default function AdminDashboardPage() {
             {(metrics.total_users ?? 0).toLocaleString()}
           </p>
           <p className="mt-2 text-xs text-[#736B5E]">
-            <span className="font-semibold text-[#4A7C59]">+{metrics.new_users_30d ?? 0}</span> new in last 30d ·{" "}
-            {metrics.suspended_users ?? 0} suspended
+            <span className="font-semibold text-[#4A7C59]">+{metrics.new_users_period ?? 0}</span> in period ·{" "}
+            {metrics.active_users ?? 0} active · {metrics.suspended_users ?? 0} suspended
           </p>
         </div>
 
@@ -166,27 +198,27 @@ export default function AdminDashboardPage() {
           </p>
           <p className="mt-2 text-xs text-[#736B5E]">
             <span className="font-semibold text-[#4A7C59]">{metrics.active_families ?? 0}</span> active ·{" "}
-            {metrics.suspended_families ?? 0} suspended
+            {metrics.suspended_families ?? 0} suspended · {metrics.archived_families ?? 0} archived
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between text-xs text-[#736B5E]">
-            <span>Active Subscriptions</span>
+            <span>Subscriptions</span>
             <CreditCard className="h-4 w-4 text-[#C18B58]" />
           </div>
           <p className="mt-3 font-serif text-3xl font-bold text-[#2B2B2B]">
-            {(metrics.active_subscriptions ?? 0).toLocaleString()}
+            {(metrics.active_subscriptions ?? 0).toLocaleString()} <span className="text-sm font-normal text-[#736B5E]">active</span>
           </p>
           <p className="mt-2 text-xs text-[#736B5E]">
             {metrics.trialing_subscriptions ?? 0} trialing · {metrics.past_due_subscriptions ?? 0} past due ·{" "}
-            {(metrics.expired_subscriptions ?? 0) + (metrics.canceled_subscriptions ?? 0)} inactive
+            {(metrics.expired_subscriptions ?? 0) + (metrics.canceled_subscriptions ?? 0)} closed
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between text-xs text-[#736B5E]">
-            <span>Completed Revenue</span>
+            <span>Verified Completed Revenue</span>
             <TrendingUp className="h-4 w-4 text-[#C18B58]" />
           </div>
           <p className="mt-3 font-serif text-2xl font-bold text-[#2B2B2B]">
@@ -196,7 +228,9 @@ export default function AdminDashboardPage() {
             +${Number(metrics.revenue_usd || 0).toLocaleString()} USD
           </p>
           <p className="mt-1 text-[11px] text-[#736B5E]">
-            {metrics.pending_payments_count ?? 0} pending · {metrics.failed_payments_count ?? 0} failed
+            Period: {Number(metrics.revenue_period_etb || 0).toLocaleString()} ETB / $
+            {Number(metrics.revenue_period_usd || 0).toLocaleString()} · {metrics.pending_payments_count ?? 0} pending ·{" "}
+            {metrics.failed_payments_count ?? 0} failed
           </p>
         </div>
       </div>
@@ -207,10 +241,10 @@ export default function AdminDashboardPage() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                Monthly Completed Revenue (Last 6 Months)
+                Monthly Verified Revenue Trend
               </h3>
               <p className="text-xs text-[#736B5E]">
-                Aggregated directly from verified PaymentTransaction ledger records
+                Aggregated from COMPLETED PaymentTransaction records (ETB &amp; USD kept separate)
               </p>
             </div>
             <Link
@@ -223,15 +257,18 @@ export default function AdminDashboardPage() {
 
           {monthlyRevenue.length === 0 ? (
             <div className="mt-8 rounded-2xl border border-dashed border-[#EAE3D6] bg-[#FAF8F5] p-8 text-center text-xs text-[#736B5E]">
-              No completed payment transactions recorded in the last 6 months yet.
+              No completed payment transactions recorded in the selected window yet.
             </div>
           ) : (
-            <div className="mt-8 flex h-48 items-end gap-4 border-b border-[#EAE3D6] pb-2">
+            <div className="mt-8 flex h-52 items-end gap-4 border-b border-[#EAE3D6] pb-2">
               {monthlyRevenue.map((m) => {
                 const weighted = Number(m.etb || 0) + Number(m.usd || 0) * 120;
-                const heightPct = Math.max(12, Math.round((weighted / maxEtb) * 100));
+                const heightPct = Math.max(12, Math.round((weighted / maxTrend) * 100));
                 return (
-                  <div key={m.month_key} className="flex flex-1 flex-col items-center gap-2">
+                  <div key={m.month_key} className="flex flex-1 flex-col items-center gap-1.5">
+                    <span className="text-[10px] text-[#736B5E] font-mono">
+                      {Number(m.etb) > 0 ? `${Number(m.etb).toLocaleString()} ETB` : `$${Number(m.usd).toLocaleString()}`}
+                    </span>
                     <div
                       title={`${m.month}: ${Number(m.etb).toLocaleString()} ETB / $${Number(m.usd).toLocaleString()} USD (${m.tx_count} txns)`}
                       className="w-full max-w-[56px] rounded-t-xl bg-[#C18B58] transition"
@@ -253,21 +290,29 @@ export default function AdminDashboardPage() {
             </div>
             <div className="mt-3">
               <span className="font-serif text-3xl font-bold text-[#2B2B2B]">
-                {Number(metrics.total_storage_gb ?? 0).toFixed(2)} GB
+                {Number(metrics.total_storage_gb ?? 0).toFixed(3)} GB
               </span>
               <span className="text-xs text-[#736B5E]">
                 {" "}
-                ({((metrics.total_storage_bytes ?? 0) / (1024 * 1024)).toFixed(1)} MB ready assets)
+                ({Number(metrics.total_storage_mb ?? 0).toFixed(2)} MB across {metrics.total_files ?? 0} files)
               </span>
             </div>
-            <p className="mt-3 text-[11px] text-[#736B5E]">
-              Default free workspace quota:{" "}
-              <strong className="text-[#2B2B2B]">{metrics.default_storage_quota_gb ?? 5} GB</strong>
-            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-[#736B5E]">
+              <div>Images: <strong>{storageByType.IMAGE?.count ?? 0}</strong> ({storageByType.IMAGE?.size_mb ?? 0} MB)</div>
+              <div>Videos: <strong>{storageByType.VIDEO?.count ?? 0}</strong> ({storageByType.VIDEO?.size_mb ?? 0} MB)</div>
+              <div>Audio: <strong>{storageByType.AUDIO?.count ?? 0}</strong> ({storageByType.AUDIO?.size_mb ?? 0} MB)</div>
+              <div>Docs: <strong>{storageByType.DOCUMENT?.count ?? 0}</strong> ({storageByType.DOCUMENT?.size_mb ?? 0} MB)</div>
+            </div>
+            <div className="mt-3 flex items-center justify-between text-[11px] text-[#736B5E]">
+              <span>Workspaces near quota: <strong>{metrics.near_limit_workspaces ?? 0}</strong></span>
+              <Link href="/admin/billing?tab=storage" className="font-semibold text-[#C18B58] hover:underline">
+                Storage Ledger &rarr;
+              </Link>
+            </div>
           </div>
 
           <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-            <h4 className="font-serif text-base font-bold text-[#2B2B2B]">System Status & Queues</h4>
+            <h4 className="font-serif text-base font-bold text-[#2B2B2B]">System Status &amp; Queues</h4>
             <div className="mt-3 space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-[#736B5E]">PostgreSQL Database:</span>

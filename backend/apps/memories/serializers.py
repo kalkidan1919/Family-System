@@ -7,11 +7,12 @@ from apps.genealogy.models import Person
 class MemorySerializer(serializers.ModelSerializer):
     linked_persons = PersonSerializer(many=True, read_only=True)
     uploader_name = serializers.SerializerMethodField()
+    media_asset_id = serializers.UUIDField(read_only=True)
 
     class Meta:
         model = Memory
         fields = [
-            'id', 'family_id', 'title', 'description', 'media_type', 'media_url',
+            'id', 'family_id', 'media_asset_id', 'title', 'description', 'media_type', 'media_url',
             'thumbnail_url', 'event_id', 'linked_persons', 'taken_at', 'taken_year',
             'taken_at_is_approximate', 'location_name', 'status', 'moderation_status',
             'moderation_notes', 'uploader_name', 'created_at', 'updated_at', 'trashed_at'
@@ -35,7 +36,7 @@ class CreateMemorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Memory
         fields = [
-            'title', 'description', 'media_type', 'media_url', 'thumbnail_url',
+            'media_asset', 'title', 'description', 'media_type', 'media_url', 'thumbnail_url',
             'event', 'taken_at', 'taken_year', 'taken_at_is_approximate',
             'location_name', 'linked_person_ids', 'album_id'
         ]

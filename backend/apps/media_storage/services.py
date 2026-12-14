@@ -1,46 +1,113 @@
-import uuid
 import hashlib
-from typing import Dict, Tuple
+import os
+import uuid
+from typing import Any, Dict, Tuple
 from django.conf import settings
+from django.db import models, transaction
+from django.db.models import Count, Sum
+
 from apps.families.models import Family
+from apps.families.models import Family as _FamilyModel
 from apps.media_storage.models import MediaAsset
 
 # Allowed MIME types
 ALLOWED_MIME_TYPES = {
-    # Images
     'image/jpeg': MediaAsset.MediaType.IMAGE,
+    'image/jpg': MediaAsset.MediaType.IMAGE,
     'image/png': MediaAsset.MediaType.IMAGE,
     'image/webp': MediaAsset.MediaType.IMAGE,
     'image/heic': MediaAsset.MediaType.IMAGE,
-    # Videos
     'video/mp4': MediaAsset.MediaType.VIDEO,
     'video/quicktime': MediaAsset.MediaType.VIDEO,
     'video/webm': MediaAsset.MediaType.VIDEO,
-    # Audios
     'audio/mpeg': MediaAsset.MediaType.AUDIO,
     'audio/mp3': MediaAsset.MediaType.AUDIO,
     'audio/wav': MediaAsset.MediaType.AUDIO,
     'audio/aac': MediaAsset.MediaType.AUDIO,
     'audio/x-m4a': MediaAsset.MediaType.AUDIO,
-    # Documents
     'application/pdf': MediaAsset.MediaType.DOCUMENT,
+}
+
+EXT_TO_MIME = {
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+    'heic': 'image/heic',
+    'mp4': 'video/mp4',
+    'mov': 'video/quicktime',
+    'webm': 'video/webm',
+    'mp3': 'audio/mpeg',
+    'wav': 'audio/wav',
+    'aac': 'audio/aac',
+    'm4a': 'audio/x-m4a',
+    'pdf': 'application/pdf',
 }
 
 MAX_FILE_SIZES = {
     MediaAsset.MediaType.IMAGE: 50 * 1024 * 1024,      # 50 MB
-    MediaAsset.MediaType.VIDEO: 500 * 1024 * 1024,    # 500 MB
-    MediaAsset.MediaType.AUDIO: 100 * 1024 * 1024,    # 100 MB
-    MediaAsset.MediaType.DOCUMENT: 25 * 1024 * 1024,  # 25 MB
+    MediaAsset.MediaType.VIDEO: 500 * 1024 * 1024,     # 500 MB
+    MediaAsset.MediaType.AUDIO: 100 * 1024 * 1024,     # 100 MB
+    MediaAsset.MediaType.DOCUMENT: 25 * 1024 * 1024,   # 25 MB
 }
 
-DEFAULT_FAMILY_STORAGE_LIMIT_BYTES = 5 * 1024 * 1024 * 1024 # 5 GB tier
+DEFAULT_FAMILY_STORAGE_LIMIT_BYTES = 5 * 1024 * 1024 * 1024  # 5 GB fallback if Free plan unseeded
 
 
-def validate_file_specs(mime_type: str, file_size_bytes: int) -> Tuple[bool, str, str]:
-    """Validates MIME type and file size limits."""
-    media_type = ALLOWED_MIME_TYPES.get(mime_type.lower())
+def get_effective_storage_limit_bytes(family: Family) -> int:
+    """
+    Single source of truth for workspace storage quota:
+    1. Explicit administrative/workspace override in family.settings['storage_limit_bytes'] (if > 0)
+    2. Active FamilySubscription plan's storage_limit_bytes
+    3. Seeded Free Heritage plan storage_limit_bytes
+    4. DEFAULT_FAMILY_STORAGE_LIMIT_BYTES fallback
+    """
+    if isinstance(family.settings, dict) and family.settings.get('storage_limit_bytes'):
+        try:
+            override = int(family.settings['storage_limit_bytes'])
+            if override > 0:
+                return override
+        except (TypeError, ValueError):
+            pass
+
+    subscription = getattr(family, 'subscription', None)
+    if subscription and subscription.is_active_subscription and subscription.plan_id:
+        return int(subscription.plan.storage_limit_bytes)
+
+    from apps.subscriptions.models import Plan
+    free_plan = Plan.objects.filter(slug='free-heritage').first()
+    if free_plan:
+        return int(free_plan.storage_limit_bytes)
+
+    return DEFAULT_FAMILY_STORAGE_LIMIT_BYTES
+
+
+def get_family_storage_usage_bytes(family: Family) -> int:
+    return (
+        MediaAsset.objects.filter(
+            family=family, processing_status=MediaAsset.ProcessingStatus.READY
+        ).aggregate(total=Sum('file_size_bytes'))['total']
+        or 0
+    )
+
+
+def validate_file_specs(mime_type: str, file_size_bytes: int, file_name: str = "") -> Tuple[bool, str, str]:
+    """Validates MIME type (with extension fallback) and per-category file size limits."""
+    normalized_mime = (mime_type or '').lower().strip()
+    if (not normalized_mime or normalized_mime == 'application/octet-stream') and '.' in (file_name or ''):
+        ext = file_name.rsplit('.', 1)[-1].lower()
+        normalized_mime = EXT_TO_MIME.get(ext, normalized_mime)
+
+    media_type = ALLOWED_MIME_TYPES.get(normalized_mime)
     if not media_type:
-        return False, f"Unsupported file type '{mime_type}'. Supported: JPEG, PNG, WEBP, MP4, MOV, MP3, WAV, PDF.", ""
+        return (
+            False,
+            f"Unsupported file type '{mime_type}'. Supported: JPEG, PNG, WEBP, MP4, MOV, MP3, WAV, PDF.",
+            "",
+        )
+
+    if file_size_bytes < 0:
+        return False, "Invalid file size.", ""
 
     max_size = MAX_FILE_SIZES.get(media_type, 25 * 1024 * 1024)
     if file_size_bytes > max_size:
@@ -51,21 +118,19 @@ def validate_file_specs(mime_type: str, file_size_bytes: int) -> Tuple[bool, str
 
 
 def check_family_storage_quota(family: Family, incoming_bytes: int) -> Tuple[bool, str]:
-    """Checks whether the workspace has enough available storage quota."""
-    # Sum file sizes of active media assets in family
-    total_used = MediaAsset.objects.filter(
-        family=family, processing_status=MediaAsset.ProcessingStatus.READY
-    ).aggregate(total=models.Sum('file_size_bytes'))['total'] or 0
+    """Checks whether the workspace has enough available storage quota under its effective limit."""
+    total_used = get_family_storage_usage_bytes(family)
+    storage_limit = get_effective_storage_limit_bytes(family)
 
-    storage_limit = family.settings.get('storage_limit_bytes', DEFAULT_FAMILY_STORAGE_LIMIT_BYTES)
-
-    if (total_used + incoming_bytes) > storage_limit:
-        return False, "Family workspace storage quota exceeded. Upgrade plan to expand storage capacity."
+    if (total_used + max(0, int(incoming_bytes))) > storage_limit:
+        used_mb = round(total_used / (1024 * 1024), 2)
+        limit_mb = round(storage_limit / (1024 * 1024), 2)
+        return (
+            False,
+            f"Family workspace storage quota exceeded ({used_mb} MB used of {limit_mb} MB limit). Upgrade plan to expand storage capacity.",
+        )
 
     return True, ""
-
-
-from django.db import models
 
 
 def create_media_upload_intent(
@@ -74,13 +139,13 @@ def create_media_upload_intent(
     mime_type: str,
     file_size_bytes: int,
     user=None,
-    is_quarantined: bool = False
-) -> Dict:
+    is_quarantined: bool = False,
+) -> Dict[str, Any]:
     """
-    Validates file specs, checks storage quota, generates private S3/MinIO key,
-    and returns upload parameters with media record.
+    Validates file specs, checks storage quota, generates private key,
+    and returns upload parameters with MediaAsset metadata.
     """
-    valid, err, media_type = validate_file_specs(mime_type, file_size_bytes)
+    valid, err, media_type = validate_file_specs(mime_type, file_size_bytes, file_name=file_name)
     if not valid:
         raise ValueError(err)
 
@@ -92,10 +157,13 @@ def create_media_upload_intent(
     file_uuid = uuid.uuid4().hex
     storage_key = f"families/{family.id}/media/{file_uuid}.{ext}"
 
-    # MinIO / S3 mock upload endpoint or direct upload path
-    upload_url = f"https://storage.kinkeep.com/upload/{storage_key}"
+    upload_url = f"/api/v1/families/by-slug/{family.slug}/media/upload/"
     public_url = f"https://storage.kinkeep.com/{storage_key}"
-    thumbnail_url = f"https://storage.kinkeep.com/thumbnails/{file_uuid}.webp" if media_type == MediaAsset.MediaType.IMAGE else ""
+    thumbnail_url = (
+        f"https://storage.kinkeep.com/thumbnails/{file_uuid}.webp"
+        if media_type == MediaAsset.MediaType.IMAGE
+        else ""
+    )
 
     media_asset = MediaAsset.objects.create(
         family=family,
@@ -108,7 +176,7 @@ def create_media_upload_intent(
         public_url=public_url,
         thumbnail_url=thumbnail_url,
         processing_status=MediaAsset.ProcessingStatus.READY,
-        is_quarantined=is_quarantined
+        is_quarantined=is_quarantined,
     )
 
     return {
@@ -118,4 +186,231 @@ def create_media_upload_intent(
         "public_url": public_url,
         "thumbnail_url": thumbnail_url,
         "media_type": media_type,
+    }
+
+
+def save_uploaded_media_file(
+    family: Family,
+    file_obj,
+    user=None,
+    is_quarantined: bool = False,
+) -> MediaAsset:
+    """
+    Saves an actual uploaded binary file to local MEDIA_ROOT storage, enforces workspace quota
+    atomically, computes SHA-256 checksum & real byte count, and persists a READY MediaAsset.
+    """
+    file_name = os.path.basename(getattr(file_obj, 'name', 'upload.bin'))
+    mime_type = getattr(file_obj, 'content_type', '') or 'application/octet-stream'
+    declared_size = int(getattr(file_obj, 'size', 0) or 0)
+
+    valid, err, media_type = validate_file_specs(mime_type, declared_size, file_name=file_name)
+    if not valid:
+        raise ValueError(err)
+
+    ext = file_name.rsplit('.', 1)[-1].lower() if '.' in file_name else 'bin'
+    asset_id = uuid.uuid4()
+    storage_key = f"vault/{family.id}/{asset_id.hex}.{ext}"
+    dest_path = os.path.join(str(settings.MEDIA_ROOT), storage_key)
+    os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+
+    with transaction.atomic():
+        # Lock family row briefly to prevent concurrent uploads racing past quota
+        locked_family = _FamilyModel.objects.select_for_update().get(id=family.id)
+        quota_ok, quota_err = check_family_storage_quota(locked_family, declared_size)
+        if not quota_ok:
+            raise ValueError(quota_err)
+
+        hasher = hashlib.sha256()
+        actual_bytes = 0
+        try:
+            with open(dest_path, 'wb+') as dest:
+                for chunk in file_obj.chunks():
+                    dest.write(chunk)
+                    hasher.update(chunk)
+                    actual_bytes += len(chunk)
+
+            # Re-verify actual written bytes against quota
+            quota_ok_after, quota_err_after = check_family_storage_quota(locked_family, actual_bytes)
+            if not quota_ok_after:
+                raise ValueError(quota_err_after)
+        except Exception:
+            if os.path.isfile(dest_path):
+                try:
+                    os.remove(dest_path)
+                except OSError:
+                    pass
+            raise
+
+        file_url = f"/api/v1/families/by-slug/{family.slug}/media/{asset_id}/file/"
+        thumb_url = file_url if media_type == MediaAsset.MediaType.IMAGE else ""
+
+        media_asset = MediaAsset.objects.create(
+            id=asset_id,
+            family=locked_family,
+            uploaded_by=user,
+            media_type=media_type,
+            file_name=file_name[:255],
+            mime_type=mime_type[:120],
+            file_size_bytes=actual_bytes,
+            storage_key=storage_key,
+            storage_bucket='local-media-vault',
+            public_url=file_url,
+            thumbnail_url=thumb_url,
+            checksum_sha256=hasher.hexdigest(),
+            processing_status=MediaAsset.ProcessingStatus.READY,
+            is_quarantined=is_quarantined,
+        )
+
+    return media_asset
+
+
+def record_person_photo_asset(
+    family: Family,
+    filename: str,
+    mime_type: str,
+    file_size_bytes: int,
+    checksum_sha256: str,
+    photo_url: str,
+    user=None,
+) -> MediaAsset:
+    """Tracks a person profile photo stored on local disk in the unified MediaAsset ledger."""
+    return MediaAsset.objects.create(
+        family=family,
+        uploaded_by=user,
+        media_type=MediaAsset.MediaType.IMAGE,
+        file_name=filename[:255],
+        mime_type=mime_type[:120],
+        file_size_bytes=file_size_bytes,
+        storage_key=f"person_photos/{family.id}/{filename}",
+        storage_bucket='local-media-vault',
+        public_url=photo_url,
+        thumbnail_url=photo_url,
+        checksum_sha256=checksum_sha256,
+        processing_status=MediaAsset.ProcessingStatus.READY,
+    )
+
+
+def resolve_local_media_path(storage_key: str) -> str | None:
+    """Safely resolves a local file path inside settings.MEDIA_ROOT, preventing path traversal."""
+    media_root = os.path.abspath(str(settings.MEDIA_ROOT))
+    candidate = os.path.abspath(os.path.join(media_root, storage_key))
+    if not candidate.startswith(media_root + os.sep):
+        return None
+    return candidate
+
+
+def delete_media_asset_and_file(media_asset: MediaAsset) -> bool:
+    """Deletes a MediaAsset record and removes its local binary file if stored locally."""
+    if not media_asset:
+        return False
+    local_path = resolve_local_media_path(media_asset.storage_key)
+    with transaction.atomic():
+        media_asset.delete()
+    if local_path and os.path.isfile(local_path):
+        try:
+            os.remove(local_path)
+        except OSError:
+            pass
+    return True
+
+
+def reconcile_platform_storage() -> Dict[str, Any]:
+    """
+    Reconciles MediaAsset metadata against physical files on disk under MEDIA_ROOT.
+    - Fixes byte mismatches if local file size differs from DB metadata.
+    - Marks missing local-stored READY assets as FAILED so reported storage stays accurate.
+    """
+    verified = 0
+    size_corrected = 0
+    missing_marked_failed = 0
+
+    local_assets = MediaAsset.objects.filter(
+        models.Q(storage_bucket='local-media-vault')
+        | models.Q(storage_key__startswith='vault/')
+        | models.Q(storage_key__startswith='person_photos/')
+    )
+
+    for asset in local_assets:
+        local_path = resolve_local_media_path(asset.storage_key)
+        if not local_path or not os.path.isfile(local_path):
+            if asset.processing_status == MediaAsset.ProcessingStatus.READY:
+                asset.processing_status = MediaAsset.ProcessingStatus.FAILED
+                asset.save(update_fields=['processing_status', 'updated_at'])
+                missing_marked_failed += 1
+            continue
+
+        disk_size = os.path.getsize(local_path)
+        if asset.file_size_bytes != disk_size:
+            asset.file_size_bytes = disk_size
+            asset.save(update_fields=['file_size_bytes', 'updated_at'])
+            size_corrected += 1
+        elif asset.processing_status == MediaAsset.ProcessingStatus.READY:
+            verified += 1
+
+    return {
+        "verified_local_files": verified,
+        "size_corrected": size_corrected,
+        "missing_marked_failed": missing_marked_failed,
+    }
+
+
+def get_platform_storage_overview() -> Dict[str, Any]:
+    """Returns unified platform-wide and per-workspace storage accounting."""
+    ready_qs = MediaAsset.objects.filter(processing_status=MediaAsset.ProcessingStatus.READY)
+    total_bytes = ready_qs.aggregate(total=Sum('file_size_bytes'))['total'] or 0
+
+    by_type_rows = ready_qs.values('media_type').annotate(count=Count('id'), size=Sum('file_size_bytes'))
+    by_type = {
+        "IMAGE": {"count": 0, "size_bytes": 0, "size_mb": 0.0},
+        "VIDEO": {"count": 0, "size_bytes": 0, "size_mb": 0.0},
+        "AUDIO": {"count": 0, "size_bytes": 0, "size_mb": 0.0},
+        "DOCUMENT": {"count": 0, "size_bytes": 0, "size_mb": 0.0},
+    }
+    for row in by_type_rows:
+        mtype = row['media_type']
+        sz = row['size'] or 0
+        if mtype in by_type:
+            by_type[mtype] = {
+                "count": row['count'],
+                "size_bytes": sz,
+                "size_mb": round(sz / (1024 * 1024), 2),
+            }
+
+    families = Family.objects.select_related('subscription', 'subscription__plan').order_by('name')
+    per_family_usage = {
+        row['family_id']: row['total'] or 0
+        for row in ready_qs.values('family_id').annotate(total=Sum('file_size_bytes'))
+    }
+    per_family_counts = {
+        row['family_id']: row['cnt']
+        for row in ready_qs.values('family_id').annotate(cnt=Count('id'))
+    }
+
+    workspaces = []
+    for fam in families:
+        used_bytes = per_family_usage.get(fam.id, 0)
+        limit_bytes = get_effective_storage_limit_bytes(fam)
+        pct = round((used_bytes / max(limit_bytes, 1)) * 100, 2)
+        workspaces.append({
+            "family_id": str(fam.id),
+            "family_name": fam.name,
+            "family_slug": fam.slug,
+            "status": fam.status,
+            "file_count": per_family_counts.get(fam.id, 0),
+            "used_bytes": used_bytes,
+            "used_mb": round(used_bytes / (1024 * 1024), 2),
+            "used_gb": round(used_bytes / (1024 * 1024 * 1024), 4),
+            "limit_bytes": limit_bytes,
+            "limit_gb": round(limit_bytes / (1024 * 1024 * 1024), 2),
+            "usage_percentage": min(pct, 100.0),
+            "near_limit": pct >= 80.0,
+        })
+
+    return {
+        "total_files": ready_qs.count(),
+        "total_bytes": total_bytes,
+        "total_mb": round(total_bytes / (1024 * 1024), 2),
+        "total_gb": round(total_bytes / (1024 * 1024 * 1024), 4),
+        "by_type": by_type,
+        "workspaces": workspaces,
     }

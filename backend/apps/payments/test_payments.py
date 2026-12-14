@@ -219,3 +219,61 @@ class PaymentAndCheckoutTests(TestCase):
 
         self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/invoices/").status_code, 200)
         self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/payments/transactions/").status_code, 200)
+
+    def test_bank_transfer_cannot_self_verify_and_webhook_rejects_amount_mismatch(self):
+        """
+        Ensures Bank Transfers stay PENDING until Super Admin verification,
+        mismatched webhook amounts fail safely, and live mode rejects missing credentials.
+        """
+        import os
+        from unittest.mock import patch
+
+        self.client.force_authenticate(user=self.owner)
+        bank_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family.slug}/payments/bank-transfer/",
+            {
+                "plan_slug": "dynasty-legacy",
+                "bank_name": "Commercial Bank of Ethiopia (CBE)",
+                "bank_reference": "FT2699887766",
+                "currency": "ETB",
+                "evidence_note": "Branch deposit receipt",
+            },
+            format="json",
+        )
+        self.assertEqual(bank_res.status_code, 201)
+        ref = bank_res.data['data']['reference']
+        self.assertEqual(bank_res.data['data']['status'], 'PENDING')
+
+        # Billing admin cannot self-verify a Bank Transfer
+        verify_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family.slug}/payments/verify/",
+            {"reference": ref},
+            format="json",
+        )
+        self.assertEqual(verify_res.status_code, 400)
+        self.assertEqual(verify_res.data['error']['code'], 'AWAITING_ADMIN_VERIFICATION')
+
+        # Amount mismatch in Chapa webhook marks transaction FAILED without activating subscription
+        plan = Plan.objects.get(slug='dynasty-legacy')
+        checkout = initiate_subscription_checkout(self.family, self.owner, plan, 'CHAPA')
+        ok_mismatch, msg_mismatch, _ = process_payment_webhook(
+            'CHAPA',
+            b'',
+            {"tx_ref": checkout['reference'], "amount": "1.00", "currency": "ETB"},
+            {},
+        )
+        self.assertFalse(ok_mismatch)
+        self.assertIn("Amount mismatch", msg_mismatch)
+        tx = PaymentTransaction.objects.get(reference=checkout['reference'])
+        self.assertEqual(tx.status, PaymentTransaction.TransactionStatus.FAILED)
+
+        # Strict live mode without credentials rejects checkout & signatureless webhooks
+        with patch.dict(os.environ, {"PAYMENT_SANDBOX_MODE": "False", "CHAPA_SECRET_KEY": "", "CHAPA_WEBHOOK_SECRET": ""}):
+            live_checkout = self.client.post(
+                f"/api/v1/families/by-slug/{self.family.slug}/payments/checkout/",
+                {"plan_slug": "family-roots", "provider": "CHAPA"},
+                format="json",
+            )
+            self.assertEqual(live_checkout.status_code, 400)
+            ok_sig, _, _ = process_payment_webhook('CHAPA', b'{}', {"tx_ref": checkout['reference']}, {})
+            self.assertFalse(ok_sig)

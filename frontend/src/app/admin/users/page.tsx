@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Loader2,
   AlertTriangle,
+  Download,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
@@ -35,9 +36,12 @@ export default function AdminUsersPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [staffFilter, setStaffFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
   const [pagination, setPagination] = useState<{ count: number; total_pages: number; current_page: number }>({
     count: 0,
     total_pages: 1,
@@ -62,31 +66,63 @@ export default function AdminUsersPage() {
     return () => clearTimeout(t);
   }, [searchQuery]);
 
+  const buildParams = useCallback(() => {
+    const params = new URLSearchParams({ page: String(page) });
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (staffFilter !== "ALL") params.set("role", staffFilter);
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    return params;
+  }, [page, statusFilter, staffFilter, dateFrom, dateTo, debouncedSearch]);
+
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
-    const params = new URLSearchParams({ page: String(page) });
-    if (statusFilter !== "ALL") params.set("status", statusFilter);
-    if (staffFilter === "STAFF") params.set("is_staff", "true");
-    if (staffFilter === "STANDARD") params.set("is_staff", "false");
-    if (debouncedSearch) params.set("search", debouncedSearch);
-
+    const params = buildParams();
     const res: any = await apiRequest(`/api/v1/platform-admin/users/?${params.toString()}`);
     setLoading(false);
     if (res.success && Array.isArray(res.data)) {
       setUsers(res.data);
-      if (res.pagination) {
-        setPagination(res.pagination);
-      }
+      if (res.pagination) setPagination(res.pagination);
     } else {
       setUsers([]);
       setErrorMsg(res.error?.message || "Failed to load platform users.");
     }
-  }, [page, statusFilter, staffFilter, debouncedSearch]);
+  }, [buildParams]);
 
   useEffect(() => {
     loadUsers();
   }, [loadUsers]);
+
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      const params = buildParams();
+      params.set("export", "csv");
+      const token =
+        typeof window !== "undefined" ? localStorage.getItem("kinkeep_access_token") : null;
+      const res = await fetch(`/api/v1/platform-admin/users/?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
+      });
+      if (!res.ok) {
+        setErrorMsg("Failed to export user directory.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kinkeep-users.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMsg("Network error exporting users CSV.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const statusBadge = (st: string) => {
     if (st === "ACTIVE") {
@@ -120,18 +156,24 @@ export default function AdminUsersPage() {
             Platform Users
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Search registered KinKeep accounts, review platform roles and verification, or manage account status.
+            Search registered KinKeep accounts ({pagination.count} matching), filter by status/role/date, or export CSV.
           </p>
         </div>
-        <div className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs text-[#736B5E]">
-          Total matching: <strong className="text-[#2B2B2B]">{pagination.count}</strong>
-        </div>
+        <button
+          type="button"
+          disabled={exporting}
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
+        >
+          <Download className="h-4 w-4 text-[#C18B58]" />
+          <span>{exporting ? "Exporting..." : "Export CSV"}</span>
+        </button>
       </div>
 
       {/* Filters & Search */}
-      <div className="mt-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mt-8 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {["ALL", "ACTIVE", "PENDING", "SUSPENDED"].map((st) => (
+          {["ALL", "ACTIVE", "PENDING", "SUSPENDED", "DEACTIVATED"].map((st) => (
             <button
               key={st}
               type="button"
@@ -155,23 +197,49 @@ export default function AdminUsersPage() {
               setPage(1);
               setStaffFilter(e.target.value);
             }}
-            className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E] focus:border-[#C18B58] focus:outline-none"
+            className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E]"
           >
             <option value="ALL">All Platform Roles</option>
-            <option value="STAFF">Platform Staff / Superuser</option>
+            <option value="SUPERUSER">Root Superusers</option>
+            <option value="STAFF">Platform Staff</option>
             <option value="STANDARD">Standard Users Only</option>
           </select>
         </div>
 
-        <div className="relative w-full lg:w-72">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search name, email, or phone..."
-            className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
-          />
+        <div className="flex flex-wrap items-center gap-3 justify-between">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[#736B5E]">Registered:</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => {
+                setPage(1);
+                setDateFrom(e.target.value);
+              }}
+              className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs"
+            />
+            <span className="text-[#736B5E]">to</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => {
+                setPage(1);
+                setDateTo(e.target.value);
+              }}
+              className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs"
+            />
+          </div>
+
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, email, or phone..."
+              className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs text-[#2B2B2B]"
+            />
+          </div>
         </div>
       </div>
 
@@ -201,7 +269,7 @@ export default function AdminUsersPage() {
                   <th className="px-3 py-3.5">Status</th>
                   <th className="px-3 py-3.5">Platform Privilege</th>
                   <th className="px-3 py-3.5">Workspaces</th>
-                  <th className="px-3 py-3.5">Registered</th>
+                  <th className="px-3 py-3.5">Last Login / Registered</th>
                   <th className="py-3.5 pl-3 pr-6 text-right">Actions</th>
                 </tr>
               </thead>
@@ -236,11 +304,8 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-3 py-4 text-[#736B5E]">{u.family_count}</td>
                     <td className="px-3 py-4 text-[#736B5E]">
-                      {new Date(u.created_at).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
+                      <p>{u.last_login_at ? `Login: ${new Date(u.last_login_at).toLocaleDateString()}` : "No login yet"}</p>
+                      <p className="text-[10px] text-[#A89F91]">Joined: {new Date(u.created_at).toLocaleDateString()}</p>
                     </td>
                     <td className="py-4 pl-3 pr-6 text-right">
                       <div className="flex items-center justify-end gap-2">
@@ -275,7 +340,6 @@ export default function AdminUsersPage() {
         )}
       </div>
 
-      {/* Pagination */}
       {pagination.total_pages > 1 && (
         <div className="mt-5 flex items-center justify-between text-xs text-[#736B5E]">
           <span>

@@ -10,10 +10,14 @@ from apps.common.responses import success_response
 from apps.subscriptions.models import Plan
 from apps.payments.models import PaymentTransaction
 from apps.payments.serializers import (
-    CheckoutInitiateSerializer, PaymentTransactionSerializer
+    BankTransferSubmitSerializer,
+    CheckoutInitiateSerializer,
+    PaymentTransactionSerializer,
 )
 from apps.payments.services import (
-    initiate_subscription_checkout, process_payment_webhook
+    initiate_bank_transfer_payment,
+    initiate_subscription_checkout,
+    process_payment_webhook,
 )
 from apps.payments.providers import get_payment_provider
 
@@ -22,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 class CheckoutInitiateView(APIView):
     """
-    Initializes a payment transaction and returns a secure hosted checkout URL
+    Initializes a payment transaction and returns a hosted checkout URL
     for Telebirr, Chapa, or Stripe.
     Restricted to Family Owner or explicitly authorized billing administrators.
     """
@@ -39,7 +43,6 @@ class CheckoutInitiateView(APIView):
         return_url = serializer.validated_data.get('return_url', '')
         cancel_url = serializer.validated_data.get('cancel_url', '')
 
-        # Lookup plan
         plan = Plan.objects.filter(slug=plan_slug, is_active=True).first()
         if not plan:
             return Response(
@@ -47,18 +50,67 @@ class CheckoutInitiateView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        checkout_data = initiate_subscription_checkout(
-            family=family,
-            user=request.user,
-            plan=plan,
-            provider_name=provider_name,
-            return_url=return_url,
-            callback_url=cancel_url
-        )
+        try:
+            checkout_data = initiate_subscription_checkout(
+                family=family,
+                user=request.user,
+                plan=plan,
+                provider_name=provider_name,
+                return_url=return_url,
+                callback_url=cancel_url
+            )
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "PAYMENT_INIT_ERROR", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         return success_response(
             data=checkout_data,
             message=f"Checkout initiated successfully via {provider_name}."
+        )
+
+
+class BankTransferSubmitView(APIView):
+    """
+    Submits a manual Bank Transfer payment claim (CBE, Dashen, Awash) with reference & note.
+    Remains PENDING until verified & reconciled by a Platform Super Admin.
+    """
+    permission_classes = [IsFamilyBillingAdmin]
+
+    @extend_schema(request=BankTransferSubmitSerializer)
+    def post(self, request, id=None, slug=None):
+        family = request.family
+        serializer = BankTransferSubmitSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        plan = Plan.objects.filter(slug=serializer.validated_data['plan_slug'], is_active=True).first()
+        if not plan:
+            return Response(
+                {"success": False, "error": {"code": "PLAN_NOT_FOUND", "message": "Selected subscription plan not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            tx = initiate_bank_transfer_payment(
+                family=family,
+                user=request.user,
+                plan=plan,
+                bank_name=serializer.validated_data['bank_name'],
+                bank_reference=serializer.validated_data['bank_reference'],
+                evidence_note=serializer.validated_data.get('evidence_note', ''),
+                currency=serializer.validated_data.get('currency', 'ETB'),
+            )
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return success_response(
+            data=PaymentTransactionSerializer(tx).data,
+            message="Bank transfer reference submitted and queued for administrator verification.",
+            status_code=status.HTTP_201_CREATED,
         )
 
 
@@ -72,7 +124,7 @@ class PaymentTransactionListView(APIView):
     @extend_schema(responses={200: PaymentTransactionSerializer(many=True)})
     def get(self, request, id=None, slug=None):
         family = request.family
-        transactions = family.payment_transactions.all().order_by('-created_at')
+        transactions = family.payment_transactions.select_related('plan').all().order_by('-created_at')
         return success_response(data=PaymentTransactionSerializer(transactions, many=True).data)
 
 
@@ -103,7 +155,7 @@ class PaymentWebhookView(APIView):
         )
 
         if not success:
-            logger.warning(f"Payment webhook failed for {provider_name}: {msg}")
+            logger.warning("Payment webhook failed for %s: %s", provider_name, msg)
             return Response(
                 {"status": "error", "message": msg},
                 status=status.HTTP_400_BAD_REQUEST
@@ -118,8 +170,8 @@ class PaymentWebhookView(APIView):
 class VerifyPaymentStatusView(APIView):
     """
     Invoked when customer returns from payment redirect to verify real-time status.
-    Performs server-side status inquiry and activates subscription upon verification.
-    Restricted to Family Owner or explicitly authorized billing administrators.
+    Performs outbound server-side status inquiry. Never trusts frontend assertions or
+    self-approves bank transfers.
     """
     permission_classes = [IsFamilyBillingAdmin]
 
@@ -142,20 +194,39 @@ class VerifyPaymentStatusView(APIView):
         if payment_tx.status == PaymentTransaction.TransactionStatus.COMPLETED:
             return success_response(data=PaymentTransactionSerializer(payment_tx).data, message="Payment already verified and completed.")
 
-        # Outbound query with provider
+        if payment_tx.provider == PaymentTransaction.PaymentProvider.BANK_TRANSFER:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "AWAITING_ADMIN_VERIFICATION",
+                        "message": "Bank transfers require Platform Administrator verification against bank settlement records.",
+                    },
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         provider = get_payment_provider(payment_tx.provider)
         is_verified, msg, data = provider.verify_transaction_status(
             reference=payment_tx.reference, provider_tx_id=payment_tx.provider_tx_id
         )
 
         if is_verified:
-            # Process completion
-            process_payment_webhook(
+            ok, proc_msg, _ = process_payment_webhook(
                 provider_name=payment_tx.provider,
                 raw_payload=b"",
-                payload_dict={"tx_ref": payment_tx.reference},
+                payload_dict={"tx_ref": payment_tx.reference, **(data if isinstance(data, dict) else {})},
                 headers={}
             )
             payment_tx.refresh_from_db()
+            if not ok:
+                return Response(
+                    {"success": False, "error": {"code": "PAYMENT_VERIFICATION_FAILED", "message": proc_msg}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            return success_response(data=PaymentTransactionSerializer(payment_tx).data, message=proc_msg)
 
-        return success_response(data=PaymentTransactionSerializer(payment_tx).data)
+        return Response(
+            {"success": False, "error": {"code": "PAYMENT_NOT_VERIFIED", "message": msg}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )

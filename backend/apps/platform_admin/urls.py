@@ -9,7 +9,9 @@ from apps.platform_admin.views import (
     AdminPlatformNoticeDetailView,
     AdminPlatformNoticeListCreateView,
     AdminPlatformSettingsView,
+    AdminStorageOverviewView,
     AdminSubscriptionListView,
+    AdminSubscriptionManageView,
     AdminSuccessionRequestListView,
     AdminSuccessionReviewView,
     AdminSupportTicketDetailView,
@@ -27,10 +29,7 @@ from apps.platform_admin.views import (
 )
 
 urlpatterns = [
-    # Public operational status (maintenance flag, registration gate, active notices)
     path('status/', PlatformPublicStatusView.as_view(), name='platform-public-status'),
-
-    # Dashboard stats
     path('dashboard/', AdminDashboardStatsView.as_view(), name='admin-dashboard'),
 
     # User management
@@ -48,10 +47,14 @@ urlpatterns = [
 
     # Subscriptions, Plans & Payments
     path('subscriptions/', AdminSubscriptionListView.as_view(), name='admin-subscriptions-list'),
+    path('subscriptions/<uuid:subscription_id>/manage/', AdminSubscriptionManageView.as_view(), name='admin-subscriptions-manage'),
     path('plans/', AdminPlanListCreateView.as_view(), name='admin-plans-list-create'),
     path('plans/<uuid:plan_id>/', AdminPlanDetailView.as_view(), name='admin-plans-detail'),
     path('payments/', AdminPaymentListView.as_view(), name='admin-payments-list'),
     path('payments/<uuid:payment_id>/reconcile/', AdminPaymentReconcileView.as_view(), name='admin-payments-reconcile'),
+
+    # Storage accounting & reconciliation
+    path('storage/', AdminStorageOverviewView.as_view(), name='admin-storage'),
 
     # Platform notices
     path('notices/', AdminPlatformNoticeListCreateView.as_view(), name='admin-notices-list-create'),

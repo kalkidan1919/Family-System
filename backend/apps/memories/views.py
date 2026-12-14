@@ -137,7 +137,11 @@ class MemoryTrashView(APIView):
             if not is_admin:
                 return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Admin authorization required to permanently purge."}}, status=status.HTTP_403_FORBIDDEN)
 
+            asset = memory.media_asset
             memory.delete()
+            if asset and not asset.memories.exists():
+                from apps.media_storage.services import delete_media_asset_and_file
+                delete_media_asset_and_file(asset)
             return success_response(message="Memory permanently deleted.")
 
         return Response({"success": False, "error": {"code": "BAD_REQUEST", "message": "Use 'restore' or 'purge'."}}, status=status.HTTP_400_BAD_REQUEST)

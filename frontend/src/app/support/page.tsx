@@ -1,0 +1,285 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Send, Plus, Loader2, AlertTriangle, CheckCircle2, LifeBuoy } from "lucide-react";
+import { apiRequest } from "@/services/api";
+
+export default function UserSupportCenterPage() {
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [families, setFamilies] = useState<any[]>([]);
+  const [selectedTicket, setSelectedTicket] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const [subject, setSubject] = useState("");
+  const [category, setCategory] = useState("BILLING");
+  const [priority, setPriority] = useState("MEDIUM");
+  const [familySlug, setFamilySlug] = useState("");
+  const [description, setDescription] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const [replyText, setReplyText] = useState("");
+  const [sendingReply, setSendingReply] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    const [tRes, fRes] = await Promise.all([
+      apiRequest("/api/v1/support/tickets/"),
+      apiRequest("/api/v1/families"),
+    ]);
+    setLoading(false);
+
+    if (fRes.success && Array.isArray(fRes.data)) {
+      setFamilies(fRes.data);
+    }
+    if (tRes.success && Array.isArray(tRes.data)) {
+      setTickets(tRes.data);
+      if (typeof window !== "undefined") {
+        const tid = new URLSearchParams(window.location.search).get("ticket");
+        if (tid) {
+          const match = tRes.data.find((x: any) => x.id === tid);
+          if (match) setSelectedTicket(match);
+        }
+      }
+    } else {
+      setErrorMsg(tRes.error?.message || "Please sign in to view or submit support tickets.");
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const res = await apiRequest("/api/v1/support/tickets/", {
+      method: "POST",
+      body: JSON.stringify({
+        subject,
+        category,
+        priority,
+        family_slug: familySlug,
+        description,
+      }),
+    });
+    setSubmitting(false);
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Failed to submit support ticket.");
+      return;
+    }
+    setSubject("");
+    setDescription("");
+    setSuccessMsg(res.message || "Support ticket submitted.");
+    setSelectedTicket(res.data);
+    loadData();
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket || !replyText.trim()) return;
+    setSendingReply(true);
+    setErrorMsg(null);
+    const res = await apiRequest(`/api/v1/support/tickets/${selectedTicket.id}/`, {
+      method: "POST",
+      body: JSON.stringify({ message: replyText.trim() }),
+    });
+    setSendingReply(false);
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Failed to send reply.");
+      return;
+    }
+    setReplyText("");
+    setSelectedTicket(res.data);
+    loadData();
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B] p-6 md:p-10">
+      <div className="max-w-5xl mx-auto space-y-8">
+        <div className="flex items-center justify-between border-b border-[#EAE3D6] pb-5">
+          <div className="flex items-center gap-3">
+            <Link href="/families" className="rounded-lg p-1.5 text-[#736B5E] hover:bg-white">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C18B58] flex items-center gap-1.5">
+                <LifeBuoy className="h-3.5 w-3.5" />
+                <span>KinKeep Support Center</span>
+              </p>
+              <h1 className="font-serif text-2xl font-bold">Help &amp; Support Tickets</h1>
+            </div>
+          </div>
+          <Link href="/notifications" className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B]">
+            View Notifications
+          </Link>
+        </div>
+
+        {errorMsg && (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+        {successMsg && (
+          <div className="rounded-2xl border border-[#4A7C59]/40 bg-[#EAF3EC] p-4 text-xs text-[#2B5338] flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          {/* Submit New Ticket + Ticket List */}
+          <div className="lg:col-span-5 space-y-6">
+            <form onSubmit={handleCreateTicket} className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm space-y-3 text-xs">
+              <h2 className="font-serif text-base font-bold flex items-center gap-2">
+                <Plus className="h-4 w-4 text-[#C18B58]" />
+                <span>Submit New Support Request</span>
+              </h2>
+              <input
+                type="text"
+                required
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="Subject (e.g. Payment confirmation or storage question)"
+                className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <select value={category} onChange={(e) => setCategory(e.target.value)} className="rounded-xl border border-[#EAE3D6] p-2">
+                  <option value="BILLING">Billing &amp; Payments</option>
+                  <option value="STORAGE">Storage Quota</option>
+                  <option value="ACCOUNT">Account Access</option>
+                  <option value="GENEALOGY">Genealogy</option>
+                  <option value="TECHNICAL">Technical Bug</option>
+                </select>
+                <select value={priority} onChange={(e) => setPriority(e.target.value)} className="rounded-xl border border-[#EAE3D6] p-2">
+                  <option value="LOW">Low Priority</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="URGENT">Urgent</option>
+                </select>
+              </div>
+              {families.length > 0 && (
+                <select value={familySlug} onChange={(e) => setFamilySlug(e.target.value)} className="w-full rounded-xl border border-[#EAE3D6] p-2">
+                  <option value="">General Account Question (Optional Workspace)</option>
+                  {families.map((f: any) => (
+                    <option key={f.id} value={f.slug}>{f.name}</option>
+                  ))}
+                </select>
+              )}
+              <textarea
+                rows={4}
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe your issue..."
+                className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
+              />
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-xl bg-[#C18B58] py-2.5 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+              >
+                {submitting ? "Submitting..." : "Submit Support Ticket"}
+              </button>
+            </form>
+
+            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm space-y-2">
+              <h3 className="font-serif text-base font-bold">Your Tickets ({tickets.length})</h3>
+              {loading ? (
+                <div className="py-6 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#C18B58]" /></div>
+              ) : tickets.length === 0 ? (
+                <p className="text-xs text-[#736B5E] py-4">No support tickets submitted yet.</p>
+              ) : (
+                tickets.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSelectedTicket(t)}
+                    className={`w-full text-left rounded-2xl border p-3 text-xs transition ${
+                      selectedTicket?.id === t.id ? "border-[#C18B58] bg-[#FAF5EE]" : "border-[#EAE3D6] hover:bg-[#FAF8F5]"
+                    }`}
+                  >
+                    <div className="flex justify-between font-semibold">
+                      <span className="font-mono">{t.ticket_number}</span>
+                      <span className="text-[#C18B58]">{t.status}</span>
+                    </div>
+                    <p className="font-semibold text-[#2B2B2B] mt-1">{t.subject}</p>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Selected Ticket Thread */}
+          <div className="lg:col-span-7">
+            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm min-h-[380px]">
+              {!selectedTicket ? (
+                <div className="py-16 text-center text-xs text-[#736B5E]">
+                  Select a ticket on the left or submit a new support request.
+                </div>
+              ) : (
+                <div className="space-y-4 text-xs">
+                  <div className="border-b border-[#F2ECE1] pb-4 flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-mono font-bold text-[#C18B58]">{selectedTicket.ticket_number}</span>
+                      <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">{selectedTicket.subject}</h3>
+                      <p className="text-[#736B5E]">{selectedTicket.category} · {selectedTicket.family_name || "General"}</p>
+                    </div>
+                    <span className="rounded-full bg-[#FAF5EE] px-3 py-1 font-semibold text-[#C18B58]">
+                      {selectedTicket.status}
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#FAF8F5] border border-[#EAE3D6] p-4">
+                    <p className="whitespace-pre-wrap">{selectedTicket.description}</p>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {(selectedTicket.messages || []).map((m: any) => (
+                      <div
+                        key={m.id}
+                        className={`rounded-2xl p-3.5 border ${
+                          m.is_staff_reply ? "border-[#C18B58]/40 bg-[#FAF5EE]" : "border-[#EAE3D6] bg-white"
+                        }`}
+                      >
+                        <div className="flex justify-between font-semibold mb-1">
+                          <span>{m.sender_name} {m.is_staff_reply ? "(KinKeep Support)" : "(You)"}</span>
+                          <span className="text-[10px] font-normal text-[#A89F91]">{new Date(m.created_at).toLocaleString()}</span>
+                        </div>
+                        <p className="whitespace-pre-wrap">{m.message}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <form onSubmit={handleSendReply} className="pt-3 border-t border-[#F2ECE1] flex gap-2">
+                    <input
+                      type="text"
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      placeholder="Write a follow-up message..."
+                      className="flex-1 rounded-xl border border-[#EAE3D6] px-3 py-2 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={sendingReply || !replyText.trim()}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Reply</span>
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

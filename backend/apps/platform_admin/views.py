@@ -1,11 +1,12 @@
 import csv
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from django.db import connection, transaction
 from django.db.models import Sum, Count, Q
 from django.db.models.functions import TruncMonth
 from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,6 +16,11 @@ from apps.accounts.models import User, UserSession
 from apps.families.models import Family, SuccessionActivationRequest
 from apps.families.legacy_services import platform_admin_review_succession_request
 from apps.media_storage.models import MediaAsset
+from apps.media_storage.services import (
+    get_platform_storage_overview,
+    reconcile_platform_storage,
+)
+from apps.notifications.models import Notification
 from apps.subscriptions.models import Plan, FamilySubscription
 from apps.payments.models import PaymentTransaction
 from apps.audit.models import AuditLog
@@ -25,7 +31,10 @@ from apps.platform_admin.permissions import IsPlatformSuperAdmin, IsPlatformRoot
 from apps.platform_admin.services import (
     GENERAL_OPERATIONS_KEY,
     PaymentReconciliationError,
+    admin_manage_subscription,
+    dispatch_due_scheduled_notices,
     dispatch_notice_email,
+    dispatch_platform_notice_notifications,
     get_general_platform_settings,
     reconcile_payment_transaction,
 )
@@ -94,16 +103,36 @@ def _paginated_response(queryset, request, serializer_class, extra=None):
     return Response(payload, status=status.HTTP_200_OK)
 
 
+def _parse_iso_dt_or_date(raw: str, end_of_day: bool = False):
+    cleaned = (raw or '').strip()
+    if not cleaned:
+        return None
+    dt = parse_datetime(cleaned)
+    if dt:
+        return timezone.make_aware(dt) if timezone.is_naive(dt) else dt
+    d = parse_date(cleaned)
+    if d:
+        base = datetime(d.year, d.month, d.day, 23, 59, 59) if end_of_day else datetime(d.year, d.month, d.day, 0, 0, 0)
+        return timezone.make_aware(base)
+    return None
+
+
 class PlatformPublicStatusView(APIView):
     """
-    Public read-only operational status endpoint used by the frontend Maintenance Gate,
-    Registration Gate, and active Platform Notice banners. Never exposes private data.
+    Public read-only operational status endpoint used by Maintenance Gate, Registration Gate,
+    and active due Platform Notice banners. Never exposes private data.
     """
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
+        dispatch_due_scheduled_notices()
         cfg = get_general_platform_settings()
-        notices = PlatformNotice.objects.filter(is_active=True).order_by('-created_at')[:5]
+        now = timezone.now()
+        notices = (
+            PlatformNotice.objects.filter(is_active=True)
+            .filter(Q(scheduled_for__isnull=True) | Q(scheduled_for__lte=now))
+            .order_by('-created_at')[:5]
+        )
         return success_response(data={
             "maintenance_mode": bool(cfg.get("maintenance_mode", False)),
             "maintenance_message": cfg.get("maintenance_message", ""),
@@ -114,41 +143,44 @@ class PlatformPublicStatusView(APIView):
 
 class AdminDashboardStatsView(APIView):
     """
-    Returns real, un-fabricated platform business and operational analytics.
-    Super Admins monitor platform health, usage, and revenue without intruding into private family trees.
+    Real UTC-consistent platform analytics across users, workspaces, subscriptions,
+    verified revenue (ETB and USD strictly separate), storage usage, and audit events.
+    Supports `?range=7d|30d|90d|1y|all`.
     """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request):
         now = timezone.now()
-        thirty_days_ago = now - timedelta(days=30)
-        six_months_ago = (now - timedelta(days=180)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        range_param = (request.query_params.get('range') or '30d').strip().lower()
+        range_days_map = {'7d': 7, '30d': 30, '90d': 90, '1y': 365}
+        days = range_days_map.get(range_param)
+        period_start = (now - timedelta(days=days)) if days else None
 
         # 1. User & Family Metrics
-        total_users = User.objects.filter(deleted_at__isnull=True).count()
-        active_users = User.objects.filter(deleted_at__isnull=True, status=User.AccountStatus.ACTIVE).count()
-        suspended_users = User.objects.filter(deleted_at__isnull=True, status=User.AccountStatus.SUSPENDED).count()
-        new_users_30d = User.objects.filter(deleted_at__isnull=True, created_at__gte=thirty_days_ago).count()
+        users_qs = User.objects.filter(deleted_at__isnull=True)
+        total_users = users_qs.count()
+        active_users = users_qs.filter(status=User.AccountStatus.ACTIVE).count()
+        suspended_users = users_qs.filter(status=User.AccountStatus.SUSPENDED).count()
+        new_users_period = users_qs.filter(created_at__gte=period_start).count() if period_start else total_users
+        new_users_30d = users_qs.filter(created_at__gte=now - timedelta(days=30)).count()
+
         total_families = Family.objects.count()
         active_families = Family.objects.filter(status=Family.FamilyStatus.ACTIVE).count()
         suspended_families = Family.objects.filter(status=Family.FamilyStatus.SUSPENDED).count()
+        archived_families = Family.objects.filter(status=Family.FamilyStatus.ARCHIVED).count()
 
-        # 2. Storage Metrics
-        total_storage_bytes = MediaAsset.objects.filter(
-            processing_status=MediaAsset.ProcessingStatus.READY
-        ).aggregate(total=Sum('file_size_bytes'))['total'] or 0
-        total_storage_gb = round(total_storage_bytes / (1024 * 1024 * 1024), 4)
+        # 2. Storage Metrics (same source of truth as workspace storage summary)
+        storage_overview = get_platform_storage_overview()
+        near_limit_workspaces = sum(1 for w in storage_overview['workspaces'] if w['near_limit'])
 
-        # 3. Financial & Subscription Metrics (ETB and USD separately)
-        etb_revenue = PaymentTransaction.objects.filter(
-            status=PaymentTransaction.TransactionStatus.COMPLETED,
-            currency='ETB'
-        ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        # 3. Financial & Subscription Metrics (ETB and USD strictly separate)
+        completed_txs = PaymentTransaction.objects.filter(status=PaymentTransaction.TransactionStatus.COMPLETED)
+        etb_revenue = completed_txs.filter(currency='ETB').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        usd_revenue = completed_txs.filter(currency='USD').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
-        usd_revenue = PaymentTransaction.objects.filter(
-            status=PaymentTransaction.TransactionStatus.COMPLETED,
-            currency='USD'
-        ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        period_completed_txs = completed_txs.filter(created_at__gte=period_start) if period_start else completed_txs
+        period_etb_revenue = period_completed_txs.filter(currency='ETB').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+        period_usd_revenue = period_completed_txs.filter(currency='USD').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
 
         sub_counts = dict(
             FamilySubscription.objects.values_list('status').annotate(total=Count('id'))
@@ -166,12 +198,9 @@ class AdminDashboardStatsView(APIView):
             status__in=[PaymentTransaction.TransactionStatus.INITIATED, PaymentTransaction.TransactionStatus.PENDING]
         ).count()
 
-        # Monthly revenue trend over last 6 months (real DB aggregation)
+        trend_start = period_start or (now - timedelta(days=365)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         monthly_rows = (
-            PaymentTransaction.objects.filter(
-                status=PaymentTransaction.TransactionStatus.COMPLETED,
-                created_at__gte=six_months_ago,
-            )
+            completed_txs.filter(created_at__gte=trend_start)
             .annotate(month=TruncMonth('created_at'))
             .values('month', 'currency')
             .annotate(total=Sum('amount'), tx_count=Count('id'))
@@ -193,7 +222,6 @@ class AdminDashboardStatsView(APIView):
                 entry['etb'] = str(row['total'] or Decimal('0.00'))
             entry['tx_count'] += row['tx_count'] or 0
 
-        # 4. Support & Succession Oversight
         open_tickets = SupportTicket.objects.filter(
             status__in=[SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS]
         ).count()
@@ -201,7 +229,6 @@ class AdminDashboardStatsView(APIView):
             status=SuccessionActivationRequest.RequestStatus.PENDING_VERIFICATION
         ).count()
 
-        # 5. Live System Health
         db_ok = True
         try:
             connection.ensure_connection()
@@ -212,19 +239,28 @@ class AdminDashboardStatsView(APIView):
         recent_logs = AuditLog.objects.all().order_by('-created_at')[:10]
 
         return success_response(data={
+            "range": range_param if (days or range_param == 'all') else '30d',
+            "timezone": "UTC",
             "metrics": {
                 "total_users": total_users,
                 "active_users": active_users,
                 "suspended_users": suspended_users,
                 "new_users_30d": new_users_30d,
+                "new_users_period": new_users_period,
                 "total_families": total_families,
                 "active_families": active_families,
                 "suspended_families": suspended_families,
-                "total_storage_bytes": total_storage_bytes,
-                "total_storage_gb": total_storage_gb,
+                "archived_families": archived_families,
+                "total_storage_bytes": storage_overview['total_bytes'],
+                "total_storage_mb": storage_overview['total_mb'],
+                "total_storage_gb": storage_overview['total_gb'],
+                "total_files": storage_overview['total_files'],
+                "near_limit_workspaces": near_limit_workspaces,
                 "default_storage_quota_gb": cfg.get("default_storage_quota_gb", 5),
                 "revenue_etb": str(etb_revenue),
                 "revenue_usd": str(usd_revenue),
+                "revenue_period_etb": str(period_etb_revenue),
+                "revenue_period_usd": str(period_usd_revenue),
                 "active_subscriptions": active_subscriptions,
                 "trialing_subscriptions": trialing_subscriptions,
                 "past_due_subscriptions": past_due_subscriptions,
@@ -235,6 +271,7 @@ class AdminDashboardStatsView(APIView):
                 "open_tickets": open_tickets,
                 "pending_successions": pending_successions,
             },
+            "storage_by_type": storage_overview['by_type'],
             "monthly_revenue": list(monthly_map.values()),
             "system_health": {
                 "database_connected": db_ok,
@@ -247,7 +284,7 @@ class AdminDashboardStatsView(APIView):
 
 class AdminUserListView(APIView):
     """
-    Searchable, filterable, paginated list of platform accounts.
+    Searchable, filterable, paginated list of platform accounts with safe CSV export.
     """
     permission_classes = [IsPlatformSuperAdmin]
 
@@ -268,9 +305,12 @@ class AdminUserListView(APIView):
             queryset = queryset.filter(status=status_filter)
 
         is_staff_param = request.query_params.get('is_staff')
-        if is_staff_param in ('true', '1', 'True'):
+        role_param = (request.query_params.get('role') or '').strip().upper()
+        if role_param == 'SUPERUSER':
+            queryset = queryset.filter(is_superuser=True)
+        elif role_param == 'STAFF' or is_staff_param in ('true', '1', 'True'):
             queryset = queryset.filter(Q(is_staff=True) | Q(is_superuser=True))
-        elif is_staff_param in ('false', '0', 'False'):
+        elif role_param == 'STANDARD' or is_staff_param in ('false', '0', 'False'):
             queryset = queryset.filter(is_staff=False, is_superuser=False)
 
         is_verified_param = request.query_params.get('is_verified')
@@ -279,13 +319,37 @@ class AdminUserListView(APIView):
         elif is_verified_param in ('false', '0', 'False'):
             queryset = queryset.filter(is_verified=False)
 
+        date_from = _parse_iso_dt_or_date(request.query_params.get('date_from', ''), end_of_day=False)
+        if date_from:
+            queryset = queryset.filter(created_at__gte=date_from)
+        date_to = _parse_iso_dt_or_date(request.query_params.get('date_to', ''), end_of_day=True)
+        if date_to:
+            queryset = queryset.filter(created_at__lte=date_to)
+
+        if request.query_params.get('export') == 'csv':
+            response = HttpResponse(content_type='text/csv')
+            response['Content-Disposition'] = 'attachment; filename="kinkeep-users.csv"'
+            writer = csv.writer(response)
+            writer.writerow(['ID', 'Full Name', 'Email', 'Status', 'Verified', 'Platform Staff', 'Superuser', 'Workspaces', 'Last Login', 'Registered'])
+            for u in queryset[:1000]:
+                writer.writerow([
+                    str(u.id),
+                    u.full_name,
+                    u.email,
+                    u.status,
+                    u.is_verified,
+                    u.is_staff,
+                    u.is_superuser,
+                    u.family_memberships.count(),
+                    u.last_login_at.isoformat() if u.last_login_at else '',
+                    u.created_at.isoformat(),
+                ])
+            return response
+
         return _paginated_response(queryset, request, AdminUserListSerializer)
 
 
 class AdminUserDetailView(APIView):
-    """
-    Platform identity profile and affiliated workspace memberships (NO access to private trees or private media).
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request, user_id):
@@ -296,9 +360,6 @@ class AdminUserDetailView(APIView):
 
 
 class AdminUserSuspendView(APIView):
-    """
-    Suspends a user platform account, revokes active sessions, and logs an immutable audit trail.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def post(self, request, user_id):
@@ -312,11 +373,12 @@ class AdminUserSuspendView(APIView):
         if user.is_superuser and not request.user.is_superuser:
             return _error_response("INSUFFICIENT_PRIVILEGES", "Only a root superuser can suspend a root superuser account.", status.HTTP_403_FORBIDDEN)
 
+        old_status = user.status
         reason = (request.data.get('reason') or '').strip() or 'Administrative suspension'
         with transaction.atomic():
             user.status = User.AccountStatus.SUSPENDED
             user.save(update_fields=['status'])
-            UserSession.objects.filter(user=user, is_revoked=False).update(is_revoked=True)
+            revoked_sessions = UserSession.objects.filter(user=user, is_revoked=False).update(is_revoked=True)
 
             log_audit_event(
                 action=AuditLog.ActionCategory.USER_SUSPEND,
@@ -324,17 +386,17 @@ class AdminUserSuspendView(APIView):
                 target_id=str(user.id),
                 target_label=user.email,
                 actor=request.user,
-                details={'reason': reason},
+                details={'old_status': old_status, 'new_status': user.status, 'revoked_sessions': revoked_sessions, 'reason': reason},
                 request=request
             )
 
-        return success_response(message=f"User {user.email} suspended successfully.")
+        return success_response(
+            data={'revoked_sessions': revoked_sessions},
+            message=f"User {user.email} suspended successfully ({revoked_sessions} active sessions revoked).",
+        )
 
 
 class AdminUserActivateView(APIView):
-    """
-    Reactivates a suspended user platform account.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def post(self, request, user_id):
@@ -342,6 +404,7 @@ class AdminUserActivateView(APIView):
         if not user:
             return _error_response("NOT_FOUND", "User not found.", status.HTTP_404_NOT_FOUND)
 
+        old_status = user.status
         reason = (request.data.get('reason') or '').strip() or 'Administrative reactivation'
         with transaction.atomic():
             user.status = User.AccountStatus.ACTIVE
@@ -353,7 +416,7 @@ class AdminUserActivateView(APIView):
                 target_id=str(user.id),
                 target_label=user.email,
                 actor=request.user,
-                details={'reason': reason},
+                details={'old_status': old_status, 'new_status': user.status, 'reason': reason},
                 request=request
             )
 
@@ -361,10 +424,6 @@ class AdminUserActivateView(APIView):
 
 
 class AdminUserRoleUpdateView(APIView):
-    """
-    Grants or revokes platform-level staff access (`is_staff`).
-    Strictly restricted to root Superusers (`is_superuser`) and recorded in AuditLog.
-    """
     permission_classes = [IsPlatformRootSuperuser]
 
     def post(self, request, user_id):
@@ -414,7 +473,7 @@ class AdminUserRoleUpdateView(APIView):
 
 class AdminUserNoticeView(APIView):
     """
-    Dispatches an official administrative notice / email communication to a user and logs an audit entry.
+    Delivers an official administrative notice via in-app Notification + best-effort email, and writes AuditLog.
     """
     permission_classes = [IsPlatformSuperAdmin]
 
@@ -428,6 +487,15 @@ class AdminUserNoticeView(APIView):
         if not subject or not message:
             return _error_response("VALIDATION_ERROR", "Both subject and message are required.", status.HTTP_400_BAD_REQUEST)
 
+        Notification.objects.create(
+            family=None,
+            recipient=user,
+            actor=request.user,
+            category=Notification.Category.PLATFORM_NOTICE,
+            title=subject[:200],
+            description=message,
+            action_url="/notifications",
+        )
         email_sent, delivery_note = dispatch_notice_email(user.email, subject, message)
 
         log_audit_event(
@@ -436,20 +504,17 @@ class AdminUserNoticeView(APIView):
             target_id=str(user.id),
             target_label=user.email,
             actor=request.user,
-            details={'subject': subject, 'message_preview': message[:150], 'email_sent': email_sent},
+            details={'subject': subject, 'message_preview': message[:150], 'email_sent': email_sent, 'in_app_delivered': True},
             request=request
         )
 
         return success_response(
-            data={'email_sent': email_sent, 'delivery_note': delivery_note},
-            message=f"Notice recorded for {user.email}. {delivery_note}",
+            data={'email_sent': email_sent, 'in_app_delivered': True, 'delivery_note': delivery_note},
+            message=f"Official notice delivered in-app to {user.email}. {delivery_note}",
         )
 
 
 class AdminWorkspaceListView(APIView):
-    """
-    Paginated, searchable list of family workspaces (operational metadata only, no private content).
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     @extend_schema(responses={200: AdminWorkspaceListSerializer(many=True)})
@@ -477,10 +542,6 @@ class AdminWorkspaceListView(APIView):
 
 
 class AdminWorkspaceDetailView(APIView):
-    """
-    Workspace operational details (owner, plan, status, members count, storage used, billing/support summaries).
-    Strictly isolated from private family genealogy, stories, and private media.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request, family_id):
@@ -495,9 +556,6 @@ class AdminWorkspaceDetailView(APIView):
 
 
 class AdminWorkspaceStatusView(APIView):
-    """
-    Sets workspace status (ACTIVE, SUSPENDED, LOCKED_STORAGE_FULL, ARCHIVED).
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def post(self, request, family_id):
@@ -532,9 +590,6 @@ class AdminWorkspaceStatusView(APIView):
 
 
 class AdminSubscriptionListView(APIView):
-    """
-    Lists platform-wide FamilySubscription records with server-side status/plan filtering and pagination.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request):
@@ -573,10 +628,41 @@ class AdminSubscriptionListView(APIView):
         return _paginated_response(queryset, request, AdminSubscriptionSerializer, extra={'summary': summary})
 
 
+class AdminSubscriptionManageView(APIView):
+    """
+    Authorized Super Admin control for managing existing FamilySubscriptions
+    (CHANGE_PLAN, RENEW, CANCEL, EXPIRE, ACTIVATE) with immutable before/after AuditLog.
+    """
+    permission_classes = [IsPlatformSuperAdmin]
+
+    def post(self, request, subscription_id):
+        action = request.data.get('action', '')
+        plan_slug = request.data.get('plan_slug', '')
+        extend_days = request.data.get('extend_days', 30)
+        reason = request.data.get('reason', '')
+
+        try:
+            sub = admin_manage_subscription(
+                subscription_id=str(subscription_id),
+                action=action,
+                actor=request.user,
+                plan_slug=plan_slug,
+                extend_days=extend_days,
+                reason=reason,
+                request=request,
+            )
+        except LookupError as exc:
+            return _error_response("NOT_FOUND", str(exc), status.HTTP_404_NOT_FOUND)
+        except (ValueError, TypeError) as exc:
+            return _error_response("VALIDATION_ERROR", str(exc), status.HTTP_400_BAD_REQUEST)
+
+        return success_response(
+            data=AdminSubscriptionSerializer(sub).data,
+            message=f"Subscription for {sub.family.name} updated ({sub.status}).",
+        )
+
+
 class AdminPlanListCreateView(APIView):
-    """
-    Lists all subscription plans (including inactive ones) and allows creating new platform tiers.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request):
@@ -610,9 +696,6 @@ class AdminPlanListCreateView(APIView):
 
 
 class AdminPlanDetailView(APIView):
-    """
-    Updates an existing subscription plan's pricing, storage ceiling, member limit, or active state.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def patch(self, request, plan_id):
@@ -620,6 +703,13 @@ class AdminPlanDetailView(APIView):
         if not plan:
             return _error_response("NOT_FOUND", "Subscription plan not found.", status.HTTP_404_NOT_FOUND)
 
+        before = {
+            'price_etb': str(plan.price_etb),
+            'price_usd': str(plan.price_usd),
+            'storage_limit_bytes': plan.storage_limit_bytes,
+            'member_limit': plan.member_limit,
+            'is_active': plan.is_active,
+        }
         serializer = AdminPlanSerializer(plan, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -631,12 +721,14 @@ class AdminPlanDetailView(APIView):
                 target_label=f"{updated.name} ({updated.slug})",
                 actor=request.user,
                 details={
-                    'updated_fields': list(request.data.keys()),
-                    'price_etb': str(updated.price_etb),
-                    'price_usd': str(updated.price_usd),
-                    'storage_limit_bytes': updated.storage_limit_bytes,
-                    'member_limit': updated.member_limit,
-                    'is_active': updated.is_active,
+                    'before': before,
+                    'after': {
+                        'price_etb': str(updated.price_etb),
+                        'price_usd': str(updated.price_usd),
+                        'storage_limit_bytes': updated.storage_limit_bytes,
+                        'member_limit': updated.member_limit,
+                        'is_active': updated.is_active,
+                    },
                 },
                 request=request,
             )
@@ -647,14 +739,11 @@ class AdminPlanDetailView(APIView):
 
 
 class AdminPaymentListView(APIView):
-    """
-    Lists platform-wide payment ledger transactions with provider/status/currency filters & pagination.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request):
         queryset = PaymentTransaction.objects.select_related(
-            'family', 'user', 'invoice'
+            'family', 'user', 'invoice', 'plan', 'subscription', 'subscription__plan'
         ).order_by('-created_at')
 
         status_filter = (request.query_params.get('status') or '').strip().upper()
@@ -669,6 +758,13 @@ class AdminPaymentListView(APIView):
         if currency_filter and currency_filter != 'ALL':
             queryset = queryset.filter(currency=currency_filter)
 
+        date_from = _parse_iso_dt_or_date(request.query_params.get('date_from', ''), end_of_day=False)
+        if date_from:
+            queryset = queryset.filter(created_at__gte=date_from)
+        date_to = _parse_iso_dt_or_date(request.query_params.get('date_to', ''), end_of_day=True)
+        if date_to:
+            queryset = queryset.filter(created_at__lte=date_to)
+
         search = (request.query_params.get('search') or '').strip()
         if search:
             queryset = queryset.filter(
@@ -678,6 +774,26 @@ class AdminPaymentListView(APIView):
                 Q(family__slug__icontains=search) |
                 Q(user__email__icontains=search)
             )
+
+        if request.query_params.get('export') == 'csv':
+            response = HttpResponse(content_type='text/csv')
+            response['Content-Disposition'] = 'attachment; filename="kinkeep-payments.csv"'
+            writer = csv.writer(response)
+            writer.writerow(['Reference', 'Provider Ref', 'Provider', 'Workspace', 'User Email', 'Amount', 'Currency', 'Status', 'Created At', 'Completed At'])
+            for tx in queryset[:1000]:
+                writer.writerow([
+                    tx.reference,
+                    tx.provider_tx_id,
+                    tx.provider,
+                    tx.family.name if tx.family else '',
+                    tx.user.email if tx.user else '',
+                    str(tx.amount),
+                    tx.currency,
+                    tx.status,
+                    tx.created_at.isoformat(),
+                    tx.completed_at.isoformat() if tx.completed_at else '',
+                ])
+            return response
 
         completed_etb = PaymentTransaction.objects.filter(
             status=PaymentTransaction.TransactionStatus.COMPLETED, currency='ETB'
@@ -700,10 +816,6 @@ class AdminPaymentListView(APIView):
 
 
 class AdminPaymentReconcileView(APIView):
-    """
-    Safe manual payment reconciliation with verification evidence, idempotency protection,
-    and atomic audit trail. Never creates new PaymentTransaction or FamilySubscription records.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def post(self, request, payment_id):
@@ -729,13 +841,37 @@ class AdminPaymentReconcileView(APIView):
         )
 
 
-class AdminPlatformNoticeListCreateView(APIView):
+class AdminStorageOverviewView(APIView):
     """
-    Lists all platform notices and creates new announcements.
+    Real platform storage accounting and reconciliation across all Family Workspaces.
     """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request):
+        return success_response(data=get_platform_storage_overview())
+
+    def post(self, request):
+        stats = reconcile_platform_storage()
+        log_audit_event(
+            action=AuditLog.ActionCategory.SETTINGS_UPDATE,
+            target_type='StorageLedger',
+            target_id='platform-storage',
+            target_label='Platform Media Storage Reconciliation',
+            actor=request.user,
+            details={'event': 'STORAGE_RECONCILED', **stats},
+            request=request,
+        )
+        return success_response(
+            data={"reconciliation": stats, "overview": get_platform_storage_overview()},
+            message="Storage ledger reconciled against disk media volume.",
+        )
+
+
+class AdminPlatformNoticeListCreateView(APIView):
+    permission_classes = [IsPlatformSuperAdmin]
+
+    def get(self, request):
+        dispatch_due_scheduled_notices()
         notices = PlatformNotice.objects.select_related('created_by').order_by('-created_at')
         return success_response(data=PlatformNoticeSerializer(notices, many=True).data)
 
@@ -743,41 +879,52 @@ class AdminPlatformNoticeListCreateView(APIView):
         title = (request.data.get('title') or '').strip()
         message = (request.data.get('message') or '').strip()
         notice_type = (request.data.get('notice_type') or PlatformNotice.NoticeType.FEATURE).strip().upper()
+        target_audience = (request.data.get('target_audience') or PlatformNotice.Audience.ALL_USERS).strip().upper()
         is_active = bool(request.data.get('is_active', True))
+        raw_sched = request.data.get('scheduled_for')
+        scheduled_for = _parse_iso_dt_or_date(str(raw_sched)) if raw_sched else None
 
         if not title or not message:
             return _error_response("VALIDATION_ERROR", "Both notice title and message are required.", status.HTTP_400_BAD_REQUEST)
         if notice_type not in [c[0] for c in PlatformNotice.NoticeType.choices]:
             return _error_response("INVALID_NOTICE_TYPE", "Invalid notice_type.", status.HTTP_400_BAD_REQUEST)
+        if target_audience not in [c[0] for c in PlatformNotice.Audience.choices]:
+            return _error_response("INVALID_AUDIENCE", "Invalid target_audience.", status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
             notice = PlatformNotice.objects.create(
                 title=title,
                 message=message,
                 notice_type=notice_type,
+                target_audience=target_audience,
                 is_active=is_active,
+                scheduled_for=scheduled_for,
                 created_by=request.user,
             )
+            newly_delivered = dispatch_platform_notice_notifications(notice, actor=request.user)
             log_audit_event(
                 action=AuditLog.ActionCategory.SETTINGS_UPDATE,
                 target_type='PlatformNotice',
                 target_id=str(notice.id),
                 target_label=notice.title,
                 actor=request.user,
-                details={'event': 'NOTICE_CREATED', 'notice_type': notice.notice_type, 'is_active': notice.is_active},
+                details={
+                    'event': 'NOTICE_CREATED',
+                    'notice_type': notice.notice_type,
+                    'target_audience': notice.target_audience,
+                    'is_active': notice.is_active,
+                    'delivered_count': notice.delivered_count,
+                },
                 request=request,
             )
         return success_response(
             data=PlatformNoticeSerializer(notice).data,
-            message="Platform notice created.",
+            message=f"Platform notice created ({newly_delivered} user notifications delivered).",
             status_code=status.HTTP_201_CREATED,
         )
 
 
 class AdminPlatformNoticeDetailView(APIView):
-    """
-    Updates or deletes an existing platform notice.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def patch(self, request, notice_id):
@@ -800,21 +947,38 @@ class AdminPlatformNoticeDetailView(APIView):
             if nt not in [c[0] for c in PlatformNotice.NoticeType.choices]:
                 return _error_response("INVALID_NOTICE_TYPE", "Invalid notice_type.")
             notice.notice_type = nt
+        if 'target_audience' in request.data:
+            ta = (request.data.get('target_audience') or '').strip().upper()
+            if ta not in [c[0] for c in PlatformNotice.Audience.choices]:
+                return _error_response("INVALID_AUDIENCE", "Invalid target_audience.")
+            notice.target_audience = ta
+        if 'scheduled_for' in request.data:
+            raw_sched = request.data.get('scheduled_for')
+            notice.scheduled_for = _parse_iso_dt_or_date(str(raw_sched)) if raw_sched else None
         if 'is_active' in request.data:
             notice.is_active = bool(request.data.get('is_active'))
 
         with transaction.atomic():
             notice.save()
+            newly_delivered = dispatch_platform_notice_notifications(notice, actor=request.user)
             log_audit_event(
                 action=AuditLog.ActionCategory.SETTINGS_UPDATE,
                 target_type='PlatformNotice',
                 target_id=str(notice.id),
                 target_label=notice.title,
                 actor=request.user,
-                details={'event': 'NOTICE_UPDATED', 'is_active': notice.is_active},
+                details={
+                    'event': 'NOTICE_UPDATED',
+                    'is_active': notice.is_active,
+                    'newly_delivered': newly_delivered,
+                    'delivered_count': notice.delivered_count,
+                },
                 request=request,
             )
-        return success_response(data=PlatformNoticeSerializer(notice).data, message="Platform notice updated.")
+        return success_response(
+            data=PlatformNoticeSerializer(notice).data,
+            message="Platform notice updated.",
+        )
 
     def delete(self, request, notice_id):
         notice = PlatformNotice.objects.filter(id=notice_id).first()
@@ -837,9 +1001,6 @@ class AdminPlatformNoticeDetailView(APIView):
 
 
 class AdminAuditLogListView(APIView):
-    """
-    Paginated, searchable, filterable audit log stream with CSV export support.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     @extend_schema(responses={200: AuditLogSerializer(many=True)})
@@ -853,6 +1014,13 @@ class AdminAuditLogListView(APIView):
         target_type = (request.query_params.get('target_type') or '').strip()
         if target_type and target_type != 'ALL':
             queryset = queryset.filter(target_type=target_type)
+
+        date_from = _parse_iso_dt_or_date(request.query_params.get('date_from', ''), end_of_day=False)
+        if date_from:
+            queryset = queryset.filter(created_at__gte=date_from)
+        date_to = _parse_iso_dt_or_date(request.query_params.get('date_to', ''), end_of_day=True)
+        if date_to:
+            queryset = queryset.filter(created_at__lte=date_to)
 
         search = (request.query_params.get('search') or '').strip()
         if search:
@@ -884,14 +1052,11 @@ class AdminAuditLogListView(APIView):
 
 
 class AdminSupportTicketListView(APIView):
-    """
-    Lists support tickets across all categories (Billing, Storage, Technical, Genealogy).
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     @extend_schema(responses={200: SupportTicketSerializer(many=True)})
     def get(self, request):
-        queryset = SupportTicket.objects.select_related('user', 'family').all().order_by('-created_at')
+        queryset = SupportTicket.objects.select_related('user', 'family', 'assigned_to').all().order_by('-created_at')
 
         status_filter = (request.query_params.get('status') or '').strip().upper()
         if status_filter and status_filter != 'ALL':
@@ -918,32 +1083,33 @@ class AdminSupportTicketListView(APIView):
 
 
 class AdminSupportTicketDetailView(APIView):
-    """
-    Ticket conversation thread and status transitions.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request, ticket_id):
-        ticket = SupportTicket.objects.select_related('user', 'family').filter(id=ticket_id).first()
+        ticket = SupportTicket.objects.select_related('user', 'family', 'assigned_to').filter(id=ticket_id).first()
         if not ticket:
             return _error_response("NOT_FOUND", "Ticket not found.", status.HTTP_404_NOT_FOUND)
         return success_response(data=SupportTicketDetailSerializer(ticket).data)
 
     def post(self, request, ticket_id):
-        """Adds a staff message or updates ticket status."""
-        ticket = SupportTicket.objects.filter(id=ticket_id).first()
+        ticket = SupportTicket.objects.select_related('user', 'family').filter(id=ticket_id).first()
         if not ticket:
             return _error_response("NOT_FOUND", "Ticket not found.", status.HTTP_404_NOT_FOUND)
 
         message_text = (request.data.get('message') or '').strip()
         is_internal = bool(request.data.get('is_internal_note', False))
         new_status = (request.data.get('status') or '').strip().upper()
+        assign_self = bool(request.data.get('assign_to_me', False))
 
-        if not message_text and not new_status:
+        if not message_text and not new_status and not assign_self:
             return _error_response("EMPTY_MESSAGE", "Message text or status update is required.", status.HTTP_400_BAD_REQUEST)
 
         msg = None
         with transaction.atomic():
+            if assign_self and ticket.assigned_to_id != request.user.id:
+                ticket.assigned_to = request.user
+                ticket.save(update_fields=['assigned_to', 'updated_at'])
+
             if message_text:
                 msg = SupportTicketMessage.objects.create(
                     ticket=ticket,
@@ -961,16 +1127,32 @@ class AdminSupportTicketDetailView(APIView):
                     ticket.resolved_at = timezone.now()
                 ticket.save()
 
-                if new_status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED):
-                    log_audit_event(
-                        action=AuditLog.ActionCategory.SUPPORT_RESOLVED,
-                        target_type='SupportTicket',
-                        target_id=str(ticket.id),
-                        target_label=ticket.ticket_number,
-                        actor=request.user,
-                        details={'old_status': old_status, 'new_status': new_status},
-                        request=request,
-                    )
+                log_audit_event(
+                    action=AuditLog.ActionCategory.SUPPORT_RESOLVED if new_status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) else AuditLog.ActionCategory.SETTINGS_UPDATE,
+                    target_type='SupportTicket',
+                    target_id=str(ticket.id),
+                    target_label=ticket.ticket_number,
+                    actor=request.user,
+                    details={'event': 'TICKET_STATUS_UPDATED', 'old_status': old_status, 'new_status': new_status},
+                    request=request,
+                )
+
+            # Notify submitting user when a public (non-internal) reply is sent
+            if message_text and not is_internal and ticket.user:
+                Notification.objects.create(
+                    family=ticket.family,
+                    recipient=ticket.user,
+                    actor=request.user,
+                    category=Notification.Category.SUPPORT,
+                    title=f"Support Reply on {ticket.ticket_number}",
+                    description=message_text[:200],
+                    action_url=f"/support?ticket={ticket.id}",
+                )
+                dispatch_notice_email(
+                    ticket.user.email,
+                    f"[KinKeep Support] Update on {ticket.ticket_number}: {ticket.subject}",
+                    f"A KinKeep Support Administrator replied to your ticket {ticket.ticket_number}:\n\n{message_text}\n\nView full conversation in KinKeep Support.",
+                )
 
         return success_response(
             data={"message_id": str(msg.id) if msg else None, "ticket": SupportTicketDetailSerializer(ticket).data},
@@ -979,9 +1161,6 @@ class AdminSupportTicketDetailView(APIView):
 
 
 class AdminPlatformSettingsView(APIView):
-    """
-    Retrieves and updates validated platform settings dictionary.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request):
@@ -1001,6 +1180,8 @@ class AdminPlatformSettingsView(APIView):
         if not isinstance(value, dict):
             return _error_response("VALIDATION_ERROR", "Setting value must be a JSON object.", status.HTTP_400_BAD_REQUEST)
 
+        before = get_general_platform_settings() if key == GENERAL_OPERATIONS_KEY else None
+
         if key == GENERAL_OPERATIONS_KEY:
             try:
                 quota_gb = int(value.get('default_storage_quota_gb', 5))
@@ -1010,7 +1191,7 @@ class AdminPlatformSettingsView(APIView):
             if quota_gb < 1 or timeout_h < 1:
                 return _error_response("VALIDATION_ERROR", "Storage quota and session timeout must be at least 1.", status.HTTP_400_BAD_REQUEST)
 
-            sanitized_value = {
+            value = {
                 'maintenance_mode': bool(value.get('maintenance_mode', False)),
                 'maintenance_message': str(value.get('maintenance_message') or '').strip() or (
                     'KinKeep is currently undergoing scheduled platform maintenance. '
@@ -1020,7 +1201,6 @@ class AdminPlatformSettingsView(APIView):
                 'default_storage_quota_gb': quota_gb,
                 'session_timeout_hours': timeout_h,
             }
-            value = sanitized_value
 
         with transaction.atomic():
             setting, _ = PlatformSetting.objects.update_or_create(
@@ -1034,7 +1214,7 @@ class AdminPlatformSettingsView(APIView):
                 target_id=key,
                 target_label=key,
                 actor=request.user,
-                details={'value': value},
+                details={'before': before, 'after': value},
                 request=request
             )
 
@@ -1045,10 +1225,6 @@ class AdminPlatformSettingsView(APIView):
 
 
 class AdminSuccessionRequestListView(APIView):
-    """
-    Lists continuity succession claims (unavailable, incapacitated, or deceased steward)
-    for optional Platform Administrator verification and oversight.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request):
@@ -1098,9 +1274,6 @@ class AdminSuccessionRequestListView(APIView):
 
 
 class AdminSuccessionReviewView(APIView):
-    """
-    Platform Administrator approval or rejection of a pending continuity succession claim.
-    """
     permission_classes = [IsPlatformSuperAdmin]
 
     def post(self, request, request_id):

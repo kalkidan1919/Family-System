@@ -28,6 +28,7 @@ interface StagedFile {
   name: string;
   size: string;
   previewUrl: string;
+  rawFile?: File;
 }
 
 const TREE_PEOPLE = [
@@ -54,14 +55,9 @@ export default function UploadMemoryPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "bekele-family";
 
-  const [files, setFiles] = useState<StagedFile[]>([
-    {
-      id: "st-1",
-      name: "elias-aster-vintage-wedding.jpg",
-      size: "4.2 MB",
-      previewUrl: "/assets/images/heritage-wedding.jpeg"
-    }
-  ]);
+  const [files, setFiles] = useState<StagedFile[]>([]);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Form Metadata
   const [title, setTitle] = useState("");
@@ -79,14 +75,29 @@ export default function UploadMemoryPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    setUploadError(null);
+    const sizeLabel =
+      picked.size >= 1024 * 1024
+        ? `${(picked.size / (1024 * 1024)).toFixed(2)} MB`
+        : `${Math.max(1, Math.round(picked.size / 1024))} KB`;
+    setFiles([
+      {
+        id: `st-${Date.now()}`,
+        name: picked.name,
+        size: sizeLabel,
+        previewUrl: picked.type.startsWith("image/")
+          ? URL.createObjectURL(picked)
+          : "/assets/images/feature-memory-archive.jpeg",
+        rawFile: picked,
+      },
+    ]);
+  };
+
   const handleSimulateAddPhoto = () => {
-    const newFile: StagedFile = {
-      id: `st-${Date.now()}`,
-      name: `vintage-document-${files.length + 1}.jpg`,
-      size: "3.5 MB",
-      previewUrl: "/assets/images/feature-memory-archive.jpeg"
-    };
-    setFiles([...files, newFile]);
+    fileInputRef.current?.click();
   };
 
   const handleRemoveFile = (id: string) => {
@@ -103,41 +114,52 @@ export default function UploadMemoryPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (files.length === 0) return;
+    if (files.length === 0 || !files[0]?.rawFile) {
+      setUploadError("Please select a real file to upload.");
+      return;
+    }
+    setUploadError(null);
     setIsSubmitting(true);
 
     try {
-      // 1. Obtain storage upload intent
-      const intentRes = await apiRequest(`/api/v1/families/by-slug/${slug}/media/upload-intent/`, {
+      const formData = new FormData();
+      formData.append("file", files[0].rawFile);
+
+      const uploadRes = await apiRequest(`/api/v1/families/by-slug/${slug}/media/upload/`, {
         method: "POST",
-        body: JSON.stringify({
-          file_name: files[0]?.name || "photo.jpg",
-          file_size_bytes: 4200000,
-          mime_type: "image/jpeg",
-          media_type: mediaType.toUpperCase()
-        })
+        body: formData,
       });
 
-      const mediaUrl = intentRes.data?.file_url || files[0]?.previewUrl || "/assets/images/heritage-wedding.jpeg";
+      if (!uploadRes.success || !uploadRes.data) {
+        setUploadError(uploadRes.error?.message || "Failed to upload file.");
+        return;
+      }
 
-      // 2. Create memory vault record
-      await apiRequest(`/api/v1/families/by-slug/${slug}/memories/`, {
+      const mediaUrl = uploadRes.data.file_url;
+      const memRes = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/`, {
         method: "POST",
         body: JSON.stringify({
-          title: title || files[0]?.name || "Family Archive Photograph",
+          media_asset: uploadRes.data.media_asset_id,
+          title: title || files[0].name || "Family Archive Item",
           description,
-          media_type: mediaType.toUpperCase(),
+          media_type: uploadRes.data.media_type || mediaType.toUpperCase(),
           media_url: mediaUrl,
-          thumbnail_url: mediaUrl,
+          thumbnail_url: uploadRes.data.thumbnail_url || "",
           location_name: location,
-          taken_at_is_approximate: isApproximateDate
-        })
+          taken_at_is_approximate: isApproximateDate,
+        }),
       });
+
+      if (!memRes.success) {
+        setUploadError(memRes.error?.message || "File uploaded but saving memory record failed.");
+        return;
+      }
+
+      setIsSuccess(true);
     } catch {
-      // Graceful fallback
+      setUploadError("Unexpected error while uploading memory.");
     } finally {
       setIsSubmitting(false);
-      setIsSuccess(true);
     }
   };
 
@@ -194,7 +216,19 @@ export default function UploadMemoryPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-8">
+            <form onSubmit={handleSubmit} className="space-y-8">
+              {uploadError && (
+                <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+                  {uploadError}
+                </div>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,video/*,audio/*,application/pdf"
+                onChange={handleFilePick}
+                className="hidden"
+              />
             {/* 1. File Upload Dropzone */}
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">

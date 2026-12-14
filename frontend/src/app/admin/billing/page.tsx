@@ -11,10 +11,13 @@ import {
   Plus,
   Edit3,
   X,
+  HardDrive,
+  Download,
+  RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
-type BillingTab = "payments" | "subscriptions" | "plans";
+type BillingTab = "payments" | "subscriptions" | "plans" | "storage";
 
 export default function AdminBillingPage() {
   const [activeTab, setActiveTab] = useState<BillingTab>("payments");
@@ -26,7 +29,11 @@ export default function AdminBillingPage() {
   const [paymentPage, setPaymentPage] = useState(1);
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("ALL");
   const [paymentProviderFilter, setPaymentProviderFilter] = useState("ALL");
+  const [paymentCurrencyFilter, setPaymentCurrencyFilter] = useState("ALL");
+  const [paymentDateFrom, setPaymentDateFrom] = useState("");
+  const [paymentDateTo, setPaymentDateTo] = useState("");
   const [paymentSearch, setPaymentSearch] = useState("");
+  const [exportingPayments, setExportingPayments] = useState(false);
 
   // Reconciliation modal
   const [reconcileTx, setReconcileTx] = useState<any>(null);
@@ -42,6 +49,14 @@ export default function AdminBillingPage() {
   const [subPage, setSubPage] = useState(1);
   const [subStatusFilter, setSubStatusFilter] = useState("ALL");
   const [subSearch, setSubSearch] = useState("");
+
+  // Manage subscription modal
+  const [manageSub, setManageSub] = useState<any>(null);
+  const [subAction, setSubAction] = useState("RENEW");
+  const [subPlanSlug, setSubPlanSlug] = useState("");
+  const [subExtendDays, setSubExtendDays] = useState("30");
+  const [subReason, setSubReason] = useState("");
+  const [managingSub, setManagingSub] = useState(false);
 
   // Plans state
   const [plans, setPlans] = useState<any[]>([]);
@@ -60,6 +75,10 @@ export default function AdminBillingPage() {
   });
   const [savingPlan, setSavingPlan] = useState(false);
 
+  // Storage state
+  const [storageOverview, setStorageOverview] = useState<any>(null);
+  const [reconcilingStorage, setReconcilingStorage] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -67,20 +86,27 @@ export default function AdminBillingPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const tab = new URLSearchParams(window.location.search).get("tab");
-      if (tab === "subscriptions" || tab === "plans" || tab === "payments") {
+      if (tab === "subscriptions" || tab === "plans" || tab === "payments" || tab === "storage") {
         setActiveTab(tab);
       }
     }
   }, []);
 
-  const loadPayments = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
+  const buildPaymentParams = useCallback(() => {
     const params = new URLSearchParams({ page: String(paymentPage) });
     if (paymentStatusFilter !== "ALL") params.set("status", paymentStatusFilter);
     if (paymentProviderFilter !== "ALL") params.set("provider", paymentProviderFilter);
+    if (paymentCurrencyFilter !== "ALL") params.set("currency", paymentCurrencyFilter);
+    if (paymentDateFrom) params.set("date_from", paymentDateFrom);
+    if (paymentDateTo) params.set("date_to", paymentDateTo);
     if (paymentSearch.trim()) params.set("search", paymentSearch.trim());
+    return params;
+  }, [paymentPage, paymentStatusFilter, paymentProviderFilter, paymentCurrencyFilter, paymentDateFrom, paymentDateTo, paymentSearch]);
 
+  const loadPayments = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    const params = buildPaymentParams();
     const res: any = await apiRequest(`/api/v1/platform-admin/payments/?${params.toString()}`);
     setLoading(false);
     if (res.success && Array.isArray(res.data)) {
@@ -91,7 +117,7 @@ export default function AdminBillingPage() {
       setPayments([]);
       setErrorMsg(res.error?.message || "Failed to load payment records.");
     }
-  }, [paymentPage, paymentStatusFilter, paymentProviderFilter, paymentSearch]);
+  }, [buildPaymentParams]);
 
   const loadSubscriptions = useCallback(async () => {
     setLoading(true);
@@ -100,8 +126,12 @@ export default function AdminBillingPage() {
     if (subStatusFilter !== "ALL") params.set("status", subStatusFilter);
     if (subSearch.trim()) params.set("search", subSearch.trim());
 
-    const res: any = await apiRequest(`/api/v1/platform-admin/subscriptions/?${params.toString()}`);
+    const [res, planRes]: any = await Promise.all([
+      apiRequest(`/api/v1/platform-admin/subscriptions/?${params.toString()}`),
+      apiRequest(`/api/v1/platform-admin/plans/`),
+    ]);
     setLoading(false);
+    if (planRes.success && Array.isArray(planRes.data)) setPlans(planRes.data);
     if (res.success && Array.isArray(res.data)) {
       setSubscriptions(res.data);
       if (res.summary) setSubSummary(res.summary);
@@ -125,11 +155,53 @@ export default function AdminBillingPage() {
     }
   }, []);
 
+  const loadStorage = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    const res = await apiRequest(`/api/v1/platform-admin/storage/`);
+    setLoading(false);
+    if (res.success && res.data) {
+      setStorageOverview(res.data);
+    } else {
+      setErrorMsg(res.error?.message || "Failed to load platform storage overview.");
+    }
+  }, []);
+
   useEffect(() => {
     if (activeTab === "payments") loadPayments();
     if (activeTab === "subscriptions") loadSubscriptions();
     if (activeTab === "plans") loadPlans();
-  }, [activeTab, loadPayments, loadSubscriptions, loadPlans]);
+    if (activeTab === "storage") loadStorage();
+  }, [activeTab, loadPayments, loadSubscriptions, loadPlans, loadStorage]);
+
+  const handleExportPayments = async () => {
+    setExportingPayments(true);
+    try {
+      const params = buildPaymentParams();
+      params.set("export", "csv");
+      const token =
+        typeof window !== "undefined" ? localStorage.getItem("kinkeep_access_token") : null;
+      const res = await fetch(`/api/v1/platform-admin/payments/?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
+      });
+      if (!res.ok) {
+        setErrorMsg("Failed to export payments CSV.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kinkeep-payments.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMsg("Network error exporting payments CSV.");
+    } finally {
+      setExportingPayments(false);
+    }
+  };
 
   const handleReconcileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,6 +234,51 @@ export default function AdminBillingPage() {
     setVerificationRef("");
     setReconcileReason("");
     loadPayments();
+  };
+
+  const handleManageSubscription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manageSub) return;
+    if (!window.confirm(`Confirm ${subAction} for ${manageSub.family_name}?`)) return;
+    setManagingSub(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const res = await apiRequest(`/api/v1/platform-admin/subscriptions/${manageSub.id}/manage/`, {
+      method: "POST",
+      body: JSON.stringify({
+        action: subAction,
+        plan_slug: subPlanSlug,
+        extend_days: Number(subExtendDays || 30),
+        reason: subReason.trim(),
+      }),
+    });
+    setManagingSub(false);
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Failed to update subscription.");
+      return;
+    }
+    setSuccessMsg(res.message || "Subscription updated.");
+    setManageSub(null);
+    setSubReason("");
+    loadSubscriptions();
+  };
+
+  const handleReconcileStorage = async () => {
+    if (!window.confirm("Reconcile all local MediaAsset records against physical disk files?")) return;
+    setReconcilingStorage(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const res = await apiRequest(`/api/v1/platform-admin/storage/`, { method: "POST" });
+    setReconcilingStorage(false);
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Storage reconciliation failed.");
+      return;
+    }
+    const r = res.data?.reconciliation || {};
+    setSuccessMsg(
+      `Storage reconciled: ${r.verified_local_files ?? 0} verified, ${r.size_corrected ?? 0} sizes updated, ${r.missing_marked_failed ?? 0} missing marked failed.`
+    );
+    if (res.data?.overview) setStorageOverview(res.data.overview);
   };
 
   const openPlanEditor = (plan?: any) => {
@@ -234,21 +351,22 @@ export default function AdminBillingPage() {
 
   return (
     <div className="p-6 md:p-10">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-            Subscriptions, Plans &amp; Payments
+            Subscriptions, Plans, Payments &amp; Storage
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Monitor Family Space subscriptions, configure pricing tiers, and safely reconcile gateway transactions.
+            Monitor Family Space subscriptions, manage pricing tiers, reconcile payments, and verify storage usage.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-white p-1">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white p-1">
           {[
             { id: "payments", label: "Payments", icon: CreditCard },
             { id: "subscriptions", label: "Subscriptions", icon: CheckCircle2 },
             { id: "plans", label: "Plans", icon: Layers },
+            { id: "storage", label: "Storage Ledger", icon: HardDrive },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -316,7 +434,7 @@ export default function AdminBillingPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {["ALL", "COMPLETED", "PENDING", "INITIATED", "FAILED", "REFUNDED"].map((st) => (
                 <button
@@ -349,19 +467,67 @@ export default function AdminBillingPage() {
                 <option value="STRIPE">Stripe</option>
                 <option value="BANK_TRANSFER">Bank Transfer</option>
               </select>
-            </div>
-            <div className="relative w-full lg:w-72">
-              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
-              <input
-                type="text"
-                value={paymentSearch}
+              <select
+                value={paymentCurrencyFilter}
                 onChange={(e) => {
                   setPaymentPage(1);
-                  setPaymentSearch(e.target.value);
+                  setPaymentCurrencyFilter(e.target.value);
                 }}
-                placeholder="Search reference, tx ID, family..."
-                className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
-              />
+                className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E]"
+              >
+                <option value="ALL">All Currencies</option>
+                <option value="ETB">ETB</option>
+                <option value="USD">USD</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <input
+                  type="date"
+                  value={paymentDateFrom}
+                  onChange={(e) => {
+                    setPaymentPage(1);
+                    setPaymentDateFrom(e.target.value);
+                  }}
+                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5"
+                />
+                <span className="text-[#736B5E]">to</span>
+                <input
+                  type="date"
+                  value={paymentDateTo}
+                  onChange={(e) => {
+                    setPaymentPage(1);
+                    setPaymentDateTo(e.target.value);
+                  }}
+                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
+                  <input
+                    type="text"
+                    value={paymentSearch}
+                    onChange={(e) => {
+                      setPaymentPage(1);
+                      setPaymentSearch(e.target.value);
+                    }}
+                    placeholder="Search reference, tx ID, family..."
+                    className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={exportingPayments}
+                  onClick={handleExportPayments}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#C18B58]" />
+                  <span>{exportingPayments ? "..." : "CSV"}</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -380,7 +546,7 @@ export default function AdminBillingPage() {
                   <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
                     <tr>
                       <th className="py-3.5 pl-6 pr-3">Reference</th>
-                      <th className="px-3 py-3.5">Family Workspace</th>
+                      <th className="px-3 py-3.5">Family Workspace &amp; Plan</th>
                       <th className="px-3 py-3.5">Amount</th>
                       <th className="px-3 py-3.5">Gateway</th>
                       <th className="px-3 py-3.5">Status</th>
@@ -395,13 +561,20 @@ export default function AdminBillingPage() {
                           <p className="font-mono font-semibold text-[#2B2B2B]">{tx.reference}</p>
                           {tx.provider_tx_id && (
                             <p className="font-mono text-[10px] text-[#736B5E]">
-                              Gateway ID: {tx.provider_tx_id}
+                              Gateway Ref: {tx.provider_tx_id}
+                            </p>
+                          )}
+                          {tx.bank_submission && (
+                            <p className="text-[10px] text-[#9C6635]">
+                              Bank: {tx.bank_submission.bank_name} ({tx.bank_submission.submitted_reference})
                             </p>
                           )}
                         </td>
                         <td className="px-3 py-4">
                           <p className="font-semibold text-[#2B2B2B]">{tx.family_name}</p>
-                          <p className="text-[11px] text-[#736B5E]">{tx.user_email || tx.family_slug}</p>
+                          <p className="text-[11px] text-[#736B5E]">
+                            {tx.plan_name || "Subscription"} · {tx.user_email || tx.family_slug}
+                          </p>
                         </td>
                         <td className="px-3 py-4 font-serif font-bold">
                           {tx.amount} {tx.currency}
@@ -434,12 +607,12 @@ export default function AdminBillingPage() {
                               onClick={() => {
                                 setReconcileTx(tx);
                                 setTargetStatus("COMPLETED");
-                                setVerificationRef("");
+                                setVerificationRef(tx.bank_submission?.submitted_reference || "");
                                 setReconcileReason("");
                               }}
                               className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
                             >
-                              Reconcile
+                              Verify / Reconcile
                             </button>
                           ) : (
                             <span className="text-[11px] text-[#A89F91]">Settled</span>
@@ -541,7 +714,7 @@ export default function AdminBillingPage() {
                       <th className="px-3 py-3.5">Status</th>
                       <th className="px-3 py-3.5">Currency</th>
                       <th className="px-3 py-3.5">Period Ends</th>
-                      <th className="py-3.5 pl-3 pr-6 text-right">Days Left</th>
+                      <th className="py-3.5 pl-3 pr-6 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAE3D6]">
@@ -565,9 +738,23 @@ export default function AdminBillingPage() {
                         </td>
                         <td className="px-3 py-4">{s.currency}</td>
                         <td className="px-3 py-4 text-[#736B5E]">
-                          {new Date(s.current_period_end).toLocaleDateString()}
+                          {new Date(s.current_period_end).toLocaleDateString()} ({s.days_remaining}d left)
                         </td>
-                        <td className="py-4 pl-3 pr-6 text-right font-semibold">{s.days_remaining}</td>
+                        <td className="py-4 pl-3 pr-6 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setManageSub(s);
+                              setSubAction("RENEW");
+                              setSubPlanSlug(s.plan_slug || "");
+                              setSubExtendDays("30");
+                              setSubReason("");
+                            }}
+                            className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
+                          >
+                            Manage
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -683,6 +870,93 @@ export default function AdminBillingPage() {
         </div>
       )}
 
+      {/* TAB 4: STORAGE LEDGER */}
+      {activeTab === "storage" && (
+        <div className="mt-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-[#736B5E]">
+              Real media usage tracked from MediaAsset records (shared source of truth with Family Workspaces).
+            </div>
+            <button
+              type="button"
+              disabled={reconcilingStorage}
+              onClick={handleReconcileStorage}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B2B2B] px-4 py-2 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${reconcilingStorage ? "animate-spin" : ""}`} />
+              <span>{reconcilingStorage ? "Reconciling..." : "Reconcile Disk Storage"}</span>
+            </button>
+          </div>
+
+          {loading || !storageOverview ? (
+            <div className="p-10 flex justify-center">
+              <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
+                  <span className="text-xs text-[#736B5E]">Total Used</span>
+                  <p className="mt-1 font-serif text-xl font-bold">{storageOverview.total_mb} MB</p>
+                  <p className="text-[11px] text-[#736B5E]">
+                    {storageOverview.total_gb} GB · {storageOverview.total_files} files
+                  </p>
+                </div>
+                {(["IMAGE", "VIDEO", "AUDIO", "DOCUMENT"] as const).map((cat) => (
+                  <div key={cat} className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
+                    <span className="text-xs text-[#736B5E]">{cat}</span>
+                    <p className="mt-1 font-serif text-xl font-bold">
+                      {storageOverview.by_type?.[cat]?.size_mb ?? 0} MB
+                    </p>
+                    <p className="text-[11px] text-[#736B5E]">
+                      {storageOverview.by_type?.[cat]?.count ?? 0} files
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
+                      <tr>
+                        <th className="py-3.5 pl-6 pr-3">Workspace</th>
+                        <th className="px-3 py-3.5">Files</th>
+                        <th className="px-3 py-3.5">Used</th>
+                        <th className="px-3 py-3.5">Plan Quota</th>
+                        <th className="py-3.5 pl-3 pr-6 text-right">Utilization</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EAE3D6]">
+                      {(storageOverview.workspaces || []).map((w: any) => (
+                        <tr key={w.family_id} className="hover:bg-[#FAF8F5]">
+                          <td className="py-4 pl-6 pr-3">
+                            <p className="font-semibold text-[#2B2B2B]">{w.family_name}</p>
+                            <p className="font-mono text-[10px] text-[#736B5E]">{w.family_slug}</p>
+                          </td>
+                          <td className="px-3 py-4">{w.file_count}</td>
+                          <td className="px-3 py-4 font-semibold">{w.used_mb} MB ({w.used_gb} GB)</td>
+                          <td className="px-3 py-4">{w.limit_gb} GB</td>
+                          <td className="py-4 pl-3 pr-6 text-right">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                w.near_limit ? "bg-[#FDF2F2] text-[#9A3B3B]" : "bg-[#EAF3EC] text-[#4A7C59]"
+                              }`}
+                            >
+                              {w.usage_percentage}% {w.near_limit ? "(Near Limit)" : ""}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Reconciliation Modal */}
       {reconcileTx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -700,11 +974,17 @@ export default function AdminBillingPage() {
               </button>
             </div>
             <form onSubmit={handleReconcileSubmit} className="mt-4 space-y-4 text-xs">
-              <div className="rounded-xl bg-[#FAF8F5] p-3">
+              <div className="rounded-xl bg-[#FAF8F5] p-3 space-y-1">
                 <p className="font-mono font-bold text-[#2B2B2B]">{reconcileTx.reference}</p>
                 <p className="text-[#736B5E]">
                   {reconcileTx.family_name} · {reconcileTx.amount} {reconcileTx.currency} ({reconcileTx.provider})
                 </p>
+                {reconcileTx.bank_submission && (
+                  <p className="text-[#9C6635]">
+                    Submitted Bank Ref: <strong>{reconcileTx.bank_submission.submitted_reference}</strong>{" "}
+                    ({reconcileTx.bank_submission.bank_name}) — {reconcileTx.bank_submission.evidence_note || "No note"}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block font-semibold mb-1">Target Status</label>
@@ -756,6 +1036,86 @@ export default function AdminBillingPage() {
                   className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
                 >
                   {reconciling ? "Reconciling..." : "Confirm Reconciliation"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Subscription Modal */}
+      {manageSub && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#F2ECE1] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+                Manage Subscription: {manageSub.family_name}
+              </h3>
+              <button type="button" onClick={() => setManageSub(null)} className="text-[#736B5E]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleManageSubscription} className="mt-4 space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Action</label>
+                <select
+                  value={subAction}
+                  onChange={(e) => setSubAction(e.target.value)}
+                  className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5"
+                >
+                  <option value="RENEW">RENEW / Extend Period</option>
+                  <option value="CHANGE_PLAN">CHANGE_PLAN</option>
+                  <option value="ACTIVATE">ACTIVATE</option>
+                  <option value="CANCEL">CANCEL</option>
+                  <option value="EXPIRE">EXPIRE</option>
+                </select>
+              </div>
+              {subAction === "CHANGE_PLAN" && (
+                <div>
+                  <label className="block font-semibold mb-1">Target Plan</label>
+                  <select
+                    value={subPlanSlug}
+                    onChange={(e) => setSubPlanSlug(e.target.value)}
+                    className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5"
+                  >
+                    {plans.map((p) => (
+                      <option key={p.id} value={p.slug}>
+                        {p.name} ({p.price_etb} ETB / ${p.price_usd} USD)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {subAction === "RENEW" && (
+                <div>
+                  <label className="block font-semibold mb-1">Extend Days</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={subExtendDays}
+                    onChange={(e) => setSubExtendDays(e.target.value)}
+                    className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block font-semibold mb-1">Audit Reason *</label>
+                <textarea
+                  rows={2}
+                  required
+                  minLength={5}
+                  value={subReason}
+                  onChange={(e) => setSubReason(e.target.value)}
+                  placeholder="Justification logged in audit trail..."
+                  className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setManageSub(null)} className="rounded-xl border border-[#EAE3D6] px-4 py-2 font-semibold text-[#736B5E]">
+                  Cancel
+                </button>
+                <button type="submit" disabled={managingSub} className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white">
+                  {managingSub ? "Applying..." : "Confirm Action"}
                 </button>
               </div>
             </form>

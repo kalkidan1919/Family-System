@@ -109,11 +109,13 @@ export default function SubscriptionBillingPage() {
     }
   };
 
-  const currentPlanName = subData?.plan?.name || "Family Roots";
-  const usedGb = storageData?.storage_used_gb ?? 38.4;
-  const limitGb = storageData?.storage_limit_gb ?? 100;
-  const usagePercent = storageData?.usage_percentage ?? 38;
-  const membersCount = storageData?.active_members_count ?? 14;
+  const currentPlanName = subData?.plan?.name || "Free Heritage";
+  const usedMb = storageData?.storage_used_mb ?? 0;
+  const usedGb = storageData?.storage_used_gb ?? 0;
+  const limitGb = storageData?.storage_limit_gb ?? 1;
+  const usagePercent = storageData?.usage_percentage ?? 0;
+  const isNearLimit = Boolean(storageData?.is_near_limit);
+  const membersCount = storageData?.active_members_count ?? 0;
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
@@ -197,8 +199,13 @@ export default function SubscriptionBillingPage() {
               <div>
                 <span className="text-[11px] text-[#736B5E]">Vault Storage</span>
                 <p className="font-serif text-lg font-bold text-[#2B2B2B]">
-                  {usedGb} GB / {limitGb} GB
+                  {usedMb} MB ({usedGb} GB) / {limitGb} GB
                 </p>
+                {isNearLimit && (
+                  <p className="text-[10px] font-semibold text-[#9A3B3B]">
+                    Approaching storage quota ({usagePercent}%)
+                  </p>
+                )}
                 <div className="mt-1.5 h-1.5 w-32 rounded-full bg-[#EAE3D6]">
                   <div className="h-full rounded-full bg-[#C18B58]" style={{ width: `${Math.min(usagePercent, 100)}%` }} />
                 </div>

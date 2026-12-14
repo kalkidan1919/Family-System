@@ -82,7 +82,9 @@ export default function AdminWorkspaceDetailPage() {
   }
 
   const sub = workspace.subscription;
+  const stewards: any[] = Array.isArray(workspace.stewards) ? workspace.stewards : [];
   const recentPayments: any[] = Array.isArray(workspace.recent_payments) ? workspace.recent_payments : [];
+  const recentAuditLogs: any[] = Array.isArray(workspace.recent_audit_logs) ? workspace.recent_audit_logs : [];
   const storagePct = Math.min(
     100,
     Math.round(((Number(workspace.storage_used_gb) || 0) / Math.max(0.1, Number(workspace.storage_limit_gb) || 5)) * 100)
@@ -123,19 +125,16 @@ export default function AdminWorkspaceDetailPage() {
       )}
 
       <div className="mt-8 max-w-4xl space-y-8">
-        {/* Operational Summary */}
         <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#F2ECE1] pb-5">
             <div>
               <p className="font-serif text-xl font-bold text-[#2B2B2B]">{workspace.name}</p>
               <p className="font-mono text-xs text-[#736B5E]">
-                slug: {workspace.slug} · Owner: {workspace.owner_email || "Unrecorded"}
+                ID: {workspace.id} · slug: {workspace.slug}
               </p>
-              {(workspace.origin_city || workspace.origin_country) && (
-                <p className="mt-1 text-xs text-[#736B5E]">
-                  Origin: {[workspace.origin_city, workspace.origin_country].filter(Boolean).join(", ")}
-                </p>
-              )}
+              <p className="mt-1 text-xs text-[#736B5E]">
+                Founder: <strong>{workspace.owner_name || "Unknown"}</strong> ({workspace.owner_email || "Unrecorded"}) · Created {new Date(workspace.created_at).toLocaleDateString()}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-[#FAF5EE] border border-[#EAE3D6] px-3 py-1 text-xs font-semibold text-[#C18B58]">
@@ -155,7 +154,7 @@ export default function AdminWorkspaceDetailPage() {
             <div>
               <span className="text-[#736B5E]">Storage Utilization:</span>
               <p className="mt-0.5 font-serif text-base font-bold text-[#2B2B2B]">
-                {Number(workspace.storage_used_gb).toFixed(2)} GB / {workspace.storage_limit_gb} GB
+                {Number(workspace.storage_used_mb ?? 0).toFixed(2)} MB ({Number(workspace.storage_used_gb).toFixed(3)} GB) / {workspace.storage_limit_gb} GB
               </p>
               <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#EAE3D6]">
                 <div className="h-full bg-[#C18B58] rounded-full" style={{ width: `${storagePct}%` }} />
@@ -163,27 +162,38 @@ export default function AdminWorkspaceDetailPage() {
             </div>
 
             <div>
-              <span className="text-[#736B5E]">Members &amp; Seat Limit:</span>
+              <span className="text-[#736B5E]">Members &amp; Support:</span>
               <p className="mt-0.5 font-serif text-base font-bold text-[#2B2B2B]">
                 {workspace.member_count} / {workspace.member_limit} Active
               </p>
               <p className="text-[10px] text-[#736B5E]">
-                Support tickets logged: {workspace.support_tickets_count ?? 0}
+                Tickets: {workspace.support_tickets_count ?? 0} total ({workspace.open_support_tickets_count ?? 0} open)
               </p>
             </div>
 
             <div>
               <span className="text-[#736B5E]">Subscription Period:</span>
               <p className="mt-0.5 font-serif text-base font-bold text-[#2B2B2B]">
-                {sub?.current_period_end
-                  ? new Date(sub.current_period_end).toLocaleDateString()
-                  : "Free Tier"}
+                {sub?.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : "Free Tier"}
               </p>
               <p className="text-[10px] text-[#736B5E]">
                 {sub ? `${sub.currency} · ${sub.days_remaining} days left` : "No paid subscription"}
               </p>
             </div>
           </div>
+
+          {stewards.length > 0 && (
+            <div className="mt-6 border-t border-[#F2ECE1] pt-4 text-xs">
+              <p className="font-semibold text-[#2B2B2B] mb-2">Current Owners &amp; Legacy Stewards</p>
+              <div className="flex flex-wrap gap-2">
+                {stewards.map((st, idx) => (
+                  <span key={idx} className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5">
+                    <strong>{st.full_name}</strong> ({st.email}) · {st.role}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Workspace Status Control */}
@@ -192,7 +202,7 @@ export default function AdminWorkspaceDetailPage() {
             Platform Workspace Status Control
           </h3>
           <p className="text-xs text-[#736B5E]">
-            Enforce platform-level status restrictions when authorized. Every change is recorded in the audit trail.
+            Suspending a workspace enforces an immediate 403 block across Family Workspace APIs while preserving all family data.
           </p>
 
           <form onSubmit={handleUpdateStatus} className="mt-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
@@ -201,7 +211,7 @@ export default function AdminWorkspaceDetailPage() {
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
+                className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs text-[#2B2B2B]"
               >
                 <option value="ACTIVE">ACTIVE</option>
                 <option value="SUSPENDED">SUSPENDED</option>
@@ -217,7 +227,7 @@ export default function AdminWorkspaceDetailPage() {
                 value={statusReason}
                 onChange={(e) => setStatusReason(e.target.value)}
                 placeholder="Reason for administrative change..."
-                className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs"
               />
             </div>
 
@@ -260,7 +270,26 @@ export default function AdminWorkspaceDetailPage() {
           )}
         </div>
 
-        {/* Tenant Privacy Boundary Notice */}
+        {/* Operational Audit History */}
+        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
+          <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">Workspace Operational Audit History</h3>
+          {recentAuditLogs.length === 0 ? (
+            <p className="mt-3 text-xs text-[#736B5E]">No platform audit actions recorded for this workspace.</p>
+          ) : (
+            <div className="mt-4 divide-y divide-[#EAE3D6] text-xs">
+              {recentAuditLogs.map((l) => (
+                <div key={l.id} className="py-3 flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold text-[#2B2B2B]">{l.action}</p>
+                    <p className="text-[11px] text-[#736B5E]">by {l.actor_email || "System"}</p>
+                  </div>
+                  <span className="text-[11px] text-[#A89F91]">{new Date(l.created_at).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 flex items-center gap-2.5 text-xs text-[#736B5E]">
           <Lock className="h-4 w-4 text-[#4A7C59] shrink-0" />
           <span>

@@ -530,3 +530,227 @@ class PlatformSuperAdminTests(TestCase):
         self.assertEqual(csv_res.status_code, status.HTTP_200_OK)
         self.assertIn('text/csv', csv_res['Content-Type'])
         self.assertIn('SUPPORT_RESOLVED', csv_res.content.decode('utf-8'))
+
+    def test_workspace_suspension_enforced_on_family_apis_and_preserves_data(self):
+        """Suspending a workspace blocks member access with 403 without deleting records."""
+        self.client.force_authenticate(user=self.regular_user)
+        ok_before = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/dashboard-summary')
+        self.assertEqual(ok_before.status_code, status.HTTP_200_OK)
+
+        # Super Admin suspends workspace
+        self.client.force_authenticate(user=self.admin_user)
+        susp = self.client.post(
+            f'/api/v1/platform-admin/workspaces/{self.family.id}/status/',
+            {'status': 'SUSPENDED', 'reason': 'Policy review'},
+            format='json',
+        )
+        self.assertEqual(susp.status_code, status.HTTP_200_OK)
+
+        # Owner & member are blocked from family APIs while suspended
+        self.client.force_authenticate(user=self.regular_user)
+        blocked = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/dashboard-summary')
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn('suspended', str(blocked.json()).lower())
+
+        # Data remains completely intact in PostgreSQL
+        self.assertEqual(Person.objects.filter(family=self.family).count(), 1)
+
+        # Super Admin reactivates workspace -> access returns immediately
+        self.client.force_authenticate(user=self.admin_user)
+        react = self.client.post(
+            f'/api/v1/platform-admin/workspaces/{self.family.id}/status/',
+            {'status': 'ACTIVE', 'reason': 'Verified resolved'},
+            format='json',
+        )
+        self.assertEqual(react.status_code, status.HTTP_200_OK)
+        self.client.force_authenticate(user=self.regular_user)
+        ok_after = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/dashboard-summary')
+        self.assertEqual(ok_after.status_code, status.HTTP_200_OK)
+
+    def test_real_file_storage_quota_isolation_reconciliation_and_dashboard_range(self):
+        """Real multipart upload updates storage usage, enforces quota, isolates tenants, and reconciles."""
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        # Create a second isolated family and tiny quota override on self.family
+        other_user = User.objects.create_user(
+            email='otherowner@kinkeep.com',
+            password='SecurePassword123!',
+            full_name='Other Owner',
+            is_verified=True,
+            status=User.AccountStatus.ACTIVE,
+        )
+        other_family = Family.objects.create(name='Other Family', slug='other-family', created_by=other_user)
+        owner_role = FamilyRole.objects.get(code=FamilyRole.SystemRole.OWNER)
+        FamilyMembership.objects.create(
+            family=other_family, user=other_user, role=owner_role, status=FamilyMembership.MembershipStatus.ACTIVE
+        )
+
+        self.family.settings = {'storage_limit_bytes': 64}
+        self.family.save(update_fields=['settings'])
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                self.client.force_authenticate(user=self.regular_user)
+                tiny_file = SimpleUploadedFile('portrait.png', b'1234567890123456', content_type='image/png')
+                up = self.client.post(
+                    f'/api/v1/families/by-slug/{self.family.slug}/media/upload/',
+                    {'file': tiny_file},
+                    format='multipart',
+                )
+                self.assertEqual(up.status_code, status.HTTP_201_CREATED)
+                asset_id = up.json()['data']['media_asset_id']
+                self.assertEqual(up.json()['data']['file_size_bytes'], 16)
+
+                # Over-quota upload is rejected by backend
+                big_file = SimpleUploadedFile('video.mp4', b'X' * 80, content_type='video/mp4')
+                over = self.client.post(
+                    f'/api/v1/families/by-slug/{self.family.slug}/media/upload/',
+                    {'file': big_file},
+                    format='multipart',
+                )
+                self.assertEqual(over.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(over.json()['error']['code'], 'STORAGE_QUOTA_EXCEEDED')
+
+                # Cross-workspace tenant cannot read self.family's uploaded file
+                self.client.force_authenticate(user=other_user)
+                cross = self.client.get(f'/api/v1/families/by-slug/{other_family.slug}/media/{asset_id}/file/')
+                self.assertEqual(cross.status_code, status.HTTP_404_NOT_FOUND)
+
+                # Super Admin storage ledger & reconciliation reflect real bytes & range query works
+                self.client.force_authenticate(user=self.admin_user)
+                st_res = self.client.get('/api/v1/platform-admin/storage/')
+                self.assertEqual(st_res.status_code, status.HTTP_200_OK)
+                self.assertGreaterEqual(st_res.json()['data']['total_bytes'], 16)
+
+                rec_res = self.client.post('/api/v1/platform-admin/storage/', {}, format='json')
+                self.assertEqual(rec_res.status_code, status.HTTP_200_OK)
+                self.assertGreaterEqual(rec_res.json()['data']['reconciliation']['verified_local_files'], 1)
+                self.assertGreaterEqual(rec_res.json()['data']['overview']['total_bytes'], 16)
+
+                dash_7d = self.client.get('/api/v1/platform-admin/dashboard/?range=7d')
+                self.assertEqual(dash_7d.status_code, status.HTTP_200_OK)
+                self.assertEqual(dash_7d.json()['data']['range'], '7d')
+                self.assertGreaterEqual(dash_7d.json()['data']['metrics']['total_storage_bytes'], 16)
+
+                # Owner deletes file -> storage usage drops cleanly to 0
+                self.client.force_authenticate(user=self.regular_user)
+                del_res = self.client.delete(f'/api/v1/families/by-slug/{self.family.slug}/media/{asset_id}/')
+                self.assertEqual(del_res.status_code, status.HTTP_200_OK)
+
+                self.client.force_authenticate(user=self.admin_user)
+                st_after = self.client.get('/api/v1/platform-admin/storage/')
+                self.assertEqual(st_after.json()['data']['total_bytes'], 0)
+
+    def test_support_ticket_user_workflow_internal_note_isolation_and_notifications(self):
+        """User submits ticket, admin internal notes stay hidden from user, public reply notifies user."""
+        self.client.force_authenticate(user=self.regular_user)
+        created = self.client.post(
+            '/api/v1/support/tickets/',
+            {
+                'subject': 'Upload quota question',
+                'category': 'TECHNICAL',
+                'priority': 'HIGH',
+                'description': 'Please confirm how our storage limit works.',
+                'family_slug': self.family.slug,
+            },
+            format='json',
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        ticket_id = created.json()['data']['id']
+
+        # Super Admin posts an internal note AND a public reply
+        self.client.force_authenticate(user=self.admin_user)
+        note_res = self.client.post(
+            f'/api/v1/platform-admin/support/{ticket_id}/',
+            {'message': 'INTERNAL: checked storage ledger manually.', 'is_internal_note': True, 'assign_to_me': True},
+            format='json',
+        )
+        self.assertEqual(note_res.status_code, status.HTTP_200_OK)
+
+        pub_reply = self.client.post(
+            f'/api/v1/platform-admin/support/{ticket_id}/',
+            {'message': 'We verified your quota is 25 GB.', 'is_internal_note': False, 'status': 'RESOLVED'},
+            format='json',
+        )
+        self.assertEqual(pub_reply.status_code, status.HTTP_200_OK)
+
+        # User fetches their own ticket -> sees public reply ONLY, never internal note
+        self.client.force_authenticate(user=self.regular_user)
+        user_detail = self.client.get(f'/api/v1/support/tickets/{ticket_id}/')
+        self.assertEqual(user_detail.status_code, status.HTTP_200_OK)
+        msgs = user_detail.json()['data']['messages']
+        self.assertEqual(len(msgs), 1)
+        self.assertEqual(msgs[0]['message'], 'We verified your quota is 25 GB.')
+        self.assertNotIn('INTERNAL:', str(user_detail.json()))
+
+        # Notification arrived in user's global notification inbox
+        notif_res = self.client.get('/api/v1/notifications/')
+        self.assertEqual(notif_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(any(n['category'] == 'SUPPORT' for n in notif_res.json()['data']))
+
+    def test_targeted_and_scheduled_platform_notices_and_subscription_manage(self):
+        """Targeted notices notify matching users without duplicates; scheduled notices wait; subscription manage works."""
+        self.client.force_authenticate(user=self.admin_user)
+
+        # Future scheduled notice delivers 0 immediately
+        future_res = self.client.post(
+            '/api/v1/platform-admin/notices/',
+            {
+                'title': 'Future Update',
+                'message': 'Scheduled for next month.',
+                'notice_type': 'FEATURE',
+                'target_audience': 'ALL_USERS',
+                'is_active': True,
+                'scheduled_for': (timezone.now() + timedelta(days=3)).isoformat(),
+            },
+            format='json',
+        )
+        self.assertEqual(future_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(future_res.json()['data']['delivered_count'], 0)
+
+        # Active FAMILY_OWNERS notice delivers to self.regular_user only (not viewer_user)
+        owner_notice = self.client.post(
+            '/api/v1/platform-admin/notices/',
+            {
+                'title': 'Owner Billing Update',
+                'message': 'Important billing notice for Family Owners.',
+                'notice_type': 'POLICY',
+                'target_audience': 'FAMILY_OWNERS',
+                'is_active': True,
+            },
+            format='json',
+        )
+        self.assertEqual(owner_notice.status_code, status.HTTP_201_CREATED)
+        notice_id = owner_notice.json()['data']['id']
+        self.assertEqual(owner_notice.json()['data']['delivered_count'], 1)
+
+        # Patching notice does not duplicate notifications
+        self.client.patch(
+            f'/api/v1/platform-admin/notices/{notice_id}/',
+            {'message': 'Updated owner billing notice.'},
+            format='json',
+        )
+        self.client.force_authenticate(user=self.regular_user)
+        owner_in = self.client.get('/api/v1/notifications/')
+        matched = [n for n in owner_in.json()['data'] if n['category'] == 'PLATFORM_NOTICE']
+        self.assertEqual(len(matched), 1)
+
+        self.client.force_authenticate(user=self.viewer_user)
+        viewer_in = self.client.get('/api/v1/notifications/')
+        self.assertEqual(len([n for n in viewer_in.json()['data'] if n['category'] == 'PLATFORM_NOTICE']), 0)
+
+        # Admin subscription management (RENEW + CANCEL) records audit logs & CSV export works
+        self.client.force_authenticate(user=self.admin_user)
+        renew = self.client.post(
+            f'/api/v1/platform-admin/subscriptions/{self.subscription.id}/manage/',
+            {'action': 'RENEW', 'extend_days': 30, 'reason': 'Manual extension'},
+            format='json',
+        )
+        self.assertEqual(renew.status_code, status.HTTP_200_OK)
+        self.assertEqual(renew.json()['data']['status'], 'ACTIVE')
+
+        pay_csv = self.client.get('/api/v1/platform-admin/payments/?export=csv')
+        self.assertEqual(pay_csv.status_code, status.HTTP_200_OK)
+        self.assertIn('text/csv', pay_csv['Content-Type'])

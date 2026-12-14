@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Dict, Any, Tuple
 import urllib.request
 import urllib.error
-from .base import BasePaymentProvider
+from .base import BasePaymentProvider, is_payment_sandbox_mode
 
 logger = logging.getLogger(__name__)
 
@@ -16,13 +16,14 @@ class ChapaPaymentProvider(BasePaymentProvider):
     """
     Chapa Ethiopian Payment Gateway adapter.
     Documentation: https://developer.chapa.co
-    Supports: CBEBirr, Telebirr, Awash, Bank Cards, Amole.
+    Supports: CBEBirr, Telebirr via Chapa, Awash, Bank Cards, Amole.
     """
 
     def __init__(self):
-        self.secret_key = os.getenv('CHAPA_SECRET_KEY', 'CHASECK_TEST-mock-chapa-secret-key')
-        self.webhook_secret = os.getenv('CHAPA_WEBHOOK_SECRET', 'chapa-webhook-secret-token')
-        self.base_url = os.getenv('CHAPA_BASE_URL', 'https://api.chapa.co/v1')
+        self.secret_key = os.getenv('CHAPA_SECRET_KEY', '').strip()
+        self.webhook_secret = os.getenv('CHAPA_WEBHOOK_SECRET', '').strip()
+        self.base_url = os.getenv('CHAPA_BASE_URL', 'https://api.chapa.co/v1').rstrip('/')
+        self.has_live_key = bool(self.secret_key and not self.secret_key.startswith('CHASECK_TEST-mock'))
 
     def initialize_transaction(
         self,
@@ -35,12 +36,9 @@ class ChapaPaymentProvider(BasePaymentProvider):
         callback_url: str,
         metadata: Dict[str, Any] = None,
     ) -> Dict[str, Any]:
-        """
-        Initializes transaction with Chapa API.
-        POST https://api.chapa.co/v1/transaction/initialize
-        """
-        first_name = customer_name.split()[0] if customer_name else "Family"
-        last_name = customer_name.split()[-1] if len(customer_name.split()) > 1 else "Member"
+        parts = (customer_name or 'Family Member').split()
+        first_name = parts[0] if parts else 'Family'
+        last_name = parts[-1] if len(parts) > 1 else 'Member'
 
         payload = {
             "amount": str(amount),
@@ -53,84 +51,92 @@ class ChapaPaymentProvider(BasePaymentProvider):
             "return_url": return_url,
             "customization": {
                 "title": "KinKeep Heritage Vault",
-                "description": f"Subscription plan payment: {reference}"
-            }
+                "description": f"Subscription plan payment: {reference}",
+            },
         }
 
-        # If live credentials exist, make real outbound API call; otherwise return deterministic test checkout URL
-        if not self.secret_key.startswith("CHASECK_TEST-mock"):
+        if self.has_live_key:
             try:
                 req = urllib.request.Request(
                     f"{self.base_url}/transaction/initialize",
                     data=json.dumps(payload).encode('utf-8'),
                     headers={
                         "Authorization": f"Bearer {self.secret_key}",
-                        "Content-Type": "application/json"
+                        "Content-Type": "application/json",
                     },
-                    method="POST"
+                    method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=10) as resp:
+                with urllib.request.urlopen(req, timeout=15) as resp:
                     data = json.loads(resp.read().decode('utf-8'))
-                    if data.get('status') == 'success' and 'data' in data:
+                    if data.get('status') == 'success' and isinstance(data.get('data'), dict) and data['data'].get('checkout_url'):
                         return {
                             "checkout_url": data['data']['checkout_url'],
                             "provider_tx_id": reference,
-                            "raw_response": data
+                            "is_sandbox": not self.secret_key.startswith('CHASECK-'),
+                            "raw_response": data,
                         }
-            except Exception as e:
-                logger.warning(f"Chapa live API call failed, falling back to secure simulated checkout: {e}")
+                    raise ValueError(data.get('message', 'Chapa initialization returned unsuccessful response.'))
+            except Exception as exc:
+                logger.error("Chapa transaction initialization failed for %s: %s", reference, exc)
+                raise ValueError(f"Chapa gateway rejected initialization: {exc}") from exc
 
-        # Standard simulated / test checkout flow for development & sandbox environments
-        mock_checkout = f"https://checkout.chapa.co/checkout/payment/{reference}?amount={amount}&currency={currency}"
+        if not is_payment_sandbox_mode():
+            raise ValueError("CHAPA_SECRET_KEY must be configured when PAYMENT_SANDBOX_MODE is disabled.")
+
+        sandbox_checkout = f"https://checkout.chapa.co/checkout/payment/{reference}?amount={amount}&currency={currency}"
         return {
-            "checkout_url": mock_checkout,
+            "checkout_url": sandbox_checkout,
             "provider_tx_id": f"CHAPA-{reference}",
-            "raw_response": {"status": "success", "data": {"checkout_url": mock_checkout}}
+            "is_sandbox": True,
+            "raw_response": {"status": "sandbox", "data": {"checkout_url": sandbox_checkout}},
         }
 
     def verify_webhook_signature(
         self, payload_raw: bytes, headers: Dict[str, str]
     ) -> Tuple[bool, str]:
-        """
-        Verifies Chapa webhook HMAC SHA-256 signature from 'Chapa-Signature' header.
-        """
-        received_sig = headers.get('Chapa-Signature') or headers.get('chapa-signature')
-        if not received_sig:
-            # Check for test secret bypass in non-production
-            return True, "No signature required in sandbox test mode"
+        received_sig = (
+            headers.get('Chapa-Signature')
+            or headers.get('chapa-signature')
+            or headers.get('x-chapa-signature')
+        )
 
-        expected_sig = hmac.new(
-            self.webhook_secret.encode('utf-8'),
-            payload_raw,
-            hashlib.sha256
-        ).hexdigest()
+        if self.webhook_secret:
+            if not received_sig:
+                return False, "Missing Chapa-Signature header."
+            expected_sig = hmac.new(
+                self.webhook_secret.encode('utf-8'),
+                payload_raw,
+                hashlib.sha256,
+            ).hexdigest()
+            if hmac.compare_digest(expected_sig, received_sig):
+                return True, "Chapa cryptographic signature verified."
+            return False, "Invalid Chapa webhook cryptographic signature."
 
-        if hmac.compare_digest(expected_sig, received_sig):
-            return True, "Signature verified successfully"
-        return False, "Invalid Chapa webhook cryptographic signature"
+        if is_payment_sandbox_mode():
+            return True, "Sandbox mode (no CHAPA_WEBHOOK_SECRET configured)."
+        return False, "CHAPA_WEBHOOK_SECRET must be configured in production."
 
     def verify_transaction_status(self, reference: str, provider_tx_id: str = "") -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        Verifies transaction status directly against Chapa.
-        GET https://api.chapa.co/v1/transaction/verify/{tx_ref}
-        """
-        if not self.secret_key.startswith("CHASECK_TEST-mock"):
+        if self.has_live_key:
             try:
                 req = urllib.request.Request(
                     f"{self.base_url}/transaction/verify/{reference}",
                     headers={
                         "Authorization": f"Bearer {self.secret_key}",
-                        "Content-Type": "application/json"
+                        "Content-Type": "application/json",
                     },
-                    method="GET"
+                    method="GET",
                 )
-                with urllib.request.urlopen(req, timeout=10) as resp:
+                with urllib.request.urlopen(req, timeout=15) as resp:
                     data = json.loads(resp.read().decode('utf-8'))
-                    if data.get('status') == 'success':
-                        return True, "Verified with Chapa", data.get('data', {})
-                    return False, data.get('message', 'Chapa verification failed'), data
-            except Exception as e:
-                logger.error(f"Error querying Chapa verification API: {e}")
+                    tx_data = data.get('data') or {}
+                    if data.get('status') == 'success' and str(tx_data.get('status', '')).lower() == 'success':
+                        return True, "Verified with Chapa API.", tx_data
+                    return False, data.get('message', 'Chapa verification returned non-success status.'), tx_data
+            except Exception as exc:
+                logger.error("Error querying Chapa verification API for %s: %s", reference, exc)
+                return False, f"Chapa verification API request failed: {exc}", {}
 
-        # In testing / dev environment:
-        return True, "Verified (Sandbox Mode)", {"tx_ref": reference, "status": "success"}
+        if is_payment_sandbox_mode():
+            return True, "Verified (Sandbox Test Mode)", {"tx_ref": reference, "status": "success", "sandbox": True}
+        return False, "Chapa live credentials are not configured.", {}

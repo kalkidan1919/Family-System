@@ -117,7 +117,13 @@ export default function FamilySelectionPage() {
         </Link>
 
         {/* User Navigation Pill */}
-        <div className="flex items-center space-x-6">
+        <div className="flex items-center space-x-5">
+          <Link
+            href="/support"
+            className="text-xs font-semibold text-[#5A5A5A] hover:text-[#C18B58] transition-colors"
+          >
+            Support
+          </Link>
           <Link
             href="/notifications"
             className="relative p-2 text-[#5A5A5A] hover:text-[#2B2B2B] transition-colors"

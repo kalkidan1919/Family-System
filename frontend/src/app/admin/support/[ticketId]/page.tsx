@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Send, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Send, Loader2, AlertTriangle, CheckCircle2, UserCheck } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
 export default function AdminTicketDetailPage() {
@@ -36,6 +36,22 @@ export default function AdminTicketDetailPage() {
     loadTicket();
   }, [loadTicket]);
 
+  const handleAssignToMe = async () => {
+    setSubmitting(true);
+    setErrorMsg(null);
+    const res = await apiRequest(`/api/v1/platform-admin/support/${ticketId}/`, {
+      method: "POST",
+      body: JSON.stringify({ assign_to_me: true }),
+    });
+    setSubmitting(false);
+    if (res.success) {
+      setFeedback("Ticket assigned to you.");
+      loadTicket();
+    } else {
+      setErrorMsg(res.error?.message || "Failed to assign ticket.");
+    }
+  };
+
   const handleSubmitUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ticket) return;
@@ -67,7 +83,7 @@ export default function AdminTicketDetailPage() {
 
     setReplyText("");
     setIsInternalNote(false);
-    setFeedback(res.message || "Ticket updated.");
+    setFeedback(res.message || "Ticket updated and user notified if public reply was posted.");
     loadTicket();
   };
 
@@ -95,19 +111,30 @@ export default function AdminTicketDetailPage() {
 
   return (
     <div className="p-6 md:p-10">
-      <div className="flex items-center gap-3">
-        <Link
-          href="/admin/support"
-          className="rounded-lg p-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
-            Support / {ticket.ticket_number}
-          </p>
-          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">{ticket.subject}</h1>
+      <div className="flex items-center justify-between gap-3 max-w-4xl">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/admin/support"
+            className="rounded-lg p-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+              Support / {ticket.ticket_number}
+            </p>
+            <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">{ticket.subject}</h1>
+          </div>
         </div>
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={handleAssignToMe}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+        >
+          <UserCheck className="h-3.5 w-3.5 text-[#C18B58]" />
+          <span>{ticket.assigned_to_email ? `Assigned: ${ticket.assigned_to_email}` : "Assign to Me"}</span>
+        </button>
       </div>
 
       {feedback && (
@@ -144,7 +171,6 @@ export default function AdminTicketDetailPage() {
             <p className="whitespace-pre-wrap">{ticket.description}</p>
           </div>
 
-          {/* Conversation Thread */}
           <div className="mt-6 space-y-3">
             {messages.length === 0 ? (
               <p className="text-xs text-[#736B5E]">No replies posted yet.</p>
@@ -163,7 +189,7 @@ export default function AdminTicketDetailPage() {
                       {m.sender_name}{" "}
                       {m.is_internal_note && (
                         <span className="ml-1 rounded bg-amber-200/70 px-1.5 py-0.5 text-[10px] text-amber-900">
-                          Internal Staff Note
+                          Internal Staff Note (Hidden from User)
                         </span>
                       )}
                     </span>
@@ -177,7 +203,6 @@ export default function AdminTicketDetailPage() {
             )}
           </div>
 
-          {/* Reply & Status Form */}
           <form onSubmit={handleSubmitUpdate} className="mt-6 border-t border-[#F2ECE1] pt-5 space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -202,7 +227,7 @@ export default function AdminTicketDetailPage() {
                     onChange={(e) => setIsInternalNote(e.target.checked)}
                     className="h-4 w-4 rounded border-[#D5C9B8]"
                   />
-                  <span>Mark reply as Internal Staff Note</span>
+                  <span>Mark reply as Internal Staff Note (private)</span>
                 </label>
               </div>
             </div>
@@ -211,7 +236,7 @@ export default function AdminTicketDetailPage() {
               rows={4}
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
-              placeholder="Write administrative response or internal verification note..."
+              placeholder="Write administrative response (notifies user in-app & via email) or internal note..."
               className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs focus:border-[#C18B58] focus:bg-white focus:outline-none"
             />
 

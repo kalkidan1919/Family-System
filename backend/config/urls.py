@@ -29,6 +29,8 @@ urlpatterns = [
     path('api/v1/families/', include('apps.subscriptions.urls')),
     path('api/v1/payments/', include('apps.payments.urls')),
     path('api/v1/families/', include('apps.payments.urls')),
+    path('api/v1/support/', include('apps.support.urls')),
+    path('api/v1/notifications/', include('apps.notifications.global_urls')),
     path('api/v1/platform-admin/', include('apps.platform_admin.urls')),
     path('api/v1/network/', include(network_urlpatterns)),
     path('api/v1/invitations/', include(invitation_urlpatterns)),

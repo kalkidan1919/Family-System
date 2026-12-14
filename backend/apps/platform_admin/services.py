@@ -1,17 +1,20 @@
 import logging
-from decimal import Decimal
+from datetime import timedelta
 from typing import Any, Dict, Tuple
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import OperationalError, ProgrammingError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.audit.services import log_audit_event
-from apps.families.models import Family
+from apps.families.models import Family, FamilyMembership, FamilyRole
+from apps.notifications.models import Notification
 from apps.payments.models import PaymentTransaction
-from apps.platform_admin.models import PlatformSetting
-from apps.subscriptions.models import FamilySubscription
+from apps.platform_admin.models import PlatformNotice, PlatformSetting
+from apps.subscriptions.models import FamilySubscription, Plan
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +32,7 @@ DEFAULT_GENERAL_SETTINGS: Dict[str, Any] = {
 
 
 def get_general_platform_settings() -> Dict[str, Any]:
-    """
-    Reads the persisted `general_operations` PlatformSetting merged with safe defaults.
-    """
+    """Reads the persisted `general_operations` PlatformSetting merged with safe defaults."""
     merged = dict(DEFAULT_GENERAL_SETTINGS)
     try:
         setting = PlatformSetting.objects.filter(key=GENERAL_OPERATIONS_KEY).first()
@@ -57,10 +58,7 @@ def is_registration_allowed() -> bool:
 
 
 def dispatch_notice_email(recipient_email: str, subject: str, message: str) -> Tuple[bool, str]:
-    """
-    Best-effort official notice email dispatch via configured Django email backend.
-    Returns (sent, note) without crashing if SMTP is unconfigured in local dev.
-    """
+    """Best-effort official notice email dispatch via configured Django email backend."""
     try:
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kinkeep.family')
         send_mail(
@@ -74,6 +72,86 @@ def dispatch_notice_email(recipient_email: str, subject: str, message: str) -> T
     except Exception as exc:
         logger.warning("Official notice email delivery skipped/failed for %s: %s", recipient_email, exc)
         return False, "Audit notice recorded; email transport unavailable in current environment."
+
+
+def _get_notice_target_users(audience: str):
+    base = User.objects.filter(deleted_at__isnull=True, status=User.AccountStatus.ACTIVE)
+    if audience == PlatformNotice.Audience.PLATFORM_STAFF:
+        return base.filter(Q(is_staff=True) | Q(is_superuser=True)).distinct()
+    if audience == PlatformNotice.Audience.FAMILY_OWNERS:
+        owner_ids = FamilyMembership.objects.filter(
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+            role__code__in=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.LEGACY_STEWARD],
+        ).values_list('user_id', flat=True)
+        return base.filter(id__in=owner_ids).distinct()
+    if audience == PlatformNotice.Audience.FAMILY_ADMINS:
+        admin_ids = FamilyMembership.objects.filter(
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+            role__code__in=[
+                FamilyRole.SystemRole.OWNER,
+                FamilyRole.SystemRole.LEGACY_STEWARD,
+                FamilyRole.SystemRole.ADMIN,
+            ],
+        ).values_list('user_id', flat=True)
+        return base.filter(id__in=admin_ids).distinct()
+    return base
+
+
+def dispatch_platform_notice_notifications(notice: PlatformNotice, actor=None) -> int:
+    """
+    Delivers deduplicated in-app Notification records for an active, due PlatformNotice.
+    Prevents sending duplicates to any recipient who already received this notice.id.
+    """
+    now = timezone.now()
+    if not notice.is_active:
+        return 0
+    if notice.scheduled_for and notice.scheduled_for > now:
+        return 0
+
+    existing_recipient_ids = set(
+        Notification.objects.filter(notice_id=notice.id).values_list('recipient_id', flat=True)
+    )
+    target_users = _get_notice_target_users(notice.target_audience)
+
+    to_create = [
+        Notification(
+            family=None,
+            notice_id=notice.id,
+            recipient=u,
+            actor=actor or notice.created_by,
+            category=Notification.Category.PLATFORM_NOTICE,
+            title=f"[{notice.get_notice_type_display()}] {notice.title}"[:200],
+            description=notice.message,
+            action_url="/notifications",
+        )
+        for u in target_users
+        if u.id not in existing_recipient_ids
+    ]
+
+    if to_create:
+        Notification.objects.bulk_create(to_create)
+
+    total_delivered = Notification.objects.filter(notice_id=notice.id).count()
+    notice.delivered_count = total_delivered
+    if to_create or not notice.last_published_at:
+        notice.last_published_at = now
+        notice.save(update_fields=['delivered_count', 'last_published_at'])
+    elif notice.delivered_count != total_delivered:
+        notice.save(update_fields=['delivered_count'])
+    return len(to_create)
+
+
+def dispatch_due_scheduled_notices():
+    """Finds any active scheduled notices whose scheduled_for timestamp has passed and delivers them."""
+    now = timezone.now()
+    due = PlatformNotice.objects.filter(
+        is_active=True,
+        scheduled_for__isnull=False,
+        scheduled_for__lte=now,
+        last_published_at__isnull=True,
+    )
+    for notice in due:
+        dispatch_platform_notice_notifications(notice)
 
 
 class PaymentReconciliationError(Exception):
@@ -98,8 +176,7 @@ def reconcile_payment_transaction(
     - Never creates a new PaymentTransaction or FamilySubscription row.
     - Rejects duplicate completion of an already COMPLETED or REFUNDED transaction.
     - Preserves original reference and non-empty provider_tx_id.
-    - Records old_status, new_status, actor, timestamp, reason, and verification_reference
-      on both the transaction metadata and immutable AuditLog.
+    - Records old_status, new_status, actor, timestamp, reason, and verification_reference.
     """
     allowed_targets = {
         PaymentTransaction.TransactionStatus.COMPLETED,
@@ -129,11 +206,7 @@ def reconcile_payment_transaction(
         )
 
     with transaction.atomic():
-        tx = (
-            PaymentTransaction.objects.select_for_update()
-            .filter(id=payment_id)
-            .first()
-        )
+        tx = PaymentTransaction.objects.select_for_update().filter(id=payment_id).first()
         if not tx:
             raise PaymentReconciliationError("Payment transaction not found.", code="NOT_FOUND", status_code=404)
 
@@ -181,8 +254,6 @@ def reconcile_payment_transaction(
             if not tx.provider_tx_id and cleaned_evidence:
                 tx.provider_tx_id = cleaned_evidence
                 update_fields.append('provider_tx_id')
-            # Only update existing linked subscription status if it exists and is not active;
-            # never fabricate/create a new FamilySubscription or Invoice.
             if tx.subscription_id and tx.subscription.status != FamilySubscription.SubscriptionStatus.ACTIVE:
                 tx.subscription.status = FamilySubscription.SubscriptionStatus.ACTIVE
                 tx.subscription.save(update_fields=['status', 'updated_at'])
@@ -215,3 +286,94 @@ def reconcile_payment_transaction(
         )
 
     return tx, old_status
+
+
+def admin_manage_subscription(
+    *,
+    subscription_id: str,
+    action: str,
+    actor,
+    plan_slug: str = '',
+    extend_days: int = 30,
+    reason: str = '',
+    request=None,
+) -> FamilySubscription:
+    """
+    Executes an authorized Super Admin subscription update (CHANGE_PLAN, RENEW, CANCEL, EXPIRE, ACTIVATE)
+    inside an atomic transaction with full before/after AuditLog history.
+    """
+    action_upper = (action or '').strip().upper()
+    if action_upper not in ('CHANGE_PLAN', 'RENEW', 'CANCEL', 'EXPIRE', 'ACTIVATE'):
+        raise ValueError("Invalid subscription management action.")
+
+    cleaned_reason = (reason or '').strip()
+    if len(cleaned_reason) < 5:
+        raise ValueError("A clear administrative reason (at least 5 characters) is required.")
+
+    with transaction.atomic():
+        sub = (
+            FamilySubscription.objects.select_for_update()
+            .filter(id=subscription_id)
+            .first()
+        )
+        if not sub:
+            raise LookupError("Subscription not found.")
+
+        before = {
+            'plan_slug': sub.plan.slug,
+            'status': sub.status,
+            'current_period_end': sub.current_period_end.isoformat(),
+            'cancel_at_period_end': sub.cancel_at_period_end,
+        }
+        now = timezone.now()
+
+        if action_upper == 'CHANGE_PLAN':
+            new_plan = Plan.objects.filter(slug=plan_slug).first()
+            if not new_plan:
+                raise ValueError(f"Plan '{plan_slug}' not found.")
+            sub.plan = new_plan
+            sub.status = FamilySubscription.SubscriptionStatus.ACTIVE
+            sub.save(update_fields=['plan', 'status', 'updated_at'])
+        elif action_upper == 'RENEW':
+            days = max(1, int(extend_days or 30))
+            base_dt = max(now, sub.current_period_end)
+            sub.current_period_end = base_dt + timedelta(days=days)
+            sub.status = FamilySubscription.SubscriptionStatus.ACTIVE
+            sub.cancel_at_period_end = False
+            sub.canceled_at = None
+            sub.save(update_fields=['current_period_end', 'status', 'cancel_at_period_end', 'canceled_at', 'updated_at'])
+        elif action_upper == 'CANCEL':
+            sub.status = FamilySubscription.SubscriptionStatus.CANCELED
+            sub.cancel_at_period_end = True
+            sub.canceled_at = now
+            sub.save(update_fields=['status', 'cancel_at_period_end', 'canceled_at', 'updated_at'])
+        elif action_upper == 'EXPIRE':
+            sub.status = FamilySubscription.SubscriptionStatus.EXPIRED
+            sub.current_period_end = min(sub.current_period_end, now)
+            sub.save(update_fields=['status', 'current_period_end', 'updated_at'])
+        elif action_upper == 'ACTIVATE':
+            if sub.current_period_end <= now:
+                sub.current_period_end = now + timedelta(days=30)
+            sub.status = FamilySubscription.SubscriptionStatus.ACTIVE
+            sub.cancel_at_period_end = False
+            sub.canceled_at = None
+            sub.save(update_fields=['status', 'current_period_end', 'cancel_at_period_end', 'canceled_at', 'updated_at'])
+
+        after = {
+            'plan_slug': sub.plan.slug,
+            'status': sub.status,
+            'current_period_end': sub.current_period_end.isoformat(),
+            'cancel_at_period_end': sub.cancel_at_period_end,
+        }
+
+        log_audit_event(
+            action=AuditLog.ActionCategory.PLAN_UPDATE,
+            target_type='FamilySubscription',
+            target_id=str(sub.id),
+            target_label=f"{sub.family.name} ({sub.plan.name})",
+            actor=actor,
+            details={'action': action_upper, 'before': before, 'after': after, 'reason': cleaned_reason},
+            request=request,
+        )
+
+    return sub

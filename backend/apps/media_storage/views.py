@@ -1,12 +1,22 @@
+import os
+from django.http import FileResponse, Http404
 from rest_framework import status
-from rest_framework.views import APIView
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
+from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
+from apps.families.models import FamilyRole
 from apps.families.permissions import IsFamilyMember
 from apps.common.responses import success_response
+from apps.media_storage.models import MediaAsset
 from apps.media_storage.serializers import MediaUploadIntentSerializer
-from apps.media_storage.services import create_media_upload_intent
+from apps.media_storage.services import (
+    create_media_upload_intent,
+    delete_media_asset_and_file,
+    resolve_local_media_path,
+    save_uploaded_media_file,
+)
 
 
 class MediaUploadIntentView(APIView):
@@ -37,4 +47,97 @@ class MediaUploadIntentView(APIView):
             data=intent_data,
             message="Media upload intent generated.",
             status_code=status.HTTP_201_CREATED
+        )
+
+
+class MediaDirectUploadView(APIView):
+    """
+    Uploads a real binary file into the family's private local vault with strict quota enforcement.
+    """
+    permission_classes = [IsFamilyMember]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, id=None, slug=None):
+        family = request.family
+        file_obj = request.FILES.get('file')
+        if not file_obj:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "File is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            asset = save_uploaded_media_file(family=family, file_obj=file_obj, user=request.user)
+        except ValueError as exc:
+            err_msg = str(exc)
+            err_code = "STORAGE_QUOTA_EXCEEDED" if "quota exceeded" in err_msg.lower() else "VALIDATION_ERROR"
+            return Response(
+                {"success": False, "error": {"code": err_code, "message": err_msg}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return success_response(
+            data={
+                "media_asset_id": str(asset.id),
+                "file_name": asset.file_name,
+                "media_type": asset.media_type,
+                "mime_type": asset.mime_type,
+                "file_size_bytes": asset.file_size_bytes,
+                "storage_key": asset.storage_key,
+                "file_url": asset.public_url,
+                "thumbnail_url": asset.thumbnail_url,
+                "checksum_sha256": asset.checksum_sha256,
+            },
+            message="File uploaded and tracked in family storage.",
+            status_code=status.HTTP_201_CREATED,
+        )
+
+
+class MediaFileServeView(APIView):
+    """
+    Tenant-isolated file download/view endpoint verifying the caller is an active member of the family.
+    """
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, asset_id, id=None, slug=None):
+        asset = MediaAsset.objects.filter(id=asset_id, family=request.family).first()
+        if not asset:
+            raise Http404("Media file not found.")
+        local_path = resolve_local_media_path(asset.storage_key)
+        if not local_path or not os.path.isfile(local_path):
+            raise Http404("Media binary not found on storage volume.")
+        return FileResponse(open(local_path, 'rb'), content_type=asset.mime_type or 'application/octet-stream')
+
+
+class MediaAssetDetailView(APIView):
+    """
+    Deletes a MediaAsset and reclaims its storage bytes atomically.
+    Allowed for the uploader or Family Owner / Legacy Steward / Family Admin.
+    """
+    permission_classes = [IsFamilyMember]
+
+    def delete(self, request, asset_id, id=None, slug=None):
+        asset = MediaAsset.objects.filter(id=asset_id, family=request.family).first()
+        if not asset:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Media asset not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        is_admin = request.family_membership.role.code in [
+            FamilyRole.SystemRole.OWNER,
+            FamilyRole.SystemRole.LEGACY_STEWARD,
+            FamilyRole.SystemRole.ADMIN,
+        ]
+        if asset.uploaded_by_id != request.user.id and not is_admin:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the uploader or a Family Admin can delete this file."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        freed_bytes = asset.file_size_bytes
+        delete_media_asset_and_file(asset)
+        return success_response(
+            data={"deleted_asset_id": str(asset_id), "freed_bytes": freed_bytes},
+            message="Media file deleted and workspace storage reclaimed.",
         )

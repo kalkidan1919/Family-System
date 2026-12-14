@@ -24,6 +24,8 @@ export default function AdminSettingsPage() {
   const [notices, setNotices] = useState<any[]>([]);
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeType, setNoticeType] = useState("FEATURE");
+  const [targetAudience, setTargetAudience] = useState("ALL_USERS");
+  const [scheduledFor, setScheduledFor] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
   const [savingNotice, setSavingNotice] = useState(false);
 
@@ -103,11 +105,14 @@ export default function AdminSettingsPage() {
     e.preventDefault();
     setSavingNotice(true);
     setErrorMsg(null);
+    setSavedFeedback(null);
     const res = await apiRequest("/api/v1/platform-admin/notices/", {
       method: "POST",
       body: JSON.stringify({
         title: noticeTitle.trim(),
         notice_type: noticeType,
+        target_audience: targetAudience,
+        scheduled_for: scheduledFor ? new Date(scheduledFor).toISOString() : null,
         message: noticeBody.trim(),
         is_active: true,
       }),
@@ -119,7 +124,8 @@ export default function AdminSettingsPage() {
     }
     setNoticeTitle("");
     setNoticeBody("");
-    setSavedFeedback("Platform notice published.");
+    setScheduledFor("");
+    setSavedFeedback(res.message || "Platform notice created.");
     loadAll();
   };
 
@@ -162,7 +168,7 @@ export default function AdminSettingsPage() {
           Platform Settings &amp; Notices
         </h1>
         <p className="mt-1 text-xs text-[#736B5E]">
-          Enforce system-wide Maintenance Mode, public registration controls, default quotas, and platform notices.
+          Enforce system-wide Maintenance Mode, public registration controls, quotas, and targeted in-app Platform Notices.
         </p>
       </div>
 
@@ -278,9 +284,11 @@ export default function AdminSettingsPage() {
           <div className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-[#C18B58]" />
             <div>
-              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">Platform Notices</h3>
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+                Platform Announcements &amp; In-App Delivery
+              </h3>
               <p className="text-xs text-[#736B5E]">
-                Publish announcements visible through the public platform status API and maintenance banner.
+                Automatically dispatches deduplicated in-app notifications to the selected audience and tracks delivery counts.
               </p>
             </div>
           </div>
@@ -306,6 +314,34 @@ export default function AdminSettingsPage() {
                 <option value="POLICY">POLICY</option>
               </select>
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1 text-[#736B5E]">Target Audience</label>
+                <select
+                  value={targetAudience}
+                  onChange={(e) => setTargetAudience(e.target.value)}
+                  className="w-full rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 font-semibold"
+                >
+                  <option value="ALL_USERS">All Active Users</option>
+                  <option value="FAMILY_OWNERS">Family Owners &amp; Stewards</option>
+                  <option value="FAMILY_ADMINS">Family Admins &amp; Owners</option>
+                  <option value="PLATFORM_STAFF">Platform Administrators Only</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold mb-1 text-[#736B5E]">
+                  Schedule Delivery (Optional — Leave blank for Immediate)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={scheduledFor}
+                  onChange={(e) => setScheduledFor(e.target.value)}
+                  className="w-full rounded-xl border border-[#EAE3D6] bg-white px-3 py-2"
+                />
+              </div>
+            </div>
+
             <textarea
               rows={2}
               required
@@ -321,7 +357,7 @@ export default function AdminSettingsPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B2B2B] px-4 py-2 font-semibold text-white hover:bg-black disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>{savingNotice ? "Publishing..." : "Publish Notice"}</span>
+                <span>{savingNotice ? "Publishing..." : "Publish Announcement"}</span>
               </button>
             </div>
           </form>
@@ -333,9 +369,12 @@ export default function AdminSettingsPage() {
               {notices.map((n) => (
                 <div key={n.id} className="py-3.5 flex items-start justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded bg-[#FAF5EE] px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
                         {n.notice_type}
+                      </span>
+                      <span className="rounded bg-white border border-[#EAE3D6] px-2 py-0.5 text-[10px] font-semibold text-[#736B5E]">
+                        {n.target_audience}
                       </span>
                       <span className="font-semibold text-[#2B2B2B]">{n.title}</span>
                       <span
@@ -343,10 +382,15 @@ export default function AdminSettingsPage() {
                           n.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] text-[#736B5E]"
                         }`}
                       >
-                        {n.is_active ? "Active" : "Inactive"}
+                        {n.is_active ? "Published" : "Unpublished"}
                       </span>
                     </div>
                     <p className="mt-1 text-[#736B5E]">{n.message}</p>
+                    <p className="mt-1 text-[10px] text-[#A89F91]">
+                      Delivered to <strong>{n.delivered_count ?? 0}</strong> accounts
+                      {n.scheduled_for ? ` · Scheduled: ${new Date(n.scheduled_for).toLocaleString()}` : ""}
+                      {n.last_published_at ? ` · Last delivered: ${new Date(n.last_published_at).toLocaleString()}` : ""}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
@@ -354,7 +398,7 @@ export default function AdminSettingsPage() {
                       onClick={() => handleToggleNotice(n)}
                       className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#736B5E] hover:text-[#2B2B2B]"
                     >
-                      {n.is_active ? "Deactivate" : "Activate"}
+                      {n.is_active ? "Unpublish" : "Publish"}
                     </button>
                     <button
                       type="button"
