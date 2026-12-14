@@ -40,8 +40,9 @@ export default function AdminUserDetailsPage() {
     setLoading(false);
 
     if (meRes.success && meRes.data) {
-      setViewerIsSuperuser(Boolean(meRes.data.is_superuser));
-      setViewerId(meRes.data.id || null);
+      const meUser = meRes.data.user || meRes.data;
+      setViewerIsSuperuser(Boolean(meUser?.is_superuser));
+      setViewerId(meUser?.id || null);
     }
 
     if (uRes.success && uRes.data) {

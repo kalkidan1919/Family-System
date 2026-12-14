@@ -49,7 +49,7 @@ export default function SuperAdminLayout({
     async function verifySuperAdmin() {
       setAuthState("loading");
       const [meRes, statusRes] = await Promise.all([
-        apiRequest<AdminIdentity>("/api/v1/auth/me"),
+        apiRequest<{ user?: AdminIdentity } & Partial<AdminIdentity>>("/api/v1/auth/me"),
         apiRequest("/api/v1/platform-admin/status/"),
       ]);
 
@@ -59,18 +59,21 @@ export default function SuperAdminLayout({
         setMaintenanceMode(Boolean(statusRes.data.maintenance_mode));
       }
 
-      if (!meRes.success || !meRes.data) {
+      const currentUser: AdminIdentity | null =
+        meRes.success && meRes.data ? ((meRes.data.user || meRes.data) as AdminIdentity) : null;
+
+      if (!currentUser || !currentUser.email) {
         setAuthState("unauthenticated");
         return;
       }
 
-      if (!meRes.data.is_staff && !meRes.data.is_superuser) {
-        setAdminUser(meRes.data);
+      if (!currentUser.is_staff && !currentUser.is_superuser) {
+        setAdminUser(currentUser);
         setAuthState("forbidden");
         return;
       }
 
-      setAdminUser(meRes.data);
+      setAdminUser(currentUser);
       setAuthState("authorized");
     }
 

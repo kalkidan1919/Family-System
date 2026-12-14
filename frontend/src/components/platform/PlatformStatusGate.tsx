@@ -37,11 +37,12 @@ export function PlatformStatusGate({ children }: { children: React.ReactNode }) 
         typeof window !== "undefined" && Boolean(localStorage.getItem("kinkeep_access_token"));
       if (hasToken) {
         const meRes = await apiRequest("/api/v1/auth/me");
+        const meUser = meRes.data?.user || meRes.data;
         if (
           active &&
           meRes.success &&
-          meRes.data &&
-          (meRes.data.is_staff || meRes.data.is_superuser)
+          meUser &&
+          (meUser.is_staff || meUser.is_superuser)
         ) {
           return;
         }
