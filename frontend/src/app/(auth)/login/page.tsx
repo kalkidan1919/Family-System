@@ -62,8 +62,9 @@ export default function LoginPage() {
       localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
     }
 
-    // Redirect back to requested invitation/page if safe, otherwise Family Workspace Dashboard
-    router.push(nextPath || "/workspaces");
+    // Redirect back to requested invitation/page if safe; otherwise Super Admins go to /admin/dashboard and normal users to /workspaces
+    const isSuperAdmin = Boolean(res.data?.user?.is_staff || res.data?.user?.is_superuser);
+    router.push(nextPath || (isSuperAdmin ? "/admin/dashboard" : "/workspaces"));
   };
 
   const handleGoogleLogin = async () => {
