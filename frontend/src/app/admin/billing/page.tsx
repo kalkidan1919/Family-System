@@ -62,6 +62,8 @@ export default function AdminBillingPage() {
   const [plans, setPlans] = useState<any[]>([]);
   const [editingPlan, setEditingPlan] = useState<any>(null);
   const [showPlanModal, setShowPlanModal] = useState(false);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
+  const [planModalError, setPlanModalError] = useState<string | null>(null);
   const [planForm, setPlanForm] = useState({
     name: "",
     slug: "",
@@ -74,6 +76,27 @@ export default function AdminBillingPage() {
     is_active: true,
   });
   const [savingPlan, setSavingPlan] = useState(false);
+
+  const slugifyPlanName = (raw: string) =>
+    raw
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+
+  const formatApiError = (res: any, fallback: string) => {
+    const details = res?.error?.details;
+    if (details && typeof details === "object") {
+      const lines = Object.entries(details)
+        .map(([field, msgs]) => {
+          const text = Array.isArray(msgs) ? msgs.join(" ") : String(msgs);
+          return field === "non_field_errors" ? text : `${field.replace(/_/g, " ")}: ${text}`;
+        })
+        .filter(Boolean);
+      if (lines.length > 0) return lines.join(" • ");
+    }
+    return res?.error?.message || fallback;
+  };
 
   // Storage state
   const [storageOverview, setStorageOverview] = useState<any>(null);
@@ -282,8 +305,11 @@ export default function AdminBillingPage() {
   };
 
   const openPlanEditor = (plan?: any) => {
+    setPlanModalError(null);
+    setErrorMsg(null);
     if (plan) {
       setEditingPlan(plan);
+      setSlugManuallyEdited(true);
       setPlanForm({
         name: plan.name,
         slug: plan.slug,
@@ -297,6 +323,7 @@ export default function AdminBillingPage() {
       });
     } else {
       setEditingPlan(null);
+      setSlugManuallyEdited(false);
       setPlanForm({
         name: "",
         slug: "",
@@ -314,19 +341,46 @@ export default function AdminBillingPage() {
 
   const handleSavePlan = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSavingPlan(true);
+    setPlanModalError(null);
     setErrorMsg(null);
     setSuccessMsg(null);
-    const storageBytes = Math.round(Number(planForm.storage_limit_gb || 1) * 1024 * 1024 * 1024);
+
+    const normalizedSlug = slugifyPlanName(planForm.slug || planForm.name);
+    if (!normalizedSlug) {
+      setPlanModalError("Please enter a valid slug (lowercase letters, numbers, and hyphens only).");
+      return;
+    }
+
+    const storageGb = Number(planForm.storage_limit_gb);
+    if (!Number.isFinite(storageGb) || storageGb <= 0) {
+      setPlanModalError("Storage (GB) must be greater than 0.");
+      return;
+    }
+
+    const etbNum = Number(planForm.price_etb);
+    const usdNum = Number(planForm.price_usd);
+    if (!Number.isFinite(etbNum) || etbNum < 0 || !Number.isFinite(usdNum) || usdNum < 0) {
+      setPlanModalError("Prices in ETB and USD must be valid non-negative numbers.");
+      return;
+    }
+
+    const memberLimit = Math.floor(Number(planForm.member_limit));
+    if (!Number.isFinite(memberLimit) || memberLimit < 1) {
+      setPlanModalError("Member Limit must be at least 1.");
+      return;
+    }
+
+    setSavingPlan(true);
+    const storageBytes = Math.round(storageGb * 1024 * 1024 * 1024);
     const payload = {
       name: planForm.name.trim(),
-      slug: planForm.slug.trim(),
+      slug: normalizedSlug,
       tagline: planForm.tagline.trim(),
-      price_etb: planForm.price_etb,
-      price_usd: planForm.price_usd,
+      price_etb: etbNum.toFixed(2),
+      price_usd: usdNum.toFixed(2),
       billing_interval: planForm.billing_interval,
       storage_limit_bytes: storageBytes,
-      member_limit: Number(planForm.member_limit || 1),
+      member_limit: memberLimit,
       is_active: planForm.is_active,
     };
 
@@ -341,7 +395,9 @@ export default function AdminBillingPage() {
         });
     setSavingPlan(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to save plan.");
+      const msg = formatApiError(res, "Failed to save plan.");
+      setPlanModalError(msg);
+      setErrorMsg(msg);
       return;
     }
     setSuccessMsg(res.message || "Subscription plan saved.");
@@ -1140,14 +1196,28 @@ export default function AdminBillingPage() {
               </button>
             </div>
             <form onSubmit={handleSavePlan} className="mt-4 space-y-3 text-xs">
+              {planModalError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{planModalError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">Plan Name *</label>
                   <input
                     type="text"
                     required
+                    placeholder="e.g. Diaspora Silver"
                     value={planForm.name}
-                    onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setPlanForm((prev) => ({
+                        ...prev,
+                        name: nextName,
+                        slug: !editingPlan && !slugManuallyEdited ? slugifyPlanName(nextName) : prev.slug,
+                      }));
+                    }}
                     className="w-full rounded-xl border border-[#EAE3D6] p-2"
                   />
                 </div>
@@ -1157,10 +1227,22 @@ export default function AdminBillingPage() {
                     type="text"
                     required
                     disabled={Boolean(editingPlan)}
+                    placeholder="e.g. diaspora-silver"
                     value={planForm.slug}
-                    onChange={(e) => setPlanForm({ ...planForm, slug: e.target.value })}
+                    onChange={(e) => {
+                      setSlugManuallyEdited(true);
+                      setPlanForm({
+                        ...planForm,
+                        slug: e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9_-]/g, ""),
+                      });
+                    }}
                     className="w-full rounded-xl border border-[#EAE3D6] p-2 disabled:bg-[#FAF8F5]"
                   />
+                  {!editingPlan && (
+                    <p className="mt-1 text-[10px] text-[#736B5E]">
+                      Auto-generated from name; lowercase letters, numbers, and hyphens only.
+                    </p>
+                  )}
                 </div>
               </div>
               <div>
@@ -1214,7 +1296,8 @@ export default function AdminBillingPage() {
                   <label className="block font-semibold mb-1">Storage (GB)</label>
                   <input
                     type="number"
-                    min="1"
+                    step="any"
+                    min="0.1"
                     required
                     value={planForm.storage_limit_gb}
                     onChange={(e) => setPlanForm({ ...planForm, storage_limit_gb: e.target.value })}
