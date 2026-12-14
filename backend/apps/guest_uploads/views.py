@@ -1,3 +1,5 @@
+import uuid
+from django.conf import settings
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -19,13 +21,22 @@ from apps.media_storage.services import create_media_upload_intent
 from apps.memories.models import Memory
 
 
+def _resolve_qr_event(family, event_id):
+    qs = Event.objects.filter(family=family)
+    try:
+        uid = uuid.UUID(str(event_id))
+        return qs.filter(id=uid).first()
+    except (ValueError, TypeError):
+        return qs.filter(slug=str(event_id)).first()
+
+
 class EventQRTokenManageView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, event_id, id=None, slug=None):
         """Lists active QR upload tokens for an event."""
         family = request.family
-        event = Event.objects.filter(id=event_id, family=family).first()
+        event = _resolve_qr_event(family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -36,7 +47,7 @@ class EventQRTokenManageView(APIView):
     def post(self, request, event_id, id=None, slug=None):
         """Generates a new cryptographic QR code token for table tents / attendee posters."""
         family = request.family
-        event = Event.objects.filter(id=event_id, family=family).first()
+        event = _resolve_qr_event(family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -50,13 +61,14 @@ class EventQRTokenManageView(APIView):
             max_uploads=serializer.validated_data.get('max_uploads', 150)
         )
 
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
         return success_response(
             data={
                 "id": str(token_obj.id),
                 "label": token_obj.label,
                 "expires_at": token_obj.expires_at.isoformat(),
                 "qr_token": raw_token, # Sent once to client to generate QR code graphic
-                "upload_portal_url": f"http://localhost:3000/events/upload/{raw_token}",
+                "upload_portal_url": f"{frontend_url}/events/upload/{raw_token}",
             },
             message="QR token generated.",
             status_code=status.HTTP_201_CREATED

@@ -1,106 +1,325 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { useRouter, useParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   Calendar as CalendarIcon,
-  Clock,
   MapPin,
-  Users,
   QrCode,
   ArrowLeft,
   CheckCircle2,
-  Sparkles,
-  Camera,
   ShieldCheck,
   Upload,
-  Info
+  Search,
+  Loader2,
+  AlertCircle,
+  UserCheck,
+  Navigation,
+  X,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import {
+  buildVenueNavigationUrl,
+  getTodayLocalIso,
+  gregorianToEthiopian,
+} from "@/lib/ethiopianCalendar";
 
-const COVER_PRESETS = [
-  { id: "p1", title: "Habesha Wedding & Feast", url: "/assets/images/heritage-wedding.jpeg" },
-  { id: "p2", title: "Communal Gathering & QR", url: "/assets/images/feature-events-qr.jpeg" },
-  { id: "p3", title: "Elders & Wisdom Ceremony", url: "/assets/images/heritage-elders.jpeg" },
-  { id: "p4", title: "Generations at Home", url: "/assets/images/hero-family.jpeg" }
-];
+interface LocationSuggestion {
+  place_id: string;
+  name: string;
+  display_name: string;
+  address: string;
+  city: string;
+  country: string;
+  latitude: string | null;
+  longitude: string | null;
+}
+
+interface HostUser {
+  id?: string;
+  full_name: string;
+  email: string;
+}
 
 export default function CreateEventPage() {
-  const router = useRouter();
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const todayIso = useMemo(() => getTodayLocalIso(), []);
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
-  // Form State
+  // Step 1: Basics, Gregorian + Auto Ethiopian Date, Cover Upload
   const [title, setTitle] = useState("");
   const [titleAmharic, setTitleAmharic] = useState("");
-  const [category, setCategory] = useState("holiday");
-  const [date, setDate] = useState("2026-05-10");
-  const [ethiopianDate, setEthiopianDate] = useState("ግንቦት 2, 2018 ዓ.ም");
+  const [category, setCategory] = useState("reunion");
+  const [date, setDate] = useState(todayIso);
   const [startTime, setStartTime] = useState("11:00");
-  const [endTime, setEndTime] = useState("18:00");
-  const [venueName, setVenueName] = useState("");
-  const [city, setCity] = useState("Addis Ababa");
-  const [address, setAddress] = useState("");
+  const [endTime, setEndTime] = useState("17:00");
   const [description, setDescription] = useState("");
-  const [selectedCover, setSelectedCover] = useState(COVER_PRESETS[0].url);
+  const [coverUrl, setCoverUrl] = useState("");
+  const [uploadingCover, setUploadingCover] = useState(false);
 
-  // QR & Host settings
-  const [selectedHosts, setSelectedHosts] = useState<string[]>(["Dawit Bekele"]);
+  // Step 2: Real Location Search & Auto Host
+  const [locationQuery, setLocationQuery] = useState("");
+  const [locationResults, setLocationResults] = useState<LocationSuggestion[]>([]);
+  const [searchingLocation, setSearchingLocation] = useState(false);
+  const [venueName, setVenueName] = useState("");
+  const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
+  const [address, setAddress] = useState("");
+  const [latitude, setLatitude] = useState<string | null>(null);
+  const [longitude, setLongitude] = useState<string | null>(null);
+  const [placeId, setPlaceId] = useState("");
+  const [hostUser, setHostUser] = useState<HostUser | null>(null);
+
+  // Step 3: QR Settings
   const [enableQrGuestUpload, setEnableQrGuestUpload] = useState(true);
-  const [requireGuestName, setRequireGuestName] = useState(true);
-  const [requireModeration, setRequireModeration] = useState(false);
-  const [allowGuestWishes, setAllowGuestWishes] = useState(true);
+  const [requireModeration, setRequireModeration] = useState(true);
 
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [createdEventSlug, setCreatedEventSlug] = useState("");
+  const [createdEventTitle, setCreatedEventTitle] = useState("");
+
+  // Auto-calculated Ethiopian date from Gregorian date
+  const ethiopianInfo = useMemo(() => gregorianToEthiopian(date), [date]);
+
+  // Load current user automatically as event host
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("kinkeep_user");
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.email) {
+            setHostUser({
+              id: parsed.id,
+              full_name: parsed.full_name || parsed.email,
+              email: parsed.email,
+            });
+          }
+        }
+      } catch {
+        // ignore invalid cached JSON
+      }
+    }
+    async function loadMe() {
+      const res = await apiRequest<{ user: HostUser }>("/api/v1/auth/me");
+      if (res.success && res.data?.user) {
+        setHostUser({
+          id: res.data.user.id,
+          full_name: res.data.user.full_name || res.data.user.email,
+          email: res.data.user.email,
+        });
+      }
+    }
+    loadMe();
+  }, []);
+
+  // Debounced real location search
+  useEffect(() => {
+    const q = locationQuery.trim();
+    if (!slug || q.length < 2) {
+      setLocationResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingLocation(true);
+      const res = await apiRequest<LocationSuggestion[]>(
+        `/api/v1/families/by-slug/${slug}/events/locations/search/?q=${encodeURIComponent(q)}`
+      );
+      setSearchingLocation(false);
+      if (res.success && Array.isArray(res.data)) {
+        setLocationResults(res.data);
+      } else {
+        setLocationResults([]);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [locationQuery, slug]);
+
+  const handleCoverFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg(null);
+    setUploadingCover(true);
+
+    const formData = new FormData();
+    formData.append("file", file);
+    const token = typeof window !== "undefined" ? localStorage.getItem("kinkeep_access_token") : null;
+
+    try {
+      const resp = await fetch(`/api/v1/families/by-slug/${slug}/events/cover/upload/`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+        credentials: "include",
+      });
+      const data = await resp.json();
+      setUploadingCover(false);
+      if (!resp.ok || !data?.success || !data?.data?.url) {
+        setErrorMsg(data?.error?.message || "Failed to upload event picture.");
+        return;
+      }
+      setCoverUrl(data.data.url);
+    } catch {
+      setUploadingCover(false);
+      setErrorMsg("Network error while uploading event picture.");
+    }
+  };
+
+  const handleSelectLocation = (loc: LocationSuggestion) => {
+    setVenueName(loc.name);
+    setAddress(loc.address);
+    setCity(loc.city || loc.name);
+    setCountry(loc.country || "");
+    setLatitude(loc.latitude);
+    setLongitude(loc.longitude);
+    setPlaceId(loc.place_id);
+    setLocationQuery(loc.display_name);
+    setLocationResults([]);
+  };
+
+  const handleDateChange = (val: string) => {
+    setErrorMsg(null);
+    if (val && val < todayIso) {
+      setErrorMsg("Past dates cannot be selected. Please choose today or a future date.");
+      return;
+    }
+    setDate(val);
+  };
 
   const handleNext = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (step < 3) {
-      setStep((step + 1) as 1 | 2 | 3);
-    } else {
-      setIsSubmitting(true);
-      const eventTypeMap: Record<string, string> = {
-        holiday: "HOLIDAY",
-        wedding: "WEDDING",
-        birthday: "BIRTHDAY",
-        reunion: "REUNION",
-        memorial: "MEMORIAL"
-      };
+    setErrorMsg(null);
 
-      const payload = {
-        title: title || "Family Gathering",
-        title_amharic: titleAmharic,
-        event_type: eventTypeMap[category] || "CELEBRATION",
-        start_datetime: `${date}T${startTime || "10:00"}:00Z`,
-        end_datetime: endTime ? `${date}T${endTime}:00Z` : undefined,
-        location_name: venueName,
-        location_address: address,
-        location_city: city,
-        description,
-        cover_image_url: selectedCover,
-        enable_guest_uploads: enableQrGuestUpload,
-        require_guest_upload_moderation: requireModeration
-      };
-
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/events/`, {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
-      setIsSubmitting(false);
-      if (res.success && res.data) {
-        setCreatedEventSlug(res.data.slug || res.data.id);
-      } else {
-        setCreatedEventSlug(title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "event");
+    if (step === 1) {
+      if (!title.trim()) {
+        setErrorMsg("Event title is required.");
+        return;
       }
-      setIsSuccess(true);
+      if (!date || date < todayIso) {
+        setErrorMsg("Event date must be today or a future date.");
+        return;
+      }
+      if (startTime && endTime && endTime <= startTime) {
+        setErrorMsg("End time must be after start time.");
+        return;
+      }
+      setStep(2);
+      return;
     }
+
+    if (step === 2) {
+      if (!venueName.trim()) {
+        setErrorMsg("Please search and select a venue location (or enter a venue name).");
+        return;
+      }
+      setStep(3);
+      return;
+    }
+
+    setIsSubmitting(true);
+    const eventTypeMap: Record<string, string> = {
+      holiday: "HOLIDAY",
+      wedding: "WEDDING",
+      birthday: "BIRTHDAY",
+      reunion: "REUNION",
+      graduation: "GRADUATION",
+      memorial: "MEMORIAL",
+    };
+
+    const tzOffsetMinutes = -new Date().getTimezoneOffset();
+    const sign = tzOffsetMinutes >= 0 ? "+" : "-";
+    const absH = String(Math.floor(Math.abs(tzOffsetMinutes) / 60)).padStart(2, "0");
+    const absM = String(Math.abs(tzOffsetMinutes) % 60).padStart(2, "0");
+    const tzSuffix = `${sign}${absH}:${absM}`;
+
+    const payload: Record<string, any> = {
+      title: title.trim(),
+      title_amharic: titleAmharic.trim(),
+      event_type: eventTypeMap[category] || "REUNION",
+      start_datetime: `${date}T${startTime || "10:00"}:00${tzSuffix}`,
+      end_datetime: endTime ? `${date}T${endTime}:00${tzSuffix}` : null,
+      ethiopian_date: ethiopianInfo?.formattedAmharic || "",
+      location_name: venueName.trim(),
+      location_address: address.trim(),
+      location_city: city.trim() || "Addis Ababa",
+      location_country: country.trim() || "Ethiopia",
+      location_latitude: latitude ? Number(latitude).toFixed(6) : null,
+      location_longitude: longitude ? Number(longitude).toFixed(6) : null,
+      location_place_id: placeId,
+      description: description.trim(),
+      cover_image_url: coverUrl,
+      enable_guest_uploads: enableQrGuestUpload,
+      require_guest_upload_moderation: requireModeration,
+    };
+
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/events/`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.success || !res.data) {
+      setIsSubmitting(false);
+      const details = res.error?.details;
+      const firstDetail =
+        details && typeof details === "object"
+          ? Object.values(details).flat()[0]
+          : null;
+      setErrorMsg(
+        (firstDetail ? String(firstDetail) : null) ||
+          res.error?.message ||
+          "Could not create event. Please check your inputs."
+      );
+      return;
+    }
+
+    const created = res.data;
+    const eventSlugOrId = created.slug || created.id;
+
+    // Auto-generate a real QR token if guest uploads are enabled and cache it for immediate viewing
+    if (enableQrGuestUpload) {
+      const qrRes = await apiRequest(
+        `/api/v1/families/by-slug/${slug}/events/${created.id}/qr-tokens/`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            label: `${created.title} QR`,
+            expires_in_days: 30,
+            max_uploads: 300,
+          }),
+        }
+      );
+      if (qrRes.success && qrRes.data?.qr_token && typeof window !== "undefined") {
+        localStorage.setItem(
+          `kinkeep_event_qr_${created.id}`,
+          qrRes.data.qr_token
+        );
+      }
+    }
+
+    setIsSubmitting(false);
+    setCreatedEventSlug(eventSlugOrId);
+    setCreatedEventTitle(created.title);
+    setIsSuccess(true);
   };
+
+  const navUrl = buildVenueNavigationUrl({
+    latitude,
+    longitude,
+    venueName,
+    address,
+    city,
+  });
+
+  const mapEmbedUrl =
+    latitude && longitude
+      ? `https://www.openstreetmap.org/export/embed.html?bbox=${Number(longitude) - 0.01},${Number(latitude) - 0.008},${Number(longitude) + 0.01},${Number(latitude) + 0.008}&layer=mapnik&marker=${latitude},${longitude}`
+      : null;
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
@@ -119,12 +338,16 @@ export default function CreateEventPage() {
                 Create Family Event
               </h1>
               <p className="text-xs text-[#736B5E]">
-                Step {step} of 3: {step === 1 ? "Event Overview" : step === 2 ? "Schedule & Hosts" : "QR & Memory Permissions"}
+                Step {step} of 3:{" "}
+                {step === 1
+                  ? "Event Details, Calendar & Picture"
+                  : step === 2
+                  ? "Venue Map & Host Account"
+                  : "QR Portal & Permissions"}
               </p>
             </div>
           </div>
 
-          {/* Stepper indicators */}
           <div className="hidden items-center gap-2 sm:flex">
             {[1, 2, 3].map((s) => (
               <div
@@ -154,34 +377,47 @@ export default function CreateEventPage() {
               Event Created Successfully!
             </h2>
             <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E]">
-              &ldquo;{title || "Bekele Family Gathering"}&rdquo; has been added to your family archive. Guest QR tokens and RSVP channels are now live.
+              &ldquo;{createdEventTitle}&rdquo; is now saved in your family events list with its picture, Ethiopian &amp; Gregorian date, venue navigation, and QR code.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href={`/${slug}/events/${createdEventSlug || "timkat-gathering-2026"}/qr`}
+                href={`/${slug}/events/${createdEventSlug}/qr`}
                 className="inline-flex items-center gap-2 rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-5 py-2.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
               >
                 <QrCode className="h-4 w-4" />
-                <span>View Guest QR Card</span>
+                <span>View &amp; Download QR Card</span>
               </Link>
               <Link
-                href={`/${slug}/events/${createdEventSlug || "timkat-gathering-2026"}`}
+                href={`/${slug}/events/${createdEventSlug}`}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
               >
-                <span>Go to Event Hub</span>
+                <span>Open Event Details</span>
+              </Link>
+              <Link
+                href={`/${slug}/events`}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-white px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+              >
+                <span>Back to Events Tab</span>
               </Link>
             </div>
           </div>
         ) : (
           <form onSubmit={handleNext} className="space-y-8">
+            {errorMsg && (
+              <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
             {step === 1 && (
               <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
                 <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                  1. Event Basics & Cultural Identity
+                  1. Event Basics, Calendar &amp; Picture
                 </h2>
                 <p className="mt-0.5 text-xs text-[#736B5E]">
-                  Provide the title, category, and traditional Ethiopian calendar details for this occasion.
+                  Pick today or any future Gregorian date — the Ethiopian calendar date updates automatically.
                 </p>
 
                 <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -192,7 +428,7 @@ export default function CreateEventPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Bekele Family Meskel Gathering"
+                      placeholder="e.g. Family Reunion Dinner"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -201,11 +437,11 @@ export default function CreateEventPage() {
 
                   <div>
                     <label className="block text-xs font-medium text-[#2B2B2B]">
-                      Amharic Title (የበዓሉ ስም)
+                      Amharic Title (የበዓሉ ስም — optional)
                     </label>
                     <input
                       type="text"
-                      placeholder="ለምሳሌ: የቤተሰብ የመስቀል ደመራ በዓል"
+                      placeholder="ለምሳሌ: የቤተሰብ መሰብሰቢያ"
                       value={titleAmharic}
                       onChange={(e) => setTitleAmharic(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -221,72 +457,73 @@ export default function CreateEventPage() {
                       onChange={(e) => setCategory(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     >
+                      <option value="reunion">Family Homecoming &amp; Reunion (መገናኛ)</option>
                       <option value="holiday">Holiday / Traditional Feast (በዓል)</option>
                       <option value="wedding">Traditional Wedding / Melse (ሰርግ)</option>
                       <option value="birthday">Milestone Birthday (የልደት ቀን)</option>
-                      <option value="reunion">Family Homecoming & Reunion (መገናኛ)</option>
+                      <option value="graduation">Graduation (ምረቃ)</option>
                       <option value="memorial">Memorial / Tazya (መታሰቢያ)</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-[#2B2B2B]">
-                      Ethiopian Calendar Reference
+                      Date (Gregorian — Today or Future Only) *
                     </label>
                     <input
-                      type="text"
-                      placeholder="e.g. መስከረም 17, 2018 ዓ.ም (መስቀል)"
-                      value={ethiopianDate}
-                      onChange={(e) => setEthiopianDate(e.target.value)}
+                      type="date"
+                      required
+                      min={todayIso}
+                      value={date}
+                      onChange={(e) => handleDateChange(e.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2 rounded-xl border border-[#C18B58]/30 bg-[#FAF5EE] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      <CalendarIcon className="h-4 w-4 text-[#C18B58]" />
+                      <span className="font-semibold text-[#2B2B2B]">Ethiopian Calendar Date (Auto-calculated):</span>
+                    </div>
+                    <div className="text-xs font-bold text-[#C18B58]">
+                      {ethiopianInfo
+                        ? `${ethiopianInfo.formattedAmharic} · ${ethiopianInfo.formattedEnglish}`
+                        : "Select a valid Gregorian date"}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                      Start Time *
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-[#2B2B2B]">
-                      Date (Gregorian) *
+                      End Time
                     </label>
                     <input
-                      type="date"
-                      required
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
+                      type="time"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-[#2B2B2B]">
-                        Start Time
-                      </label>
-                      <input
-                        type="time"
-                        value={startTime}
-                        onChange={(e) => setStartTime(e.target.value)}
-                        className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#2B2B2B]">
-                        End Time
-                      </label>
-                      <input
-                        type="time"
-                        value={endTime}
-                        onChange={(e) => setEndTime(e.target.value)}
-                        className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
                   <div className="md:col-span-2">
                     <label className="block text-xs font-medium text-[#2B2B2B]">
-                      Event Description & Cultural Notes
+                      Event Description &amp; Notes
                     </label>
                     <textarea
                       rows={3}
-                      placeholder="Share program highlights, attire suggestions (e.g. Traditional white Habesha Kemis), and prayer blessings..."
+                      placeholder="Share schedule highlights, dress code, or arrival instructions..."
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -294,35 +531,60 @@ export default function CreateEventPage() {
                   </div>
                 </div>
 
-                {/* Preset Cover Selector */}
+                {/* Upload Event Cover / Profile Picture */}
                 <div className="mt-6 border-t border-[#EAE3D6] pt-5">
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Select Event Cover Image
+                    Event Profile / Cover Picture
                   </label>
-                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {COVER_PRESETS.map((preset) => (
-                      <div
-                        key={preset.id}
-                        onClick={() => setSelectedCover(preset.url)}
-                        className={`relative cursor-pointer overflow-hidden rounded-xl border-2 transition ${
-                          selectedCover === preset.url
-                            ? "border-[#C18B58] shadow-md"
-                            : "border-transparent opacity-75 hover:opacity-100"
-                        }`}
-                      >
-                        <div className="relative h-20 w-full">
-                          <Image
-                            src={preset.url}
-                            alt={preset.title}
-                            fill
-                            className="object-cover"
-                          />
-                        </div>
-                        <p className="bg-white p-1.5 text-center text-[10px] font-medium text-[#2B2B2B]">
-                          {preset.title}
-                        </p>
+                  <p className="mt-0.5 text-[11px] text-[#736B5E]">
+                    Upload a PNG, JPG, or WebP picture (up to 5 MB) for this event card and banner.
+                  </p>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleCoverFileChange}
+                    className="hidden"
+                  />
+
+                  <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center">
+                    {coverUrl ? (
+                      <div className="relative h-32 w-52 overflow-hidden rounded-xl border border-[#EAE3D6] bg-[#FAF8F5]">
+                        <img
+                          src={coverUrl}
+                          alt="Event cover preview"
+                          className="h-full w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setCoverUrl("")}
+                          className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black"
+                          title="Remove picture"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                    ))}
+                    ) : null}
+
+                    <button
+                      type="button"
+                      disabled={uploadingCover}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#C18B58] bg-[#FAF5EE] px-5 py-4 text-xs font-semibold text-[#C18B58] transition hover:bg-[#F3EAD9] disabled:opacity-50"
+                    >
+                      {uploadingCover ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Uploading picture...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="h-4 w-4" />
+                          <span>{coverUrl ? "Change Event Picture" : "Upload Event Picture"}</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -331,13 +593,52 @@ export default function CreateEventPage() {
             {step === 2 && (
               <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
                 <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                  2. Venue Location & Event Hosts
+                  2. Real Venue Location &amp; Event Host
                 </h2>
                 <p className="mt-0.5 text-xs text-[#736B5E]">
-                  Specify where relatives will gather and designate coordinators from the family directory.
+                  Search for a real venue so attendees can navigate directly to the event. The host is linked automatically to your account.
                 </p>
 
-                <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+                {/* Real Location Search */}
+                <div className="mt-6 relative">
+                  <label className="block text-xs font-medium text-[#2B2B2B]">
+                    Search Real Venue / Location *
+                  </label>
+                  <div className="relative mt-1.5">
+                    <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#A89F91]" />
+                    <input
+                      type="text"
+                      placeholder="Type a hotel, hall, landmark, or street (e.g. Skylight Hotel Addis Ababa)..."
+                      value={locationQuery}
+                      onChange={(e) => setLocationQuery(e.target.value)}
+                      className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] py-2.5 pl-10 pr-10 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    />
+                    {searchingLocation && (
+                      <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-[#C18B58]" />
+                    )}
+                  </div>
+
+                  {locationResults.length > 0 && (
+                    <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-[#EAE3D6] bg-white shadow-lg">
+                      {locationResults.map((loc) => (
+                        <button
+                          key={loc.place_id}
+                          type="button"
+                          onClick={() => handleSelectLocation(loc)}
+                          className="flex w-full items-start gap-2.5 border-b border-[#F2ECE1] px-4 py-2.5 text-left text-xs hover:bg-[#FAF5EE]"
+                        >
+                          <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#C18B58]" />
+                          <div>
+                            <p className="font-semibold text-[#2B2B2B]">{loc.name}</p>
+                            <p className="text-[11px] text-[#736B5E] line-clamp-2">{loc.display_name}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
                     <label className="block text-xs font-medium text-[#2B2B2B]">
                       Venue Name *
@@ -345,7 +646,7 @@ export default function CreateEventPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Bole Medhanialem Grand Banquet Hall"
+                      placeholder="Selected venue name"
                       value={venueName}
                       onChange={(e) => setVenueName(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -354,12 +655,11 @@ export default function CreateEventPage() {
 
                   <div>
                     <label className="block text-xs font-medium text-[#2B2B2B]">
-                      City / Region *
+                      City / Region
                     </label>
                     <input
                       type="text"
-                      required
-                      placeholder="e.g. Addis Ababa or Gondar"
+                      placeholder="e.g. Addis Ababa"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -368,11 +668,11 @@ export default function CreateEventPage() {
 
                   <div className="md:col-span-2">
                     <label className="block text-xs font-medium text-[#2B2B2B]">
-                      Address / Map Landmark
+                      Full Address
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Next to Edna Mall, Cameroon Street"
+                      placeholder="Full street address or coordinates"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -380,39 +680,49 @@ export default function CreateEventPage() {
                   </div>
                 </div>
 
+                {mapEmbedUrl && (
+                  <div className="mt-5 overflow-hidden rounded-xl border border-[#EAE3D6]">
+                    <iframe
+                      title="Selected venue map preview"
+                      src={mapEmbedUrl}
+                      className="h-48 w-full border-0"
+                    />
+                    {navUrl && (
+                      <div className="flex items-center justify-between bg-[#FAF8F5] px-4 py-2 text-xs">
+                        <span className="text-[#736B5E]">
+                          Coordinates: {Number(latitude).toFixed(4)}, {Number(longitude).toFixed(4)}
+                        </span>
+                        <a
+                          href={navUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:underline"
+                        >
+                          <Navigation className="h-3.5 w-3.5" />
+                          <span>Test Navigation Link</span>
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Automatic Event Host from Logged-in User */}
                 <div className="mt-6 border-t border-[#EAE3D6] pt-5">
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Designated Event Hosts
+                    Event Host (Automatically linked to your account)
                   </label>
-                  <p className="text-[11px] text-[#736B5E]">
-                    Hosts can manage RSVPs, generate QR codes, and review guest photo submissions.
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {["Dawit Bekele", "Hana Mekonnen", "Elias Bekele", "Selam Bekele"].map((host) => {
-                      const isSelected = selectedHosts.includes(host);
-                      return (
-                        <button
-                          key={host}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              setSelectedHosts(selectedHosts.filter((h) => h !== host));
-                            } else {
-                              setSelectedHosts([...selectedHosts, host]);
-                            }
-                          }}
-                          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                            isSelected
-                              ? "bg-[#C18B58] text-white"
-                              : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:border-[#C18B58]"
-                          }`}
-                        >
-                          {isSelected && "✓ "}
-                          {host}
-                        </button>
-                      );
-                    })}
+                  <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] px-4 py-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#C18B58] text-xs font-bold text-white">
+                      <UserCheck className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[#2B2B2B]">
+                        {hostUser?.full_name || "Authenticated Family Member"}
+                      </p>
+                      <p className="text-[11px] text-[#736B5E]">
+                        {hostUser?.email || "Automatically assigned from your signed-in account"}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -421,10 +731,10 @@ export default function CreateEventPage() {
             {step === 3 && (
               <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
                 <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                  3. QR Guest Uploads & Memory Safeguards
+                  3. QR Code &amp; Guest Upload Settings
                 </h2>
                 <p className="mt-0.5 text-xs text-[#736B5E]">
-                  KinKeep creates an instant QR code allowing wedding and reunion guests to upload photos without creating an account.
+                  KinKeep automatically generates a functional, downloadable, and printable QR code for this event.
                 </p>
 
                 <div className="mt-6 space-y-4">
@@ -433,10 +743,10 @@ export default function CreateEventPage() {
                       <QrCode className="mt-0.5 h-5 w-5 text-[#C18B58]" />
                       <div>
                         <h4 className="text-xs font-bold text-[#2B2B2B]">
-                          Enable Public Guest QR Upload Portal
+                          Enable Guest QR Upload Portal
                         </h4>
                         <p className="text-[11px] text-[#736B5E]">
-                          Printable table cards allow any guest with a smartphone camera to upload photos and memories.
+                          Generates a unique QR token link so attendees can scan and upload photos.
                         </p>
                       </div>
                     </div>
@@ -450,33 +760,13 @@ export default function CreateEventPage() {
 
                   <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
                     <div className="flex gap-3">
-                      <Users className="mt-0.5 h-5 w-5 text-[#C18B58]" />
-                      <div>
-                        <h4 className="text-xs font-bold text-[#2B2B2B]">
-                          Require Guest Name & Kinship
-                        </h4>
-                        <p className="text-[11px] text-[#736B5E]">
-                          Prompts uploaders for their name and how they know the family before accepting files.
-                        </p>
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={requireGuestName}
-                      onChange={(e) => setRequireGuestName(e.target.checked)}
-                      className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
-                    />
-                  </div>
-
-                  <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
-                    <div className="flex gap-3">
                       <ShieldCheck className="mt-0.5 h-5 w-5 text-[#C18B58]" />
                       <div>
                         <h4 className="text-xs font-bold text-[#2B2B2B]">
                           Require Host Moderation Before Public Stream
                         </h4>
                         <p className="text-[11px] text-[#736B5E]">
-                          If enabled, guest photos remain in a private review inbox until approved by an event host.
+                          Guest uploads wait in the review inbox until approved by a host.
                         </p>
                       </div>
                     </div>
@@ -484,26 +774,6 @@ export default function CreateEventPage() {
                       type="checkbox"
                       checked={requireModeration}
                       onChange={(e) => setRequireModeration(e.target.checked)}
-                      className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
-                    />
-                  </div>
-
-                  <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
-                    <div className="flex gap-3">
-                      <Sparkles className="mt-0.5 h-5 w-5 text-[#C18B58]" />
-                      <div>
-                        <h4 className="text-xs font-bold text-[#2B2B2B]">
-                          Digital Guestbook Wishes
-                        </h4>
-                        <p className="text-[11px] text-[#736B5E]">
-                          Allow attendees to leave written blessings and congratulations in the event guestbook.
-                        </p>
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={allowGuestWishes}
-                      onChange={(e) => setAllowGuestWishes(e.target.checked)}
                       className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
                     />
                   </div>
@@ -527,13 +797,13 @@ export default function CreateEventPage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || uploadingCover}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <span>Saving Event...</span>
+                  <span>Publishing Event...</span>
                 ) : step === 3 ? (
-                  <span>Publish & Generate QR</span>
+                  <span>Publish &amp; Generate QR</span>
                 ) : (
                   <span>Continue to Step {step + 1}</span>
                 )}

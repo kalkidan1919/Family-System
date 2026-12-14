@@ -1,18 +1,37 @@
+import os
+import re
+import uuid
+import requests
+from django.conf import settings
+from django.http import FileResponse, Http404
 from django.utils import timezone
-from django.db.models import Q
-from rest_framework import status
+from rest_framework import permissions, status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
-from apps.families.permissions import IsFamilyMember, IsFamilyAdmin
-from apps.families.models import FamilyRole
+from apps.families.models import Family
+from apps.families.permissions import IsFamilyMember
 from apps.common.responses import success_response
 from apps.events.models import Event, EventGuest, EventGuestbookEntry
 from apps.events.serializers import (
     EventSerializer, CreateEventSerializer,
     EventGuestSerializer, EventGuestbookEntrySerializer
 )
+
+
+SAFE_EVENT_COVER_RE = re.compile(r'^[a-f0-9-]+\.(png|jpe?g|webp)$', re.IGNORECASE)
+
+
+def _resolve_family_event(family, event_id):
+    """Look up an event within a family by either UUID or slug without raising UUID ValidationError."""
+    qs = Event.objects.select_related('created_by').filter(family=family)
+    try:
+        uid = uuid.UUID(str(event_id))
+        return qs.filter(id=uid).first()
+    except (ValueError, TypeError):
+        return qs.filter(slug=str(event_id)).first()
 
 
 class EventListView(APIView):
@@ -22,7 +41,7 @@ class EventListView(APIView):
     def get(self, request, id=None, slug=None):
         """Lists family events with status and type filters."""
         family = request.family
-        queryset = Event.objects.filter(family=family)
+        queryset = Event.objects.select_related('created_by').filter(family=family)
 
         status_param = request.query_params.get('status')
         if status_param:
@@ -34,9 +53,12 @@ class EventListView(APIView):
 
         search = request.query_params.get('search')
         if search:
+            from django.db.models import Q
             queryset = queryset.filter(
                 Q(title__icontains=search) |
+                Q(title_amharic__icontains=search) |
                 Q(location_name__icontains=search) |
+                Q(location_city__icontains=search) |
                 Q(description__icontains=search)
             )
 
@@ -45,7 +67,7 @@ class EventListView(APIView):
 
     @extend_schema(request=CreateEventSerializer, responses={201: EventSerializer})
     def post(self, request, id=None, slug=None):
-        """Creates a new family event."""
+        """Creates a new family event with the authenticated creator automatically set as host."""
         family = request.family
         serializer = CreateEventSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -63,26 +85,17 @@ class EventDetailView(APIView):
 
     def get(self, request, event_id, id=None, slug=None):
         """Retrieves full details for an event."""
-        family = request.family
-        event = Event.objects.filter(
-            Q(id=event_id) | Q(slug=event_id), family=family
-        ).first()
-
+        event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}},
                 status=status.HTTP_404_NOT_FOUND
             )
-
         return success_response(data=EventSerializer(event).data)
 
     def patch(self, request, event_id, id=None, slug=None):
         """Updates event details."""
-        family = request.family
-        event = Event.objects.filter(
-            Q(id=event_id) | Q(slug=event_id), family=family
-        ).first()
-
+        event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}},
@@ -97,11 +110,7 @@ class EventDetailView(APIView):
 
     def delete(self, request, event_id, id=None, slug=None):
         """Deletes an event."""
-        family = request.family
-        event = Event.objects.filter(
-            Q(id=event_id) | Q(slug=event_id), family=family
-        ).first()
-
+        event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}},
@@ -117,10 +126,7 @@ class EventGuestListView(APIView):
 
     def get(self, request, event_id, id=None, slug=None):
         """Lists registered guests and their RSVP status."""
-        family = request.family
-        event = Event.objects.filter(
-            Q(id=event_id) | Q(slug=event_id), family=family
-        ).first()
+        event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -128,18 +134,32 @@ class EventGuestListView(APIView):
         return success_response(data=EventGuestSerializer(guests, many=True).data)
 
     def post(self, request, event_id, id=None, slug=None):
-        """Adds a guest to the event invitation list."""
-        family = request.family
-        event = Event.objects.filter(
-            Q(id=event_id) | Q(slug=event_id), family=family
-        ).first()
+        """Adds or updates a guest RSVP on the event invitation list."""
+        event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
+
+        email = (request.data.get('email') or '').strip()
+        if email:
+            existing = EventGuest.objects.filter(event=event, email__iexact=email).first()
+            if existing:
+                rsvp_status = (request.data.get('rsvp_status') or existing.rsvp_status).upper()
+                existing.rsvp_status = rsvp_status
+                existing.responded_at = timezone.now()
+                if request.data.get('full_name'):
+                    existing.full_name = request.data['full_name']
+                if 'party_size' in request.data:
+                    existing.party_size = int(request.data['party_size'])
+                existing.save()
+                return success_response(data=EventGuestSerializer(existing).data, message="RSVP updated.")
 
         serializer = EventGuestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        guest = serializer.save(event=event)
+        extra = {}
+        if serializer.validated_data.get('rsvp_status') and serializer.validated_data['rsvp_status'] != EventGuest.RSVPStatus.PENDING:
+            extra['responded_at'] = timezone.now()
+        guest = serializer.save(event=event, **extra)
         return success_response(data=EventGuestSerializer(guest).data, message="Guest added to event roster.", status_code=status.HTTP_201_CREATED)
 
 
@@ -148,10 +168,7 @@ class EventGuestRSVPView(APIView):
 
     def patch(self, request, event_id, guest_id, id=None, slug=None):
         """Updates RSVP response for a guest."""
-        family = request.family
-        event = Event.objects.filter(
-            Q(id=event_id) | Q(slug=event_id), family=family
-        ).first()
+        event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -177,10 +194,7 @@ class EventGuestbookView(APIView):
 
     def get(self, request, event_id, id=None, slug=None):
         """Lists guestbook blessings and messages."""
-        family = request.family
-        event = Event.objects.filter(
-            Q(id=event_id) | Q(slug=event_id), family=family
-        ).first()
+        event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -189,10 +203,7 @@ class EventGuestbookView(APIView):
 
     def post(self, request, event_id, id=None, slug=None):
         """Leaves a message in the event guestbook."""
-        family = request.family
-        event = Event.objects.filter(
-            Q(id=event_id) | Q(slug=event_id), family=family
-        ).first()
+        event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -201,3 +212,129 @@ class EventGuestbookView(APIView):
         entry = serializer.save(event=event)
 
         return success_response(data=EventGuestbookEntrySerializer(entry).data, message="Message left in guestbook.", status_code=status.HTTP_201_CREATED)
+
+
+class EventCoverUploadView(APIView):
+    permission_classes = [IsFamilyMember]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, id=None, slug=None):
+        """Uploads a cover/profile image for a family event and returns its API URL."""
+        family = request.family
+        file_obj = request.FILES.get('file')
+        if not file_obj:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Image file is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if file_obj.size > 5 * 1024 * 1024:
+            return Response(
+                {"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Cover image must be under 5 MB."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
+        if ext not in ('png', 'jpg', 'jpeg', 'webp'):
+            return Response(
+                {"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, and WebP images are supported."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        filename = f"{uuid.uuid4()}.{ext}"
+        dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'event_covers', str(family.id))
+        os.makedirs(dest_dir, exist_ok=True)
+        dest_path = os.path.join(dest_dir, filename)
+        with open(dest_path, 'wb+') as dest:
+            for chunk in file_obj.chunks():
+                dest.write(chunk)
+
+        cover_url = f"/api/v1/families/by-slug/{family.slug}/events/cover/{filename}/"
+        return success_response(data={"url": cover_url, "filename": filename}, status_code=status.HTTP_201_CREATED)
+
+
+class EventCoverServeView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, filename, id=None, slug=None):
+        """Serves an uploaded event cover image safely by unguessable UUID filename."""
+        if not SAFE_EVENT_COVER_RE.match(filename):
+            raise Http404("Invalid filename.")
+
+        family = (
+            Family.objects.filter(slug=slug).first()
+            if slug
+            else Family.objects.filter(id=id).first()
+        )
+        if not family:
+            raise Http404("Family not found.")
+
+        file_path = os.path.join(str(settings.MEDIA_ROOT), 'event_covers', str(family.id), filename)
+        if not os.path.isfile(file_path):
+            raise Http404("Cover image not found.")
+        return FileResponse(open(file_path, 'rb'))
+
+
+class EventLocationSearchView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, id=None, slug=None):
+        """Searches real venue locations via OpenStreetMap Nominatim."""
+        query = (request.query_params.get('q') or '').strip()
+        if len(query) < 2:
+            return success_response(data=[])
+
+        try:
+            resp = requests.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={
+                    "q": query,
+                    "format": "jsonv2",
+                    "addressdetails": 1,
+                    "limit": 6,
+                },
+                headers={
+                    "User-Agent": "KinKeep-Family-Platform/1.0 (https://github.com/kalkidan1919/Family-System)",
+                    "Accept-Language": "en",
+                },
+                timeout=8,
+            )
+            resp.raise_for_status()
+            raw_results = resp.json() if isinstance(resp.json(), list) else []
+        except requests.RequestException as exc:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "LOCATION_SEARCH_UNAVAILABLE",
+                        "message": f"Location search service unavailable: {exc}",
+                    },
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        results = []
+        for item in raw_results:
+            addr = item.get('address') or {}
+            city = (
+                addr.get('city')
+                or addr.get('town')
+                or addr.get('village')
+                or addr.get('state_district')
+                or addr.get('state')
+                or ''
+            )
+            country = addr.get('country') or ''
+            display_name = item.get('display_name') or ''
+            name = item.get('name') or (display_name.split(',')[0].strip() if display_name else query)
+            results.append({
+                "place_id": str(item.get('place_id', '')),
+                "name": name,
+                "display_name": display_name,
+                "address": display_name,
+                "city": city,
+                "country": country,
+                "latitude": item.get('lat'),
+                "longitude": item.get('lon'),
+            })
+        return success_response(data=results)
