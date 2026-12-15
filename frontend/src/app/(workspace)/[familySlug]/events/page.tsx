@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   Calendar as CalendarIcon,
@@ -12,173 +11,132 @@ import {
   QrCode,
   Plus,
   Search,
-  Filter,
   Sparkles,
   ChevronRight,
-  Share2,
   Camera,
-  CheckCircle2,
   CalendarDays,
-  List
+  List,
+  Navigation,
+  UserCheck,
+  Loader2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { buildVenueNavigationUrl, gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 
 interface FamilyEvent {
   id: string;
+  slug: string;
   title: string;
   titleAmharic?: string;
-  category: "holiday" | "wedding" | "birthday" | "reunion" | "memorial";
+  category: "holiday" | "wedding" | "birthday" | "reunion" | "memorial" | "graduation" | "celebration";
   status: "upcoming" | "past" | "happening_today";
   dateFormatted: string;
   ethiopianDate: string;
+  ethiopianDateEnglish: string;
   time: string;
   location: string;
+  address: string;
   city: string;
+  country: string;
+  latitude?: string | number | null;
+  longitude?: string | number | null;
   attendeesCount: number;
   rsvpdYesCount: number;
   memoryUploadsCount: number;
   qrEnabled: boolean;
   coverImage: string;
-  hosts: { name: string; avatar?: string }[];
+  hostName: string;
+  hostEmail: string;
   description: string;
 }
 
-const MOCK_EVENTS: FamilyEvent[] = [
-  {
-    id: "timkat-gathering-2026",
-    title: "Bekele Family Timkat Annual Gathering",
-    titleAmharic: "የጥምቀት በዓል የቤተሰብ መሰብሰቢያ",
-    category: "holiday",
-    status: "upcoming",
-    dateFormatted: "January 19, 2026",
-    ethiopianDate: "ጥር 11, 2018 ዓ.ም (ጥምቀት)",
-    time: "10:00 AM – 8:00 PM EAT",
-    location: "Debre Tabor Heritage Pavilion & Family Grounds",
-    city: "Debre Tabor, Amhara Region",
-    attendeesCount: 48,
-    rsvpdYesCount: 36,
-    memoryUploadsCount: 142,
-    qrEnabled: true,
-    coverImage: "/assets/images/feature-events-qr.jpeg",
-    hosts: [
-      { name: "Dawit Bekele" },
-      { name: "Hana Mekonnen" }
-    ],
-    description: "Our sacred annual Timkat reunion with full traditional Habesha Kemis, elder blessings, coffee ceremony, and communal feasting."
-  },
-  {
-    id: "aster-80th-birthday",
-    title: "Grandmother Aster Wolde's 80th Milestone Celebration",
-    titleAmharic: "የእማማ አስቴር ወልደ 80ኛ ዓመት ልደት",
-    category: "birthday",
-    status: "upcoming",
-    dateFormatted: "March 15, 2026",
-    ethiopianDate: "መጋቢት 6, 2018 ዓ.ም",
-    time: "1:00 PM – 7:00 PM EAT",
-    location: "Bole Medhanialem Grand Banquet Hall",
-    city: "Addis Ababa",
-    attendeesCount: 75,
-    rsvpdYesCount: 54,
-    memoryUploadsCount: 88,
-    qrEnabled: true,
-    coverImage: "/assets/images/heritage-elders.jpeg",
-    hosts: [
-      { name: "Elias Bekele" },
-      { name: "Dawit Bekele" }
-    ],
-    description: "Honoring 80 years of grace, resilience, and storytelling with four generations of Aster's direct descendants."
-  },
-  {
-    id: "abebe-selam-wedding",
-    title: "Abebe & Selam Traditional Melse & Reception",
-    titleAmharic: "የአበበ እና የሰላም የሰርግ መልስ ድግስ",
-    category: "wedding",
-    status: "upcoming",
-    dateFormatted: "April 26, 2026",
-    ethiopianDate: "ሚያዝያ 18, 2018 ዓ.ም",
-    time: "3:00 PM – Midnight EAT",
-    location: "Sheraton Addis / Lalibela Ballroom & Gardens",
-    city: "Addis Ababa",
-    attendeesCount: 120,
-    rsvpdYesCount: 94,
-    memoryUploadsCount: 310,
-    qrEnabled: true,
-    coverImage: "/assets/images/heritage-wedding.jpeg",
-    hosts: [
-      { name: "Selam Bekele" },
-      { name: "Abebe Tadesse" }
-    ],
-    description: "Traditional Melse wedding banquet, Kaba crowning rites, Eskista dancing, and guest QR memory capture."
-  },
-  {
-    id: "gondar-ancestral-reunion-2025",
-    title: "Gondar Ancestral Heritage Pilgrimage",
-    titleAmharic: "የጎንደር የቀደምት አያቶች ጉብኝት",
-    category: "reunion",
-    status: "past",
-    dateFormatted: "September 11, 2025",
-    ethiopianDate: "መስከረም 1, 2018 ዓ.ም (እንቁጣጣሽ)",
-    time: "Full Weekend",
-    location: "Fasil Ghebbi & Bekele Homestead",
-    city: "Gondar",
-    attendeesCount: 35,
-    rsvpdYesCount: 35,
-    memoryUploadsCount: 420,
-    qrEnabled: true,
-    coverImage: "/assets/images/hero-family.jpeg",
-    hosts: [
-      { name: "Elias Bekele" }
-    ],
-    description: "A multigenerational homecoming journey to trace the childhood footsteps of patriarch Elias Bekele in Gondar."
-  }
-];
-
 export default function FamilyEventsPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
 
-  const [events, setEvents] = useState<FamilyEvent[]>(MOCK_EVENTS);
+  const [events, setEvents] = useState<FamilyEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"all" | "upcoming" | "past">("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"cards" | "list">("cards");
 
   useEffect(() => {
+    if (!slug) return;
+    let mounted = true;
     async function fetchEvents() {
+      setLoading(true);
+      setErrorMsg(null);
       const res = await apiRequest(`/api/v1/families/by-slug/${slug}/events/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const live: FamilyEvent[] = res.data.map((e: any) => {
-          const typeLower = (e.event_type || "").toLowerCase();
-          const cat = ["holiday", "wedding", "birthday", "reunion", "memorial"].includes(typeLower)
-            ? (typeLower as FamilyEvent["category"])
-            : "holiday";
-          const start = e.start_datetime ? new Date(e.start_datetime) : new Date();
+      if (!mounted) return;
+      setLoading(false);
 
-          return {
-            id: e.slug || e.id,
-            title: e.title,
-            titleAmharic: e.title_amharic || "",
-            category: cat,
-            status: e.status === "COMPLETED" ? "past" : "upcoming",
-            dateFormatted: start.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
-            ethiopianDate: "የኢትዮጵያ አቆጣጠር",
-            time: start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-            location: e.location_name || e.location_address || "Family Heritage Hall",
-            city: e.location_city || "Addis Ababa",
-            attendeesCount: e.guest_count || 0,
-            rsvpdYesCount: e.attending_count || 0,
-            memoryUploadsCount: 0,
-            qrEnabled: Boolean(e.enable_guest_uploads),
-            coverImage: e.cover_image_url || "/assets/images/feature-events-qr.jpeg",
-            hosts: [{ name: "Family Host" }],
-            description: e.description || ""
-          };
-        });
-        setEvents(live);
+      if (!res.success) {
+        setErrorMsg(res.error?.message || "Could not load family events.");
+        setEvents([]);
+        return;
       }
+
+      const rawList = Array.isArray(res.data) ? res.data : [];
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      const mapped: FamilyEvent[] = rawList.map((e: any) => {
+        const typeLower = (e.event_type || "reunion").toLowerCase();
+        const cat = (
+          ["holiday", "wedding", "birthday", "reunion", "memorial", "graduation", "celebration"].includes(typeLower)
+            ? typeLower
+            : "reunion"
+        ) as FamilyEvent["category"];
+
+        const start = e.start_datetime ? new Date(e.start_datetime) : new Date();
+        const end = e.end_datetime ? new Date(e.end_datetime) : null;
+        const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+        const isPast = e.status === "COMPLETED" || e.status === "CANCELLED" || startDay < todayStart;
+        const isToday = startDay.getTime() === todayStart.getTime();
+        const eth = gregorianToEthiopian(start);
+
+        const startTimeStr = start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+        const endTimeStr = end ? end.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+
+        return {
+          id: e.id,
+          slug: e.slug || e.id,
+          title: e.title,
+          titleAmharic: e.title_amharic || "",
+          category: cat,
+          status: isPast ? "past" : isToday ? "happening_today" : "upcoming",
+          dateFormatted: start.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+          ethiopianDate: e.ethiopian_date || eth?.formattedAmharic || "",
+          ethiopianDateEnglish: e.ethiopian_date_english || eth?.formattedEnglish || "",
+          time: endTimeStr ? `${startTimeStr} – ${endTimeStr}` : startTimeStr,
+          location: e.location_name || e.location_address || "Venue TBA",
+          address: e.location_address || "",
+          city: e.location_city || "",
+          country: e.location_country || "",
+          latitude: e.location_latitude,
+          longitude: e.location_longitude,
+          attendeesCount: e.guest_count || 0,
+          rsvpdYesCount: e.attending_count || 0,
+          memoryUploadsCount: e.memories_count || 0,
+          qrEnabled: Boolean(e.enable_guest_uploads),
+          coverImage: e.cover_image_url || "",
+          hostName: e.host?.full_name || e.host_name || "Family Host",
+          hostEmail: e.host?.email || e.host_email || "",
+          description: e.description || "",
+        };
+      });
+      setEvents(mapped);
     }
     fetchEvents();
+    return () => {
+      mounted = false;
+    };
   }, [slug]);
+
+  const upcomingCount = events.filter((e) => e.status !== "past").length;
+  const pastCount = events.filter((e) => e.status === "past").length;
 
   const filteredEvents = events.filter((evt) => {
     if (activeTab === "upcoming" && evt.status === "past") return false;
@@ -189,7 +147,9 @@ export default function FamilyEventsPage() {
       const matchTitle = evt.title.toLowerCase().includes(q);
       const matchAmharic = evt.titleAmharic?.toLowerCase().includes(q);
       const matchCity = evt.city.toLowerCase().includes(q);
-      if (!matchTitle && !matchAmharic && !matchCity) return false;
+      const matchVenue = evt.location.toLowerCase().includes(q);
+      const matchHost = evt.hostName.toLowerCase().includes(q);
+      if (!matchTitle && !matchAmharic && !matchCity && !matchVenue && !matchHost) return false;
     }
     return true;
   });
@@ -208,7 +168,7 @@ export default function FamilyEventsPage() {
               Family Events & Celebrations
             </h1>
             <p className="mt-1 text-sm text-[#736B5E]">
-              Plan sacred reunions, track RSVPs, and collect live photos from guests via QR codes.
+              Plan reunions, track RSVPs, navigate to venues, and collect live photos from guests via QR codes.
             </p>
           </div>
 
@@ -226,9 +186,8 @@ export default function FamilyEventsPage() {
 
       {/* Main Container */}
       <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
-        {/* Controls Bar: Tabs, Categories, Search */}
+        {/* Controls Bar: Tabs, Search, View Switcher */}
         <div className="flex flex-col gap-4 border-b border-[#EAE3D6] pb-6 lg:flex-row lg:items-center lg:justify-between">
-          {/* Status Tabs */}
           <div className="flex items-center gap-2 rounded-xl bg-[#EFE9DF] p-1">
             <button
               onClick={() => setActiveTab("all")}
@@ -238,7 +197,7 @@ export default function FamilyEventsPage() {
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
-              All Occasions ({MOCK_EVENTS.length})
+              All Occasions ({events.length})
             </button>
             <button
               onClick={() => setActiveTab("upcoming")}
@@ -248,7 +207,7 @@ export default function FamilyEventsPage() {
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
-              Upcoming (3)
+              Upcoming ({upcomingCount})
             </button>
             <button
               onClick={() => setActiveTab("past")}
@@ -258,17 +217,16 @@ export default function FamilyEventsPage() {
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
-              Past Archive (1)
+              Past Archive ({pastCount})
             </button>
           </div>
 
-          {/* Search & View Switcher */}
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-[220px]">
+            <div className="relative min-w-[240px]">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#A89F91]" />
               <input
                 type="text"
-                placeholder="Search events, cities, or Amharic..."
+                placeholder="Search events, venues, hosts..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-9 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] transition focus:border-[#C18B58] focus:outline-none"
@@ -307,7 +265,8 @@ export default function FamilyEventsPage() {
             { id: "wedding", label: "Weddings (ሰርግ)" },
             { id: "birthday", label: "Milestone Birthdays (ልደት)" },
             { id: "reunion", label: "Reunions (መገናኛ)" },
-            { id: "memorial", label: "Memorials (መታሰቢያ)" }
+            { id: "graduation", label: "Graduations (ምረቃ)" },
+            { id: "memorial", label: "Memorials (መታሰቢያ)" },
           ].map((cat) => (
             <button
               key={cat.id}
@@ -323,113 +282,169 @@ export default function FamilyEventsPage() {
           ))}
         </div>
 
+        {errorMsg && (
+          <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            {errorMsg}
+          </div>
+        )}
+
         {/* Events Grid / List */}
-        {filteredEvents.length === 0 ? (
+        {loading ? (
+          <div className="mt-12 flex flex-col items-center justify-center rounded-2xl border border-[#EAE3D6] bg-white/80 p-12 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+            <p className="mt-3 text-xs text-[#736B5E]">Loading family events...</p>
+          </div>
+        ) : filteredEvents.length === 0 ? (
           <div className="mt-12 rounded-2xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
             <CalendarIcon className="mx-auto h-12 w-12 text-[#C18B58]/60" />
             <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B]">
-              No events found
+              {events.length === 0 ? "No family events created yet" : "No matching events"}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              Try adjusting your search query or filter tags.
+              {events.length === 0
+                ? "Create your first real family occasion with date conversion, venue map navigation, and a scannable guest QR code."
+                : "Try adjusting your search query or filter tags."}
             </p>
+            {events.length === 0 && (
+              <Link
+                href={`/${slug}/events/new`}
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create First Event</span>
+              </Link>
+            )}
           </div>
         ) : viewMode === "cards" ? (
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredEvents.map((evt) => (
-              <div
-                key={evt.id}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-[#EAE3D6] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-              >
-                {/* Event Cover Image */}
-                <div className="relative h-48 w-full bg-[#EAE3D6]">
-                  <Image
-                    src={evt.coverImage}
-                    alt={evt.title}
-                    fill
-                    className="object-cover transition duration-300 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+            {filteredEvents.map((evt) => {
+              const navUrl = buildVenueNavigationUrl({
+                latitude: evt.latitude,
+                longitude: evt.longitude,
+                venueName: evt.location,
+                address: evt.address,
+                city: evt.city,
+              });
+              return (
+                <div
+                  key={evt.id}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#EAE3D6] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                >
+                  {/* Event Cover Image */}
+                  <div className="relative h-48 w-full bg-[#EAE3D6]">
+                    {evt.coverImage ? (
+                      <img
+                        src={evt.coverImage}
+                        alt={evt.title}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#F3EAD9] to-[#E6D7BE]">
+                        <CalendarIcon className="h-12 w-12 text-[#C18B58]/60" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
 
-                  {/* Badge */}
-                  <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#2B2B2B] backdrop-blur-sm">
-                    <span className="capitalize">{evt.category}</span>
-                  </div>
-
-                  {evt.qrEnabled && (
-                    <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-[#C18B58] px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
-                      <QrCode className="h-3.5 w-3.5" />
-                      <span>QR Active</span>
+                    <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#2B2B2B] backdrop-blur-sm">
+                      <span className="capitalize">{evt.category}</span>
                     </div>
-                  )}
 
-                  <div className="absolute bottom-3 left-3 right-3 text-white">
-                    <p className="text-[11px] font-medium text-[#F6F1E9]/90">
-                      {evt.ethiopianDate}
-                    </p>
-                    <p className="text-xs font-semibold">{evt.dateFormatted}</p>
+                    {evt.qrEnabled && (
+                      <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-[#C18B58] px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
+                        <QrCode className="h-3.5 w-3.5" />
+                        <span>QR Active</span>
+                      </div>
+                    )}
+
+                    <div className="absolute bottom-3 left-3 right-3 text-white">
+                      <p className="text-[11px] font-medium text-[#F6F1E9]/95">
+                        {evt.ethiopianDate}
+                      </p>
+                      <p className="text-xs font-semibold">{evt.dateFormatted}</p>
+                    </div>
                   </div>
-                </div>
 
-                {/* Card Body */}
-                <div className="flex flex-1 flex-col p-5">
-                  <div className="mb-2">
-                    <h3 className="font-serif text-lg font-bold text-[#2B2B2B] group-hover:text-[#C18B58] transition">
-                      {evt.title}
-                    </h3>
-                    {evt.titleAmharic && (
-                      <p className="text-xs font-medium text-[#C18B58]">
-                        {evt.titleAmharic}
+                  {/* Card Body */}
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="mb-2">
+                      <h3 className="font-serif text-lg font-bold text-[#2B2B2B] group-hover:text-[#C18B58] transition">
+                        {evt.title}
+                      </h3>
+                      {evt.titleAmharic && (
+                        <p className="text-xs font-medium text-[#C18B58]">
+                          {evt.titleAmharic}
+                        </p>
+                      )}
+                    </div>
+
+                    {evt.description && (
+                      <p className="line-clamp-2 text-xs text-[#736B5E]">
+                        {evt.description}
                       </p>
                     )}
-                  </div>
 
-                  <p className="line-clamp-2 text-xs text-[#736B5E]">
-                    {evt.description}
-                  </p>
-
-                  <div className="mt-4 space-y-2 border-t border-[#F2ECE1] pt-3 text-xs text-[#736B5E]">
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-3.5 w-3.5 text-[#C18B58]" />
-                      <span>{evt.time}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-3.5 w-3.5 text-[#C18B58]" />
-                      <span className="truncate">{evt.location}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <Users className="h-3.5 w-3.5 text-[#C18B58]" />
-                        <span>{evt.rsvpdYesCount} Attending ({evt.attendeesCount} invited)</span>
+                    <div className="mt-4 space-y-2 border-t border-[#F2ECE1] pt-3 text-xs text-[#736B5E]">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
+                        <span>{evt.time}</span>
                       </div>
-                      <div className="flex items-center gap-1 text-[11px] font-medium text-[#736B5E]">
-                        <Camera className="h-3.5 w-3.5 text-[#C18B58]" />
-                        <span>{evt.memoryUploadsCount} uploads</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
+                          <span className="truncate">
+                            {evt.location}{evt.city && !evt.location.includes(evt.city) ? `, ${evt.city}` : ""}
+                          </span>
+                        </div>
+                        {navUrl && (
+                          <a
+                            href={navUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FAF5EE] px-2 py-0.5 text-[10px] font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+                          >
+                            <Navigation className="h-3 w-3" />
+                            <span>Directions</span>
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <UserCheck className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
+                        <span className="truncate">Hosted by {evt.hostName}</span>
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <div className="flex items-center gap-1.5">
+                          <Users className="h-3.5 w-3.5 text-[#C18B58]" />
+                          <span>{evt.rsvpdYesCount} Attending ({evt.attendeesCount} listed)</span>
+                        </div>
+                        <div className="flex items-center gap-1 text-[11px] font-medium text-[#736B5E]">
+                          <Camera className="h-3.5 w-3.5 text-[#C18B58]" />
+                          <span>{evt.memoryUploadsCount} uploads</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Actions Bar */}
-                  <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] pt-4">
-                    <Link
-                      href={`/${slug}/events/${evt.id}/qr`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-[#2B2B2B] transition hover:bg-[#EAE3D6]"
-                    >
-                      <QrCode className="h-3.5 w-3.5 text-[#C18B58]" />
-                      <span>Guest QR</span>
-                    </Link>
+                    {/* Actions Bar */}
+                    <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] pt-4">
+                      <Link
+                        href={`/${slug}/events/${evt.slug}/qr`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-[#2B2B2B] transition hover:bg-[#EAE3D6]"
+                      >
+                        <QrCode className="h-3.5 w-3.5 text-[#C18B58]" />
+                        <span>Event QR</span>
+                      </Link>
 
-                    <Link
-                      href={`/${slug}/events/${evt.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C18B58] transition hover:text-[#A97544]"
-                    >
-                      <span>Manage Event</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </Link>
+                      <Link
+                        href={`/${slug}/events/${evt.slug}`}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#C18B58] transition hover:text-[#A97544]"
+                      >
+                        <span>Manage Event</span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="mt-8 divide-y divide-[#EAE3D6] rounded-2xl border border-[#EAE3D6] bg-white">
@@ -440,44 +455,45 @@ export default function FamilyEventsPage() {
               >
                 <div className="flex items-start gap-4">
                   <div className="relative h-16 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-[#EAE3D6]">
-                    <Image
-                      src={evt.coverImage}
-                      alt={evt.title}
-                      fill
-                      className="object-cover"
-                    />
+                    {evt.coverImage ? (
+                      <img src={evt.coverImage} alt={evt.title} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <CalendarIcon className="h-6 w-6 text-[#C18B58]/60" />
+                      </div>
+                    )}
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-[#F6F1E9] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[#C18B58]">
                         {evt.category}
                       </span>
-                      <span className="text-xs text-[#736B5E]">
-                        {evt.ethiopianDate}
+                      <span className="text-xs font-medium text-[#736B5E]">
+                        {evt.dateFormatted} · {evt.ethiopianDate}
                       </span>
                     </div>
                     <Link
-                      href={`/${slug}/events/${evt.id}`}
+                      href={`/${slug}/events/${evt.slug}`}
                       className="mt-0.5 block font-serif text-base font-bold text-[#2B2B2B] hover:text-[#C18B58]"
                     >
                       {evt.title}
                     </Link>
                     <p className="text-xs text-[#736B5E]">
-                      {evt.city} • {evt.rsvpdYesCount} attending • {evt.memoryUploadsCount} uploads
+                      Host: {evt.hostName} • {evt.location}{evt.city ? `, ${evt.city}` : ""} • {evt.rsvpdYesCount} attending
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3">
                   <Link
-                    href={`/${slug}/events/${evt.id}/qr`}
+                    href={`/${slug}/events/${evt.slug}/qr`}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] px-3 py-1.5 text-xs font-medium text-[#2B2B2B] hover:bg-[#EAE3D6]"
                   >
                     <QrCode className="h-3.5 w-3.5 text-[#C18B58]" />
                     <span>QR</span>
                   </Link>
                   <Link
-                    href={`/${slug}/events/${evt.id}`}
+                    href={`/${slug}/events/${evt.slug}`}
                     className="inline-flex items-center gap-1 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-medium text-white hover:bg-[#A97544]"
                   >
                     <span>View Hub</span>

@@ -21,12 +21,12 @@ export default function FamilyWorkspaceLayout({
 
   return (
     <WorkspaceAccessProvider familySlug={familySlug} fallbackName={title}>
-      <div className="min-h-screen flex bg-ivory-100">
-        {/* Persistent Left Sidebar */}
+      <div className="min-h-screen flex items-start bg-ivory-100">
+        {/* Persistent Fixed Left Sidebar */}
         <WorkspaceSidebar familySlug={familySlug} familyName={title} />
 
         {/* Main Workspace Stage */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <div className="flex-1 flex flex-col min-w-0 min-h-screen">
           <WorkspaceTopBar familySlug={familySlug} familyName={title} />
           <main className="flex-1 p-6 sm:p-8 max-w-7xl w-full mx-auto">
             {children}

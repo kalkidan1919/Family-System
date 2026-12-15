@@ -44,8 +44,8 @@ class Memory(models.Model):
         max_length=20, choices=MediaType.choices, default=MediaType.IMAGE, db_index=True
     )
 
-    media_url = models.URLField(max_length=1000)
-    thumbnail_url = models.URLField(max_length=1000, blank=True, default='')
+    media_url = models.CharField(max_length=1000)
+    thumbnail_url = models.CharField(max_length=1000, blank=True, default='')
 
     # Associations
     event = models.ForeignKey(
@@ -103,7 +103,7 @@ class Album(models.Model):
     title = models.CharField(max_length=200)
     slug = models.SlugField(max_length=250, db_index=True)
     description = models.TextField(blank=True, default='')
-    cover_media_url = models.URLField(max_length=1000, blank=True, default='')
+    cover_media_url = models.CharField(max_length=1000, blank=True, default='')
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True

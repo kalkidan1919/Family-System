@@ -137,3 +137,63 @@ class EventTests(TestCase):
         url = f'/api/v1/families/{self.other_family.id}/events/{foreign_event.id}/'
         res = self.client.get(url)
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_past_date_rejected_and_ethiopian_date_computed(self):
+        """Past event dates are rejected; future events auto-calculate Ethiopian date and host."""
+        url = f'/api/v1/families/by-slug/{self.family.slug}/events/'
+        past_dt = timezone.now() - timedelta(days=2)
+        past_res = self.client.post(url, {
+            'title': 'Past Gathering',
+            'event_type': 'REUNION',
+            'start_datetime': past_dt.isoformat(),
+        }, format='json')
+        self.assertEqual(past_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 2026-09-11 is Meskerem 1, 2019 in Ethiopian calendar
+        from datetime import datetime, timezone as dt_tz
+        future_dt = datetime(2027, 9, 12, 10, 0, tzinfo=dt_tz.utc)
+        ok_res = self.client.post(url, {
+            'title': 'New Year Celebration',
+            'event_type': 'HOLIDAY',
+            'start_datetime': future_dt.isoformat(),
+            'location_name': 'Skylight Hotel',
+            'location_latitude': '8.989600',
+            'location_longitude': '38.786700',
+            'cover_image_url': f'/api/v1/families/by-slug/{self.family.slug}/events/cover/sample.jpg/',
+        }, format='json')
+        self.assertEqual(ok_res.status_code, status.HTTP_201_CREATED)
+        data = ok_res.data['data']
+        self.assertEqual(data['host']['email'], 'event.host@kinkeep.com')
+        self.assertEqual(data['host_name'], 'Event Host')
+        self.assertIn('መስከረም', data['ethiopian_date'])
+        self.assertEqual(str(data['location_latitude']), '8.989600')
+
+        # Detail & QR endpoints accept event slug
+        slug_detail = self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/events/{data['slug']}/")
+        self.assertEqual(slug_detail.status_code, status.HTTP_200_OK)
+        qr_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family.slug}/events/{data['slug']}/qr-tokens/",
+            {'label': 'Main QR'},
+            format='json',
+        )
+        self.assertEqual(qr_res.status_code, status.HTTP_201_CREATED)
+        self.assertIn('qr_token', qr_res.data['data'])
+
+    def test_event_cover_upload_and_serve(self):
+        """Event cover upload stores an image and serves it via the cover endpoint."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        png_bytes = (
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\x0bIDATx\x9cc`\x00\x00\x00\x02\x00\x01'
+            b'\xe2!\xbc3\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        img = SimpleUploadedFile('cover.png', png_bytes, content_type='image/png')
+        upload_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/events/cover/upload/',
+            {'file': img},
+            format='multipart',
+        )
+        self.assertEqual(upload_res.status_code, status.HTTP_201_CREATED)
+        cover_url = upload_res.data['data']['url']
+        serve_res = self.client.get(cover_url)
+        self.assertEqual(serve_res.status_code, status.HTTP_200_OK)

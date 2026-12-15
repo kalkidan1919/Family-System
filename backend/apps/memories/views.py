@@ -1,12 +1,18 @@
+import os
+import re
+import uuid
+from django.conf import settings
+from django.http import FileResponse, Http404
 from django.utils import timezone
 from django.db.models import Q
-from rest_framework import status
+from rest_framework import status, permissions
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
 from apps.families.permissions import IsFamilyMember, IsFamilyAdmin
-from apps.families.models import FamilyRole
+from apps.families.models import Family, FamilyRole
 from apps.common.responses import success_response
 from apps.memories.models import Memory, Album, AlbumMemoryLink
 from apps.memories.serializers import (
@@ -119,20 +125,35 @@ class MemoryTrashView(APIView):
         trashed = Memory.objects.filter(family=family, status=Memory.MemoryStatus.TRASHED)
         return success_response(data=MemorySerializer(trashed, many=True).data)
 
-    def post(self, request, memory_id, action, id=None, slug=None):
-        """Restores or permanently deletes a trashed memory."""
+    def post(self, request, memory_id=None, action=None, id=None, slug=None):
+        """Restores or permanently deletes a trashed memory, or purges all trashed items."""
         family = request.family
+        req_action = (action or request.data.get('action') or '').lower()
+
+        if memory_id is None and req_action == 'purge_all':
+            is_admin = request.family_membership.role.code in [
+                FamilyRole.SystemRole.OWNER,
+                FamilyRole.SystemRole.ADMIN,
+            ]
+            if not is_admin:
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Admin authorization required to permanently purge."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            Memory.objects.filter(family=family, status=Memory.MemoryStatus.TRASHED).delete()
+            return success_response(message="Archive trash permanently emptied.")
+
         memory = Memory.objects.filter(id=memory_id, family=family, status=Memory.MemoryStatus.TRASHED).first()
         if not memory:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Item not in trash."}}, status=status.HTTP_404_NOT_FOUND)
 
-        if action.lower() == 'restore':
+        if req_action == 'restore':
             memory.status = Memory.MemoryStatus.PUBLISHED
             memory.trashed_at = None
             memory.save(update_fields=['status', 'trashed_at'])
             return success_response(message="Memory restored to vault.")
 
-        elif action.lower() == 'purge':
+        elif req_action == 'purge':
             is_admin = request.family_membership.role.code in [FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN]
             if not is_admin:
                 return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Admin authorization required to permanently purge."}}, status=status.HTTP_403_FORBIDDEN)
@@ -144,7 +165,155 @@ class MemoryTrashView(APIView):
                 delete_media_asset_and_file(asset)
             return success_response(message="Memory permanently deleted.")
 
-        return Response({"success": False, "error": {"code": "BAD_REQUEST", "message": "Use 'restore' or 'purge'."}}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"success": False, "error": {"code": "BAD_REQUEST", "message": "Use 'restore', 'purge', or 'purge_all'."}}, status=status.HTTP_400_BAD_REQUEST)
+
+
+SAFE_MEMORY_MEDIA_RE = re.compile(
+    r'^[0-9a-f-]{36}\.(png|jpe?g|webp|gif|pdf|mp3|wav|ogg|m4a|aac|mp4|mov|webm)$',
+    re.IGNORECASE,
+)
+
+MEMORY_EXT_MEDIA_TYPE = {
+    'png': Memory.MediaType.IMAGE,
+    'jpg': Memory.MediaType.IMAGE,
+    'jpeg': Memory.MediaType.IMAGE,
+    'webp': Memory.MediaType.IMAGE,
+    'gif': Memory.MediaType.IMAGE,
+    'pdf': Memory.MediaType.DOCUMENT,
+    'mp3': Memory.MediaType.AUDIO,
+    'wav': Memory.MediaType.AUDIO,
+    'ogg': Memory.MediaType.AUDIO,
+    'm4a': Memory.MediaType.AUDIO,
+    'aac': Memory.MediaType.AUDIO,
+    'mp4': Memory.MediaType.VIDEO,
+    'mov': Memory.MediaType.VIDEO,
+    'webm': Memory.MediaType.VIDEO,
+}
+
+
+class MemoryMediaUploadView(APIView):
+    permission_classes = [IsFamilyMember]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, id=None, slug=None):
+        """Uploads a real memory file (photo, PDF document, audio, or video) to family media storage with quota tracking."""
+        import hashlib
+        from django.db import transaction
+        from apps.media_storage.models import MediaAsset
+        from apps.media_storage.services import check_family_storage_quota
+
+        family = request.family
+        file_obj = request.FILES.get('file')
+        if not file_obj:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Media file is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if file_obj.size > 50 * 1024 * 1024:
+            return Response(
+                {"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Media file must be under 50 MB."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
+        inferred_type = MEMORY_EXT_MEDIA_TYPE.get(ext)
+        if not inferred_type:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "INVALID_FORMAT",
+                        "message": "Unsupported file type. Upload PNG, JPG, WebP, GIF, PDF, MP3, WAV, OGG, M4A, AAC, MP4, MOV, or WebM.",
+                    },
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        requested_type = (request.data.get('media_type') or '').upper()
+        media_type = requested_type if requested_type in dict(Memory.MediaType.choices) else inferred_type
+
+        filename = f"{uuid.uuid4()}.{ext}"
+        storage_key = f"memories/{family.id}/{filename}"
+        dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'memories', str(family.id))
+        dest_path = os.path.join(dest_dir, filename)
+        media_url = f"/api/v1/families/by-slug/{family.slug}/memories/media/{filename}/"
+        thumbnail_url = media_url if inferred_type == Memory.MediaType.IMAGE else ""
+        mime_type = getattr(file_obj, 'content_type', '') or 'application/octet-stream'
+
+        try:
+            with transaction.atomic():
+                locked_family = Family.objects.select_for_update().get(pk=family.pk)
+                check_family_storage_quota(locked_family, file_obj.size)
+                os.makedirs(dest_dir, exist_ok=True)
+                hasher = hashlib.sha256()
+                actual_bytes = 0
+                with open(dest_path, 'wb+') as dest:
+                    for chunk in file_obj.chunks():
+                        dest.write(chunk)
+                        hasher.update(chunk)
+                        actual_bytes += len(chunk)
+                if actual_bytes != file_obj.size:
+                    check_family_storage_quota(locked_family, actual_bytes)
+                asset = MediaAsset.objects.create(
+                    family=locked_family,
+                    uploaded_by=request.user,
+                    media_type=media_type,
+                    file_name=file_obj.name[:255],
+                    mime_type=mime_type[:120],
+                    file_size_bytes=actual_bytes,
+                    storage_key=storage_key,
+                    storage_bucket='local-media-vault',
+                    public_url=media_url,
+                    thumbnail_url=thumbnail_url,
+                    checksum_sha256=hasher.hexdigest(),
+                    processing_status=MediaAsset.ProcessingStatus.READY,
+                )
+        except ValueError as exc:
+            if os.path.isfile(dest_path):
+                try:
+                    os.remove(dest_path)
+                except OSError:
+                    pass
+            return Response(
+                {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return success_response(
+            data={
+                "media_asset_id": str(asset.id),
+                "url": media_url,
+                "thumbnail_url": thumbnail_url,
+                "filename": filename,
+                "original_name": file_obj.name,
+                "media_type": media_type,
+                "file_size_bytes": actual_bytes,
+            },
+            status_code=status.HTTP_201_CREATED,
+        )
+
+
+class MemoryMediaServeView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, filename, id=None, slug=None):
+        """Serves an uploaded family memory file safely by unguessable UUID filename."""
+        if not SAFE_MEMORY_MEDIA_RE.match(filename):
+            raise Http404("Invalid filename.")
+
+        family = (
+            Family.objects.filter(slug=slug).first()
+            if slug
+            else Family.objects.filter(id=id).first()
+        )
+        if not family:
+            raise Http404("Family not found.")
+
+        file_path = os.path.join(str(settings.MEDIA_ROOT), 'memories', str(family.id), filename)
+        if not os.path.isfile(file_path):
+            raise Http404("Media file not found.")
+        return FileResponse(open(file_path, 'rb'))
 
 
 class ModerationQueueView(APIView):

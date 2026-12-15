@@ -41,14 +41,18 @@ class Event(models.Model):
 
     start_datetime = models.DateTimeField()
     end_datetime = models.DateTimeField(null=True, blank=True)
+    ethiopian_date = models.CharField(max_length=120, blank=True, default='')
 
     location_name = models.CharField(max_length=200, blank=True, default='')
     location_address = models.CharField(max_length=300, blank=True, default='')
     location_city = models.CharField(max_length=120, blank=True, default='Addis Ababa')
     location_country = models.CharField(max_length=100, default='Ethiopia')
+    location_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    location_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    location_place_id = models.CharField(max_length=120, blank=True, default='')
 
     description = models.TextField(blank=True, default='')
-    cover_image_url = models.URLField(max_length=500, blank=True, default='')
+    cover_image_url = models.CharField(max_length=1000, blank=True, default='')
     live_stream_url = models.URLField(max_length=500, blank=True, default='')
     is_virtual = models.BooleanField(default=False)
 

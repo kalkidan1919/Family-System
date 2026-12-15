@@ -158,6 +158,28 @@ def _deliver_email(to_email: str, subject: str, text_body: str, html_body: str) 
         )
 
     if backend == 'django.core.mail.backends.smtp.EmailBackend':
+        resend_api_key = getattr(settings, 'RESEND_API_KEY', '').strip()
+        if resend_api_key:
+            try:
+                import resend
+                resend.api_key = resend_api_key
+                from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'KinKeep <onboarding@resend.dev>')
+                if 'your-email@gmail.com' in from_email:
+                    from_email = 'KinKeep <onboarding@resend.dev>'
+                resend.Emails.send({
+                    "from": from_email,
+                    "to": [to_email],
+                    "subject": subject,
+                    "html": html_body,
+                    "text": text_body,
+                })
+                return
+            except Exception as exc:
+                logger.error("Resend email delivery failed for %s: %s", to_email, exc)
+                raise EmailDeliveryError(
+                    f"Unable to deliver email via Resend: {exc}"
+                ) from exc
+
         email_host = getattr(settings, 'EMAIL_HOST', '').strip()
         if not email_host:
             raise EmailDeliveryError(
@@ -334,10 +356,14 @@ def verify_email_token_or_code(token_or_code: str, email: str | None = None) -> 
 def _validate_google_oauth_config() -> tuple[str, str]:
     client_id = getattr(settings, 'GOOGLE_OAUTH_CLIENT_ID', '').strip()
     client_secret = getattr(settings, 'GOOGLE_OAUTH_CLIENT_SECRET', '').strip()
-    if not client_id or not client_secret:
+    is_placeholder = (
+        client_id.startswith('your-')
+        or client_secret.startswith('your-')
+    )
+    if not client_id or not client_secret or is_placeholder:
         raise GoogleAuthError(
             "Google Sign-In is not configured on the server. "
-            "Please set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in environment variables.",
+            "Please set real GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET values in .env.",
             code='GOOGLE_OAUTH_NOT_CONFIGURED',
             status_code=503,
         )

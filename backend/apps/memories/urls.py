@@ -2,12 +2,14 @@ from django.urls import path
 from apps.memories.views import (
     MemoryListView, MemoryDetailView, MemoryTrashView,
     ModerationQueueView, AlbumListView, AlbumDetailView,
-    AlbumAddMemoriesView
+    AlbumAddMemoriesView, MemoryMediaUploadView, MemoryMediaServeView,
 )
 
 urlpatterns = [
-    # Slug-based routes
+    # Slug-based routes (specific endpoints before <uuid:memory_id>)
     path('by-slug/<str:slug>/memories/', MemoryListView.as_view(), name='slug-memories-list'),
+    path('by-slug/<str:slug>/memories/upload/', MemoryMediaUploadView.as_view(), name='slug-memories-upload'),
+    path('by-slug/<str:slug>/memories/media/<str:filename>/', MemoryMediaServeView.as_view(), name='slug-memories-media-serve'),
     path('by-slug/<str:slug>/memories/trash/', MemoryTrashView.as_view(), name='slug-memories-trash-list'),
     path('by-slug/<str:slug>/memories/trash/<uuid:memory_id>/<str:action>/', MemoryTrashView.as_view(), name='slug-memories-trash-action'),
     path('by-slug/<str:slug>/memories/moderation/', ModerationQueueView.as_view(), name='slug-memories-moderation-list'),
@@ -19,6 +21,8 @@ urlpatterns = [
 
     # UUID-based routes
     path('<uuid:id>/memories/', MemoryListView.as_view(), name='memories-list'),
+    path('<uuid:id>/memories/upload/', MemoryMediaUploadView.as_view(), name='memories-upload'),
+    path('<uuid:id>/memories/media/<str:filename>/', MemoryMediaServeView.as_view(), name='memories-media-serve'),
     path('<uuid:id>/memories/trash/', MemoryTrashView.as_view(), name='memories-trash-list'),
     path('<uuid:id>/memories/trash/<uuid:memory_id>/<str:action>/', MemoryTrashView.as_view(), name='memories-trash-action'),
     path('<uuid:id>/memories/moderation/', ModerationQueueView.as_view(), name='memories-moderation-list'),

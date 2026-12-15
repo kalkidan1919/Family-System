@@ -2,18 +2,32 @@ from rest_framework import serializers
 from apps.memories.models import Memory, Album, AlbumMemoryLink
 from apps.genealogy.serializers import PersonSerializer
 from apps.genealogy.models import Person
+from apps.events.utils import gregorian_to_ethiopian
+
+
+def _validate_media_location(value: str) -> str:
+    val = (value or '').strip()
+    if not val:
+        return val
+    if val.startswith('/') or val.startswith('http://') or val.startswith('https://'):
+        return val
+    raise serializers.ValidationError("Enter a valid URL or /api/ media path.")
 
 
 class MemorySerializer(serializers.ModelSerializer):
     linked_persons = PersonSerializer(many=True, read_only=True)
     uploader_name = serializers.SerializerMethodField()
     media_asset_id = serializers.UUIDField(read_only=True)
+    ethiopian_date = serializers.SerializerMethodField()
+    albums = serializers.SerializerMethodField()
+    event_title = serializers.SerializerMethodField()
 
     class Meta:
         model = Memory
         fields = [
             'id', 'family_id', 'media_asset_id', 'title', 'description', 'media_type', 'media_url',
-            'thumbnail_url', 'event_id', 'linked_persons', 'taken_at', 'taken_year',
+            'thumbnail_url', 'event_id', 'event_title', 'linked_persons', 'albums',
+            'taken_at', 'taken_year', 'ethiopian_date',
             'taken_at_is_approximate', 'location_name', 'status', 'moderation_status',
             'moderation_notes', 'uploader_name', 'created_at', 'updated_at', 'trashed_at'
         ]
@@ -26,12 +40,26 @@ class MemorySerializer(serializers.ModelSerializer):
             return f"Guest: {obj.guest_session.guest_nickname}"
         return "Family Archive"
 
+    def get_ethiopian_date(self, obj):
+        if obj.taken_at:
+            return gregorian_to_ethiopian(obj.taken_at)
+        return None
+
+    def get_albums(self, obj):
+        return [
+            {'id': str(a.id), 'title': a.title, 'slug': a.slug}
+            for a in obj.albums.all()
+        ]
+
+    def get_event_title(self, obj):
+        return obj.event.title if obj.event else None
+
 
 class CreateMemorySerializer(serializers.ModelSerializer):
     linked_person_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, write_only=True
     )
-    album_id = serializers.UUIDField(required=False, write_only=True)
+    album_id = serializers.UUIDField(required=False, allow_null=True, write_only=True)
 
     class Meta:
         model = Memory
@@ -41,9 +69,17 @@ class CreateMemorySerializer(serializers.ModelSerializer):
             'location_name', 'linked_person_ids', 'album_id'
         ]
 
+    def validate_media_url(self, value):
+        return _validate_media_location(value)
+
+    def validate_thumbnail_url(self, value):
+        return _validate_media_location(value)
+
     def create(self, validated_data):
         linked_person_ids = validated_data.pop('linked_person_ids', [])
         album_id = validated_data.pop('album_id', None)
+        if validated_data.get('taken_at') and not validated_data.get('taken_year'):
+            validated_data['taken_year'] = validated_data['taken_at'].year
 
         memory = super().create(validated_data)
 
@@ -54,7 +90,29 @@ class CreateMemorySerializer(serializers.ModelSerializer):
         if album_id:
             album = Album.objects.filter(id=album_id, family=memory.family).first()
             if album:
-                AlbumMemoryLink.objects.create(album=album, memory=memory)
+                AlbumMemoryLink.objects.get_or_create(album=album, memory=memory)
+
+        return memory
+
+    def update(self, instance, validated_data):
+        linked_person_ids = validated_data.pop('linked_person_ids', None)
+        has_album_key = 'album_id' in validated_data
+        album_id = validated_data.pop('album_id', None)
+        if validated_data.get('taken_at') and 'taken_year' not in validated_data:
+            validated_data['taken_year'] = validated_data['taken_at'].year
+
+        memory = super().update(instance, validated_data)
+
+        if linked_person_ids is not None:
+            valid_persons = Person.objects.filter(id__in=linked_person_ids, family=memory.family)
+            memory.linked_persons.set(valid_persons)
+
+        if has_album_key:
+            AlbumMemoryLink.objects.filter(memory=memory).delete()
+            if album_id:
+                album = Album.objects.filter(id=album_id, family=memory.family).first()
+                if album:
+                    AlbumMemoryLink.objects.get_or_create(album=album, memory=memory)
 
         return memory
 

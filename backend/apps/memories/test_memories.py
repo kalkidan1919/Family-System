@@ -1,7 +1,9 @@
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
+import tempfile
 
 from apps.families.models import Family, FamilyRole, FamilyMembership
 from apps.memories.models import Memory, Album, AlbumMemoryLink
@@ -134,3 +136,54 @@ class MemoryTests(TestCase):
         unreviewed.refresh_from_db()
         self.assertEqual(unreviewed.status, Memory.MemoryStatus.PUBLISHED)
         self.assertEqual(unreviewed.moderation_status, Memory.ModerationStatus.APPROVED)
+
+    def test_upload_serve_patch_and_purge_all_memory(self):
+        """Tests real memory file upload, serving, metadata edit with Ethiopian date, and empty trash."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with override_settings(MEDIA_ROOT=tmpdir):
+                img = SimpleUploadedFile('wedding.png', b'\x89PNG\r\n\x1a\nfakepng', content_type='image/png')
+                upload_url = f'/api/v1/families/by-slug/{self.family.slug}/memories/upload/'
+                res_up = self.client.post(upload_url, {'file': img}, format='multipart')
+                self.assertEqual(res_up.status_code, status.HTTP_201_CREATED)
+                media_url = res_up.data['data']['url']
+                self.assertIn(f'/api/v1/families/by-slug/{self.family.slug}/memories/media/', media_url)
+
+                album = Album.objects.create(family=self.family, created_by=self.user, title='Heritage')
+                create_url = f'/api/v1/families/by-slug/{self.family.slug}/memories/'
+                res_create = self.client.post(
+                    create_url,
+                    {
+                        'title': 'Uploaded Heritage Photo',
+                        'media_type': 'IMAGE',
+                        'media_url': media_url,
+                        'thumbnail_url': media_url,
+                        'taken_at': '2026-12-15',
+                    },
+                    format='json',
+                )
+                self.assertEqual(res_create.status_code, status.HTTP_201_CREATED)
+                mem_id = res_create.data['data']['id']
+                self.assertIsNotNone(res_create.data['data']['ethiopian_date'])
+
+                patch_url = f'/api/v1/families/by-slug/{self.family.slug}/memories/{mem_id}/'
+                res_patch = self.client.patch(
+                    patch_url,
+                    {'title': 'Updated Title', 'album_id': str(album.id)},
+                    format='json',
+                )
+                self.assertEqual(res_patch.status_code, status.HTTP_200_OK)
+                self.assertEqual(res_patch.data['data']['title'], 'Updated Title')
+                self.assertEqual(res_patch.data['data']['albums'][0]['id'], str(album.id))
+
+                self.client.delete(patch_url)
+                purge_res = self.client.post(
+                    f'/api/v1/families/by-slug/{self.family.slug}/memories/trash/',
+                    {'action': 'purge_all'},
+                    format='json',
+                )
+                self.assertEqual(purge_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(Memory.objects.filter(id=mem_id).count(), 0)
+
+                res_serve = self.client.get(media_url)
+                self.assertEqual(res_serve.status_code, status.HTTP_200_OK)
+                res_serve.close()

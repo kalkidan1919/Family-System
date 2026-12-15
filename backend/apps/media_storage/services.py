@@ -327,6 +327,7 @@ def reconcile_platform_storage() -> Dict[str, Any]:
     local_assets = MediaAsset.objects.filter(
         models.Q(storage_bucket='local-media-vault')
         | models.Q(storage_key__startswith='vault/')
+        | models.Q(storage_key__startswith='memories/')
         | models.Q(storage_key__startswith='person_photos/')
     )
 

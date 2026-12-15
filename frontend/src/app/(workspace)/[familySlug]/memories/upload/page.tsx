@@ -1,172 +1,218 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { useRouter, useParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Upload,
-  Camera,
+  CheckCircle2,
+  X,
   FileText,
   Volume2,
   Film,
-  CheckCircle2,
-  X,
-  Sparkles,
+  AlertCircle,
+  Loader2,
   Calendar,
-  MapPin,
-  Users,
-  Layers,
-  Lock,
-  Globe
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 
-interface StagedFile {
+interface TreePersonOption {
   id: string;
-  name: string;
-  size: string;
-  previewUrl: string;
-  rawFile?: File;
+  label: string;
 }
 
-const TREE_PEOPLE = [
-  "Elias Bekele (Patriarch)",
-  "Aster Wolde (Matriarch)",
-  "Dawit Bekele (Father)",
-  "Hana Mekonnen (Mother)",
-  "Selam Bekele (Daughter)",
-  "Yonas Bekele (Son)",
-  "Meron Bekele (Granddaughter)",
-  "Tadesse Wolde (Uncle)"
-];
+interface AlbumOption {
+  id: string;
+  title: string;
+}
 
-const EXISTING_ALBUMS = [
-  "Gondar Ancestral Heritage",
-  "Buna Rituals & Elders",
-  "Historical Deeds & Lineage",
-  "Timkat Celebrations",
-  "Weddings & Melse"
-];
+interface EventOption {
+  id: string;
+  title: string;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function inferMediaTypeFromFile(file: File): "IMAGE" | "DOCUMENT" | "AUDIO" | "VIDEO" {
+  const mime = (file.type || "").toLowerCase();
+  const name = file.name.toLowerCase();
+  if (mime.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac)$/.test(name)) return "AUDIO";
+  if (mime.startsWith("video/") || /\.(mp4|mov|webm)$/.test(name)) return "VIDEO";
+  if (mime === "application/pdf" || /\.pdf$/.test(name)) return "DOCUMENT";
+  return "IMAGE";
+}
 
 export default function UploadMemoryPage() {
-  const router = useRouter();
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [files, setFiles] = useState<StagedFile[]>([]);
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>("");
 
-  // Form Metadata
+  // Dynamic family options loaded from backend
+  const [peopleOptions, setPeopleOptions] = useState<TreePersonOption[]>([]);
+  const [albumOptions, setAlbumOptions] = useState<AlbumOption[]>([]);
+  const [eventOptions, setEventOptions] = useState<EventOption[]>([]);
+
+  // Form Metadata (clean defaults — no demo text)
   const [title, setTitle] = useState("");
-  const [titleAmharic, setTitleAmharic] = useState("");
-  const [mediaType, setMediaType] = useState<"photo" | "document" | "audio" | "video">("photo");
-  const [dateGregorian, setDateGregorian] = useState("1968-09-12");
-  const [dateEthiopian, setDateEthiopian] = useState("መስከረም 2, 1961 ዓ.ም");
-  const [isApproximateDate, setIsApproximateDate] = useState(false);
-  const [location, setLocation] = useState("Gondar, Fasil Ghebbi Cathedral");
-  const [selectedPeople, setSelectedPeople] = useState<string[]>(["Elias Bekele (Patriarch)", "Aster Wolde (Matriarch)"]);
-  const [selectedAlbum, setSelectedAlbum] = useState(EXISTING_ALBUMS[0]);
+  const [mediaType, setMediaType] = useState<"IMAGE" | "DOCUMENT" | "AUDIO" | "VIDEO">("IMAGE");
+  const [dateGregorian, setDateGregorian] = useState("");
+  const [location, setLocation] = useState("");
+  const [selectedPersonIds, setSelectedPersonIds] = useState<string[]>([]);
+  const [selectedAlbumId, setSelectedAlbumId] = useState("");
+  const [selectedEventId, setSelectedEventId] = useState("");
   const [description, setDescription] = useState("");
-  const [privacy, setPrivacy] = useState<"family" | "branch">("family");
+  const [isApproximateDate, setIsApproximateDate] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [createdMemoryId, setCreatedMemoryId] = useState<string | null>(null);
 
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files?.[0];
-    if (!picked) return;
-    setUploadError(null);
-    const sizeLabel =
-      picked.size >= 1024 * 1024
-        ? `${(picked.size / (1024 * 1024)).toFixed(2)} MB`
-        : `${Math.max(1, Math.round(picked.size / 1024))} KB`;
-    setFiles([
-      {
-        id: `st-${Date.now()}`,
-        name: picked.name,
-        size: sizeLabel,
-        previewUrl: picked.type.startsWith("image/")
-          ? URL.createObjectURL(picked)
-          : "/assets/images/feature-memory-archive.jpeg",
-        rawFile: picked,
-      },
-    ]);
-  };
+  useEffect(() => {
+    if (!slug) return;
+    async function loadOptions() {
+      const [personsRes, albumsRes, eventsRes] = await Promise.all([
+        apiRequest(`/api/v1/families/by-slug/${slug}/persons/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/albums/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/events/`),
+      ]);
 
-  const handleSimulateAddPhoto = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleRemoveFile = (id: string) => {
-    setFiles(files.filter((f) => f.id !== id));
-  };
-
-  const togglePerson = (person: string) => {
-    if (selectedPeople.includes(person)) {
-      setSelectedPeople(selectedPeople.filter((p) => p !== person));
-    } else {
-      setSelectedPeople([...selectedPeople, person]);
+      if (personsRes.success && Array.isArray(personsRes.data)) {
+        setPeopleOptions(
+          personsRes.data.map((p: any) => ({
+            id: p.id,
+            label: `${p.first_name || ""} ${p.father_name || ""}`.trim() || "Relative",
+          }))
+        );
+      }
+      if (albumsRes.success && Array.isArray(albumsRes.data)) {
+        setAlbumOptions(albumsRes.data.map((a: any) => ({ id: a.id, title: a.title })));
+      }
+      if (eventsRes.success && Array.isArray(eventsRes.data)) {
+        setEventOptions(eventsRes.data.map((ev: any) => ({ id: ev.id, title: ev.title })));
+      }
     }
+    loadOptions();
+  }, [slug]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const ethiopianDate = dateGregorian ? gregorianToEthiopian(dateGregorian) : null;
+
+  const handleFileChosen = (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(file);
+    const detected = inferMediaTypeFromFile(file);
+    setMediaType(detected);
+    setPreviewUrl(URL.createObjectURL(file));
+    if (!title.trim()) {
+      const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ");
+      setTitle(cleanName);
+    }
+  };
+
+  const handleRemoveFile = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(null);
+    setPreviewUrl("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const togglePerson = (personId: string) => {
+    setSelectedPersonIds((prev) =>
+      prev.includes(personId) ? prev.filter((id) => id !== personId) : [...prev, personId]
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (files.length === 0 || !files[0]?.rawFile) {
-      setUploadError("Please select a real file to upload.");
+    if (!selectedFile) {
+      setError("Please select a file from your computer to upload.");
       return;
     }
-    setUploadError(null);
+    if (!title.trim()) {
+      setError("Please enter a title for this memory.");
+      return;
+    }
+
     setIsSubmitting(true);
+    setError(null);
 
     try {
+      // 1. Upload real binary file via multipart FormData (with auto token refresh)
       const formData = new FormData();
-      formData.append("file", files[0].rawFile);
+      formData.append("file", selectedFile);
+      formData.append("media_type", mediaType);
 
-      const uploadRes = await apiRequest(`/api/v1/families/by-slug/${slug}/media/upload/`, {
+      const uploadJson = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/upload/`, {
         method: "POST",
         body: formData,
       });
 
-      if (!uploadRes.success || !uploadRes.data) {
-        setUploadError(uploadRes.error?.message || "Failed to upload file.");
+      if (!uploadJson.success || !uploadJson.data?.url) {
+        setError(
+          uploadJson?.error?.message || "Failed to upload media file. Please check file type and size."
+        );
+        setIsSubmitting(false);
         return;
       }
 
-      const mediaUrl = uploadRes.data.file_url;
-      const memRes = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/`, {
+      const uploadedUrl: string = uploadJson.data.url;
+      const thumbnailUrl: string = uploadJson.data.thumbnail_url || "";
+
+      // 2. Create Memory record in PostgreSQL
+      const payload: Record<string, any> = {
+        title: title.trim(),
+        description: description.trim(),
+        media_type: mediaType,
+        media_url: uploadedUrl,
+        thumbnail_url: thumbnailUrl,
+        location_name: location.trim(),
+        taken_at_is_approximate: isApproximateDate,
+      };
+      if (uploadJson.data.media_asset_id) payload.media_asset = uploadJson.data.media_asset_id;
+      if (dateGregorian) payload.taken_at = dateGregorian;
+      if (selectedPersonIds.length > 0) payload.linked_person_ids = selectedPersonIds;
+      if (selectedAlbumId) payload.album_id = selectedAlbumId;
+      if (selectedEventId) payload.event = selectedEventId;
+
+      const createRes = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/`, {
         method: "POST",
-        body: JSON.stringify({
-          media_asset: uploadRes.data.media_asset_id,
-          title: title || files[0].name || "Family Archive Item",
-          description,
-          media_type: uploadRes.data.media_type || mediaType.toUpperCase(),
-          media_url: mediaUrl,
-          thumbnail_url: uploadRes.data.thumbnail_url || "",
-          location_name: location,
-          taken_at_is_approximate: isApproximateDate,
-        }),
+        body: JSON.stringify(payload),
       });
 
-      if (!memRes.success) {
-        setUploadError(memRes.error?.message || "File uploaded but saving memory record failed.");
+      if (!createRes.success || !createRes.data?.id) {
+        setError(createRes.error?.message || "File uploaded, but failed to save memory details.");
+        setIsSubmitting(false);
         return;
       }
 
-      setIsSuccess(true);
+      setCreatedMemoryId(createRes.data.id);
     } catch {
-      setUploadError("Unexpected error while uploading memory.");
+      setError("Network error while saving memory to your family vault.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
+      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
@@ -180,7 +226,7 @@ export default function UploadMemoryPage() {
                 Upload to Memory Vault
               </h1>
               <p className="text-xs text-[#736B5E]">
-                Add photographs, vintage church documents, and oral recordings to your archive
+                Upload real photographs, PDFs, audio recordings, or videos to your family archive
               </p>
             </div>
           </div>
@@ -188,7 +234,7 @@ export default function UploadMemoryPage() {
       </div>
 
       <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
-        {isSuccess ? (
+        {createdMemoryId ? (
           <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center shadow-lg">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-8 w-8" />
@@ -197,15 +243,15 @@ export default function UploadMemoryPage() {
               Memory Preserved in Vault!
             </h2>
             <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E]">
-              &ldquo;{title || "Elias & Aster Wedding Portrait"}&rdquo; has been saved to your living family archive and linked to the tagged relatives in your family tree.
+              &ldquo;{title}&rdquo; has been saved to your family archive.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href={`/${slug}/memories/mem-1`}
+                href={`/${slug}/memories/${createdMemoryId}`}
                 className="rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
               >
-                View Memory Lightbox
+                View Memory Details
               </Link>
               <Link
                 href={`/${slug}/memories`}
@@ -216,114 +262,110 @@ export default function UploadMemoryPage() {
             </div>
           </div>
         ) : (
-            <form onSubmit={handleSubmit} className="space-y-8">
-              {uploadError && (
-                <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
-                  {uploadError}
-                </div>
-              )}
+          <form onSubmit={handleSubmit} className="space-y-8">
+            {error && (
+              <div className="flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* 1. Real File Picker */}
+            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+                1. Select File to Preserve *
+              </h2>
+              <p className="text-xs text-[#736B5E]">
+                Supports PNG, JPG, WebP, GIF, PDF, MP3, WAV, OGG, M4A, MP4, MOV, and WebM up to 50 MB
+              </p>
+
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*,video/*,audio/*,application/pdf"
-                onChange={handleFilePick}
+                accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,audio/*,video/*"
+                onChange={(e) => handleFileChosen(e.target.files?.[0])}
                 className="hidden"
               />
-            {/* 1. File Upload Dropzone */}
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-              <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                1. Select Files to Preserve
-              </h2>
-              <p className="text-xs text-[#736B5E]">
-                High-resolution scans of vintage photographs, certificates, or audio recordings
-              </p>
 
-              <div
-                onClick={handleSimulateAddPhoto}
-                className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-[#FAF5EE] p-8 text-center transition hover:border-[#C18B58] hover:bg-[#F3EAD9]"
-              >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#C18B58] shadow-sm">
-                  <Upload className="h-6 w-6" />
+              {!selectedFile ? (
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleFileChosen(e.dataTransfer.files?.[0]);
+                  }}
+                  className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-[#FAF5EE] p-8 text-center transition hover:border-[#C18B58] hover:bg-[#F3EAD9]"
+                >
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#C18B58] shadow-sm">
+                    <Upload className="h-6 w-6" />
+                  </div>
+                  <p className="mt-3 text-sm font-semibold text-[#2B2B2B]">
+                    Drag and drop a file here, or click to choose from your computer
+                  </p>
+                  <p className="mt-1 text-xs text-[#736B5E]">
+                    Real photos, documents, audio memos, or family videos
+                  </p>
                 </div>
-                <p className="mt-3 text-sm font-semibold text-[#2B2B2B]">
-                  Drag and drop files here, or click to browse
-                </p>
-                <p className="mt-1 text-xs text-[#736B5E]">
-                  Supports PNG, JPG, TIFF, PDF, MP3, WAV up to 100MB per file
-                </p>
-              </div>
-
-              {/* Uploaded Files Grid */}
-              {files.length > 0 && (
-                <div className="mt-4 space-y-2">
-                  {files.map((file) => (
-                    <div
-                      key={file.id}
-                      className="flex items-center justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="relative h-12 w-12 overflow-hidden rounded-lg bg-[#EAE3D6]">
-                          <Image
-                            src={file.previewUrl}
-                            alt={file.name}
-                            fill
-                            className="object-cover"
-                          />
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-[#2B2B2B]">
-                            {file.name}
-                          </p>
-                          <p className="text-[11px] text-[#736B5E]">{file.size} • Ready</p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFile(file.id)}
-                        className="rounded-full p-1 text-[#736B5E] hover:bg-white hover:text-[#9A3B3B]"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+              ) : (
+                <div className="mt-4 flex items-center justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg bg-[#EAE3D6]">
+                      {mediaType === "IMAGE" && previewUrl ? (
+                        <img
+                          src={previewUrl}
+                          alt={selectedFile.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : mediaType === "DOCUMENT" ? (
+                        <FileText className="h-6 w-6 text-[#C18B58]" />
+                      ) : mediaType === "AUDIO" ? (
+                        <Volume2 className="h-6 w-6 text-[#C18B58]" />
+                      ) : (
+                        <Film className="h-6 w-6 text-[#C18B58]" />
+                      )}
                     </div>
-                  ))}
+                    <div>
+                      <p className="text-xs font-semibold text-[#2B2B2B]">
+                        {selectedFile.name}
+                      </p>
+                      <p className="text-[11px] text-[#736B5E]">
+                        {formatFileSize(selectedFile.size)} &bull; {mediaType} &bull; Ready to upload
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleRemoveFile}
+                    className="rounded-full p-1 text-[#736B5E] hover:bg-white hover:text-[#9A3B3B]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
               )}
             </div>
 
-            {/* 2. Metadata & Historical Timeline Context */}
+            {/* 2. Metadata & Calendar */}
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
                 2. Memory Details & Timeline Context
               </h2>
               <p className="text-xs text-[#736B5E]">
-                Anchor this moment in your family history with dates, locations, and descriptions
+                Anchor this moment in your family history with real dates, locations, and notes
               </p>
 
               <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
-                <div>
+                <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Title (English) *
+                    Memory Title *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Elias & Aster Wedding in Gondar"
+                    placeholder="Enter a descriptive title for this memory..."
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Amharic Title (የማስታወሻው ስም)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="ለምሳሌ: የኤልያስ እና አስቴር የሰርግ ፎቶ በጎንደር"
-                    value={titleAmharic}
-                    onChange={(e) => setTitleAmharic(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -334,13 +376,15 @@ export default function UploadMemoryPage() {
                   </label>
                   <select
                     value={mediaType}
-                    onChange={(e) => setMediaType(e.target.value as any)}
+                    onChange={(e) =>
+                      setMediaType(e.target.value as "IMAGE" | "DOCUMENT" | "AUDIO" | "VIDEO")
+                    }
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
-                    <option value="photo">Photograph (የፎቶ ማስታወሻ)</option>
-                    <option value="document">Historical Document / Church Deed (የሰነድ ማስታወሻ)</option>
-                    <option value="audio">Voice Recording / Oral Memo (የድምፅ ቅጂ)</option>
-                    <option value="video">Video Clip (የቪዲዮ ማስታወሻ)</option>
+                    <option value="IMAGE">Photograph (ፎቶ)</option>
+                    <option value="DOCUMENT">Historical Document / Certificate (ሰነድ)</option>
+                    <option value="AUDIO">Voice Recording / Audio Memo (ድምፅ)</option>
+                    <option value="VIDEO">Video Clip (ቪዲዮ)</option>
                   </select>
                 </div>
 
@@ -350,7 +394,7 @@ export default function UploadMemoryPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Gondar, Fasil Ghebbi Cathedral"
+                    placeholder="e.g. Addis Ababa, Gondar, or family home"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -359,7 +403,7 @@ export default function UploadMemoryPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Date (Gregorian)
+                    Date Taken (Gregorian)
                   </label>
                   <input
                     type="date"
@@ -367,19 +411,34 @@ export default function UploadMemoryPage() {
                     onChange={(e) => setDateGregorian(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
+                  <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#736B5E]">
+                    <input
+                      type="checkbox"
+                      checked={isApproximateDate}
+                      onChange={(e) => setIsApproximateDate(e.target.checked)}
+                      className="rounded border-[#EAE3D6] text-[#C18B58]"
+                    />
+                    <span>Approximate historical date</span>
+                  </label>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Ethiopian Calendar Equivalent
+                    Ethiopian Calendar Equivalent (Auto-Calculated)
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. መስከረም 2, 1961 ዓ.ም"
-                    value={dateEthiopian}
-                    onChange={(e) => setDateEthiopian(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                  />
+                  <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] px-3.5 py-2.5 text-xs text-[#2B2B2B]">
+                    <Calendar className="h-4 w-4 text-[#C18B58] shrink-0" />
+                    {ethiopianDate ? (
+                      <span>
+                        <strong>{ethiopianDate.formattedAmharic}</strong>{" "}
+                        <span className="text-[#736B5E]">({ethiopianDate.formattedEnglish})</span>
+                      </span>
+                    ) : (
+                      <span className="text-[#A89F91]">
+                        Select a Gregorian date to calculate automatically
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="md:col-span-2">
@@ -388,7 +447,7 @@ export default function UploadMemoryPage() {
                   </label>
                   <textarea
                     rows={3}
-                    placeholder="Describe what occurred, who was present, and what makes this moment precious..."
+                    placeholder="Describe what happened, who was there, and why this moment matters..."
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -397,58 +456,85 @@ export default function UploadMemoryPage() {
               </div>
             </div>
 
-            {/* 3. Tag People & Assign Album */}
+            {/* 3. Tag Relatives, Album, and Event */}
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                3. Tag Relatives & Curate Album
+                3. Tag Relatives, Album &amp; Event
               </h2>
               <p className="text-xs text-[#736B5E]">
-                Connecting relatives to this memory will automatically showcase it on their individual Family Tree profiles
+                Optionally link relatives from your family tree, an album, or a family event
               </p>
 
               {/* People Tagging */}
               <div className="mt-5">
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Tag Family Members in Photo ({selectedPeople.length} tagged)
+                  Tag Family Members ({selectedPersonIds.length} tagged)
                 </label>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {TREE_PEOPLE.map((person) => {
-                    const isSelected = selectedPeople.includes(person);
-                    return (
-                      <button
-                        key={person}
-                        type="button"
-                        onClick={() => togglePerson(person)}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                          isSelected
-                            ? "bg-[#C18B58] text-white"
-                            : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:border-[#C18B58]"
-                        }`}
-                      >
-                        {isSelected && "✓ "}
-                        {person}
-                      </button>
-                    );
-                  })}
-                </div>
+                {peopleOptions.length === 0 ? (
+                  <p className="mt-2 text-xs text-[#736B5E]">
+                    No relatives found in your Family Tree yet. You can add relatives later and tag them by editing this memory.
+                  </p>
+                ) : (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {peopleOptions.map((person) => {
+                      const isSelected = selectedPersonIds.includes(person.id);
+                      return (
+                        <button
+                          key={person.id}
+                          type="button"
+                          onClick={() => togglePerson(person.id)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                            isSelected
+                              ? "bg-[#C18B58] text-white"
+                              : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:border-[#C18B58]"
+                          }`}
+                        >
+                          {isSelected && "✓ "}
+                          {person.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {/* Album Selection */}
-              <div className="mt-6 border-t border-[#EAE3D6] pt-5">
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Assign to Curated Album
-                </label>
-                <select
-                  value={selectedAlbum}
-                  onChange={(e) => setSelectedAlbum(e.target.value)}
-                  className="mt-1.5 w-full max-w-md rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                >
-                  {EXISTING_ALBUMS.map((alb) => (
-                    <option key={alb} value={alb}>
-                      {alb}
-                    </option>
-                  ))}
-                </select>
+              {/* Album & Event Selectors */}
+              <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[#EAE3D6] pt-5 md:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                    Assign to Album (Optional)
+                  </label>
+                  <select
+                    value={selectedAlbumId}
+                    onChange={(e) => setSelectedAlbumId(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  >
+                    <option value="">No Album (Vault Only)</option>
+                    {albumOptions.map((alb) => (
+                      <option key={alb.id} value={alb.id}>
+                        {alb.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                    Link to Family Event (Optional)
+                  </label>
+                  <select
+                    value={selectedEventId}
+                    onChange={(e) => setSelectedEventId(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  >
+                    <option value="">No Event Linked</option>
+                    {eventOptions.map((ev) => (
+                      <option key={ev.id} value={ev.id}>
+                        {ev.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -463,11 +549,14 @@ export default function UploadMemoryPage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting || files.length === 0}
+                disabled={isSubmitting || !selectedFile}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <span>Saving to Living Archive...</span>
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Uploading &amp; Saving...</span>
+                  </>
                 ) : (
                   <span>Preserve in Memory Vault</span>
                 )}

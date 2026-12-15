@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import {
@@ -9,50 +9,166 @@ import {
   CheckCircle2,
   AlertTriangle,
   Save,
-  X
+  Loader2,
+  AlertCircle,
+  Calendar,
 } from "lucide-react";
+import { apiRequest } from "@/services/api";
+import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+
+interface AlbumOption {
+  id: string;
+  title: string;
+}
+
+interface PersonOption {
+  id: string;
+  label: string;
+}
 
 export default function EditMemoryMetadataPage() {
   const router = useRouter();
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
-  const memoryId = (params?.memoryId as string) || "mem-1";
+  const slug = (params?.familySlug as string) || "";
+  const memoryId = (params?.memoryId as string) || "";
 
-  // Form states
-  const [title, setTitle] = useState("Elias & Aster Wedding Portrait");
-  const [titleAmharic, setTitleAmharic] = useState("የኤልያስ እና አስቴር የጋብቻ ፎቶ");
-  const [dateGregorian, setDateGregorian] = useState("1968-09-12");
-  const [dateEthiopian, setDateEthiopian] = useState("መስከረም 2, 1961 ዓ.ም");
-  const [location, setLocation] = useState("Gondar, Fasil Ghebbi Cathedral");
-  const [album, setAlbum] = useState("Gondar Ancestral Heritage");
-  const [description, setDescription] = useState(
-    "Captured following the traditional holy matrimony service in Gondar. Both Elias and Aster wore handwoven royal gold-embroidered silk Kaba capes. This photograph survived the journey to Addis Ababa and was preserved by family elders for over five decades."
-  );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [title, setTitle] = useState("");
+  const [dateGregorian, setDateGregorian] = useState("");
+  const [isApproximateDate, setIsApproximateDate] = useState(false);
+  const [location, setLocation] = useState("");
+  const [selectedAlbumId, setSelectedAlbumId] = useState("");
+  const [selectedPersonIds, setSelectedPersonIds] = useState<string[]>([]);
+  const [description, setDescription] = useState("");
+
+  const [albums, setAlbums] = useState<AlbumOption[]>([]);
+  const [people, setPeople] = useState<PersonOption[]>([]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showTrashConfirm, setShowTrashConfirm] = useState(false);
+  const [isTrashing, setIsTrashing] = useState(false);
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    setTimeout(() => {
-      setIsSaving(false);
-      setSaveSuccess(true);
-      setTimeout(() => {
-        router.push(`/${slug}/memories/${memoryId}`);
-      }, 800);
-    }, 700);
+  useEffect(() => {
+    if (!slug || !memoryId) return;
+    async function loadData() {
+      setLoading(true);
+      setError(null);
+
+      const [memRes, albRes, perRes] = await Promise.all([
+        apiRequest(`/api/v1/families/by-slug/${slug}/memories/${memoryId}/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/albums/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/persons/`),
+      ]);
+
+      if (!memRes.success || !memRes.data) {
+        setError(memRes.error?.message || "Unable to load memory for editing.");
+        setLoading(false);
+        return;
+      }
+
+      const m = memRes.data;
+      setTitle(m.title || "");
+      setDateGregorian(m.taken_at || "");
+      setIsApproximateDate(Boolean(m.taken_at_is_approximate));
+      setLocation(m.location_name || "");
+      setDescription(m.description || "");
+      setSelectedAlbumId(Array.isArray(m.albums) && m.albums[0] ? m.albums[0].id : "");
+      setSelectedPersonIds(
+        Array.isArray(m.linked_persons) ? m.linked_persons.map((p: any) => p.id) : []
+      );
+
+      if (albRes.success && Array.isArray(albRes.data)) {
+        setAlbums(albRes.data.map((a: any) => ({ id: a.id, title: a.title })));
+      }
+      if (perRes.success && Array.isArray(perRes.data)) {
+        setPeople(
+          perRes.data.map((p: any) => ({
+            id: p.id,
+            label: `${p.first_name || ""} ${p.father_name || ""}`.trim() || "Relative",
+          }))
+        );
+      }
+
+      setLoading(false);
+    }
+    loadData();
+  }, [slug, memoryId]);
+
+  const ethiopianDate = dateGregorian ? gregorianToEthiopian(dateGregorian) : null;
+
+  const togglePerson = (personId: string) => {
+    setSelectedPersonIds((prev) =>
+      prev.includes(personId) ? prev.filter((id) => id !== personId) : [...prev, personId]
+    );
   };
 
-  const handleTrash = () => {
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      setError("Title is required.");
+      return;
+    }
+
+    setIsSaving(true);
+    setError(null);
+
+    const payload: Record<string, any> = {
+      title: title.trim(),
+      description: description.trim(),
+      location_name: location.trim(),
+      taken_at: dateGregorian || null,
+      taken_at_is_approximate: isApproximateDate,
+      album_id: selectedAlbumId || null,
+      linked_person_ids: selectedPersonIds,
+    };
+
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/${memoryId}/`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+
+    setIsSaving(false);
+    if (!res.success) {
+      setError(res.error?.message || "Failed to save memory changes.");
+      return;
+    }
+
+    setSaveSuccess(true);
+    setTimeout(() => {
+      router.push(`/${slug}/memories/${memoryId}`);
+    }, 600);
+  };
+
+  const handleTrash = async () => {
+    setIsTrashing(true);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/${memoryId}/`, {
+      method: "DELETE",
+    });
+    setIsTrashing(false);
+    if (!res.success) {
+      setShowTrashConfirm(false);
+      setError(res.error?.message || "Failed to move memory to trash.");
+      return;
+    }
     router.push(`/${slug}/memories/trash`);
   };
 
+  if (loading) {
+    return (
+      <div className="flex min-h-[380px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+        <p className="mt-3 text-xs text-[#736B5E]">Loading memory metadata...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
+      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
@@ -63,10 +179,10 @@ export default function EditMemoryMetadataPage() {
             </Link>
             <div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Edit Memory Metadata
+                Edit Memory Details
               </h1>
               <p className="text-xs text-[#736B5E]">
-                Update dates, places, titles, or relocate to another family album
+                Update dates, locations, tagged relatives, or album assignment
               </p>
             </div>
           </div>
@@ -83,6 +199,13 @@ export default function EditMemoryMetadataPage() {
       </div>
 
       <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
+        {error && (
+          <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         {saveSuccess ? (
           <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center shadow-sm">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
@@ -91,16 +214,17 @@ export default function EditMemoryMetadataPage() {
             <h2 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
               Changes Saved!
             </h2>
-            <p className="text-xs text-[#736B5E]">
-              Redirecting to memory view...
-            </p>
+            <p className="text-xs text-[#736B5E]">Redirecting to memory view...</p>
           </div>
         ) : (
-          <form onSubmit={handleSave} className="space-y-6 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
+          <form
+            onSubmit={handleSave}
+            className="space-y-6 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8"
+          >
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <div>
+              <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Title (English) *
+                  Memory Title *
                 </label>
                 <input
                   type="text"
@@ -113,19 +237,7 @@ export default function EditMemoryMetadataPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Amharic Title (የማስታወሻው ስም)
-                </label>
-                <input
-                  type="text"
-                  value={titleAmharic}
-                  onChange={(e) => setTitleAmharic(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Date (Gregorian)
+                  Date Taken (Gregorian)
                 </label>
                 <input
                   type="date"
@@ -133,18 +245,32 @@ export default function EditMemoryMetadataPage() {
                   onChange={(e) => setDateGregorian(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
+                <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#736B5E]">
+                  <input
+                    type="checkbox"
+                    checked={isApproximateDate}
+                    onChange={(e) => setIsApproximateDate(e.target.checked)}
+                    className="rounded border-[#EAE3D6] text-[#C18B58]"
+                  />
+                  <span>Approximate historical date</span>
+                </label>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Ethiopian Calendar Reference
+                  Ethiopian Calendar Equivalent
                 </label>
-                <input
-                  type="text"
-                  value={dateEthiopian}
-                  onChange={(e) => setDateEthiopian(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                />
+                <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] px-3.5 py-2.5 text-xs text-[#2B2B2B]">
+                  <Calendar className="h-4 w-4 text-[#C18B58] shrink-0" />
+                  {ethiopianDate ? (
+                    <span>
+                      <strong>{ethiopianDate.formattedAmharic}</strong>{" "}
+                      <span className="text-[#736B5E]">({ethiopianDate.formattedEnglish})</span>
+                    </span>
+                  ) : (
+                    <span className="text-[#A89F91]">Select a Gregorian date</span>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -155,6 +281,7 @@ export default function EditMemoryMetadataPage() {
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
+                  placeholder="Enter location..."
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -164,25 +291,56 @@ export default function EditMemoryMetadataPage() {
                   Assigned Album
                 </label>
                 <select
-                  value={album}
-                  onChange={(e) => setAlbum(e.target.value)}
+                  value={selectedAlbumId}
+                  onChange={(e) => setSelectedAlbumId(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 >
-                  <option value="Gondar Ancestral Heritage">Gondar Ancestral Heritage</option>
-                  <option value="Buna Rituals & Elders">Buna Rituals & Elders</option>
-                  <option value="Historical Deeds & Lineage">Historical Deeds & Lineage</option>
-                  <option value="Timkat Celebrations">Timkat Celebrations</option>
+                  <option value="">No Album (Vault Only)</option>
+                  {albums.map((alb) => (
+                    <option key={alb.id} value={alb.id}>
+                      {alb.title}
+                    </option>
+                  ))}
                 </select>
               </div>
 
+              {people.length > 0 && (
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                    Tagged Relatives ({selectedPersonIds.length})
+                  </label>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {people.map((person) => {
+                      const active = selectedPersonIds.includes(person.id);
+                      return (
+                        <button
+                          key={person.id}
+                          type="button"
+                          onClick={() => togglePerson(person.id)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                            active
+                              ? "bg-[#C18B58] text-white"
+                              : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:border-[#C18B58]"
+                          }`}
+                        >
+                          {active && "✓ "}
+                          {person.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Historical Narrative & Notes
+                  Story &amp; Historical Notes
                 </label>
                 <textarea
                   rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Describe this memory..."
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -202,7 +360,7 @@ export default function EditMemoryMetadataPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
-                <span>{isSaving ? "Saving..." : "Save Metadata"}</span>
+                <span>{isSaving ? "Saving..." : "Save Changes"}</span>
               </button>
             </div>
           </form>
@@ -220,7 +378,7 @@ export default function EditMemoryMetadataPage() {
               Move Memory to Trash?
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              This memory will be removed from your public family timeline and tree. It can be restored at any time within the next <strong>30 days</strong> from the Archive Trash.
+              This memory will be removed from the Memory Vault and kept in Archive Trash for 30 days.
             </p>
 
             <div className="mt-6 flex items-center justify-end gap-3">
@@ -233,10 +391,11 @@ export default function EditMemoryMetadataPage() {
               </button>
               <button
                 type="button"
+                disabled={isTrashing}
                 onClick={handleTrash}
-                className="rounded-xl bg-[#9A3B3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#802E2E]"
+                className="rounded-xl bg-[#9A3B3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#802E2E] disabled:opacity-50"
               >
-                Confirm Move to Trash
+                {isTrashing ? "Moving..." : "Confirm Move to Trash"}
               </button>
             </div>
           </div>
