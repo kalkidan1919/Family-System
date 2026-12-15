@@ -1,0 +1,38 @@
+@startuml
+title Figure 3-7: Creating a Family Space & Initializing Founder Stewardship
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Authenticated User" as User
+participant "CreateFamilyPage\n(Next.js)" as UI
+participant "FamilyListCreateView" as API
+participant "FamilyService &\nLegacyService" as Svc
+database "PostgreSQL" as DB
+
+User -> UI : Submit family name, origin city/country
+UI -> API : POST /api/v1/families
+API -> DB : Generate unique slug
+API -> Svc : transaction.atomic()
+Svc -> DB : INSERT families (created_by=user, current_steward=user, status=ACTIVE)
+Svc -> DB : Ensure System Roles (FAMILY_OWNER .. FAMILY_VIEWER)
+Svc -> DB : INSERT family_memberships (role=FAMILY_OWNER, status=ACTIVE)
+Svc -> DB : INSERT family_stewardship_records (Gen 1, status=ACTIVE, is_original_founder=True)
+API --> UI : 201 Created (Family & Owner Membership)
+UI --> User : Redirect to /<familySlug>/dashboard
+@enduml

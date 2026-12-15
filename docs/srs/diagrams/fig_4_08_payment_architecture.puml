@@ -1,0 +1,57 @@
+@startuml
+title Figure 4-8: Multi-Provider Payment Processing & Reconciliation Architecture
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam rectangleBorderColor #C18B58
+skinparam rectangleBackgroundColor #FDFBF7
+skinparam nodeBorderColor #8B5E34
+skinparam nodeBackgroundColor #FAF5EE
+skinparam componentBorderColor #C18B58
+skinparam componentBackgroundColor #FAF5EE
+skinparam databaseBorderColor #2C5282
+skinparam databaseBackgroundColor #EDF4F7
+skinparam ArrowColor #4A4338
+
+actor "Family Billing Admin" as Billing
+actor "Platform Super Admin" as Admin
+
+rectangle "KinKeep Payments Layer (apps.payments)" {
+  component "CheckoutInitiateView &\nBankTransferSubmitView" as InitAPI
+  component "BasePaymentProvider Interface\n+ is_payment_sandbox_mode()" as Base
+  component "ChapaProvider\n(HMAC-SHA256)" as Chapa
+  component "TelebirrProvider\n(Credential-Gated*)" as Telebirr
+  component "StripeProvider\n(Stripe-Signature HMAC)" as Stripe
+  component "BankTransferProvider\n(Pending Manual Claim)" as Bank
+  component "Idempotent PaymentService\n(select_for_update + Amount/Currency Match)" as Svc
+  component "ReconcileView\n(409 Duplicate Guard + AuditLog)" as Rec
+}
+
+database "PostgreSQL\n(payment_transactions,\nfamily_subscriptions,\nsubscription_invoices)" as DB
+
+Billing --> InitAPI : Select Plan + Provider
+InitAPI --> Base
+Base --> Chapa
+Base --> Telebirr
+Base --> Stripe
+Base --> Bank
+Chapa --> Svc : Signed Webhook
+Telebirr --> Svc : Callback
+Stripe --> Svc : Signed Webhook
+Bank --> Rec : Pending Review Only
+Admin --> Rec : Verification Ref + Reason
+Svc --> DB : Atomic Activation
+Rec --> DB : Reconcile + Audit
+
+note bottom of Telebirr
+  *Implemented Status Note:
+  Chapa & Stripe enforce HMAC webhook signatures in live mode.
+  Telebirr live RSA cryptographic verification is not yet implemented
+  (currently checks non-empty header + public key presence).
+end note
+@enduml

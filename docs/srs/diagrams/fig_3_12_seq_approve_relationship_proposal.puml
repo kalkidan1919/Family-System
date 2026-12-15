@@ -1,0 +1,39 @@
+@startuml
+title Figure 3-12: Approving a Relationship Proposal Sequence Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Reviewer / Admin / Owner" as Mod
+participant "ProposalsPage\n(Next.js)" as UI
+participant "PendingTreeChangeActionView" as API
+participant "GenealogyService" as Svc
+database "PostgreSQL" as DB
+
+Mod -> UI : Review pending proposal & click Approve
+UI -> API : POST .../tree/proposals/<proposal_id>/approve/
+API -> API : Check _can_approve_proposals() & reviewer != proposed_by
+API -> Svc : transaction.atomic()
+Svc -> Svc : Re-verify cycle check & parent conflicts before commit
+Svc -> DB : Create Person / ParentChildRelationship / PartnerRelationship
+Svc -> Svc : Auto-resolve matching unconfirmed RelationshipClaims
+Svc -> DB : UPDATE PendingTreeChange (status=APPROVED, reviewed_by, reviewed_at)
+Svc -> Svc : recompute_family_generations()
+Svc -> DB : INSERT AuditLog (TREE_PROPOSAL_APPROVED)
+API --> UI : 200 Approved & Graph Updated
+@enduml

@@ -1,0 +1,30 @@
+@startuml
+allowmixing
+title Figure 3-40: User Login Collaboration Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam objectBorderColor #C18B58
+skinparam objectBackgroundColor #FAF5EE
+skinparam actorBorderColor #8B5E34
+skinparam actorBackgroundColor #FAF5EE
+skinparam ArrowColor #4A4338
+
+actor ":Registered User" as U
+object ":LoginPage" as UI
+object ":LoginView" as View
+object ":AccountService" as Svc
+object ":UserSession" as Sess
+object ":PostgreSQL DB" as DB
+
+U -right- UI : 1: submitCredentials() [->]\n8: routeByRole(/admin or /families) [<-]
+UI -down- View : 2: POST /api/v1/auth/login [->]\n7: 200 JWT + cookie + user [<-]
+View -down- Svc : 3: authenticate_user() [->]
+Svc -right- DB : 4: lookupUserByEmail() [->]\n5: verifyArgon2Password() [->]
+Svc -down- Sess : 6: createSession(refreshHash) [->]
+@enduml

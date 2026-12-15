@@ -1,0 +1,33 @@
+@startuml
+allowmixing
+title Figure 3-44: Family Invitation and Membership Collaboration Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam objectBorderColor #C18B58
+skinparam objectBackgroundColor #FAF5EE
+skinparam actorBorderColor #8B5E34
+skinparam actorBackgroundColor #FAF5EE
+skinparam ArrowColor #4A4338
+
+actor ":Family Admin" as Admin
+actor ":Invited Relative" as Invitee
+object ":InvitePage" as UI1
+object ":AcceptInvitePage" as UI2
+object ":InvitationViews" as Views
+object ":PostgreSQL DB" as DB
+object ":SMTP Mailer" as Mail
+
+Admin -right- UI1 : 1: sendInvite(email, role) [->]
+UI1 -down- Views : 2: POST .../invitations [->]
+Views -right- DB : 3: storeSHA256TokenHash(PENDING) [->]
+Views -down- Mail : 4: emailInviteLink() [->]
+Invitee -left- UI2 : 5: openInviteAndAccept() [->]
+UI2 -up- Views : 6: POST .../invitations/<token>/accept [->]
+Views -right- DB : 7: upsertFamilyMembership(ACTIVE) & markACCEPTED [->]
+@enduml

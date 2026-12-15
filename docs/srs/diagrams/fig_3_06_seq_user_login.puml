@@ -1,0 +1,45 @@
+@startuml
+title Figure 3-6: User Login, Account Status & Role Redirect Sequence Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor User
+participant "LoginPage\n(Next.js)" as UI
+participant "LoginView\n(DRF Throttled)" as API
+participant "AccountService" as Svc
+database "PostgreSQL" as DB
+
+User -> UI : Enter email & password
+UI -> API : POST /api/v1/auth/login
+API -> DB : Lookup User by normalized email
+API -> Svc : Verify password against Argon2id hash
+alt Invalid Credentials or Suspended/Deactivated
+  API --> UI : 401 / 403 Account Restricted
+  UI --> User : Show authentication error
+else Valid Credentials & Active
+  API -> Svc : Generate HS256 Access JWT (15m) + Refresh Token (7d)
+  Svc -> DB : INSERT user_sessions (refresh_token_hash), UPDATE last_login_at
+  API --> UI : 200 OK (Set HTTP-only cookie + user flags + tokens)
+  alt user.is_staff OR user.is_superuser
+    UI --> User : Redirect to /admin/dashboard
+  else Standard Family User
+    UI --> User : Redirect to /workspaces -> /families
+  end
+end
+@enduml

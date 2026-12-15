@@ -1,0 +1,49 @@
+@startuml
+title Figure 3-29: Registration and Login Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:User opens /register or /login;
+if (New Account?) then (yes)
+  :Check PlatformSetting allow_registrations;
+  if (Registrations Allowed?) then (no)
+    :Return 403 REGISTRATION_DISABLED;
+    stop
+  else (yes)
+    :Submit name, email, password (or Google OAuth);
+    :Hash password with Argon2id;
+    :Create User (PENDING) & email 6-digit OTP;
+    :Submit OTP code on /verify-email;
+    :Activate User (ACTIVE, is_verified=True);
+  endif
+endif
+:Submit login credentials;
+:Verify Argon2id hash & account status != SUSPENDED;
+if (Maintenance Mode ON?) then (yes)
+  if (is_staff OR is_superuser?) then (no)
+    :Block workspace APIs (503) & show /maintenance;
+    stop
+  endif
+endif
+:Create UserSession + Issue JWT Access & Refresh Tokens;
+if (is_staff OR is_superuser?) then (yes)
+  :Redirect to /admin/dashboard;
+else (no)
+  :Redirect to /families;
+endif
+stop
+@enduml

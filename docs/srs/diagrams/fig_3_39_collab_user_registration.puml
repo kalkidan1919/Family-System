@@ -1,0 +1,32 @@
+@startuml
+allowmixing
+title Figure 3-39: User Registration Collaboration Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam objectBorderColor #C18B58
+skinparam objectBackgroundColor #FAF5EE
+skinparam actorBorderColor #8B5E34
+skinparam actorBackgroundColor #FAF5EE
+skinparam ArrowColor #4A4338
+
+actor ":Visitor" as Vis
+object ":RegisterPage" as UI
+object ":RegisterView" as View
+object ":PlatformSettings" as Gate
+object ":AccountService" as Svc
+object ":PostgreSQL DB" as DB
+object ":SMTP Mailer" as Mail
+
+Vis -right- UI : 1: fillRegistrationForm() [->]\n9: showVerificationPrompt() [<-]
+UI -down- View : 2: POST /api/v1/auth/register [->]\n8: 201 Created [<-]
+View -right- Gate : 3: is_registration_allowed() [->]
+View -down- Svc : 4: register_user() [->]
+Svc -right- DB : 5: checkEmailUnique() [->]\n6: saveUser(PENDING) + OTP [->]
+Svc -down- Mail : 7: sendVerificationEmail() [->]
+@enduml

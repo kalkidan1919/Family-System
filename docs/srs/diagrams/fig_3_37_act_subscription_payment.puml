@@ -1,0 +1,38 @@
+@startuml
+title Figure 3-37: Subscription and Payment Processing Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:Family Owner/Billing Admin opens /[familySlug]/billing/plans;
+:Select target Plan & currency (ETB or USD);
+if (Payment Method?) then (Chapa / Telebirr / Stripe)
+  :Create PaymentTransaction (INITIATED -> PENDING);
+  :Redirect to Gateway Checkout URL;
+  :Gateway fires signed webhook to /api/v1/payments/webhooks/<provider>/;
+  :Verify signature, currency & amount >= expected;
+  if (Valid?) then (yes)
+    :Mark COMPLETED + create/renew FamilySubscription + Paid Invoice;
+  else (no)
+    :Mark FAILED (no plan upgrade);
+  endif
+else (Bank Transfer)
+  :Submit FT bank reference & note;
+  :Create PaymentTransaction (PENDING);
+  :Super Admin verifies settlement evidence & reconciles transaction;
+endif
+stop
+@enduml

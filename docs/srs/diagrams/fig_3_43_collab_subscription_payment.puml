@@ -1,0 +1,33 @@
+@startuml
+allowmixing
+title Figure 3-43: Family Subscription and Payment Collaboration Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam objectBorderColor #C18B58
+skinparam objectBackgroundColor #FAF5EE
+skinparam actorBorderColor #8B5E34
+skinparam actorBackgroundColor #FAF5EE
+skinparam ArrowColor #4A4338
+
+actor ":Family Owner" as Owner
+object ":BillingCheckoutPage" as UI
+object ":CheckoutInitiateView" as Init
+object ":PaymentWebhookView" as Hook
+object ":PaymentService" as Svc
+object ":Gateway / Admin" as GW
+object ":PostgreSQL DB" as DB
+
+Owner -right- UI : 1: selectPlanAndProvider() [->]\n2: redirectToGateway() [<-]
+UI -down- Init : 3: POST .../payments/checkout/ [->]
+Init -right- Svc : 4: createTransaction(INITIATED->PENDING) [->]
+Init -down- GW : 5: initializeCheckout() [->]
+GW -right- Hook : 6: POST .../webhooks/<provider>/ [->]
+Hook -up- Svc : 7: verifyHMAC & processWebhook() [->]
+Svc -down- DB : 8: markCOMPLETED + activateSubscription + Invoice [->]
+@enduml

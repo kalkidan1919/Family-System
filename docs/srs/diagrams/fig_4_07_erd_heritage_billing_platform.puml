@@ -1,0 +1,196 @@
+@startuml
+title Figure 4-7: Entity Relationship Diagram — Part 2 (Heritage, Memories, Media, Events, Billing, Support & Admin)
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam entityBorderColor #C18B58
+skinparam entityBackgroundColor #FFFFFF
+skinparam entityHeaderBackgroundColor #FAF5EE
+skinparam packageBorderColor #8B5E34
+skinparam packageBackgroundColor #FDFBF7
+skinparam ArrowColor #4A4338
+hide circle
+skinparam linetype ortho
+
+
+entity "families" as families {
+  * id : UUID <<PK>>
+  --
+  * slug : VARCHAR(120) <<UK>>
+}
+
+entity "heritage_story" as stories {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  author_id : UUID <<FK>>
+  * title : VARCHAR(255)
+  * status : VARCHAR(20)
+  * category : VARCHAR(30)
+}
+
+entity "heritage_timelinemilestone" as milestones {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  primary_story_id : UUID <<FK>>
+  * year : INT
+  * category : VARCHAR(30)
+}
+
+entity "media_storage_mediaasset" as media {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * storage_key : VARCHAR(500) <<UK>>
+  * file_size_bytes : BIGINT
+  * media_type : VARCHAR(15)
+  * processing_status : VARCHAR(20)
+}
+
+entity "memories_memory" as memories {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  media_asset_id : UUID <<FK>>
+  event_id : UUID <<FK>>
+  guest_session_id : UUID <<FK>>
+  * status : VARCHAR(20)
+  * moderation_status : VARCHAR(20)
+}
+
+entity "memories_album" as albums {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * title : VARCHAR(200)
+}
+
+entity "events_event" as events {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * title : VARCHAR(255)
+  * start_datetime : TIMESTAMPTZ
+  * status : VARCHAR(20)
+}
+
+entity "guest_uploads_eventqrtoken" as qr {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * event_id : UUID <<FK>>
+  * token_hash : VARCHAR(64) <<UK>>
+  * expires_at : TIMESTAMPTZ
+}
+
+entity "guest_uploads_guestuploadsession" as gsess {
+  * id : UUID <<PK>>
+  --
+  * qr_token_id : UUID <<FK>>
+  * session_token_hash : VARCHAR(64) <<UK>>
+}
+
+entity "subscription_plans" as plans {
+  * id : UUID <<PK>>
+  --
+  * slug : VARCHAR(120) <<UK>>
+  * price_etb : DECIMAL(10,2)
+  * price_usd : DECIMAL(10,2)
+  * storage_limit_bytes : BIGINT
+}
+
+entity "family_subscriptions" as subs {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK,UK>>
+  * plan_id : UUID <<FK>>
+  * status : VARCHAR(20)
+  * current_period_end : TIMESTAMPTZ
+}
+
+entity "subscription_invoices" as inv {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  subscription_id : UUID <<FK>>
+  * invoice_number : VARCHAR(64) <<UK>>
+  * amount : DECIMAL(10,2)
+}
+
+entity "payment_transactions" as ptx {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  subscription_id : UUID <<FK>>
+  plan_id : UUID <<FK>>
+  invoice_id : UUID <<FK>>
+  * reference : VARCHAR(100) <<UK>>
+  * idempotency_key : VARCHAR(128) <<UK>>
+  * status : VARCHAR(20)
+}
+
+entity "support_tickets" as tickets {
+  * id : UUID <<PK>>
+  --
+  * ticket_number : VARCHAR(32) <<UK>>
+  user_id : UUID <<FK>>
+  family_id : UUID <<FK>>
+  * status : VARCHAR(20)
+}
+
+entity "support_ticket_messages" as tmsgs {
+  * id : UUID <<PK>>
+  --
+  * ticket_id : UUID <<FK>>
+  * is_internal_note : BOOLEAN
+}
+
+entity "family_notifications" as notif {
+  * id : UUID <<PK>>
+  --
+  family_id : UUID <<FK>>
+  * recipient_id : UUID <<FK>>
+  notice_id : UUID
+  * category : VARCHAR(30)
+}
+
+entity "platform_notices" as pnot {
+  * id : UUID <<PK>>
+  --
+  * notice_type : VARCHAR(30)
+  * target_audience : VARCHAR(30)
+  * delivered_count : INT
+}
+
+entity "audit_logs" as audit {
+  * id : UUID <<PK>>
+  --
+  actor_id : UUID <<FK>>
+  * action : VARCHAR(50)
+  * target_type : VARCHAR(50)
+  * details : JSONB
+}
+
+families ||--o{ stories
+stories ||--o{ milestones
+families ||--o{ media
+media ||--o{ memories
+families ||--o{ albums
+families ||--o{ events
+events ||--o{ qr
+qr ||--o{ gsess
+gsess ||--o{ memories
+plans ||--o{ subs
+families ||--o| subs
+subs ||--o{ inv
+ptx }o--|| families
+ptx }o--o| subs
+ptx }o--o| plans
+ptx }o--o| inv
+tickets ||--o{ tmsgs
+families ||--o{ notif
+@enduml

@@ -1,0 +1,30 @@
+@startuml
+allowmixing
+title Figure 3-41: Adding a Family Person Collaboration Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam objectBorderColor #C18B58
+skinparam objectBackgroundColor #FAF5EE
+skinparam actorBorderColor #8B5E34
+skinparam actorBackgroundColor #FAF5EE
+skinparam ArrowColor #4A4338
+
+actor ":Family Member" as M
+object ":AddPersonModal" as UI
+object ":DuplicateDetector" as Dup
+object ":PersonListCreateView" as View
+object ":GenealogyService" as Gen
+object ":PostgreSQL DB" as DB
+
+M -right- UI : 1: enterEthiopianNames() [->]\n8: renderUpdatedTreeOrPending() [<-]
+UI -right- Dup : 2: POST .../persons/duplicates/ [->]\n3: returnCandidateMatches() [<-]
+UI -down- View : 4: POST .../persons/ [->]\n7: 201 Created / 202 Pending [<-]
+View -right- Gen : 5: validateAcyclicityAndSave() [->]
+Gen -down- DB : 6: INSERT Person / ParentChild / AuditLog [->]
+@enduml

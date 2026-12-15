@@ -1,0 +1,251 @@
+@startuml
+title KinKeep Complete PostgreSQL Database Schema (Unified ERD)
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam entityBorderColor #C18B58
+skinparam entityBackgroundColor #FFFFFF
+skinparam entityHeaderBackgroundColor #FAF5EE
+skinparam packageBorderColor #8B5E34
+skinparam packageBackgroundColor #FDFBF7
+skinparam ArrowColor #4A4338
+hide circle
+skinparam linetype ortho
+
+
+package "Identity & Auth" {
+  entity users {
+    * id : UUID <<PK>>
+    email : VARCHAR <<UK>>
+    status : VARCHAR
+    is_staff : BOOL
+    is_superuser : BOOL
+  }
+  entity user_profiles {
+    * id : UUID <<PK>>
+    * user_id : UUID <<FK,UK>>
+  }
+  entity user_sessions {
+    * id : UUID <<PK>>
+    * user_id : UUID <<FK>>
+    refresh_token_hash : VARCHAR <<UK>>
+  }
+  entity email_verification_tokens {
+    * id : UUID <<PK>>
+    * user_id : UUID <<FK>>
+  }
+  entity password_reset_tokens {
+    * id : UUID <<PK>>
+    * user_id : UUID <<FK>>
+  }
+}
+
+package "Tenancy, RBAC & Stewardship" {
+  entity families {
+    * id : UUID <<PK>>
+    slug : VARCHAR <<UK>>
+    * created_by_id : UUID <<FK>>
+    current_steward_id : UUID <<FK>>
+  }
+  entity family_roles {
+    * id : UUID <<PK>>
+    code : VARCHAR <<UK>>
+  }
+  entity permissions {
+    * id : UUID <<PK>>
+    code : VARCHAR <<UK>>
+  }
+  entity role_permissions {
+    * id : BIGINT <<PK>>
+    * role_id : UUID <<FK>>
+    * permission_id : UUID <<FK>>
+  }
+  entity family_memberships {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    * user_id : UUID <<FK>>
+    * role_id : UUID <<FK>>
+  }
+  entity family_invitations {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    token_hash : VARCHAR <<UK>>
+  }
+  entity family_stewardship_records {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    * steward_id : UUID <<FK>>
+  }
+  entity family_stewardship_nominations {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+  }
+  entity family_succession_requests {
+    * id : UUID <<PK>>
+    * nomination_id : UUID <<FK>>
+  }
+}
+
+package "Genealogy & Cross-Space Graph" {
+  entity genealogy_person {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    first_name : VARCHAR
+    father_name : VARCHAR
+    grandfather_name : VARCHAR
+    generation_level : INT
+  }
+  entity genealogy_personaccountlink {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    * person_id : UUID <<FK,UK>>
+    * user_id : UUID <<FK>>
+  }
+  entity genealogy_parentchildrelationship {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    * parent_id : UUID <<FK>>
+    * child_id : UUID <<FK>>
+  }
+  entity genealogy_partnerrelationship {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    * person1_id : UUID <<FK>>
+    * person2_id : UUID <<FK>>
+  }
+  entity genealogy_pendingtreechange {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+  }
+  entity genealogy_relationshipclaim {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+  }
+  entity genealogy_cross_space_person_links {
+    * id : UUID <<PK>>
+    * person_a_id : UUID <<FK>>
+    * family_a_id : UUID <<FK>>
+    * person_b_id : UUID <<FK>>
+    * family_b_id : UUID <<FK>>
+  }
+}
+
+package "Heritage, Media, Events, Billing & Governance" {
+  entity heritage_story {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+  }
+  entity heritage_timelinemilestone {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+  }
+  entity media_storage_mediaasset {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    file_size_bytes : BIGINT
+  }
+  entity memories_memory {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    media_asset_id : UUID <<FK>>
+  }
+  entity memories_album {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+  }
+  entity events_event {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+  }
+  entity guest_uploads_eventqrtoken {
+    * id : UUID <<PK>>
+    * event_id : UUID <<FK>>
+  }
+  entity guest_uploads_guestuploadsession {
+    * id : UUID <<PK>>
+    * qr_token_id : UUID <<FK>>
+  }
+  entity subscription_plans {
+    * id : UUID <<PK>>
+    slug : VARCHAR <<UK>>
+  }
+  entity family_subscriptions {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK,UK>>
+    * plan_id : UUID <<FK>>
+  }
+  entity subscription_invoices {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+  }
+  entity payment_transactions {
+    * id : UUID <<PK>>
+    * family_id : UUID <<FK>>
+    reference : VARCHAR <<UK>>
+  }
+  entity support_tickets {
+    * id : UUID <<PK>>
+    ticket_number : VARCHAR <<UK>>
+  }
+  entity support_ticket_messages {
+    * id : UUID <<PK>>
+    * ticket_id : UUID <<FK>>
+  }
+  entity family_notifications {
+    * id : UUID <<PK>>
+    * recipient_id : UUID <<FK>>
+  }
+  entity audit_logs {
+    * id : UUID <<PK>>
+    actor_id : UUID <<FK>>
+  }
+  entity platform_notices {
+    * id : UUID <<PK>>
+  }
+  entity platform_settings {
+    * id : BIGINT <<PK>>
+    key : VARCHAR <<UK>>
+  }
+}
+
+users ||--|| user_profiles
+users ||--o{ user_sessions
+users ||--o{ email_verification_tokens
+users ||--o{ password_reset_tokens
+users ||--o{ family_memberships
+families ||--o{ family_memberships
+family_roles ||--o{ family_memberships
+family_roles ||--o{ role_permissions
+permissions ||--o{ role_permissions
+families ||--o{ family_invitations
+families ||--o{ family_stewardship_records
+families ||--o{ family_stewardship_nominations
+family_stewardship_nominations ||--o{ family_succession_requests
+families ||--o{ genealogy_person
+genealogy_person ||--o| genealogy_personaccountlink
+genealogy_person ||--o{ genealogy_parentchildrelationship
+genealogy_person ||--o{ genealogy_partnerrelationship
+families ||--o{ genealogy_pendingtreechange
+families ||--o{ genealogy_relationshipclaim
+genealogy_person ||--o{ genealogy_cross_space_person_links
+families ||--o{ heritage_story
+families ||--o{ heritage_timelinemilestone
+families ||--o{ media_storage_mediaasset
+families ||--o{ memories_memory
+families ||--o{ memories_album
+families ||--o{ events_event
+events_event ||--o{ guest_uploads_eventqrtoken
+guest_uploads_eventqrtoken ||--o{ guest_uploads_guestuploadsession
+families ||--o| family_subscriptions
+subscription_plans ||--o{ family_subscriptions
+family_subscriptions ||--o{ subscription_invoices
+families ||--o{ payment_transactions
+support_tickets ||--o{ support_ticket_messages
+users ||--o{ family_notifications
+users ||--o{ audit_logs
+email_verification_tokens -[hidden]down-> genealogy_person
+family_succession_requests -[hidden]down-> events_event
+@enduml

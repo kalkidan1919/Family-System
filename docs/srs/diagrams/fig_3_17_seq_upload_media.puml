@@ -1,0 +1,42 @@
+@startuml
+title Figure 3-17: Uploading Media Asset with Quota Enforcement Sequence Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Family Member" as Member
+participant "MemoryUploadPage\n(Next.js)" as UI
+participant "MediaDirectUploadView" as API
+participant "MediaStorageService" as Svc
+database "PostgreSQL" as DB
+collections "Local Media Vault\n(MEDIA_ROOT)" as Disk
+
+Member -> UI : Choose photo/video/audio/document file
+UI -> API : POST .../media/upload/ (multipart/form-data)
+API -> Svc : Validate MIME type, extension & file size ceiling
+Svc -> DB : SELECT Family FOR UPDATE
+Svc -> Svc : Compute used_bytes + file_size vs get_effective_storage_limit_bytes(family)
+alt Over Storage Quota
+  Svc --> API : ValueError (Storage quota exceeded)
+  API --> UI : 400 STORAGE_QUOTA_EXCEEDED
+else Within Quota
+  Svc -> Disk : Stream chunks to vault/<family_id>/<uuid>.<ext> & compute SHA-256
+  Svc -> DB : INSERT media_storage_mediaasset (status=READY, bucket=local-media-vault)
+  API --> UI : 201 Created (media_asset_id, file_url, checksum_sha256)
+end
+@enduml

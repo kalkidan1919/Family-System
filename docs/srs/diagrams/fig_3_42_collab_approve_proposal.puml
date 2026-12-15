@@ -1,0 +1,30 @@
+@startuml
+allowmixing
+title Figure 3-42: Approving a Relationship Proposal Collaboration Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam objectBorderColor #C18B58
+skinparam objectBackgroundColor #FAF5EE
+skinparam actorBorderColor #8B5E34
+skinparam actorBackgroundColor #FAF5EE
+skinparam ArrowColor #4A4338
+
+actor ":Reviewer / Owner" as Mod
+object ":ProposalsPage" as UI
+object ":ProposalActionView" as View
+object ":GenealogyService" as Gen
+object ":AuditService" as Audit
+object ":PostgreSQL DB" as DB
+
+Mod -right- UI : 1: clickApprove(proposalId) [->]\n8: updateProposalsTable() [<-]
+UI -down- View : 2: POST .../tree/proposals/<id>/approve/ [->]\n7: 200 Approved [<-]
+View -down- Gen : 3: verifyNotSelfAndCheckCycles() [->]
+Gen -right- DB : 4: commitRelationship & resolveClaims() [->]\n5: recomputeGenerationLevels() [->]
+View -right- Audit : 6: log_audit_event(TREE_PROPOSAL_APPROVED) [->]
+@enduml

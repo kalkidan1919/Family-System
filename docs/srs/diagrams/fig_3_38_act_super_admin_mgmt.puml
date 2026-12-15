@@ -1,0 +1,35 @@
+@startuml
+title Figure 3-38: Super Admin Platform Management Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:Super Admin logs in & verifies is_staff / is_superuser;
+:Load /admin/dashboard live PostgreSQL metrics;
+fork
+  :Manage Users\n(Search, Suspend,\nActivate, Root Role);
+fork again
+  :Manage Workspaces\n(Inspect Metadata,\nSuspend / Activate);
+fork again
+  :Manage Billing & Storage\n(Plans, Subscriptions,\nReconcile, Disk Ledger);
+fork again
+  :Resolve Support\n(Internal Notes Hidden,\nPublic Reply Alert);
+fork again
+  :Platform Governance\n(Maintenance Mode,\nReg Gate, Notices);
+end fork
+:Every administrative mutation appends an immutable AuditLog entry;
+stop
+@enduml

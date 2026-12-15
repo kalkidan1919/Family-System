@@ -1,0 +1,42 @@
+@startuml
+title Figure 3-14: Cross-Space Identity Linking Sequence Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Shared Member" as Member
+actor "Admin Family B" as AdminB
+participant "Kinship / Network UI" as UI
+participant "CrossSpaceLinkViews" as API
+database "PostgreSQL" as DB
+
+Member -> UI : Request link between Person A (Space A) & Person B (Space B)
+UI -> API : POST /api/v1/network/identity-links/
+API -> DB : Verify active membership in BOTH families & allow_cross_space_linking=True
+API -> DB : Compute sorted canonical_pair_key & INSERT CrossSpacePersonLink (PENDING)
+API --> UI : 201 Pending Dual-Space Approval
+
+AdminB -> UI : Review cross-space request in Space B
+UI -> API : POST /api/v1/families/<familyB>/cross-space-links/<id>/approve/
+API -> API : Verify IsFamilyAdmin & approver B != approver A
+API -> DB : Set approved_by_b, approved_at_b
+alt Both Space A & Space B approved by distinct admins
+  API -> DB : Set status=APPROVED, INSERT AuditLog (CROSS_SPACE_LINK_APPROVED)
+end
+API --> UI : 200 Link Updated (zero tree merge; minimal name/dates exposed)
+@enduml

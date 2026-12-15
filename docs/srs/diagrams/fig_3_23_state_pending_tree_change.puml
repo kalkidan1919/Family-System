@@ -1,0 +1,40 @@
+@startuml
+title Figure 3-23: Pending Tree Change & Relationship Claim State Chart Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam stateBorderColor #C18B58
+skinparam stateBackgroundColor #FAF5EE
+skinparam stateStartColor #8B5E34
+skinparam stateEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+state "Proposal PENDING" as P_Pend
+state "Proposal APPROVED" as P_App
+state "Proposal REJECTED" as P_Rej
+
+[*] --> P_Pend : Editor/Member submits tree mutation
+P_Pend --> P_App : Reviewer/Admin/Owner approves (not proposer)
+P_Pend --> P_Rej : Reviewer/Admin/Owner rejects
+P_App --> [*]
+P_Rej --> [*]
+
+state "Claim PENDING" as C_Pend
+state "ACCEPTED_UNCONFIRMED_PARENTS" as C_Unconf
+state "Claim CONFLICT" as C_Conf
+state "Claim RESOLVED" as C_Res
+state "Claim REJECTED" as C_Rej
+
+[*] --> C_Pend : Submit sibling/extended claim (missing parent)
+[*] --> C_Conf : Bio parent conflict (QUEUE_CONFLICT)
+C_Pend --> C_Unconf : Moderator accepts unverified claim
+C_Pend --> C_Rej : Moderator rejects claim
+C_Unconf --> C_Res : Confirmed parent edges added later
+C_Conf --> C_Res : Manager resolves (REPLACE / ADOPTIVE)
+C_Conf --> C_Rej : Manager rejects claim
+@enduml

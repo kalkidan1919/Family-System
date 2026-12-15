@@ -1,0 +1,54 @@
+@startuml
+title Figure 4-2: KinKeep Frontend & Backend Modular Component Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam rectangleBorderColor #C18B58
+skinparam rectangleBackgroundColor #FDFBF7
+skinparam nodeBorderColor #8B5E34
+skinparam nodeBackgroundColor #FAF5EE
+skinparam componentBorderColor #C18B58
+skinparam componentBackgroundColor #FAF5EE
+skinparam databaseBorderColor #2C5282
+skinparam databaseBackgroundColor #EDF4F7
+skinparam ArrowColor #4A4338
+
+package "Frontend Next.js Components (src/)" {
+  [Auth Layouts & Google Callback] as FE_Auth
+  [WorkspaceAccessContext & Guard] as FE_Guard
+  [Family Tree & Kinship UI] as FE_Tree
+  [Memories, Stories & Events UI] as FE_Mem
+  [Billing & Checkout Client] as FE_Bill
+  [Super Admin Console (/admin/*)] as FE_Admin
+  [PlatformStatusGate & Support UI] as FE_Gate
+}
+
+package "Backend Django Apps (backend/apps/)" {
+  [common (UUID/Errors/Responses)] as BE_Common
+  [accounts (Users/JWT/Sessions/OAuth)] as BE_Acc
+  [families (Tenancy/RBAC/Invites/Legacy)] as BE_Fam
+  [genealogy (DAG/Kinship/Claims/CrossSpace)] as BE_Gen
+  [heritage + events + memories + guest_uploads] as BE_Her
+  [media_storage (Vault/Quota/Reconcile)] as BE_Med
+  [subscriptions + payments (Chapa/Telebirr/Stripe/Bank)] as BE_Pay
+  [platform_admin + support + notifications + audit] as BE_Adm
+}
+
+FE_Auth --> BE_Acc
+FE_Guard --> BE_Fam
+FE_Tree --> BE_Gen
+FE_Mem --> BE_Her
+FE_Mem --> BE_Med
+FE_Bill --> BE_Pay
+FE_Admin --> BE_Adm
+FE_Gate --> BE_Adm
+BE_Acc ..> BE_Common
+BE_Fam ..> BE_Common
+BE_Gen ..> BE_Fam
+BE_Pay ..> BE_Fam
+@enduml

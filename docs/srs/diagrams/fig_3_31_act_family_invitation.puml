@@ -1,0 +1,40 @@
+@startuml
+title Figure 3-31: Family Invitation & Acceptance Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:Family Owner/Admin enters invitee email & role;
+if (Duplicate active member or pending invite?) then (yes)
+  :Revoke stale invite or reject duplicate member;
+endif
+:Generate cryptographic token & store SHA-256 token_hash;
+:Dispatch invitation email asynchronously/synchronously;
+:Invitee opens /invitations/<raw_token>;
+if (Token valid & unexpired?) then (no)
+  :Display Expired/Invalid notice;
+  stop
+endif
+if (Invitee accepts?) then (Accept)
+  :Authenticate as matching email user;
+  :Create/Reactivate FamilyMembership (ACTIVE);
+  :Mark FamilyInvitation ACCEPTED;
+  :Notify workspace admins;
+else (Decline)
+  :Mark FamilyInvitation REVOKED;
+endif
+stop
+@enduml

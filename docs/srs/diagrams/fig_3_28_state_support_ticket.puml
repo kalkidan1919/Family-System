@@ -1,0 +1,27 @@
+@startuml
+title Figure 3-28: Support Ticket Lifecycle State Chart Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam stateBorderColor #C18B58
+skinparam stateBackgroundColor #FAF5EE
+skinparam stateStartColor #8B5E34
+skinparam stateEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+[*] --> OPEN : User submits support ticket (/support)
+OPEN --> IN_PROGRESS : Super Admin assigns / begins review
+IN_PROGRESS --> WAITING_USER : Public staff reply sent (+ Notification)
+OPEN --> WAITING_USER : Staff requests clarification
+WAITING_USER --> OPEN : User posts follow-up reply
+IN_PROGRESS --> RESOLVED : Super Admin marks resolved
+OPEN --> RESOLVED : Super Admin resolves directly
+RESOLVED --> OPEN : User posts follow-up reply
+RESOLVED --> CLOSED : Super Admin closes ticket
+CLOSED --> [*]
+@enduml

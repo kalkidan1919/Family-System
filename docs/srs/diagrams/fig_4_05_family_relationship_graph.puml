@@ -1,0 +1,54 @@
+@startuml
+title Figure 4-5: Connected Ethiopian Family Relationship Graph Model
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam rectangleBorderColor #C18B58
+skinparam rectangleBackgroundColor #FDFBF7
+skinparam nodeBorderColor #8B5E34
+skinparam nodeBackgroundColor #FAF5EE
+skinparam componentBorderColor #C18B58
+skinparam componentBackgroundColor #FAF5EE
+skinparam databaseBorderColor #2C5282
+skinparam databaseBackgroundColor #EDF4F7
+skinparam ArrowColor #4A4338
+
+package "Generation 1 (Grandparents — Dynamic Tier 1)" {
+  card "Mikre\n(Paternal Grandfather)" as Mikre #FAF5EE
+  card "Atnafewerk\n(Paternal Grandmother)" as Atna #FAF5EE
+  card "Yailma Tsge\n(Maternal Grandfather)" as Yailma #EDF4F7
+  card "Debritu Gullat\n(Maternal Grandmother)" as Debritu #EDF4F7
+  Mikre <--> Atna : PartnerRelationship
+  Yailma <--> Debritu : PartnerRelationship
+}
+
+package "Generation 2 (Parents & Unconfirmed Sibling Claim — Dynamic Tier 2)" {
+  card "Kidanemariam Mikre\n(Father | MALE)" as Kida #FAF5EE
+  card "Mother's Person\n(Mother | FEMALE)" as Mom #EDF4F7
+  card "Uncle / Sibling\n(Parent Unknown)" as Sib #FFFDF7
+  Mikre --> Kida : BIOLOGICAL
+  Atna --> Kida : BIOLOGICAL
+  Yailma --> Mom : BIOLOGICAL
+  Debritu --> Mom : BIOLOGICAL
+  Kida .. Sib : RelationshipClaim (SIBLING_CLAIM)
+}
+
+package "Generation 3 (Focal Person — Dynamic Tier 3)" {
+  card "Kalkidan Kidanemariam Mikre\n(Focal Person | PersonAccountLink)" as Kal #F5E6D3
+  Kida --> Kal : BIOLOGICAL (Paternal Path)
+  Mom --> Kal : BIOLOGICAL (Maternal Path)
+}
+
+note bottom of Kal
+  Key Graph Rules:
+  1. Single connected graph per Family Space (no separate maternal/paternal trees).
+  2. Paternal vs Maternal side calculated dynamically relative to focal person.
+  3. ParentChildRelationship enforces DAG acyclicity via BFS check.
+  4. Ethiopian names stored as components; never used to auto-infer parentage.
+end note
+@enduml

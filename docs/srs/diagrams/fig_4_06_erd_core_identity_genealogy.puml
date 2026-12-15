@@ -1,0 +1,199 @@
+@startuml
+title Figure 4-6: Entity Relationship Diagram — Part 1 (Accounts, Family Spaces, RBAC, Stewardship & Genealogy)
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam entityBorderColor #C18B58
+skinparam entityBackgroundColor #FFFFFF
+skinparam entityHeaderBackgroundColor #FAF5EE
+skinparam packageBorderColor #8B5E34
+skinparam packageBackgroundColor #FDFBF7
+skinparam ArrowColor #4A4338
+hide circle
+skinparam linetype ortho
+
+
+entity "users" as users {
+  * id : UUID <<PK>>
+  --
+  * email : VARCHAR(320) <<UK>>
+  phone_number : VARCHAR(32) <<UK>>
+  * full_name : VARCHAR(200)
+  * status : VARCHAR(20)
+  * is_verified : BOOLEAN
+  * is_staff : BOOLEAN
+  * is_superuser : BOOLEAN
+}
+
+entity "user_profiles" as profiles {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK,UK>>
+  location_country : VARCHAR(100)
+  timezone : VARCHAR(50)
+}
+
+entity "user_sessions" as sessions {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * refresh_token_hash : VARCHAR(255) <<UK>>
+  * is_revoked : BOOLEAN
+  * expires_at : TIMESTAMPTZ
+}
+
+entity "families" as families {
+  * id : UUID <<PK>>
+  --
+  * name : VARCHAR(200)
+  * slug : VARCHAR(120) <<UK>>
+  * created_by_id : UUID <<FK>>
+  current_steward_id : UUID <<FK>>
+  * status : VARCHAR(20)
+  * settings : JSONB
+}
+
+entity "family_roles" as roles {
+  * id : UUID <<PK>>
+  --
+  * code : VARCHAR(50) <<UK>>
+  * name : VARCHAR(100)
+}
+
+entity "family_memberships" as memberships {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK,UK1>>
+  * user_id : UUID <<FK,UK1>>
+  * role_id : UUID <<FK>>
+  * status : VARCHAR(20)
+}
+
+entity "family_invitations" as invitations {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * role_id : UUID <<FK>>
+  * invited_by_id : UUID <<FK>>
+  * token_hash : VARCHAR(255) <<UK>>
+  * status : VARCHAR(20)
+}
+
+entity "family_stewardship_records" as stewards {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * steward_id : UUID <<FK>>
+  * generation_number : INT
+  * status : VARCHAR(25)
+}
+
+entity "family_stewardship_nominations" as noms {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * nominator_id : UUID <<FK>>
+  nominee_id : UUID <<FK>>
+  * status : VARCHAR(20)
+}
+
+entity "family_succession_requests" as succ {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * nomination_id : UUID <<FK>>
+  * requested_by_id : UUID <<FK>>
+  * status : VARCHAR(25)
+}
+
+entity "genealogy_person" as persons {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK,UK1>>
+  * first_name : VARCHAR(100)
+  father_name : VARCHAR(100)
+  grandfather_name : VARCHAR(100)
+  amharic_name : VARCHAR(200)
+  * gender : VARCHAR(10)
+  * generation_level : INT
+}
+
+entity "genealogy_personaccountlink" as pal {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK,UK1>>
+  * person_id : UUID <<FK,UK>>
+  * user_id : UUID <<FK,UK1>>
+  * is_verified : BOOLEAN
+}
+
+entity "genealogy_parentchildrelationship" as pcr {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * parent_id : UUID <<FK,UK1>>
+  * child_id : UUID <<FK,UK1>>
+  * relationship_type : VARCHAR(20)
+}
+
+entity "genealogy_partnerrelationship" as pr {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * person1_id : UUID <<FK>>
+  * person2_id : UUID <<FK>>
+  * relationship_type : VARCHAR(20)
+}
+
+entity "genealogy_pendingtreechange" as ptc {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * proposed_by_id : UUID <<FK>>
+  target_person_id : UUID <<FK>>
+  * change_type : VARCHAR(25)
+  * status : VARCHAR(15)
+}
+
+entity "genealogy_relationshipclaim" as claims {
+  * id : UUID <<PK>>
+  --
+  * family_id : UUID <<FK>>
+  * person_a_id : UUID <<FK>>
+  * person_b_id : UUID <<FK>>
+  * claim_kind : VARCHAR(25)
+  * status : VARCHAR(35)
+}
+
+entity "genealogy_cross_space_person_links" as cspl {
+  * id : UUID <<PK>>
+  --
+  * person_a_id : UUID <<FK>>
+  * family_a_id : UUID <<FK>>
+  * person_b_id : UUID <<FK>>
+  * family_b_id : UUID <<FK>>
+  * canonical_pair_key : VARCHAR(100)
+  * status : VARCHAR(20)
+}
+
+users ||--|| profiles
+users ||--o{ sessions
+users ||--o{ memberships
+families ||--o{ memberships
+roles ||--o{ memberships
+families ||--o{ invitations
+families ||--o{ stewards
+families ||--o{ noms
+noms ||--o{ succ
+families ||--o{ persons
+persons ||--o| pal
+users ||--o{ pal
+persons ||--o{ pcr : parent/child
+persons ||--o{ pr : partner1/partner2
+families ||--o{ ptc
+families ||--o{ claims
+persons ||--o{ cspl
+@enduml

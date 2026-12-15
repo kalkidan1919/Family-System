@@ -1,0 +1,48 @@
+@startuml
+title Figure 3-5: User Registration & Email Verification Sequence Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor Visitor
+participant "RegisterPage\n(Next.js)" as UI
+participant "RegisterView &\nVerifyEmailView (DRF)" as API
+participant "AccountService &\nPlatformAdminService" as Svc
+database "PostgreSQL" as DB
+participant "SMTP Server" as Mail
+
+Visitor -> UI : Open /register & submit details
+UI -> API : POST /api/v1/auth/register
+API -> Svc : is_registration_allowed()
+alt Registration Disabled
+  Svc --> API : False
+  API --> UI : 403 REGISTRATION_DISABLED
+  UI --> Visitor : Display registration closed notice
+else Registration Open
+  API -> DB : Check unique email
+  API -> Svc : Hash password (Argon2id) & generate 6-digit OTP + SHA-256 token
+  Svc -> DB : INSERT users (status=PENDING) & email_verification_tokens
+  Svc -> Mail : Send verification OTP + link synchronously
+  API --> UI : 201 Created (user PENDING)
+  UI --> Visitor : Prompt for OTP code on /verify-email
+  Visitor -> UI : Enter OTP code
+  UI -> API : POST /api/v1/auth/verify-email
+  API -> DB : Validate token_hash, set status=ACTIVE, is_verified=True
+  API --> UI : 200 Verified (issue JWT tokens)
+end
+@enduml

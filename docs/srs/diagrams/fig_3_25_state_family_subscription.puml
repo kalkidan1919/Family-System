@@ -1,0 +1,27 @@
+@startuml
+title Figure 3-25: Family Subscription State Chart Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam stateBorderColor #C18B58
+skinparam stateBackgroundColor #FAF5EE
+skinparam stateStartColor #8B5E34
+skinparam stateEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+[*] --> ACTIVE : Verified Payment Webhook / Admin Activation
+[*] --> TRIALING : Trial Subscription Assigned
+TRIALING --> ACTIVE : Paid plan verified
+TRIALING --> PAST_DUE : Trial expires unpaid
+ACTIVE --> PAST_DUE : Admin marks past due / renewal due
+ACTIVE --> CANCELED : Admin cancels / cancel_at_period_end
+PAST_DUE --> ACTIVE : Payment verified or Admin Renew
+PAST_DUE --> EXPIRED : Admin expires overdue subscription
+CANCELED --> ACTIVE : Admin activates / New Checkout verified
+EXPIRED --> ACTIVE : Admin activates / New Checkout verified
+@enduml

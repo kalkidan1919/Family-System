@@ -1,0 +1,38 @@
+@startuml
+title Figure 3-22: Family Membership & Invitation State Chart Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam stateBorderColor #C18B58
+skinparam stateBackgroundColor #FAF5EE
+skinparam stateStartColor #8B5E34
+skinparam stateEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+state "Invitation PENDING" as InvPend
+state "Invitation ACCEPTED" as InvAcc
+state "Invitation REVOKED" as InvRev
+state "Invitation EXPIRED (Computed)" as InvExp
+
+[*] --> InvPend : Owner/Admin invites email
+InvPend --> InvAcc : Invitee accepts (email match)
+InvPend --> InvRev : Admin revokes / Invitee declines
+InvPend --> InvExp : expires_at passed
+
+state "Membership ACTIVE" as MemAct
+state "Membership SUSPENDED" as MemSusp
+state "Membership LEFT" as MemLeft
+
+InvAcc --> MemAct : Create FamilyMembership
+[*] --> MemAct : Creator founds Family Space
+MemAct --> MemSusp : Admin suspends member
+MemSusp --> MemAct : Admin restores member
+MemAct --> MemLeft : Member removed / leaves
+MemSusp --> MemLeft : Member removed
+MemLeft --> MemAct : Re-invited & accepted
+@enduml

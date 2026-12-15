@@ -1,0 +1,38 @@
+@startuml
+title Figure 3-27: Family Stewardship Nomination & Succession Request State Chart Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam stateBorderColor #C18B58
+skinparam stateBackgroundColor #FAF5EE
+skinparam stateStartColor #8B5E34
+skinparam stateEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+state "Nomination PENDING" as N_Pend
+state "Nomination ACCEPTED" as N_Acc
+state "Nomination DECLINED" as N_Dec
+state "Nomination REVOKED" as N_Rev
+state "Nomination SUCCEEDED" as N_Suc
+
+[*] --> N_Pend : Steward nominates successor
+N_Pend --> N_Acc : Nominee accepts (becomes LEGACY_STEWARD)
+N_Pend --> N_Dec : Nominee declines
+N_Pend --> N_Rev : Steward revokes
+N_Acc --> N_Suc : Succession activated
+
+state "Activation PENDING_VERIFICATION" as A_Pend
+state "Activation ACTIVATED" as A_Act
+state "Activation CANCELLED" as A_Can
+
+[*] --> A_Pend : Nominee requests continuity activation
+[*] --> A_Act : Immediate voluntary transfer by Founder
+A_Pend --> A_Act : Corroborating Admin / Platform Super Admin verifies
+A_Pend --> A_Can : Request withdrawn / rejected
+A_Act --> N_Suc : Steward ledger updated
+@enduml

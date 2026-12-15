@@ -1,0 +1,51 @@
+@startuml
+title Figure 3-32: Adding & Approving Family Relationships Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:Member enters Person details (Own, Father, Grandfather, Amharic names);
+:Run Duplicate Detection across Family Space;
+if (Potential Matches Shown?) then (yes)
+  if (User selects existing Person?) then (Reuse)
+    :Reuse existing Person UUID;
+    stop
+  endif
+endif
+:Select Starting Person / Optional Parents / Partner / Sibling Link;
+if (Parent-Child Edge Proposed?) then (yes)
+  if (Creates DAG Cycle?) then (yes)
+    :Reject with HTTP 400 CYCLE_DETECTED;
+    stop
+  endif
+  if (Duplicate Bio Parent Conflict?) then (yes)
+    :Return 409 Conflict (QUEUE_CONFLICT / REPLACE / ADOPTIVE);
+  endif
+endif
+if (Caller is Manager OR approval_mode == IMMEDIATE?) then (Direct)
+  :Save Person / Edges & Recompute Generations;
+  :Log AuditLog event;
+else (Requires Approval)
+  :Create PendingTreeChange (PENDING) or RelationshipClaim;
+  :Reviewer/Admin inspects proposal (!= proposer);
+  if (Approved?) then (Approve)
+    :Commit graph edge, resolve matching claims, recompute tiers;
+  else (Reject)
+    :Mark REJECTED with review_notes;
+  endif
+endif
+stop
+@enduml

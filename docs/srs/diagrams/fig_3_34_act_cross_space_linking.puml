@@ -1,0 +1,33 @@
+@startuml
+title Figure 3-34: Cross-Space Identity Linking Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:Shared user selects Person A (Space A) & Person B (Space B);
+:Verify active membership in BOTH workspaces;
+:Verify allow_cross_space_linking == True in BOTH workspace settings;
+:Create CrossSpacePersonLink with sorted canonical_pair_key (PENDING);
+:Admin in Space A reviews request -> approves (approved_by_a);
+:Distinct Admin in Space B reviews request -> approves (approved_by_b);
+if (Rejected or Revoked by either Admin?) then (yes)
+  :Transition status to REJECTED or REVOKED;
+  stop
+endif
+:Transition status to APPROVED (no genealogy or billing merge);
+:Display linked cross-space badge with minimal identity metadata;
+stop
+@enduml

@@ -1,0 +1,26 @@
+@startuml
+title Figure 3-24: Cross-Space Identity Link State Chart Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam stateBorderColor #C18B58
+skinparam stateBackgroundColor #FAF5EE
+skinparam stateStartColor #8B5E34
+skinparam stateEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+[*] --> PENDING : Shared member submits link request (Space A + Space B)
+PENDING : verified_by_a / verified_by_b tracked independently
+PENDING --> PENDING : Admin of Space A approves (waiting Space B)
+PENDING --> PENDING : Admin of Space B approves (waiting Space A)
+PENDING --> APPROVED : Distinct Admins of BOTH Space A & Space B approve
+PENDING --> REJECTED : Either Space A or Space B Admin rejects
+APPROVED --> REVOKED : Either Space A or Space B Admin revokes link
+REJECTED --> [*]
+REVOKED --> [*]
+@enduml
