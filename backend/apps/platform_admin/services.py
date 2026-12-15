@@ -1,4 +1,5 @@
 import logging
+import uuid
 from datetime import timedelta
 from typing import Any, Dict, Tuple
 from django.conf import settings
@@ -14,7 +15,7 @@ from apps.families.models import Family, FamilyMembership, FamilyRole
 from apps.notifications.models import Notification
 from apps.payments.models import PaymentTransaction
 from apps.platform_admin.models import PlatformNotice, PlatformSetting
-from apps.subscriptions.models import FamilySubscription, Plan
+from apps.subscriptions.models import FamilySubscription, Invoice, Plan
 
 logger = logging.getLogger(__name__)
 
@@ -257,6 +258,51 @@ def reconcile_payment_transaction(
             if tx.subscription_id and tx.subscription.status != FamilySubscription.SubscriptionStatus.ACTIVE:
                 tx.subscription.status = FamilySubscription.SubscriptionStatus.ACTIVE
                 tx.subscription.save(update_fields=['status', 'updated_at'])
+            elif (
+                tx.provider == PaymentTransaction.PaymentProvider.BANK_TRANSFER
+                and not tx.subscription_id
+                and tx.plan_id
+                and tx.family_id
+            ):
+                # Manual Bank Transfer claims do not receive gateway webhooks; Super Admin
+                # verification activates the selected plan and records the PAID invoice.
+                period_days = 365 if tx.plan.billing_interval == Plan.BillingInterval.ANNUAL else 30
+                period_end = now + timedelta(days=period_days)
+                sub, _ = FamilySubscription.objects.update_or_create(
+                    family=tx.family,
+                    defaults={
+                        'plan': tx.plan,
+                        'status': FamilySubscription.SubscriptionStatus.ACTIVE,
+                        'currency': tx.currency or FamilySubscription.Currency.ETB,
+                        'current_period_start': now,
+                        'current_period_end': period_end,
+                        'cancel_at_period_end': False,
+                        'canceled_at': None,
+                    },
+                )
+                tx.subscription = sub
+                update_fields.append('subscription')
+                if not tx.invoice_id:
+                    inv = Invoice.objects.create(
+                        family=tx.family,
+                        subscription=sub,
+                        invoice_number=f"INV-{uuid.uuid4().hex[:8].upper()}",
+                        amount=tx.amount,
+                        currency=tx.currency or 'ETB',
+                        status=Invoice.InvoiceStatus.PAID,
+                        paid_at=now,
+                        billing_period_start=now,
+                        billing_period_end=period_end,
+                        line_items=[
+                            {
+                                "description": f"KinKeep {tx.plan.name} ({tx.plan.billing_interval}) — Bank Transfer",
+                                "amount": str(tx.amount),
+                                "currency": tx.currency or 'ETB',
+                            }
+                        ],
+                    )
+                    tx.invoice = inv
+                    update_fields.append('invoice')
             if tx.family_id and tx.family.status == Family.FamilyStatus.LOCKED_STORAGE_FULL:
                 tx.family.status = Family.FamilyStatus.ACTIVE
                 tx.family.save(update_fields=['status'])

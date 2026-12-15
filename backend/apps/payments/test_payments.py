@@ -277,3 +277,22 @@ class PaymentAndCheckoutTests(TestCase):
             self.assertEqual(live_checkout.status_code, 400)
             ok_sig, _, _ = process_payment_webhook('CHAPA', b'{}', {"tx_ref": checkout['reference']}, {})
             self.assertFalse(ok_sig)
+
+        # Super Admin reconciling the pending Bank Transfer activates the family's subscription and creates Invoice
+        from apps.platform_admin.services import reconcile_payment_transaction
+        from apps.subscriptions.models import FamilySubscription, Invoice
+        admin_user = User.objects.create_superuser(email='payadmin@kinkeep.com', password='AdminPassword123!', full_name='Pay Admin')
+        bank_tx = PaymentTransaction.objects.get(reference=ref)
+        reconcile_payment_transaction(
+            payment_id=str(bank_tx.id),
+            target_status='COMPLETED',
+            reason='Verified CBE deposit slip',
+            verification_reference='CBE-VERIFIED-99',
+            actor=admin_user,
+        )
+        bank_tx.refresh_from_db()
+        self.assertEqual(bank_tx.status, PaymentTransaction.TransactionStatus.COMPLETED)
+        sub = FamilySubscription.objects.get(family=self.family)
+        self.assertEqual(sub.plan.slug, 'dynasty-legacy')
+        self.assertEqual(sub.status, FamilySubscription.SubscriptionStatus.ACTIVE)
+        self.assertTrue(Invoice.objects.filter(family=self.family, status=Invoice.InvoiceStatus.PAID).exists())
