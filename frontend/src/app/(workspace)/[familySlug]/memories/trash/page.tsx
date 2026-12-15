@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Trash2,
   RotateCcw,
   AlertTriangle,
-  CheckCircle2,
-  Info
+  Info,
+  Loader2,
+  AlertCircle,
+  FileText,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
@@ -23,76 +24,100 @@ interface TrashedItem {
   daysRemaining: number;
 }
 
-const MOCK_TRASH: TrashedItem[] = [
-  {
-    id: "tr-1",
-    title: "Blurry reception duplicate snapshot",
-    type: "photo",
-    imageUrl: "/assets/images/heritage-wedding.jpeg",
-    deletedAt: "3 days ago",
-    daysRemaining: 27
-  },
-  {
-    id: "tr-2",
-    title: "Duplicate parish baptism draft",
-    type: "document",
-    imageUrl: "/assets/images/feature-memory-archive.jpeg",
-    deletedAt: "12 days ago",
-    daysRemaining: 18
-  }
-];
+function computeDaysRemaining(trashedAt?: string | null): number {
+  if (!trashedAt) return 30;
+  const deletedMs = new Date(trashedAt).getTime();
+  if (Number.isNaN(deletedMs)) return 30;
+  const elapsedDays = Math.floor((Date.now() - deletedMs) / (1000 * 60 * 60 * 24));
+  return Math.max(0, 30 - elapsedDays);
+}
 
 export default function ArchiveTrashPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
 
-  const [trashItems, setTrashItems] = useState<TrashedItem[]>(MOCK_TRASH);
+  const [trashItems, setTrashItems] = useState<TrashedItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showEmptyConfirm, setShowEmptyConfirm] = useState(false);
-  const [restoredId, setRestoredId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadTrash() {
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/trash/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const live: TrashedItem[] = res.data.map((m: any) => ({
-          id: m.id,
-          title: m.title || "Archive item",
-          type: m.media_type ? m.media_type.toLowerCase() : "photo",
-          imageUrl: m.thumbnail_url || m.media_url || "/assets/images/heritage-wedding.jpeg",
-          deletedAt: m.trashed_at ? new Date(m.trashed_at).toLocaleDateString() : "Recently",
-          daysRemaining: 30
-        }));
-        setTrashItems(live);
+  const loadTrash = useCallback(async () => {
+    if (!slug) return;
+    setLoading(true);
+    setError(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/trash/`);
+    if (res.success && Array.isArray(res.data)) {
+      const live: TrashedItem[] = res.data.map((m: any) => ({
+        id: m.id,
+        title: m.title || "Untitled memory",
+        type: m.media_type ? m.media_type.toLowerCase() : "image",
+        imageUrl: m.thumbnail_url || m.media_url || "",
+        deletedAt: m.trashed_at ? new Date(m.trashed_at).toLocaleDateString() : "Recently",
+        daysRemaining: computeDaysRemaining(m.trashed_at),
+      }));
+      setTrashItems(live);
+    } else {
+      setTrashItems([]);
+      if (!res.success) {
+        setError(res.error?.message || "Unable to load Archive Trash.");
       }
     }
-    loadTrash();
+    setLoading(false);
   }, [slug]);
 
+  useEffect(() => {
+    loadTrash();
+  }, [loadTrash]);
+
   const handleRestore = async (id: string) => {
-    setRestoredId(id);
-    await apiRequest(`/api/v1/families/by-slug/${slug}/memories/trash/${id}/restore/`, { method: "POST" });
-    setTrashItems(trashItems.filter((item) => item.id !== id));
-    setRestoredId(null);
+    setBusyId(id);
+    setError(null);
+    const res = await apiRequest(
+      `/api/v1/families/by-slug/${slug}/memories/trash/${id}/restore/`,
+      { method: "POST" }
+    );
+    setBusyId(null);
+    if (!res.success) {
+      setError(res.error?.message || "Failed to restore memory.");
+      return;
+    }
+    setTrashItems((prev) => prev.filter((item) => item.id !== id));
   };
 
   const handlePermanentDelete = async (id: string) => {
-    setTrashItems(trashItems.filter((item) => item.id !== id));
-    await apiRequest(`/api/v1/families/by-slug/${slug}/memories/trash/${id}/purge/`, { method: "POST" });
+    setBusyId(id);
+    setError(null);
+    const res = await apiRequest(
+      `/api/v1/families/by-slug/${slug}/memories/trash/${id}/purge/`,
+      { method: "POST" }
+    );
+    setBusyId(null);
+    if (!res.success) {
+      setError(res.error?.message || "Only family owners or admins can permanently delete memories.");
+      return;
+    }
+    setTrashItems((prev) => prev.filter((item) => item.id !== id));
   };
 
   const handleEmptyTrash = async () => {
-    setTrashItems([]);
-    setShowEmptyConfirm(false);
-    await apiRequest(`/api/v1/families/by-slug/${slug}/memories/trash/`, {
+    setError(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/trash/`, {
       method: "POST",
-      body: JSON.stringify({ action: "purge_all" })
+      body: JSON.stringify({ action: "purge_all" }),
     });
+    setShowEmptyConfirm(false);
+    if (!res.success) {
+      setError(res.error?.message || "Only family owners or admins can permanently empty trash.");
+      return;
+    }
+    setTrashItems([]);
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
+      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
@@ -104,7 +129,7 @@ export default function ArchiveTrashPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#9A3B3B]">
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Archive Trash & Retention</span>
+                <span>Archive Trash &amp; Retention</span>
               </div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
                 Archive Trash ({trashItems.length})
@@ -124,28 +149,38 @@ export default function ArchiveTrashPage() {
       </div>
 
       <div className="mx-auto max-w-5xl px-6 py-8 md:px-10">
+        {error && (
+          <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         {/* Retention Policy Banner */}
         <div className="flex items-start gap-3 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
           <Info className="mt-0.5 h-5 w-5 text-[#C18B58] flex-shrink-0" />
           <div className="text-xs text-[#736B5E] leading-relaxed">
-            <p className="font-semibold text-[#2B2B2B]">
-              30-Day Recovery Guarantee
-            </p>
+            <p className="font-semibold text-[#2B2B2B]">30-Day Recovery Guarantee</p>
             <p className="mt-1">
-              Items moved to the trash remain recoverable for 30 days before being permanently purged from storage. Restoring an item immediately reconnects it to its previous family tree profiles, events, and albums.
+              Items moved to the trash remain recoverable for 30 days before permanent purge. Restoring an item returns it directly to your Memory Vault.
             </p>
           </div>
         </div>
 
-        {/* Trash Content */}
-        {trashItems.length === 0 ? (
+        {/* Loading / Empty / Trash List */}
+        {loading ? (
+          <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white/80 p-12 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+            <p className="mt-3 text-xs text-[#736B5E]">Loading Archive Trash...</p>
+          </div>
+        ) : trashItems.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
             <Trash2 className="mx-auto h-12 w-12 text-[#A89F91]" />
             <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
               Trash is Empty
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              No deleted memories or certificates pending retention purge.
+              No deleted memories are currently in the trash.
             </p>
             <Link
               href={`/${slug}/memories`}
@@ -162,20 +197,23 @@ export default function ArchiveTrashPage() {
                 className="flex flex-col gap-4 rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex items-center gap-4">
-                  <div className="relative h-20 w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-[#EAE3D6]">
-                    <Image
-                      src={item.imageUrl}
-                      alt={item.title}
-                      fill
-                      className="object-cover opacity-75"
-                    />
+                  <div className="flex h-20 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#EAE3D6]">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        className="h-full w-full object-cover opacity-80"
+                      />
+                    ) : (
+                      <FileText className="h-6 w-6 text-[#C18B58]" />
+                    )}
                   </div>
                   <div>
                     <h3 className="font-serif text-sm font-bold text-[#2B2B2B]">
                       {item.title}
                     </h3>
                     <p className="text-xs text-[#736B5E]">
-                      Deleted {item.deletedAt} •{" "}
+                      Deleted {item.deletedAt} &bull;{" "}
                       <span className="font-semibold text-[#9A3B3B]">
                         {item.daysRemaining} days left before purge
                       </span>
@@ -186,8 +224,9 @@ export default function ArchiveTrashPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={busyId === item.id}
                     onClick={() => handleRestore(item.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] px-4 py-2 text-xs font-semibold text-[#4A7C59] hover:bg-[#DCEDE0]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] px-4 py-2 text-xs font-semibold text-[#4A7C59] hover:bg-[#DCEDE0] disabled:opacity-50"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Restore to Vault</span>
@@ -195,8 +234,9 @@ export default function ArchiveTrashPage() {
 
                   <button
                     type="button"
+                    disabled={busyId === item.id}
                     onClick={() => handlePermanentDelete(item.id)}
-                    className="rounded-xl p-2 text-[#736B5E] hover:bg-[#FDF2F2] hover:text-[#9A3B3B]"
+                    className="rounded-xl p-2 text-[#736B5E] hover:bg-[#FDF2F2] hover:text-[#9A3B3B] disabled:opacity-50"
                     title="Delete permanently"
                   >
                     <Trash2 className="h-4 w-4" />

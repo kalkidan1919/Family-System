@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -11,33 +10,76 @@ import {
   Users,
   Download,
   Share2,
-  Heart,
   Edit3,
   Layers,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
-  Maximize2,
   Check,
-  Volume2,
-  Play,
-  Pause
+  FileText,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
+import { apiRequest } from "@/services/api";
+import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+
+interface MemoryDetail {
+  id: string;
+  title: string;
+  description: string;
+  media_type: "IMAGE" | "DOCUMENT" | "AUDIO" | "VIDEO";
+  media_url: string;
+  thumbnail_url: string;
+  event_id: string | null;
+  event_title: string | null;
+  linked_persons: Array<{ id: string; first_name: string; father_name?: string; birth_year?: number }>;
+  albums: Array<{ id: string; title: string; slug: string }>;
+  taken_at: string | null;
+  taken_year: number | null;
+  ethiopian_date?: {
+    formatted_amharic?: string;
+    formatted_english?: string;
+  } | null;
+  taken_at_is_approximate: boolean;
+  location_name: string;
+  uploader_name: string;
+  created_at: string;
+}
 
 export default function MemoryDetailPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
-  const memoryId = (params?.memoryId as string) || "mem-1";
+  const slug = (params?.familySlug as string) || "";
+  const memoryId = (params?.memoryId as string) || "";
 
-  const [isLiked, setIsLiked] = useState(true);
-  const [likesCount, setLikesCount] = useState(54);
+  const [memory, setMemory] = useState<MemoryDetail | null>(null);
+  const [siblingIds, setSiblingIds] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [copiedShare, setCopiedShare] = useState(false);
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
 
-  const handleToggleLike = () => {
-    setIsLiked(!isLiked);
-    setLikesCount(isLiked ? likesCount - 1 : likesCount + 1);
-  };
+  useEffect(() => {
+    if (!slug || !memoryId) return;
+    async function loadMemory() {
+      setLoading(true);
+      setError(null);
+      const [detailRes, listRes] = await Promise.all([
+        apiRequest(`/api/v1/families/by-slug/${slug}/memories/${memoryId}/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/memories/`),
+      ]);
+
+      if (detailRes.success && detailRes.data) {
+        setMemory(detailRes.data);
+      } else {
+        setMemory(null);
+        setError(detailRes.error?.message || "Memory not found.");
+      }
+
+      if (listRes.success && Array.isArray(listRes.data)) {
+        setSiblingIds(listRes.data.map((m: any) => m.id));
+      }
+      setLoading(false);
+    }
+    loadMemory();
+  }, [slug, memoryId]);
 
   const handleCopyShare = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -45,11 +87,66 @@ export default function MemoryDetailPage() {
     setTimeout(() => setCopiedShare(false), 2000);
   };
 
+  const currentIdx = siblingIds.indexOf(memoryId);
+  const prevId =
+    siblingIds.length > 1 && currentIdx >= 0
+      ? siblingIds[(currentIdx - 1 + siblingIds.length) % siblingIds.length]
+      : null;
+  const nextId =
+    siblingIds.length > 1 && currentIdx >= 0
+      ? siblingIds[(currentIdx + 1) % siblingIds.length]
+      : null;
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[420px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+        <p className="mt-3 text-xs text-[#736B5E]">Loading memory details...</p>
+      </div>
+    );
+  }
+
+  if (error || !memory) {
+    return (
+      <div className="rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-sm">
+        <AlertCircle className="mx-auto h-10 w-10 text-[#9A3B3B]" />
+        <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">
+          Memory Unavailable
+        </h2>
+        <p className="mt-1 text-xs text-[#736B5E]">{error || "This memory could not be loaded."}</p>
+        <Link
+          href={`/${slug}/memories`}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Return to Memory Vault</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const localEth = memory.taken_at ? gregorianToEthiopian(memory.taken_at) : null;
+  const ethAmharic = memory.ethiopian_date?.formatted_amharic || localEth?.formattedAmharic || "";
+  const ethEnglish = memory.ethiopian_date?.formatted_english || localEth?.formattedEnglish || "";
+  const gregorianText = memory.taken_at
+    ? new Date(memory.taken_at + "T00:00:00").toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : memory.taken_year
+    ? `${memory.taken_year}`
+    : "Date not specified";
+
+  const isImageDocument =
+    memory.media_type === "DOCUMENT" &&
+    /\.(png|jpe?g|webp|gif)(\?|$)/i.test(memory.media_url);
+
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
+      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/memories`}
@@ -60,11 +157,15 @@ export default function MemoryDetailPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
                 <span>Memory Vault</span>
-                <span>/</span>
-                <span>Gondar Ancestral Heritage</span>
+                {memory.albums[0] && (
+                  <>
+                    <span>/</span>
+                    <span>{memory.albums[0].title}</span>
+                  </>
+                )}
               </div>
               <h1 className="font-serif text-lg font-bold text-[#2B2B2B] sm:text-xl">
-                Elias & Aster Wedding Portrait
+                {memory.title}
               </h1>
             </div>
           </div>
@@ -74,12 +175,16 @@ export default function MemoryDetailPage() {
               onClick={handleCopyShare}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
             >
-              {copiedShare ? <Check className="h-4 w-4 text-[#4A7C59]" /> : <Share2 className="h-4 w-4 text-[#C18B58]" />}
+              {copiedShare ? (
+                <Check className="h-4 w-4 text-[#4A7C59]" />
+              ) : (
+                <Share2 className="h-4 w-4 text-[#C18B58]" />
+              )}
               <span>{copiedShare ? "Link Copied" : "Share"}</span>
             </button>
 
             <Link
-              href={`/${slug}/memories/${memoryId}/edit`}
+              href={`/${slug}/memories/${memory.id}/edit`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
             >
               <Edit3 className="h-4 w-4 text-[#C18B58]" />
@@ -93,191 +198,191 @@ export default function MemoryDetailPage() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           {/* Main Visual Frame (2 cols) */}
           <div className="space-y-4 lg:col-span-2">
-            <div className="relative flex min-h-[500px] items-center justify-center overflow-hidden rounded-3xl border border-[#EAE3D6] bg-[#222222] p-4 shadow-md md:min-h-[620px]">
-              <div className="relative h-full w-full">
-                <Image
-                  src="/assets/images/heritage-wedding.jpeg"
-                  alt="Elias and Aster Wedding Portrait"
-                  fill
-                  className="object-contain"
-                  priority
+            <div className="relative flex min-h-[420px] items-center justify-center overflow-hidden rounded-3xl border border-[#EAE3D6] bg-[#1E1E1E] p-4 shadow-md md:min-h-[560px]">
+              {(memory.media_type === "IMAGE" || isImageDocument) && memory.media_url ? (
+                <img
+                  src={memory.media_url}
+                  alt={memory.title}
+                  className="max-h-[520px] w-auto rounded-xl object-contain"
                 />
-              </div>
+              ) : memory.media_type === "VIDEO" && memory.media_url ? (
+                <video
+                  controls
+                  src={memory.media_url}
+                  className="max-h-[520px] w-full rounded-xl"
+                />
+              ) : memory.media_type === "AUDIO" && memory.media_url ? (
+                <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-lg">
+                  <p className="font-serif text-base font-bold text-[#2B2B2B]">{memory.title}</p>
+                  <audio controls src={memory.media_url} className="mt-4 w-full" />
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center p-8 text-center text-white">
+                  <FileText className="h-14 w-14 text-[#C18B58]" />
+                  <p className="mt-3 font-serif text-lg font-semibold">{memory.title}</p>
+                  {memory.media_url && (
+                    <a
+                      href={memory.media_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-4 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
+                    >
+                      Open Document
+                    </a>
+                  )}
+                </div>
+              )}
 
-              {/* Prev / Next controls */}
-              <Link
-                href={`/${slug}/memories/mem-6`}
-                className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white hover:bg-black/80 transition backdrop-blur-sm"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </Link>
-              <Link
-                href={`/${slug}/memories/mem-2`}
-                className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white hover:bg-black/80 transition backdrop-blur-sm"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </Link>
+              {prevId && (
+                <Link
+                  href={`/${slug}/memories/${prevId}`}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white hover:bg-black/80 transition backdrop-blur-sm"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </Link>
+              )}
+              {nextId && (
+                <Link
+                  href={`/${slug}/memories/${nextId}`}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white hover:bg-black/80 transition backdrop-blur-sm"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </Link>
+              )}
             </div>
 
-            {/* Bottom Actions under Photo */}
-            <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-white px-6 py-3.5 shadow-sm">
-              <div className="flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={handleToggleLike}
-                  className={`inline-flex items-center gap-1.5 text-xs font-semibold transition ${
-                    isLiked ? "text-[#C18B58]" : "text-[#736B5E] hover:text-[#C18B58]"
-                  }`}
-                >
-                  <Heart className={`h-4 w-4 ${isLiked ? "fill-[#C18B58]" : ""}`} />
-                  <span>{likesCount} Loved</span>
-                </button>
-
-                <span className="text-xs text-[#EAE3D6]">|</span>
-
+            {/* Bottom Actions under Media */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAE3D6] bg-white px-6 py-3.5 shadow-sm">
+              {memory.media_url ? (
                 <a
-                  href="/assets/images/heritage-wedding.jpeg"
-                  download="elias-aster-wedding-1968.jpeg"
+                  href={memory.media_url}
+                  download={memory.title || "kinkeep-memory"}
+                  target="_blank"
+                  rel="noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E] hover:text-[#2B2B2B]"
                 >
                   <Download className="h-4 w-4 text-[#C18B58]" />
-                  <span>Download Original (4.2 MB)</span>
+                  <span>Download Original File</span>
                 </a>
-              </div>
+              ) : (
+                <span className="text-xs text-[#A89F91]">No downloadable file attached</span>
+              )}
 
               <div className="text-[11px] text-[#736B5E]">
-                Uploaded by Dawit Bekele on Jan 14, 2026
+                Uploaded by {memory.uploader_name} on{" "}
+                {new Date(memory.created_at).toLocaleDateString()}
               </div>
             </div>
           </div>
 
           {/* Right Sidebar: Context & Connections */}
           <div className="space-y-6">
-            {/* Memory Context Card */}
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
               <span className="rounded-full bg-[#FAF5EE] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
-                Historic Milestone
+                {memory.media_type}
               </span>
               <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">
-                Elias & Aster Wedding Portrait
+                {memory.title}
               </h2>
-              <p className="text-xs font-medium text-[#C18B58]">
-                የኤልያስ እና አስቴር የጋብቻ ፎቶ
-              </p>
 
               <div className="mt-5 space-y-3 text-xs text-[#736B5E]">
                 <div className="flex items-start gap-2.5">
                   <Calendar className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
                   <div>
-                    <p className="font-semibold text-[#2B2B2B]">September 12, 1968</p>
-                    <p className="text-[11px] text-[#A89F91]">መስከረም 2, 1961 ዓ.ም (ዘመነ ማቴዎስ)</p>
+                    <p className="font-semibold text-[#2B2B2B]">
+                      {gregorianText}
+                      {memory.taken_at_is_approximate ? " (Approximate)" : ""}
+                    </p>
+                    {ethAmharic && (
+                      <p className="text-[11px] text-[#A89F91]">
+                        {ethAmharic}
+                        {ethEnglish ? ` • ${ethEnglish}` : ""}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2.5">
-                  <MapPin className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
-                  <div>
-                    <p className="font-semibold text-[#2B2B2B]">Gondar, Fasil Ghebbi Cathedral</p>
-                    <p className="text-[11px] text-[#A89F91]">Historical Imperial City, Amhara Region</p>
+                {memory.location_name && (
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
+                    <p className="font-semibold text-[#2B2B2B]">{memory.location_name}</p>
                   </div>
-                </div>
+                )}
 
-                <div className="flex items-start gap-2.5">
-                  <Layers className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
-                  <div>
-                    <p className="font-semibold text-[#2B2B2B]">Album: Gondar Ancestral Heritage</p>
-                    <Link
-                      href={`/${slug}/albums/gondar-ancestral-heritage`}
-                      className="text-[11px] text-[#C18B58] hover:underline"
-                    >
-                      View all 18 photos in album &rarr;
-                    </Link>
+                {memory.albums.length > 0 && (
+                  <div className="flex items-start gap-2.5">
+                    <Layers className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
+                    <div>
+                      <p className="font-semibold text-[#2B2B2B]">
+                        Album: {memory.albums[0].title}
+                      </p>
+                      <Link
+                        href={`/${slug}/albums/${memory.albums[0].id}`}
+                        className="text-[11px] text-[#C18B58] hover:underline"
+                      >
+                        Open Album &rarr;
+                      </Link>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {memory.event_id && memory.event_title && (
+                  <div className="flex items-start gap-2.5">
+                    <Calendar className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
+                    <div>
+                      <p className="font-semibold text-[#2B2B2B]">Event: {memory.event_title}</p>
+                      <Link
+                        href={`/${slug}/events/${memory.event_id}`}
+                        className="text-[11px] text-[#C18B58] hover:underline"
+                      >
+                        View Event &rarr;
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Narrative description */}
-              <div className="mt-5 border-t border-[#F2ECE1] pt-4 text-xs leading-relaxed text-[#736B5E]">
-                <p>
-                  Captured following the traditional holy matrimony service in Gondar. Both Elias and Aster wore handwoven royal gold-embroidered silk Kaba capes. This photograph survived the journey to Addis Ababa and was preserved by family elders for over five decades.
-                </p>
-              </div>
+              {memory.description && (
+                <div className="mt-5 border-t border-[#F2ECE1] pt-4 text-xs leading-relaxed text-[#736B5E]">
+                  <p>{memory.description}</p>
+                </div>
+              )}
             </div>
 
-            {/* Tagged Relatives (Interactive Tree Links) */}
+            {/* Tagged Relatives */}
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-[#C18B58]" />
                 <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
-                  Tagged Family Members (2)
+                  Tagged Family Members ({memory.linked_persons.length})
                 </h3>
               </div>
-              <p className="mt-1 text-[11px] text-[#736B5E]">
-                Click any relative to view their complete genealogical profile and life story
-              </p>
 
-              <div className="mt-4 space-y-3">
-                <Link
-                  href={`/${slug}/tree/person/person-elias-bekele`}
-                  className="flex items-center justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 transition hover:border-[#C18B58]"
-                >
-                  <div>
-                    <p className="text-xs font-bold text-[#2B2B2B]">Elias Bekele</p>
-                    <p className="text-[11px] text-[#C18B58]">Patriarch • Born 1943</p>
-                  </div>
-                  <span className="text-xs text-[#C18B58] font-semibold">View Profile &rarr;</span>
-                </Link>
-
-                <Link
-                  href={`/${slug}/tree/person/person-aster-wolde`}
-                  className="flex items-center justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 transition hover:border-[#C18B58]"
-                >
-                  <div>
-                    <p className="text-xs font-bold text-[#2B2B2B]">Aster Wolde</p>
-                    <p className="text-[11px] text-[#C18B58]">Matriarch • Born 1948</p>
-                  </div>
-                  <span className="text-xs text-[#C18B58] font-semibold">View Profile &rarr;</span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Linked Oral Audio Memo */}
-            <div className="rounded-3xl border border-[#C18B58]/30 bg-gradient-to-br from-[#FAF5EE] to-[#F6F1E9] p-6 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#C18B58] text-white">
-                  <Volume2 className="h-5 w-5" />
+              {memory.linked_persons.length === 0 ? (
+                <p className="mt-2 text-xs text-[#736B5E]">
+                  No relatives tagged yet. Click &ldquo;Edit Details&rdquo; to tag family members.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {memory.linked_persons.map((person) => (
+                    <Link
+                      key={person.id}
+                      href={`/${slug}/tree/person/${person.id}`}
+                      className="flex items-center justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 transition hover:border-[#C18B58]"
+                    >
+                      <div>
+                        <p className="text-xs font-bold text-[#2B2B2B]">
+                          {`${person.first_name || ""} ${person.father_name || ""}`.trim()}
+                        </p>
+                        {person.birth_year && (
+                          <p className="text-[11px] text-[#C18B58]">Born {person.birth_year}</p>
+                        )}
+                      </div>
+                      <span className="text-xs text-[#C18B58] font-semibold">View Profile &rarr;</span>
+                    </Link>
+                  ))}
                 </div>
-                <div>
-                  <h3 className="font-serif text-sm font-bold text-[#2B2B2B]">
-                    Elias Recalling Wedding Day
-                  </h3>
-                  <p className="text-[11px] text-[#736B5E]">
-                    Audio Memo (02:45) • Recorded in Debre Tabor
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsPlayingAudio(!isPlayingAudio)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#C18B58] text-white shadow-sm hover:bg-[#A97544]"
-                >
-                  {isPlayingAudio ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
-                </button>
-                <div className="flex-1">
-                  <div className="h-1.5 w-full rounded-full bg-[#EAE3D6] overflow-hidden">
-                    <div
-                      className="h-full bg-[#C18B58] transition-all duration-300"
-                      style={{ width: isPlayingAudio ? "65%" : "0%" }}
-                    />
-                  </div>
-                  <div className="mt-1 flex justify-between text-[10px] text-[#736B5E]">
-                    <span>{isPlayingAudio ? "01:47" : "00:00"}</span>
-                    <span>02:45</span>
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

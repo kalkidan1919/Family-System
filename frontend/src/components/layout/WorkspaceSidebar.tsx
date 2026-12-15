@@ -50,25 +50,26 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
   ].filter((item) => item.visible);
 
   return (
-    <aside className="w-64 bg-white border-r border-border flex flex-col justify-between shrink-0 min-h-screen">
-      <div>
-        {/* Brand Header */}
-        <div className="h-18 px-6 flex items-center border-b border-border bg-ivory-50/50">
-          <Link href={`/${familySlug}/dashboard`} className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-full bg-gold-500 flex items-center justify-center text-white font-serif font-bold text-lg shadow-sm">
-              K
-            </div>
-            <div className="flex flex-col">
-              <span className="font-serif font-bold text-lg text-charcoal-900 tracking-tight leading-none">
-                KinKeep
-              </span>
-              <span className="text-[10px] tracking-wider uppercase text-gold-600 font-medium mt-0.5">
-                Family Workspace
-              </span>
-            </div>
-          </Link>
-        </div>
+    <aside className="w-64 bg-white border-r border-border flex flex-col shrink-0 sticky top-0 h-screen overscroll-contain">
+      {/* Brand Header */}
+      <div className="h-18 px-6 flex items-center border-b border-border bg-ivory-50/50 shrink-0">
+        <Link href={`/${familySlug}/dashboard`} className="flex items-center space-x-3">
+          <div className="w-9 h-9 rounded-full bg-gold-500 flex items-center justify-center text-white font-serif font-bold text-lg shadow-sm">
+            K
+          </div>
+          <div className="flex flex-col">
+            <span className="font-serif font-bold text-lg text-charcoal-900 tracking-tight leading-none">
+              KinKeep
+            </span>
+            <span className="text-[10px] tracking-wider uppercase text-gold-600 font-medium mt-0.5">
+              Family Workspace
+            </span>
+          </div>
+        </Link>
+      </div>
 
+      {/* Independently Scrollable Workspace & Navigation Section */}
+      <div className="flex-1 overflow-y-auto overscroll-contain pb-4">
         {/* Current Family Badge */}
         <div className="p-4 mx-3 my-3 rounded-xl bg-ivory-100 border border-border">
           <div className="text-[10px] uppercase font-bold tracking-widest text-gold-700">
@@ -117,7 +118,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
       </div>
 
       {/* Footer Security Badge */}
-      <div className="p-4 border-t border-border bg-ivory-50/50">
+      <div className="p-4 border-t border-border bg-ivory-50/50 shrink-0">
         <div className="flex items-center space-x-2 text-[11px] text-charcoal-500">
           <ShieldCheck className="w-4 h-4 text-gold-600 shrink-0" />
           <span>Tenant Isolated & Encrypted</span>

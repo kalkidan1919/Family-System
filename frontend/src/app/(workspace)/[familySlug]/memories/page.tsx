@@ -1,191 +1,170 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   Sparkles,
   Search,
-  Filter,
   Plus,
   Grid,
-  List,
-  FolderPlus,
   ShieldAlert,
   Trash2,
-  Calendar,
-  Users,
   MapPin,
-  Tag,
-  CheckCircle2,
-  Download,
-  Share2,
-  SlidersHorizontal,
-  ChevronDown,
   Layers,
   FileText,
   Volume2,
-  Film
+  Film,
+  Loader2,
+  FolderPlus,
+  Download,
+  AlertCircle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 
 interface VaultMemory {
   id: string;
   title: string;
-  titleAmharic?: string;
+  description: string;
   type: "photo" | "document" | "audio" | "video";
+  mediaUrl: string;
   imageUrl: string;
   dateGregorian: string;
   dateEthiopian: string;
-  era: "1940s-1960s" | "1970s-1990s" | "2000s-2010s" | "2020s-Present";
+  era: "pre-1970" | "1970s-1990s" | "2000s-2010s" | "2020s-Present" | "undated";
   location: string;
   taggedPeople: string[];
-  albumName?: string;
+  albumNames: string[];
   uploader: string;
-  likesCount: number;
 }
 
-const MOCK_MEMORIES: VaultMemory[] = [
-  {
-    id: "mem-1",
-    title: "Elias & Aster Wedding Portrait",
-    titleAmharic: "የኤልያስ እና አስቴር የጋብቻ ፎቶ",
-    type: "photo",
-    imageUrl: "/assets/images/heritage-wedding.jpeg",
-    dateGregorian: "September 12, 1968",
-    dateEthiopian: "መስከረም 2, 1961 ዓ.ም",
-    era: "1940s-1960s",
-    location: "Gondar, Fasil Ghebbi Cathedral",
-    taggedPeople: ["Elias Bekele", "Aster Wolde"],
-    albumName: "Gondar Ancestral Heritage",
-    uploader: "Dawit Bekele",
-    likesCount: 54
-  },
-  {
-    id: "mem-2",
-    title: "Traditional Buna Ceremony in Debre Tabor",
-    titleAmharic: "የቡና ቁርስ በደብረ ታቦር",
-    type: "photo",
-    imageUrl: "/assets/images/heritage-coffee.jpeg",
-    dateGregorian: "January 19, 2024",
-    dateEthiopian: "ጥር 11, 2016 ዓ.ም",
-    era: "2020s-Present",
-    location: "Debre Tabor, Amhara Region",
-    taggedPeople: ["Aster Wolde", "Hana Mekonnen", "Selam Bekele"],
-    albumName: "Buna Rituals & Elders",
-    uploader: "Hana Mekonnen",
-    likesCount: 38
-  },
-  {
-    id: "mem-3",
-    title: "Handwritten Family Tree & Church Parish Registry",
-    titleAmharic: "የቤተሰብ የዘር ሐረግ እና የቤተክርስቲያን መዝገብ",
-    type: "document",
-    imageUrl: "/assets/images/feature-memory-archive.jpeg",
-    dateGregorian: "May 14, 1952",
-    dateEthiopian: "ግንቦት 6, 1944 ዓ.ም",
-    era: "1940s-1960s",
-    location: "Debre Tabor Parish",
-    taggedPeople: ["Bekele Wolde-Mariam", "Elias Bekele"],
-    albumName: "Historical Deeds & Lineage",
-    uploader: "Elias Bekele",
-    likesCount: 47
-  },
-  {
-    id: "mem-4",
-    title: "Four Generations Living Room Reunion",
-    titleAmharic: "አራት ትውልዶች በአንድነት",
-    type: "photo",
-    imageUrl: "/assets/images/hero-family.jpeg",
-    dateGregorian: "September 11, 2025",
-    dateEthiopian: "መስከረም 1, 2018 ዓ.ም (እንቁጣጣሽ)",
-    era: "2020s-Present",
-    location: "Addis Ababa, Bole",
-    taggedPeople: ["Elias Bekele", "Aster Wolde", "Dawit Bekele", "Hana Mekonnen", "Selam Bekele", "Yonas Bekele", "Meron Bekele"],
-    albumName: "Timkat Celebrations",
-    uploader: "Dawit Bekele",
-    likesCount: 62
-  },
-  {
-    id: "mem-5",
-    title: "Elders Reminiscing Under Acacia Tree",
-    titleAmharic: "የአባቶች ትውስታ በዛፍ ጥላ ሥር",
-    type: "photo",
-    imageUrl: "/assets/images/heritage-elders.jpeg",
-    dateGregorian: "November 24, 2012",
-    dateEthiopian: "ህዳር 15, 2005 ዓ.ም",
-    era: "2000s-2010s",
-    location: "Lake Tana, Bahir Dar",
-    taggedPeople: ["Elias Bekele", "Tadesse Wolde"],
-    albumName: "Gondar Ancestral Heritage",
-    uploader: "Dawit Bekele",
-    likesCount: 29
-  },
-  {
-    id: "mem-6",
-    title: "Arrival of Relatives in Netela Robes",
-    titleAmharic: "የዘመዶች መምጣት በባህላዊ ነጠላ",
-    type: "photo",
-    imageUrl: "/assets/images/final-cta-family.jpeg",
-    dateGregorian: "January 19, 2026",
-    dateEthiopian: "ጥር 11, 2018 ዓ.ም",
-    era: "2020s-Present",
-    location: "Debre Tabor Pavilion",
-    taggedPeople: ["Dawit Bekele", "Hana Mekonnen", "Selam Bekele"],
-    albumName: "Timkat Celebrations",
-    uploader: "Selam Bekele",
-    likesCount: 33
-  }
-];
+interface AlbumOption {
+  id: string;
+  title: string;
+}
+
+function classifyEra(takenAt?: string | null, takenYear?: number | null): VaultMemory["era"] {
+  const year = takenYear || (takenAt ? new Date(takenAt + "T00:00:00").getFullYear() : null);
+  if (!year || Number.isNaN(year)) return "undated";
+  if (year < 1970) return "pre-1970";
+  if (year < 2000) return "1970s-1990s";
+  if (year < 2020) return "2000s-2010s";
+  return "2020s-Present";
+}
+
+function mapBackendMemory(m: any): VaultMemory {
+  const typeMap: Record<string, VaultMemory["type"]> = {
+    IMAGE: "photo",
+    PHOTO: "photo",
+    DOCUMENT: "document",
+    AUDIO: "audio",
+    VIDEO: "video",
+  };
+  const localEth = m.taken_at ? gregorianToEthiopian(m.taken_at) : null;
+  const dateEthiopian =
+    m.ethiopian_date?.formatted_amharic || localEth?.formattedAmharic || "";
+  const dateGregorian = m.taken_at
+    ? new Date(m.taken_at + "T00:00:00").toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : m.taken_year
+    ? `${m.taken_year}`
+    : "Date not set";
+
+  return {
+    id: m.id,
+    title: m.title || "Untitled Memory",
+    description: m.description || "",
+    type: typeMap[(m.media_type || "").toUpperCase()] || "photo",
+    mediaUrl: m.media_url || "",
+    imageUrl: m.thumbnail_url || m.media_url || "",
+    dateGregorian,
+    dateEthiopian,
+    era: classifyEra(m.taken_at, m.taken_year),
+    location: m.location_name || "",
+    taggedPeople: Array.isArray(m.linked_persons)
+      ? m.linked_persons
+          .map((p: any) => `${p.first_name || ""} ${p.father_name || ""}`.trim())
+          .filter(Boolean)
+      : [],
+    albumNames: Array.isArray(m.albums) ? m.albums.map((a: any) => a.title).filter(Boolean) : [],
+    uploader: m.uploader_name || "Family Member",
+  };
+}
 
 export default function FamilyMemoriesVaultPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
 
-  const [memories, setMemories] = useState<VaultMemory[]>(MOCK_MEMORIES);
+  const [memories, setMemories] = useState<VaultMemory[]>([]);
+  const [albums, setAlbums] = useState<AlbumOption[]>([]);
+  const [moderationCount, setModerationCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [batchMessage, setBatchMessage] = useState<string | null>(null);
+
   const [activeType, setActiveType] = useState<string>("all");
   const [selectedEra, setSelectedEra] = useState<string>("all");
   const [selectedPerson, setSelectedPerson] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isSelectMode, setIsSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [targetAlbumId, setTargetAlbumId] = useState<string>("");
+  const [isBatchWorking, setIsBatchWorking] = useState(false);
+
+  const loadVaultData = useCallback(async () => {
+    if (!slug) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const [memRes, albumRes, modRes] = await Promise.all([
+        apiRequest(`/api/v1/families/by-slug/${slug}/memories/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/albums/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/memories/moderation/`),
+      ]);
+
+      if (memRes.success && Array.isArray(memRes.data)) {
+        setMemories(memRes.data.map(mapBackendMemory));
+      } else {
+        setMemories([]);
+        if (!memRes.success) {
+          setError(memRes.error?.message || "Unable to load memories for this family.");
+        }
+      }
+
+      if (albumRes.success && Array.isArray(albumRes.data)) {
+        const albumList = albumRes.data.map((a: any) => ({ id: a.id, title: a.title }));
+        setAlbums(albumList);
+        if (albumList.length > 0) {
+          setTargetAlbumId((prev) => prev || albumList[0].id);
+        }
+      } else {
+        setAlbums([]);
+      }
+
+      if (modRes.success && Array.isArray(modRes.data)) {
+        setModerationCount(modRes.data.length);
+      } else {
+        setModerationCount(0);
+      }
+    } catch {
+      setError("Network error while loading the Memory Vault.");
+    } finally {
+      setLoading(false);
+    }
+  }, [slug]);
 
   useEffect(() => {
-    async function loadMemories() {
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const typeMap: Record<string, VaultMemory["type"]> = {
-          PHOTO: "photo",
-          DOCUMENT: "document",
-          AUDIO: "audio",
-          VIDEO: "video"
-        };
-        const live: VaultMemory[] = res.data.map((m: any) => ({
-          id: m.id,
-          title: m.title,
-          titleAmharic: "",
-          type: typeMap[m.media_type] || "photo",
-          imageUrl: m.thumbnail_url || m.media_url || "/assets/images/feature-memory-archive.jpeg",
-          dateGregorian: m.taken_at
-            ? new Date(m.taken_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
-            : m.taken_year
-            ? `${m.taken_year}`
-            : "Historic",
-          dateEthiopian: "የኢትዮጵያ ዘመን",
-          era: "2020s-Present",
-          location: m.location_name || "Family Archive",
-          taggedPeople: Array.isArray(m.linked_persons)
-            ? m.linked_persons.map((p: any) => `${p.first_name} ${p.father_name || ""}`.trim())
-            : [],
-          uploader: m.uploader_name || "Family Archive",
-          likesCount: 12
-        }));
-        setMemories(live);
-      }
-    }
-    loadMemories();
-  }, [slug]);
+    loadVaultData();
+  }, [loadVaultData]);
+
+  const peopleOptions = Array.from(
+    new Set(memories.flatMap((m) => m.taggedPeople))
+  ).sort((a, b) => a.localeCompare(b));
 
   const filteredMemories = memories.filter((m) => {
     if (activeType !== "all" && m.type !== activeType) return false;
@@ -194,26 +173,85 @@ export default function FamilyMemoriesVaultPage() {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchTitle = m.title.toLowerCase().includes(q);
-      const matchAmharic = m.titleAmharic?.toLowerCase().includes(q);
+      const matchDesc = m.description.toLowerCase().includes(q);
       const matchLoc = m.location.toLowerCase().includes(q);
       const matchPeople = m.taggedPeople.some((p) => p.toLowerCase().includes(q));
-      if (!matchTitle && !matchAmharic && !matchLoc && !matchPeople) return false;
+      if (!matchTitle && !matchDesc && !matchLoc && !matchPeople) return false;
     }
     return true;
   });
 
   const toggleSelectMemory = (id: string) => {
-    if (selectedIds.includes(id)) {
-      setSelectedIds(selectedIds.filter((item) => item !== id));
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBatchAddToAlbum = async () => {
+    if (!targetAlbumId || selectedIds.length === 0) return;
+    setIsBatchWorking(true);
+    setBatchMessage(null);
+    const res = await apiRequest(
+      `/api/v1/families/by-slug/${slug}/albums/${targetAlbumId}/add-memories/`,
+      {
+        method: "POST",
+        body: JSON.stringify({ memory_ids: selectedIds }),
+      }
+    );
+    setIsBatchWorking(false);
+    if (res.success) {
+      setBatchMessage(res.message || "Selected memories added to album.");
+      setSelectedIds([]);
+      setIsSelectMode(false);
+      await loadVaultData();
     } else {
-      setSelectedIds([...selectedIds, id]);
+      setBatchMessage(res.error?.message || "Failed to add selected memories to album.");
     }
   };
 
+  const handleBatchTrash = async () => {
+    if (selectedIds.length === 0) return;
+    setIsBatchWorking(true);
+    setBatchMessage(null);
+    let movedCount = 0;
+    for (const id of selectedIds) {
+      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/${id}/`, {
+        method: "DELETE",
+      });
+      if (res.success) movedCount += 1;
+    }
+    setIsBatchWorking(false);
+    setBatchMessage(`Moved ${movedCount} item(s) to Archive Trash.`);
+    setSelectedIds([]);
+    setIsSelectMode(false);
+    await loadVaultData();
+  };
+
+  const handleBatchDownload = () => {
+    const chosen = memories.filter((m) => selectedIds.includes(m.id) && m.mediaUrl);
+    chosen.forEach((m) => {
+      const a = document.createElement("a");
+      a.href = m.mediaUrl;
+      a.download = m.title || "memory";
+      a.target = "_blank";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+  };
+
+  const typeCounts = {
+    all: memories.length,
+    photo: memories.filter((m) => m.type === "photo").length,
+    document: memories.filter((m) => m.type === "document").length,
+    audio: memories.filter((m) => m.type === "audio").length,
+    video: memories.filter((m) => m.type === "video").length,
+  };
+
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-6 md:px-10">
+      <div className="border-b border-[#EAE3D6] bg-white px-6 py-6 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
@@ -234,14 +272,14 @@ export default function FamilyMemoriesVaultPage() {
               className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
             >
               <Layers className="h-4 w-4 text-[#C18B58]" />
-              <span>Albums (4)</span>
+              <span>Albums ({albums.length})</span>
             </Link>
             <Link
               href={`/${slug}/memories/moderation`}
               className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
             >
               <ShieldAlert className="h-4 w-4 text-[#C18B58]" />
-              <span>Review Inbox (1)</span>
+              <span>Review Inbox ({moderationCount})</span>
             </Link>
             <Link
               href={`/${slug}/memories/upload`}
@@ -255,15 +293,29 @@ export default function FamilyMemoriesVaultPage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
+        {error && (
+          <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {batchMessage && (
+          <div className="mb-6 rounded-2xl border border-[#C18B58]/30 bg-[#FAF5EE] px-4 py-3 text-xs font-medium text-[#2B2B2B]">
+            {batchMessage}
+          </div>
+        )}
+
         {/* Controls Bar: Type Tabs, Eras, People, Search */}
         <div className="flex flex-col gap-4 border-b border-[#EAE3D6] pb-6 lg:flex-row lg:items-center lg:justify-between">
           {/* Media Type Tabs */}
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#EFE9DF] p-1">
             {[
-              { id: "all", label: "All Media", count: MOCK_MEMORIES.length },
-              { id: "photo", label: "Photos", icon: Grid },
-              { id: "document", label: "Documents", icon: FileText },
-              { id: "audio", label: "Audio Memos", icon: Volume2 }
+              { id: "all", label: `All Media (${typeCounts.all})` },
+              { id: "photo", label: `Photos (${typeCounts.photo})` },
+              { id: "document", label: `Documents (${typeCounts.document})` },
+              { id: "audio", label: `Audio (${typeCounts.audio})` },
+              { id: "video", label: `Videos (${typeCounts.video})` },
             ].map((t) => (
               <button
                 key={t.id}
@@ -298,11 +350,11 @@ export default function FamilyMemoriesVaultPage() {
               className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
             >
               <option value="all">Tagged: All Relatives</option>
-              <option value="Elias Bekele">Elias Bekele</option>
-              <option value="Aster Wolde">Aster Wolde</option>
-              <option value="Dawit Bekele">Dawit Bekele</option>
-              <option value="Hana Mekonnen">Hana Mekonnen</option>
-              <option value="Selam Bekele">Selam Bekele</option>
+              {peopleOptions.map((personName) => (
+                <option key={personName} value={personName}>
+                  {personName}
+                </option>
+              ))}
             </select>
 
             <button
@@ -326,10 +378,10 @@ export default function FamilyMemoriesVaultPage() {
           <span className="text-xs font-medium text-[#736B5E]">Historical Era:</span>
           {[
             { id: "all", label: "All Eras" },
-            { id: "1940s-1960s", label: "1940s–1960s (ቀደምት ዘመን)" },
+            { id: "pre-1970", label: "Pre-1970 (ቀደምት ዘመን)" },
             { id: "1970s-1990s", label: "1970s–1990s" },
             { id: "2000s-2010s", label: "2000s–2010s" },
-            { id: "2020s-Present", label: "2020s–Present" }
+            { id: "2020s-Present", label: "2020s–Present" },
           ].map((era) => (
             <button
               key={era.id}
@@ -357,26 +409,48 @@ export default function FamilyMemoriesVaultPage() {
 
         {/* Batch Selection Action Bar */}
         {isSelectMode && selectedIds.length > 0 && (
-          <div className="mt-4 flex items-center justify-between rounded-2xl border border-[#C18B58]/30 bg-[#FAF5EE] p-4 text-xs">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C18B58]/30 bg-[#FAF5EE] p-4 text-xs">
             <span className="font-semibold text-[#C18B58]">
               {selectedIds.length} item{selectedIds.length === 1 ? "" : "s"} selected
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {albums.length > 0 && (
+                <>
+                  <select
+                    value={targetAlbumId}
+                    onChange={(e) => setTargetAlbumId(e.target.value)}
+                    className="rounded-xl border border-[#EAE3D6] bg-white px-2.5 py-1.5 text-xs text-[#2B2B2B]"
+                  >
+                    {albums.map((alb) => (
+                      <option key={alb.id} value={alb.id}>
+                        {alb.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={isBatchWorking}
+                    onClick={handleBatchAddToAlbum}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
+                  >
+                    <FolderPlus className="h-3.5 w-3.5 text-[#C18B58]" />
+                    <span>Add to Album</span>
+                  </button>
+                </>
+              )}
               <button
                 type="button"
-                className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+                onClick={handleBatchDownload}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
               >
-                Add to Album...
+                <Download className="h-3.5 w-3.5 text-[#C18B58]" />
+                <span>Download Selected</span>
               </button>
               <button
                 type="button"
-                className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
-              >
-                Download Selected
-              </button>
-              <button
-                type="button"
-                className="rounded-xl bg-[#9A3B3B] px-3 py-1.5 font-semibold text-white hover:bg-[#802E2E]"
+                disabled={isBatchWorking}
+                onClick={handleBatchTrash}
+                className="rounded-xl bg-[#9A3B3B] px-3 py-1.5 font-semibold text-white hover:bg-[#802E2E] disabled:opacity-50"
               >
                 Move to Trash
               </button>
@@ -384,107 +458,177 @@ export default function FamilyMemoriesVaultPage() {
           </div>
         )}
 
-        {/* Memories Gallery Grid */}
-        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
-          {filteredMemories.map((mem) => {
-            const isSelected = selectedIds.includes(mem.id);
-            return (
-              <div
-                key={mem.id}
-                onClick={() => {
-                  if (isSelectMode) toggleSelectMemory(mem.id);
-                }}
-                className={`group flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:shadow-md ${
-                  isSelected ? "border-[#C18B58] ring-2 ring-[#C18B58]/30" : "border-[#EAE3D6]"
-                } ${isSelectMode ? "cursor-pointer" : ""}`}
+        {/* Loading / Empty / Memories Gallery Grid */}
+        {loading ? (
+          <div className="mt-10 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white/80 p-14 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+            <p className="mt-3 text-xs font-medium text-[#736B5E]">
+              Loading your family Memory Vault...
+            </p>
+          </div>
+        ) : filteredMemories.length === 0 ? (
+          <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/80 p-12 text-center">
+            <Grid className="mx-auto h-12 w-12 text-[#C18B58]/70" />
+            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
+              {memories.length === 0
+                ? "Your Family Memory Vault Is Empty"
+                : "No Memories Match Your Current Filters"}
+            </h3>
+            <p className="mx-auto mt-1 max-w-md text-xs text-[#736B5E]">
+              {memories.length === 0
+                ? "Upload real family photographs, certificates, audio memoirs, or videos to start building your living archive."
+                : "Try clearing the search query, era pill, or media type filter to view other vault items."}
+            </p>
+            <div className="mt-6 flex items-center justify-center gap-3">
+              {memories.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveType("all");
+                    setSelectedEra("all");
+                    setSelectedPerson("all");
+                    setSearchQuery("");
+                  }}
+                  className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+                >
+                  Reset Filters
+                </button>
+              )}
+              <Link
+                href={`/${slug}/memories/upload`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
               >
-                {/* Media Image */}
-                <div className="relative h-64 w-full bg-[#EAE3D6]">
-                  <Image
-                    src={mem.imageUrl}
-                    alt={mem.title}
-                    fill
-                    className="object-cover transition duration-300 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition" />
-
-                  {/* Badge top left */}
-                  <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#2B2B2B] backdrop-blur-sm">
-                    {mem.type === "photo" && <span>Photo</span>}
-                    {mem.type === "document" && <span>Certificate / Registry</span>}
-                    {mem.type === "audio" && <span>Audio Memo</span>}
-                  </div>
-
-                  {/* Selection Checkbox */}
-                  {isSelectMode && (
-                    <div className="absolute right-3 top-3">
-                      <div
-                        className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${
-                          isSelected
-                            ? "border-[#C18B58] bg-[#C18B58] text-white"
-                            : "border-white bg-black/40 text-transparent"
-                        }`}
-                      >
-                        ✓
+                <Plus className="h-4 w-4" />
+                <span>Upload First Memory</span>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredMemories.map((mem) => {
+              const isSelected = selectedIds.includes(mem.id);
+              const isImagePreview =
+                mem.type === "photo" ||
+                (mem.type === "document" && /\.(png|jpe?g|webp|gif)(\?|$)/i.test(mem.imageUrl));
+              return (
+                <div
+                  key={mem.id}
+                  onClick={() => {
+                    if (isSelectMode) toggleSelectMemory(mem.id);
+                  }}
+                  className={`group flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:shadow-md ${
+                    isSelected ? "border-[#C18B58] ring-2 ring-[#C18B58]/30" : "border-[#EAE3D6]"
+                  } ${isSelectMode ? "cursor-pointer" : ""}`}
+                >
+                  {/* Media Thumbnail / Preview */}
+                  <div className="relative h-64 w-full overflow-hidden bg-[#EAE3D6]">
+                    {isImagePreview && mem.imageUrl ? (
+                      <img
+                        src={mem.imageUrl}
+                        alt={mem.title}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#FAF5EE] to-[#EAE3D6] text-[#8E6137]">
+                        {mem.type === "document" && <FileText className="h-12 w-12" />}
+                        {mem.type === "audio" && <Volume2 className="h-12 w-12" />}
+                        {mem.type === "video" && <Film className="h-12 w-12" />}
+                        <span className="mt-2 text-[11px] font-semibold uppercase tracking-wider">
+                          {mem.type}
+                        </span>
                       </div>
+                    )}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+
+                    {/* Badge top left */}
+                    <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#2B2B2B] backdrop-blur-sm">
+                      {mem.type === "photo" && <span>Photo</span>}
+                      {mem.type === "document" && <span>Document</span>}
+                      {mem.type === "audio" && <span>Audio Memo</span>}
+                      {mem.type === "video" && <span>Video</span>}
                     </div>
-                  )}
 
-                  {/* Date badge bottom */}
-                  <div className="absolute bottom-3 left-3 text-white">
-                    <p className="text-[11px] font-medium text-[#F6F1E9]/90">
-                      {mem.dateEthiopian}
-                    </p>
-                    <p className="text-xs font-semibold">{mem.dateGregorian}</p>
-                  </div>
-                </div>
+                    {/* Selection Checkbox */}
+                    {isSelectMode && (
+                      <div className="absolute right-3 top-3">
+                        <div
+                          className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${
+                            isSelected
+                              ? "border-[#C18B58] bg-[#C18B58] text-white"
+                              : "border-white bg-black/40 text-transparent"
+                          }`}
+                        >
+                          ✓
+                        </div>
+                      </div>
+                    )}
 
-                {/* Card Body */}
-                <div className="flex flex-1 flex-col p-5">
-                  <Link
-                    href={`/${slug}/memories/${mem.id}`}
-                    className="block font-serif text-base font-bold text-[#2B2B2B] group-hover:text-[#C18B58] transition"
-                  >
-                    {mem.title}
-                  </Link>
-                  {mem.titleAmharic && (
-                    <p className="mt-0.5 text-xs font-medium text-[#C18B58]">
-                      {mem.titleAmharic}
-                    </p>
-                  )}
-
-                  <div className="mt-3 flex items-center gap-1.5 text-xs text-[#736B5E]">
-                    <MapPin className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
-                    <span className="truncate">{mem.location}</span>
+                    {/* Date badge bottom */}
+                    <div className="absolute bottom-3 left-3 text-white">
+                      {mem.dateEthiopian && (
+                        <p className="text-[11px] font-medium text-[#F6F1E9]/95">
+                          {mem.dateEthiopian}
+                        </p>
+                      )}
+                      <p className="text-xs font-semibold">{mem.dateGregorian}</p>
+                    </div>
                   </div>
 
-                  {/* Tagged Relatives */}
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {mem.taggedPeople.map((person, idx) => (
-                      <span
-                        key={idx}
-                        className="rounded-full bg-[#FAF8F5] border border-[#EAE3D6] px-2.5 py-0.5 text-[10px] font-medium text-[#736B5E]"
-                      >
-                        {person}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Footer Meta */}
-                  <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] pt-3 text-[11px] text-[#736B5E]">
-                    <span>{mem.albumName || "Uncategorized"}</span>
+                  {/* Card Body */}
+                  <div className="flex flex-1 flex-col p-5">
                     <Link
                       href={`/${slug}/memories/${mem.id}`}
-                      className="font-semibold text-[#C18B58] hover:text-[#A97544]"
+                      className="block font-serif text-base font-bold text-[#2B2B2B] group-hover:text-[#C18B58] transition"
                     >
-                      View Details &rarr;
+                      {mem.title}
                     </Link>
+                    {mem.description && (
+                      <p className="mt-1 line-clamp-2 text-xs text-[#736B5E]">
+                        {mem.description}
+                      </p>
+                    )}
+
+                    {mem.location && (
+                      <div className="mt-3 flex items-center gap-1.5 text-xs text-[#736B5E]">
+                        <MapPin className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
+                        <span className="truncate">{mem.location}</span>
+                      </div>
+                    )}
+
+                    {/* Tagged Relatives */}
+                    {mem.taggedPeople.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {mem.taggedPeople.map((person, idx) => (
+                          <span
+                            key={idx}
+                            className="rounded-full bg-[#FAF8F5] border border-[#EAE3D6] px-2.5 py-0.5 text-[10px] font-medium text-[#736B5E]"
+                          >
+                            {person}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Footer Meta */}
+                    <div className="mt-auto pt-5">
+                      <div className="flex items-center justify-between border-t border-[#F2ECE1] pt-3 text-[11px] text-[#736B5E]">
+                        <span className="truncate max-w-[60%]">
+                          {mem.albumNames.length > 0 ? mem.albumNames.join(", ") : `By ${mem.uploader}`}
+                        </span>
+                        <Link
+                          href={`/${slug}/memories/${mem.id}`}
+                          className="font-semibold text-[#C18B58] hover:text-[#A97544]"
+                        >
+                          View Details &rarr;
+                        </Link>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
