@@ -1,5 +1,6 @@
 from rest_framework import permissions
-from apps.families.models import FamilyMembership, FamilyRole, RolePermission
+from rest_framework.exceptions import PermissionDenied
+from apps.families.models import Family, FamilyMembership, FamilyRole, RolePermission
 
 
 STEWARD_ROLE_CODES = {
@@ -101,6 +102,11 @@ class IsFamilyMember(permissions.BasePermission):
 
         if not membership:
             return False
+
+        if membership.family.status == Family.FamilyStatus.SUSPENDED:
+            raise PermissionDenied(
+                "This family workspace is currently suspended by platform administration."
+            )
 
         # Bind active family and membership to request for subsequent processing
         request.family_membership = membership

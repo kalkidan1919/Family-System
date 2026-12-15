@@ -14,13 +14,25 @@ class PlatformNotice(models.Model):
         SECURITY = 'SECURITY', _('Security Advisory')
         POLICY = 'POLICY', _('Terms / Policy Update')
 
+    class Audience(models.TextChoices):
+        ALL_USERS = 'ALL_USERS', _('All Active Users')
+        FAMILY_OWNERS = 'FAMILY_OWNERS', _('Family Owners & Legacy Stewards')
+        FAMILY_ADMINS = 'FAMILY_ADMINS', _('Family Admins & Owners')
+        PLATFORM_STAFF = 'PLATFORM_STAFF', _('Platform Administrators')
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=255)
     message = models.TextField()
     notice_type = models.CharField(
         max_length=30, choices=NoticeType.choices, default=NoticeType.FEATURE, db_index=True
     )
+    target_audience = models.CharField(
+        max_length=30, choices=Audience.choices, default=Audience.ALL_USERS, db_index=True
+    )
     is_active = models.BooleanField(default=True, db_index=True)
+    scheduled_for = models.DateTimeField(null=True, blank=True)
+    delivered_count = models.PositiveIntegerField(default=0)
+    last_published_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
     )

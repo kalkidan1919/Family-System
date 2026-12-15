@@ -1,0 +1,37 @@
+@startuml
+title Figure 3-35: Family Stewardship Succession Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:Current Owner/Steward nominates a successor (member or invitee);
+:Nominee responds to StewardshipNomination;
+if (Accepted?) then (yes)
+  :Grant FAMILY_LEGACY_STEWARD role & ACCEPTED_SUCCESSOR record;
+else (Declined)
+  :Mark DECLINED;
+  stop
+endif
+:Successor requests activation (VOLUNTARY / UNAVAILABLE / DECEASED);
+if (Needs Corroboration or Platform Review?) then (yes)
+  :Create SuccessionActivationRequest (PENDING_VERIFICATION);
+  :Wait for peer Admin corroboration or Platform Admin approval;
+endif
+:Mark prior active steward record HISTORICAL;
+:Promote successor record ACTIVE & update Family.current_steward;
+:Notify members & record AuditLog;
+stop
+@enduml

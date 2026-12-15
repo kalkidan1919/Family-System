@@ -1,0 +1,44 @@
+@startuml
+title Figure 3-10: Adding a Person to the Family Tree Sequence Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Family Member" as Member
+participant "FamilyTreeModal\n(Next.js)" as UI
+participant "DuplicateCheckView &\nPersonListCreateView" as API
+participant "GenealogyService" as Svc
+database "PostgreSQL" as DB
+
+Member -> UI : Enter Ethiopian names (Own, Father, Grandfather, Amharic) & optional parents
+UI -> API : POST .../persons/duplicates/
+API -> Svc : detect_potential_duplicates() (phonetic + Ethiopic + year + parents)
+Svc -> DB : Query family Person records
+API --> UI : Candidate matches + warning scores (no auto-merge)
+Member -> UI : Confirm creating distinct Person & confirm selected parent(s)
+UI -> API : POST .../persons/
+alt Caller is Owner/Steward/Admin OR approval_mode == IMMEDIATE
+  API -> Svc : Check DAG cycles & biological parent conflict
+  Svc -> DB : INSERT Person, ParentChildRelationship, PartnerRelationship, AuditLog
+  Svc -> Svc : recompute_family_generations() (Kahn's topological align)
+  API --> UI : 201 Created
+else Caller requires Moderator Approval
+  API -> DB : INSERT PendingTreeChange (change_type=ADD_PERSON, status=PENDING)
+  API --> UI : 202 Proposal Queued
+end
+@enduml

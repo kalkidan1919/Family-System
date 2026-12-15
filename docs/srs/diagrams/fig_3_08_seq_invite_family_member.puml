@@ -1,0 +1,40 @@
+@startuml
+title Figure 3-8: Inviting a Family Member (with Optional Steward Nomination)
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Family Owner / Admin" as Admin
+participant "InviteMemberPage\n(Next.js)" as UI
+participant "FamilyInvitationView\n(IsFamilyAdmin)" as API
+participant "Invitation & Legacy\nServices" as Svc
+database "PostgreSQL" as DB
+participant "SMTP Server" as Mail
+
+Admin -> UI : Enter invitee email, role & optional steward flag
+UI -> API : POST /api/v1/families/by-slug/<slug>/invitations
+API -> Svc : Verify IsFamilyAdmin (& IsSteward if nominate_as_steward)
+Svc -> DB : Check active membership / pending invites (revoke prior)
+Svc -> DB : Generate cryptographic token -> store SHA-256 token_hash
+Svc -> DB : INSERT family_invitations (status=PENDING, expires_at=+7d)
+opt nominate_as_steward == True
+  Svc -> DB : INSERT family_stewardship_nominations (status=PENDING)
+end
+Svc -> Mail : Send invitation link email
+API --> UI : 201 Invitation Created
+@enduml

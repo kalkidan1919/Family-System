@@ -153,30 +153,17 @@ export default function UploadMemoryPage() {
     setError(null);
 
     try {
-      // 1. Upload real binary file via multipart FormData
+      // 1. Upload real binary file via multipart FormData (with auto token refresh)
       const formData = new FormData();
       formData.append("file", selectedFile);
       formData.append("media_type", mediaType);
 
-      const token =
-        typeof window !== "undefined" ? localStorage.getItem("kinkeep_access_token") : null;
-      const uploadResp = await fetch(
-        `/api/v1/families/by-slug/${slug}/memories/upload/`,
-        {
-          method: "POST",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          body: formData,
-        }
-      );
+      const uploadJson = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/upload/`, {
+        method: "POST",
+        body: formData,
+      });
 
-      let uploadJson: any = {};
-      try {
-        uploadJson = await uploadResp.json();
-      } catch {
-        uploadJson = {};
-      }
-
-      if (!uploadResp.ok || !uploadJson.success || !uploadJson.data?.url) {
+      if (!uploadJson.success || !uploadJson.data?.url) {
         setError(
           uploadJson?.error?.message || "Failed to upload media file. Please check file type and size."
         );
@@ -197,6 +184,7 @@ export default function UploadMemoryPage() {
         location_name: location.trim(),
         taken_at_is_approximate: isApproximateDate,
       };
+      if (uploadJson.data.media_asset_id) payload.media_asset = uploadJson.data.media_asset_id;
       if (dateGregorian) payload.taken_at = dateGregorian;
       if (selectedPersonIds.length > 0) payload.linked_person_ids = selectedPersonIds;
       if (selectedAlbumId) payload.album_id = selectedAlbumId;

@@ -1,0 +1,66 @@
+@startuml
+title Figure 4-9: KinKeep Current & Planned Deployment Architecture Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam rectangleBorderColor #C18B58
+skinparam rectangleBackgroundColor #FDFBF7
+skinparam nodeBorderColor #8B5E34
+skinparam nodeBackgroundColor #FAF5EE
+skinparam componentBorderColor #C18B58
+skinparam componentBackgroundColor #FAF5EE
+skinparam databaseBorderColor #2C5282
+skinparam databaseBackgroundColor #EDF4F7
+skinparam ArrowColor #4A4338
+
+node "Client Devices" {
+  artifact "Desktop / Mobile Web Browser" as Browser
+}
+
+node "Implemented Local / Application Runtime" #FDFBF7 {
+  node "Frontend Server (Node.js)" {
+    artifact "Next.js 14.2.3 App Router\n(:3000 + /api/* Proxy)" as NextApp
+  }
+  node "Backend Server (Python)" {
+    artifact "Django REST Framework\n(:8000 Sync WSGI/ASGI)" as DjangoApp
+  }
+  folder "Local Disk Vault (Implemented)" {
+    artifact "MEDIA_ROOT/vault & person_photos" as DiskVault
+  }
+}
+
+node "Data & Infrastructure Services (docker-compose.yml)" #EDF4F7 {
+  database "PostgreSQL 16 Container\n(:5432, Primary DB)" as PG16
+  node "Redis 7 Container (:6379)\n[Configured; No Active Celery Tasks Yet]" as RedisNode
+  node "MinIO S3 Container (:9000/:9001)\n[Configured; boto3 Integration Planned]" as MinioNode
+}
+
+cloud "Planned Production Edge & Cloud Services" #FFFDF7 {
+  node "Nginx Reverse Proxy + TLS/HTTPS\n(Planned; Not in Repo)" as Nginx
+  node "Celery Workers & Beat Scheduler\n(Planned Async Email & Cron)" as CeleryW
+}
+
+cloud "External SaaS / APIs" {
+  artifact "Google OAuth 2.0" as GOAuth
+  artifact "Chapa / Telebirr / Stripe" as PayExt
+  artifact "SMTP Email Relay" as SMTP
+}
+
+Browser --> Nginx : HTTPS (Planned Prod)
+Browser --> NextApp : HTTP :3000 (Current Dev)
+Nginx ..> NextApp
+Nginx ..> DjangoApp
+NextApp --> DjangoApp : REST /api/v1/*
+DjangoApp --> PG16 : SQL / psycopg
+DjangoApp --> DiskVault : Current Local Storage
+DjangoApp ..> MinioNode : Planned S3 Adapter
+DjangoApp ..> CeleryW : Planned Broker (Redis)
+DjangoApp --> GOAuth
+DjangoApp --> PayExt
+DjangoApp --> SMTP
+@enduml

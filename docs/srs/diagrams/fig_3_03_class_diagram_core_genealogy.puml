@@ -1,0 +1,174 @@
+@startuml
+title Figure 3-3: Core Identity, Family Workspace, Stewardship & Genealogy Class Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam ArrowColor #5C5346
+skinparam ArrowFontColor #3B352C
+skinparam ArrowFontSize 11
+
+skinparam classBorderColor #C18B58
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #FAF5EE
+skinparam classFontSize 12
+skinparam classAttributeFontSize 11
+skinparam packageBorderColor #8B5E34
+skinparam packageBackgroundColor #FDFBF7
+hide empty methods
+
+
+package "apps.accounts" {
+  class User {
+    +id: UUID
+    +email: String <<unique>>
+    +full_name: String
+    +status: AccountStatus
+    +is_verified: Boolean
+    +is_staff: Boolean
+    +is_superuser: Boolean
+    +preferred_language: Language
+    +login()
+    +revoke_sessions()
+  }
+  class UserProfile {
+    +id: UUID
+    +location_country: String
+    +location_city: String
+    +timezone: String
+  }
+  class UserSession {
+    +id: UUID
+    +refresh_token_hash: String <<unique>>
+    +is_revoked: Boolean
+    +expires_at: DateTime
+  }
+}
+
+package "apps.families" {
+  class Family {
+    +id: UUID
+    +name: String
+    +slug: Slug <<unique>>
+    +status: FamilyStatus
+    +settings: JSON
+    +save()
+  }
+  class FamilyRole {
+    +id: UUID
+    +code: SystemRole <<unique>>
+    +name: String
+    +is_system: Boolean
+  }
+  class Permission {
+    +id: UUID
+    +code: String <<unique>>
+    +module: String
+  }
+  class FamilyMembership {
+    +id: UUID
+    +status: MembershipStatus
+    +joined_at: DateTime
+  }
+  class FamilyInvitation {
+    +id: UUID
+    +email: Email
+    +token_hash: String <<unique>>
+    +status: InvitationStatus
+    +is_valid(): Boolean
+  }
+  class FamilyStewardshipRecord {
+    +id: UUID
+    +generation_number: Int
+    +status: StewardshipStatus
+    +is_original_founder: Boolean
+  }
+  class StewardshipNomination {
+    +id: UUID
+    +generation_number: Int
+    +is_backup: Boolean
+    +status: NominationStatus
+  }
+  class SuccessionActivationRequest {
+    +id: UUID
+    +reason: Reason
+    +status: RequestStatus
+    +request_platform_review: Boolean
+  }
+}
+
+package "apps.genealogy" {
+  class Person {
+    +id: UUID
+    +first_name: String
+    +father_name: String
+    +grandfather_name: String
+    +amharic_name: String
+    +aliases: String
+    +gender: Gender
+    +is_living: Boolean
+    +generation_level: Int
+    +full_name(): String
+  }
+  class PersonAccountLink {
+    +id: UUID
+    +is_verified: Boolean
+    +verified_at: DateTime
+  }
+  class ParentChildRelationship {
+    +id: UUID
+    +relationship_type: RelationshipType
+    +clean()
+  }
+  class PartnerRelationship {
+    +id: UUID
+    +relationship_type: PartnerType
+    +is_current: Boolean
+    +clean()
+  }
+  class PendingTreeChange {
+    +id: UUID
+    +change_type: ChangeType
+    +payload: JSON
+    +status: Status
+  }
+  class RelationshipClaim {
+    +id: UUID
+    +claim_kind: ClaimKind
+    +relationship_label: String
+    +status: ClaimStatus
+  }
+  class CrossSpacePersonLink {
+    +id: UUID
+    +canonical_pair_key: String
+    +status: LinkStatus
+  }
+}
+
+User "1" -- "1" UserProfile
+User "1" -- "0..*" UserSession
+User "1" -- "0..*" FamilyMembership
+Family "1" -- "0..*" FamilyMembership
+FamilyRole "1" -- "0..*" FamilyMembership
+FamilyRole "0..*" -- "0..*" Permission : via RolePermission
+Family "1" -- "0..*" FamilyInvitation
+Family "1" -- "0..*" FamilyStewardshipRecord
+Family "1" -- "0..*" StewardshipNomination
+StewardshipNomination "1" -- "0..*" SuccessionActivationRequest
+
+Family "1" -- "0..*" Person
+User "0..1" -- "0..*" PersonAccountLink
+Person "1" -- "0..1" PersonAccountLink
+Person "1" -- "0..*" ParentChildRelationship : parent / child
+Person "1" -- "0..*" PartnerRelationship : person1 / person2
+Family "1" -- "0..*" PendingTreeChange
+Family "1" -- "0..*" RelationshipClaim
+Person "1" -- "0..*" CrossSpacePersonLink : person_a / person_b
+
+UserSession -[hidden]down-> Person
+FamilyInvitation -[hidden]down-> PendingTreeChange
+@enduml

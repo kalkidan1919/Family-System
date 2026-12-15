@@ -1,0 +1,178 @@
+@startuml
+title Figure 3-4: Heritage, Memories, Events, Subscriptions, Payments & Platform Admin Class Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam ArrowColor #5C5346
+skinparam ArrowFontColor #3B352C
+skinparam ArrowFontSize 11
+
+skinparam classBorderColor #C18B58
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #FAF5EE
+skinparam classFontSize 12
+skinparam classAttributeFontSize 11
+skinparam packageBorderColor #8B5E34
+skinparam packageBackgroundColor #FDFBF7
+hide empty methods
+
+top to bottom direction
+
+package "apps.heritage & apps.memories" {
+  class Story {
+    +id: UUID
+    +title: String
+    +title_amharic: String
+    +status: StoryStatus
+    +category: StoryCategory
+  }
+  class TimelineMilestone {
+    +id: UUID
+    +year: Int
+    +era: String
+    +category: MilestoneCategory
+  }
+  class Memory {
+    +id: UUID
+    +title: String
+    +media_type: MediaType
+    +status: MemoryStatus
+    +moderation_status: ModerationStatus
+  }
+  class Album {
+    +id: UUID
+    +title: String
+    +slug: Slug
+  }
+  class MediaAsset {
+    +id: UUID
+    +file_name: String
+    +file_size_bytes: BigInt
+    +storage_key: String <<unique>>
+    +processing_status: ProcessingStatus
+    +checksum_sha256: String
+  }
+}
+
+package "apps.events & apps.guest_uploads" {
+  class Event {
+    +id: UUID
+    +title: String
+    +event_type: EventType
+    +start_datetime: DateTime
+    +status: EventStatus
+  }
+  class EventGuest {
+    +id: UUID
+    +rsvp_status: RSVPStatus
+    +party_size: Int
+  }
+  class EventQRToken {
+    +id: UUID
+    +token_hash: String <<unique>>
+    +max_uploads: Int
+    +uploads_count: Int
+    +is_revoked: Boolean
+  }
+  class GuestUploadSession {
+    +id: UUID
+    +session_token_hash: String <<unique>>
+    +expires_at: DateTime
+  }
+}
+
+package "apps.subscriptions & apps.payments" {
+  class Plan {
+    +id: UUID
+    +name: String
+    +slug: Slug <<unique>>
+    +price_etb: Decimal
+    +price_usd: Decimal
+    +storage_limit_bytes: BigInt
+    +member_limit: Int
+  }
+  class FamilySubscription {
+    +id: UUID
+    +status: SubscriptionStatus
+    +currency: Currency
+    +current_period_end: DateTime
+    +is_active_subscription(): Boolean
+  }
+  class Invoice {
+    +id: UUID
+    +invoice_number: String <<unique>>
+    +amount: Decimal
+    +status: InvoiceStatus
+  }
+  class PaymentTransaction {
+    +id: UUID
+    +provider: PaymentProvider
+    +reference: String <<unique>>
+    +amount: Decimal
+    +currency: String
+    +status: TransactionStatus
+    +idempotency_key: String <<unique>>
+  }
+}
+
+package "apps.support, notifications, audit & platform_admin" {
+  class SupportTicket {
+    +id: UUID
+    +ticket_number: String <<unique>>
+    +category: Category
+    +priority: Priority
+    +status: Status
+  }
+  class SupportTicketMessage {
+    +id: UUID
+    +is_internal_note: Boolean
+    +message: Text
+  }
+  class Notification {
+    +id: UUID
+    +notice_id: UUID
+    +category: Category
+    +is_read: Boolean
+  }
+  class AuditLog {
+    +id: UUID
+    +action: ActionCategory
+    +target_type: String
+    +target_id: String
+    +details: JSON
+  }
+  class PlatformNotice {
+    +id: UUID
+    +notice_type: NoticeType
+    +target_audience: Audience
+    +scheduled_for: DateTime
+    +delivered_count: Int
+  }
+  class PlatformSetting {
+    +key: String <<unique>>
+    +value: JSON
+  }
+}
+
+Story "0..*" -- "0..*" TimelineMilestone : primary_story
+Memory "0..*" -- "0..1" MediaAsset
+Album "0..*" -- "0..*" Memory : via AlbumMemoryLink
+Event "1" -- "0..*" EventGuest
+Event "1" -- "0..*" EventQRToken
+EventQRToken "1" -- "0..*" GuestUploadSession
+GuestUploadSession "0..1" -- "0..*" Memory
+
+Plan "1" -- "0..*" FamilySubscription
+FamilySubscription "0..1" -- "0..*" Invoice
+FamilySubscription "0..1" -- "0..*" PaymentTransaction
+Invoice "0..1" -- "0..*" PaymentTransaction
+SupportTicket "1" -- "0..*" SupportTicketMessage
+PlatformNotice ..> Notification : dispatches
+MediaAsset -[hidden]down-> Plan
+Event -[hidden]down-> SupportTicket
+@enduml

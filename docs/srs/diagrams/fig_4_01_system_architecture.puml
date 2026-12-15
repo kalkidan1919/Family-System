@@ -1,0 +1,45 @@
+@startuml
+title Figure 4-1: KinKeep High-Level Three-Tier System Architecture
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam rectangleBorderColor #C18B58
+skinparam rectangleBackgroundColor #FDFBF7
+skinparam nodeBorderColor #8B5E34
+skinparam nodeBackgroundColor #FAF5EE
+skinparam componentBorderColor #C18B58
+skinparam componentBackgroundColor #FAF5EE
+skinparam databaseBorderColor #2C5282
+skinparam databaseBackgroundColor #EDF4F7
+skinparam ArrowColor #4A4338
+
+node "Presentation Tier (Browser & Next.js 14)" {
+  component "Next.js App Router UI\n(Auth, Workspace, Tree, Admin)" as NextUI
+  component "API Proxy (/api/[...path])\n& JWT Session Client" as Proxy
+  NextUI --> Proxy
+}
+
+node "Application Tier (Django 5/6 + DRF)" {
+  component "Security & Middleware\n(JWTAuth, Maintenance, CORS, Throttles)" as MW
+  component "Core Domain Modules\n(Accounts, Families, Genealogy, Heritage,\nMemories, Events, Guest Uploads)" as CoreApps
+  component "Platform & Billing Modules\n(Subscriptions, Payments, Support,\nNotifications, Audit, Platform Admin)" as PlatformApps
+  Proxy --> MW : HTTPS REST / JSON
+  MW --> CoreApps
+  MW --> PlatformApps
+}
+
+node "Data & External Integration Tier" {
+  database "PostgreSQL 16\n(Normalized Relational Schema)" as PG
+  folder "Local Media Vault\n(MEDIA_ROOT / MinIO S3 Planned)" as Media
+  cloud "External Services\n(Chapa, Telebirr, Stripe,\nGoogle OAuth 2.0, SMTP)" as Ext
+  CoreApps --> PG : Django ORM
+  PlatformApps --> PG : Atomic Transactions
+  CoreApps --> Media : File I/O + SHA-256
+  PlatformApps --> Ext : Verified Webhooks / HTTPS
+}
+@enduml

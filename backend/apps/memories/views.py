@@ -158,7 +158,11 @@ class MemoryTrashView(APIView):
             if not is_admin:
                 return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Admin authorization required to permanently purge."}}, status=status.HTTP_403_FORBIDDEN)
 
+            asset = memory.media_asset
             memory.delete()
+            if asset and not asset.memories.exists():
+                from apps.media_storage.services import delete_media_asset_and_file
+                delete_media_asset_and_file(asset)
             return success_response(message="Memory permanently deleted.")
 
         return Response({"success": False, "error": {"code": "BAD_REQUEST", "message": "Use 'restore', 'purge', or 'purge_all'."}}, status=status.HTTP_400_BAD_REQUEST)
@@ -192,7 +196,12 @@ class MemoryMediaUploadView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, id=None, slug=None):
-        """Uploads a real memory file (photo, PDF document, audio, or video) to family media storage."""
+        """Uploads a real memory file (photo, PDF document, audio, or video) to family media storage with quota tracking."""
+        import hashlib
+        from django.db import transaction
+        from apps.media_storage.models import MediaAsset
+        from apps.media_storage.services import check_family_storage_quota
+
         family = request.family
         file_obj = request.FILES.get('file')
         if not file_obj:
@@ -225,23 +234,61 @@ class MemoryMediaUploadView(APIView):
         media_type = requested_type if requested_type in dict(Memory.MediaType.choices) else inferred_type
 
         filename = f"{uuid.uuid4()}.{ext}"
+        storage_key = f"memories/{family.id}/{filename}"
         dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'memories', str(family.id))
-        os.makedirs(dest_dir, exist_ok=True)
         dest_path = os.path.join(dest_dir, filename)
-        with open(dest_path, 'wb+') as dest:
-            for chunk in file_obj.chunks():
-                dest.write(chunk)
-
         media_url = f"/api/v1/families/by-slug/{family.slug}/memories/media/{filename}/"
         thumbnail_url = media_url if inferred_type == Memory.MediaType.IMAGE else ""
+        mime_type = getattr(file_obj, 'content_type', '') or 'application/octet-stream'
+
+        try:
+            with transaction.atomic():
+                locked_family = Family.objects.select_for_update().get(pk=family.pk)
+                check_family_storage_quota(locked_family, file_obj.size)
+                os.makedirs(dest_dir, exist_ok=True)
+                hasher = hashlib.sha256()
+                actual_bytes = 0
+                with open(dest_path, 'wb+') as dest:
+                    for chunk in file_obj.chunks():
+                        dest.write(chunk)
+                        hasher.update(chunk)
+                        actual_bytes += len(chunk)
+                if actual_bytes != file_obj.size:
+                    check_family_storage_quota(locked_family, actual_bytes)
+                asset = MediaAsset.objects.create(
+                    family=locked_family,
+                    uploaded_by=request.user,
+                    media_type=media_type,
+                    file_name=file_obj.name[:255],
+                    mime_type=mime_type[:120],
+                    file_size_bytes=actual_bytes,
+                    storage_key=storage_key,
+                    storage_bucket='local-media-vault',
+                    public_url=media_url,
+                    thumbnail_url=thumbnail_url,
+                    checksum_sha256=hasher.hexdigest(),
+                    processing_status=MediaAsset.ProcessingStatus.READY,
+                )
+        except ValueError as exc:
+            if os.path.isfile(dest_path):
+                try:
+                    os.remove(dest_path)
+                except OSError:
+                    pass
+            return Response(
+                {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         return success_response(
             data={
+                "media_asset_id": str(asset.id),
                 "url": media_url,
                 "thumbnail_url": thumbnail_url,
                 "filename": filename,
                 "original_name": file_obj.name,
                 "media_type": media_type,
-                "file_size_bytes": file_obj.size,
+                "file_size_bytes": actual_bytes,
             },
             status_code=status.HTTP_201_CREATED,
         )

@@ -1,0 +1,43 @@
+@startuml
+title Figure 3-36: Family Memory, Guest QR Upload & Moderation Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+if (Upload Source?) then (Authenticated Member)
+  :Select media file on /[familySlug]/memories/upload;
+  :Validate MIME/extension + lock Family quota;
+  :Save to vault/<family_id>/ & create READY MediaAsset;
+  :Create PUBLISHED Memory + link tagged Persons;
+else (Zero-Auth Event Guest)
+  :Scan Event QR -> /events/upload/<token>;
+  :Validate token hash, expiry & max_uploads;
+  :Start ephemeral GuestUploadSession;
+  if (Event requires moderation?) then (yes)
+    :Create Memory in PENDING_REVIEW + quarantine flag;
+    :Admin/Moderator reviews queue -> APPROVE or REJECT;
+  else (no)
+    :Publish immediately;
+  endif
+endif
+if (Deleted by Member?) then (yes)
+  :Soft-delete to TRASHED (file preserved);
+  if (Owner/Admin purges from Trash?) then (Purge)
+    :Delete DB record + unlink physical MediaAsset;
+  endif
+endif
+stop
+@enduml

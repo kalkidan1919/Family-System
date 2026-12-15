@@ -111,11 +111,12 @@ def get_family_storage_summary(family: Family) -> Dict[str, Any]:
         processing_status=MediaAsset.ProcessingStatus.READY
     ).aggregate(total=Sum('file_size_bytes'))['total'] or 0
 
-    # 2. Plan entitlements
+    # 2. Plan entitlements & unified storage ceiling
+    from apps.media_storage.services import get_effective_storage_limit_bytes
     subscription = getattr(family, 'subscription', None)
     if subscription and subscription.is_active_subscription:
         plan = subscription.plan
-        storage_limit_bytes = plan.storage_limit_bytes
+        storage_limit_bytes = get_effective_storage_limit_bytes(family)
         member_limit = plan.member_limit
         plan_name = plan.name
         plan_slug = plan.slug
@@ -125,17 +126,18 @@ def get_family_storage_summary(family: Family) -> Dict[str, Any]:
     else:
         # Default fallback to Free Heritage or default limit
         free_plan = Plan.objects.filter(slug='free-heritage').first()
-        storage_limit_bytes = free_plan.storage_limit_bytes if free_plan else DEFAULT_STORAGE_LIMIT_BYTES
+        storage_limit_bytes = get_effective_storage_limit_bytes(family)
         member_limit = free_plan.member_limit if free_plan else 5
         plan_name = free_plan.name if free_plan else "Free Heritage"
         plan_slug = free_plan.slug if free_plan else "free-heritage"
-        status = "ACTIVE"
-        days_remaining = 365
+        status = subscription.status if subscription else "ACTIVE"
+        days_remaining = subscription.days_remaining if subscription else 365
         features = free_plan.features if free_plan else {}
 
     # 3. Usage percentage
     usage_percent = round((total_used_bytes / max(storage_limit_bytes, 1)) * 100, 2)
     is_storage_full = total_used_bytes >= storage_limit_bytes
+    is_near_limit = usage_percent >= 80.0
 
     # 4. Breakdown by media type
     media_breakdown = MediaAsset.objects.filter(
@@ -169,10 +171,12 @@ def get_family_storage_summary(family: Family) -> Dict[str, Any]:
         "status": status,
         "days_remaining": days_remaining,
         "storage_used_bytes": total_used_bytes,
-        "storage_used_gb": round(total_used_bytes / (1024 * 1024 * 1024), 2),
+        "storage_used_mb": round(total_used_bytes / (1024 * 1024), 2),
+        "storage_used_gb": round(total_used_bytes / (1024 * 1024 * 1024), 4),
         "storage_limit_bytes": storage_limit_bytes,
-        "storage_limit_gb": round(storage_limit_bytes / (1024 * 1024 * 1024), 1),
+        "storage_limit_gb": round(storage_limit_bytes / (1024 * 1024 * 1024), 2),
         "usage_percentage": min(usage_percent, 100.0),
+        "is_near_limit": is_near_limit,
         "is_storage_full": is_storage_full,
         "active_members_count": active_members_count,
         "member_limit": member_limit,

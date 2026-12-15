@@ -1,0 +1,49 @@
+@startuml
+title Figure 3-20: Payment Verification & Safe Reconciliation Sequence Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "External Gateway" as GW
+actor "Platform Super Admin" as SAdmin
+participant "PaymentWebhookView /\nAdminReconcileView" as API
+participant "PaymentService" as Svc
+database "PostgreSQL" as DB
+
+alt Automated Gateway Webhook
+  GW -> API : POST /api/v1/payments/webhooks/<provider>/
+  API -> Svc : Verify signature (HMAC SHA-256) & SELECT transaction FOR UPDATE
+  Svc -> Svc : Check currency & amount >= tx.amount & idempotency
+  alt Valid & Not Yet Completed
+    Svc -> DB : UPDATE tx status=COMPLETED, create/renew FamilySubscription & Invoice
+    Svc -> DB : Unlock Family if LOCKED_STORAGE_FULL
+    API --> GW : 200 Verified
+  else Signature/Amount Mismatch
+    Svc -> DB : Mark tx FAILED & return 400
+  end
+else Manual Bank Transfer / Admin Reconciliation
+  SAdmin -> API : POST /api/v1/platform-admin/payments/<id>/reconcile/
+  API -> API : Check IsPlatformSuperAdmin + non-empty verification_reference & reason
+  alt Transaction Already COMPLETED or REFUNDED
+    API --> SAdmin : 409 DUPLICATE_PAYMENT_RECONCILIATION
+  else Eligible
+    API -> DB : UPDATE tx status, activate tx.subscription if linked, INSERT AuditLog
+    API --> SAdmin : 200 Reconciled
+  end
+end
+@enduml

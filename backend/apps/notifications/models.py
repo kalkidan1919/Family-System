@@ -15,9 +15,14 @@ class Notification(models.Model):
         STORY = 'STORY', 'Story & Audio'
         MEMORY = 'MEMORY', 'Memory Vault'
         INVITE = 'INVITE', 'Invitation'
+        PLATFORM_NOTICE = 'PLATFORM_NOTICE', 'Platform Notice'
+        SUPPORT = 'SUPPORT', 'Support Update'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='notifications')
+    family = models.ForeignKey(
+        Family, on_delete=models.CASCADE, related_name='notifications', null=True, blank=True
+    )
+    notice_id = models.UUIDField(null=True, blank=True, db_index=True)
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications'
     )

@@ -1,12 +1,28 @@
+import os
+import sys
 from abc import ABC, abstractmethod
-from typing import Dict, Any, Tuple
 from decimal import Decimal
+from typing import Any, Dict, Tuple
+from django.conf import settings
+
+
+def is_payment_sandbox_mode() -> bool:
+    """
+    Explicitly separates sandbox test mode from live production processing.
+    Respects PAYMENT_SANDBOX_MODE env var first, defaults to True in local DEBUG or `manage.py test`,
+    and defaults to False when running in production with DEBUG=False.
+    """
+    env_val = os.getenv('PAYMENT_SANDBOX_MODE')
+    if env_val is not None:
+        return env_val.lower() in ('true', '1', 't')
+    if 'test' in sys.argv:
+        return True
+    return bool(getattr(settings, 'DEBUG', False))
 
 
 class BasePaymentProvider(ABC):
     """
-    Abstract interface for all KinKeep payment gateways (Telebirr, Chapa, Stripe).
-    Guarantees consistent checkout generation, callback validation, and status verification.
+    Abstract interface for all KinKeep payment gateways (Telebirr, Chapa, Stripe, Bank Transfer).
     """
 
     @abstractmethod
@@ -21,25 +37,14 @@ class BasePaymentProvider(ABC):
         callback_url: str,
         metadata: Dict[str, Any] = None,
     ) -> Dict[str, Any]:
-        """
-        Communicates with the provider to create a hosted checkout session or payment intent.
-        Returns dict containing 'checkout_url' and 'provider_tx_id'.
-        """
         pass
 
     @abstractmethod
     def verify_webhook_signature(
         self, payload_raw: bytes, headers: Dict[str, str]
     ) -> Tuple[bool, str]:
-        """
-        Validates cryptographic signatures (HMAC SHA-256 or RSA) to ensure
-        the callback originates from the legitimate payment provider.
-        """
         pass
 
     @abstractmethod
     def verify_transaction_status(self, reference: str, provider_tx_id: str = "") -> Tuple[bool, str, Dict[str, Any]]:
-        """
-        Performs an outbound server-to-server query to verify the definitive status of a payment.
-        """
         pass

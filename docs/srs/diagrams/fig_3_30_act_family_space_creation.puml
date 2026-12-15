@@ -1,0 +1,31 @@
+@startuml
+title Figure 3-30: Family Space Creation Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:Authenticated User opens /families/new;
+:Enter Family Name, Origin City/Country & Description;
+:Generate unique URL slug;
+:Begin Atomic DB Transaction;
+:Create Family record (created_by=user, current_steward=user);
+:Ensure 6 system FamilyRoles exist;
+:Create ACTIVE FamilyMembership (role=FAMILY_OWNER);
+:Create Generation 1 FamilyStewardshipRecord (is_original_founder=True);
+:Commit Transaction;
+:Redirect Owner to /<familySlug>/dashboard;
+stop
+@enduml

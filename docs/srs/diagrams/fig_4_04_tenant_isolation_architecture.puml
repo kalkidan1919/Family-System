@@ -1,0 +1,50 @@
+@startuml
+title Figure 4-4: Multi-Family-Space Tenant Isolation & Cross-Space Boundary
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam rectangleBorderColor #C18B58
+skinparam rectangleBackgroundColor #FDFBF7
+skinparam nodeBorderColor #8B5E34
+skinparam nodeBackgroundColor #FAF5EE
+skinparam componentBorderColor #C18B58
+skinparam componentBackgroundColor #FAF5EE
+skinparam databaseBorderColor #2C5282
+skinparam databaseBackgroundColor #EDF4F7
+skinparam ArrowColor #4A4338
+
+actor "Same Login User\n(user_id = U1)" as U1
+
+rectangle "Family Space A (family_id = F1)" #FDFBF7 {
+  component "Membership A (Role: FAMILY_OWNER)" as MA
+  database "Private Data F1\n- Persons, Relationships, Proposals\n- Stories, Memories, MediaAssets\n- Subscription & Billing F1" as DB1
+  MA --> DB1 : Scoped by family_id = F1
+}
+
+rectangle "Family Space B (family_id = F2)" #EDF4F7 {
+  component "Membership B (Role: FAMILY_VIEWER)" as MB
+  database "Private Data F2\n- Separate Person Records\n- Independent Tree & Media\n- Independent Subscription F2" as DB2
+  MB --> DB2 : Scoped by family_id = F2
+}
+
+rectangle "Controlled Cross-Space Layer" {
+  component "CrossSpacePersonLink\n(Dual-Admin Approved + Opt-in Settings)\nExposes minimal identity badge ONLY" as CSP
+}
+
+actor "Platform Super Admin\n(is_staff = True)" as SA
+rectangle "Platform Metadata Only" {
+  component "Workspace Summary (Slug, Count, Storage, Plan)" as Meta
+}
+
+U1 --> MA
+U1 --> MB
+DB1 .. CSP : person_a in F1
+DB2 .. CSP : person_b in F2
+SA --> Meta : Allowed (Platform Governance)
+SA -[#9A3B3B,dashed]-> DB1 : BLOCKED (No Private Tree/Media Access)
+@enduml

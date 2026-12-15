@@ -4,7 +4,7 @@ from django.db import models
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from apps.families.models import Family
-from apps.subscriptions.models import FamilySubscription, Invoice
+from apps.subscriptions.models import Plan, FamilySubscription, Invoice
 
 
 class PaymentTransaction(models.Model):
@@ -34,6 +34,9 @@ class PaymentTransaction(models.Model):
     )
     subscription = models.ForeignKey(
         FamilySubscription, on_delete=models.SET_NULL, null=True, blank=True, related_name='payment_transactions'
+    )
+    plan = models.ForeignKey(
+        Plan, on_delete=models.SET_NULL, null=True, blank=True, related_name='payment_transactions'
     )
     invoice = models.ForeignKey(
         Invoice, on_delete=models.SET_NULL, null=True, blank=True, related_name='payment_transactions'

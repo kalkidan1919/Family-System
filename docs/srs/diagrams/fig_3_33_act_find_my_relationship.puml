@@ -1,0 +1,39 @@
+@startuml
+title Figure 3-33: Find My Relationship Activity Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam activityBorderColor #C18B58
+skinparam activityBackgroundColor #FAF5EE
+skinparam activityDiamondBorderColor #8B5E34
+skinparam activityDiamondBackgroundColor #FDFBF7
+skinparam activityStartColor #8B5E34
+skinparam activityEndColor #2B2B2B
+skinparam ArrowColor #4A4338
+
+start
+:User picks Focal Person A and Target Person B in same Family Space;
+:Load approved ParentChildRelationship, PartnerRelationship & ACCEPTED claims;
+:Traverse shortest ancestor paths from A & B;
+if (Same Person?) then (yes)
+  :Return SELF;
+  stop
+endif
+if (Lowest Common Ancestors found?) then (yes)
+  :Classify exact relationship (Parent/Grandparent/Aunt/Cousin/Half-Sibling);
+  :Evaluate first-step parent gender from A for Paternal/Maternal/Both/Undetermined;
+  :Record alternative_paths if multiple distinct routes exist;
+elseif (Direct or Bridge Partner path <= 6 hops?) then (yes)
+  :Classify Spouse / Step / In-Law / Aunt-Uncle by marriage;
+elseif (Accepted Unconfirmed Claim path <= 5 hops?) then (yes)
+  :Return claim-assisted path with ambiguity warning;
+else (No confirmed path)
+  :Return "No confirmed relationship found in the recorded family tree.";
+endif
+stop
+@enduml

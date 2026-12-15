@@ -1,0 +1,45 @@
+@startuml
+title Figure 3-15: Family Stewardship Succession Lifecycle Sequence Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Current Steward / Owner" as Owner
+actor "Accepted Nominee" as Nominee
+actor "Corroborator / Platform Admin" as Corr
+participant "LegacyPage (Next.js)" as UI
+participant "LegacyViews & Service" as API
+database "PostgreSQL" as DB
+
+Owner -> UI : Nominate successor (existing member or invitee)
+UI -> API : POST .../legacy/nominate
+API -> DB : INSERT StewardshipNomination (PENDING) + Notification
+
+Nominee -> UI : Accept nomination
+UI -> API : POST .../legacy/nominations/<id>/respond {action: accept}
+API -> DB : Set ACCEPTED, assign FAMILY_LEGACY_STEWARD role & ACCEPTED_SUCCESSOR record
+
+Nominee -> UI : Activate succession (reason: VOLUNTARY / UNAVAILABLE / DECEASED)
+UI -> API : POST .../legacy/succession/activate
+alt Continuity Reason with Multiple Admins
+  API -> DB : INSERT SuccessionActivationRequest (PENDING_VERIFICATION)
+  Corr -> API : POST .../legacy/succession/<req_id>/corroborate (or Platform Admin review)
+end
+API -> DB : Mark prior FamilyStewardshipRecord HISTORICAL, activate successor ACTIVE
+API -> DB : UPDATE family.current_steward, log AuditLog (SUCCESSION_ACTIVATED)
+@enduml

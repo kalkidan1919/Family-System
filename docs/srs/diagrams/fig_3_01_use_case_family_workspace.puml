@@ -1,0 +1,85 @@
+@startuml
+title Figure 3-1: KinKeep Family Workspace Use Case Diagram
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 10
+skinparam ArrowColor #5C5346
+skinparam ArrowFontColor #3B352C
+skinparam ArrowFontSize 11
+
+skinparam packageBorderColor #C18B58
+skinparam packageBackgroundColor #FDFBF7
+skinparam packageTitleFontColor #7A5026
+skinparam actorBorderColor #8B5E34
+skinparam actorBackgroundColor #FAF5EE
+skinparam usecaseBorderColor #C18B58
+skinparam usecaseBackgroundColor #FAF5EE
+skinparam usecaseFontColor #2B2B2B
+
+left to right direction
+
+actor "Unauthenticated\nGuest" as Guest
+actor "Registered User /\nFamily Viewer" as Viewer
+actor "Family Editor" as Editor
+actor "Family Reviewer" as Reviewer
+actor "Family Admin" as FAdmin
+actor "Family Owner /\nLegacy Steward" as Owner
+
+Viewer <|-- Editor
+Viewer <|-- Reviewer
+Editor <|-- FAdmin
+Reviewer <|-- FAdmin
+FAdmin <|-- Owner
+
+rectangle "KinKeep Family Workspace Subsystem (Tenant-Scoped by family_id)" {
+  usecase "UC-01: Register & Verify Email\n(or Google OAuth)" as UC01
+  usecase "UC-02: Login & Refresh JWT" as UC02
+  usecase "UC-03: Inspect Event QR &\nUpload Quarantined Photo" as UC03
+  usecase "UC-04: Create Family Space" as UC04
+  usecase "UC-05: View Family Tree,\nStories, Timeline & Events" as UC05
+  usecase "UC-06: Find My Relationship\n(Dynamic LCA & Side)" as UC06
+  usecase "UC-07: Add Person & Propose\nRelationship / Claim" as UC07
+  usecase "UC-08: Detect Duplicate\nEthiopian Names" as UC08
+  usecase "UC-09: Approve / Reject\nTree Proposals & Claims" as UC09
+  usecase "UC-10: Create Story,\nMemory & Event" as UC10
+  usecase "UC-11: Upload Media Asset\n(Quota Checked)" as UC11
+  usecase "UC-12: Moderate Guest Uploads\n& Purge Trash" as UC12
+  usecase "UC-13: Invite & Manage\nMembers & QR Tokens" as UC13
+  usecase "UC-14: Request & Approve\nCross-Space Identity Link" as UC14
+  usecase "UC-15: Nominate & Activate\nStewardship Succession" as UC15
+  usecase "UC-16: Purchase Subscription /\nSubmit Bank Transfer" as UC16
+  usecase "UC-17: Submit Support Ticket" as UC17
+}
+
+Guest --> UC01
+Guest --> UC02
+Guest --> UC03
+
+Viewer --> UC02
+Viewer --> UC04
+Viewer --> UC05
+Viewer --> UC06
+Viewer --> UC17
+
+Editor --> UC07
+Editor --> UC10
+Editor --> UC11
+
+Reviewer --> UC09
+
+FAdmin --> UC12
+FAdmin --> UC13
+FAdmin --> UC14
+
+Owner --> UC15
+Owner --> UC16
+
+UC07 ..> UC08 : <<include>>
+UC07 <.. UC09 : <<extend>>
+UC10 ..> UC11 : <<include>>
+@enduml

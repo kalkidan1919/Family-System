@@ -1,114 +1,74 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Link from "next/link";
-import {
-  ShieldCheck,
-  Search,
-  Filter,
-  Download,
-  Clock,
-  AlertTriangle,
-  Info,
-  CheckCircle2
-} from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Search, Download, AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
 import { apiRequest } from "@/services/api";
 
-interface AuditLog {
-  id: string;
-  timestamp: string;
-  actor: string;
-  action: string;
-  target: string;
-  ipAddress: string;
-  severity: "info" | "warning" | "critical";
-}
-
-const MOCK_AUDIT_LOGS: AuditLog[] = [
-  {
-    id: "LOG-9281",
-    timestamp: "Today at 10:14 AM",
-    actor: "super.admin@kinkeep.com",
-    action: "Sent official security notice to user",
-    target: "USR-24892 (Emma Wilson)",
-    ipAddress: "197.156.104.22 (Addis Ababa, ET)",
-    severity: "info"
-  },
-  {
-    id: "LOG-9280",
-    timestamp: "Today at 09:30 AM",
-    actor: "super.admin@kinkeep.com",
-    action: "Suspended account access due to security hold",
-    target: "USR-24802 (Daniel Brooks)",
-    ipAddress: "197.156.104.22 (Addis Ababa, ET)",
-    severity: "warning"
-  },
-  {
-    id: "LOG-9279",
-    timestamp: "Today at 08:45 AM",
-    actor: "system.telebirr.webhook",
-    action: "Verified renewal payment transaction TXN-9402",
-    target: "WS-8492 (The Bekele Family)",
-    ipAddress: "213.55.98.11 (Ethio Telecom API)",
-    severity: "info"
-  },
-  {
-    id: "LOG-9275",
-    timestamp: "Yesterday at 05:12 PM",
-    actor: "super.admin@kinkeep.com",
-    action: "Updated workspace storage ceiling to 100 GB",
-    target: "WS-8492 (The Bekele Family)",
-    ipAddress: "197.156.104.22 (Addis Ababa, ET)",
-    severity: "info"
-  },
-  {
-    id: "LOG-9260",
-    timestamp: "Nov 21, 2026",
-    actor: "system.auth.otp",
-    action: "Failed OTP verification attempt limit exceeded (3x)",
-    target: "USR-24799",
-    ipAddress: "185.220.101.4 (Tor Exit Node)",
-    severity: "critical"
-  }
-];
-
 export default function AdminAuditLogsPage() {
-  const [logs, setLogs] = useState<AuditLog[]>(MOCK_AUDIT_LOGS);
+  const [logs, setLogs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [severityFilter, setSeverityFilter] = useState("all");
+  const [actionFilter, setActionFilter] = useState("ALL");
+  const [targetTypeFilter, setTargetTypeFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ count: 0, total_pages: 1, current_page: 1 });
+  const [exporting, setExporting] = useState(false);
+
+  const loadLogs = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    const params = new URLSearchParams({ page: String(page) });
+    if (actionFilter !== "ALL") params.set("action", actionFilter);
+    if (targetTypeFilter !== "ALL") params.set("target_type", targetTypeFilter);
+    if (searchQuery.trim()) params.set("search", searchQuery.trim());
+
+    const res: any = await apiRequest(`/api/v1/platform-admin/audit-logs/?${params.toString()}`);
+    setLoading(false);
+    if (res.success && Array.isArray(res.data)) {
+      setLogs(res.data);
+      if (res.pagination) setPagination(res.pagination);
+    } else {
+      setLogs([]);
+      setErrorMsg(res.error?.message || "Failed to load audit logs.");
+    }
+  }, [page, actionFilter, targetTypeFilter, searchQuery]);
 
   useEffect(() => {
-    async function loadLogs() {
-      const res = await apiRequest(`/api/v1/platform-admin/audit-logs/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        const live: AuditLog[] = res.data.map((l: any) => ({
-          id: l.id.slice(0, 8),
-          timestamp: new Date(l.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
-          actor: l.actor_email || "System",
-          action: l.action.replace(/_/g, " "),
-          target: `${l.target_type}: ${l.target_label || l.target_id}`,
-          ipAddress: l.ip_address || "Internal API",
-          severity: l.action.includes("SUSPEND") ? "warning" : "info"
-        }));
-        setLogs(live);
-      }
-    }
     loadLogs();
-  }, []);
+  }, [loadLogs]);
 
-  const filteredLogs = logs.filter((l) => {
-    if (severityFilter !== "all" && l.severity !== severityFilter) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        l.actor.toLowerCase().includes(q) ||
-        l.action.toLowerCase().includes(q) ||
-        l.target.toLowerCase().includes(q) ||
-        l.ipAddress.toLowerCase().includes(q)
-      );
+  const handleExportCsv = async () => {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams({ export: "csv" });
+      if (actionFilter !== "ALL") params.set("action", actionFilter);
+      if (targetTypeFilter !== "ALL") params.set("target_type", targetTypeFilter);
+      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+
+      const token =
+        typeof window !== "undefined" ? localStorage.getItem("kinkeep_access_token") : null;
+      const res = await fetch(`/api/v1/platform-admin/audit-logs/?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
+      });
+      if (!res.ok) {
+        setErrorMsg("Failed to export audit CSV.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kinkeep-audit-logs.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMsg("Network error exporting audit logs.");
+    } finally {
+      setExporting(false);
     }
-    return true;
-  });
+  };
 
   return (
     <div className="p-6 md:p-10">
@@ -118,102 +78,169 @@ export default function AdminAuditLogsPage() {
             Platform Security Audit Logs
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Immutable chronological record of administrative actions, authentications, and policy events.
+            Immutable accountability trail ({pagination.count} matching records).
           </p>
         </div>
-
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+          disabled={exporting}
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
         >
           <Download className="h-4 w-4 text-[#C18B58]" />
-          <span>Export Audit Trail (CSV)</span>
+          <span>{exporting ? "Exporting..." : "Export CSV"}</span>
         </button>
       </div>
 
-      {/* Filter and Search */}
-      <div className="mt-8 flex flex-col gap-4 rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          {["all", "info", "warning", "critical"].map((sev) => (
-            <button
-              key={sev}
-              onClick={() => setSeverityFilter(sev)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
-                severityFilter === sev
-                  ? "bg-[#C18B58] text-white"
-                  : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#736B5E] hover:border-[#C18B58]"
-              }`}
-            >
-              {sev}
-            </button>
-          ))}
+      {/* Filters */}
+      <div className="mt-8 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={actionFilter}
+            onChange={(e) => {
+              setPage(1);
+              setActionFilter(e.target.value);
+            }}
+            className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#736B5E]"
+          >
+            <option value="ALL">All Actions</option>
+            <option value="USER_SUSPEND">USER_SUSPEND</option>
+            <option value="USER_ACTIVATE">USER_ACTIVATE</option>
+            <option value="USER_NOTICE">USER_NOTICE</option>
+            <option value="WORKSPACE_STATUS_CHANGE">WORKSPACE_STATUS_CHANGE</option>
+            <option value="PLAN_CREATE">PLAN_CREATE</option>
+            <option value="PLAN_UPDATE">PLAN_UPDATE</option>
+            <option value="PAYMENT_RECONCILED">PAYMENT_RECONCILED</option>
+            <option value="SUPPORT_RESOLVED">SUPPORT_RESOLVED</option>
+            <option value="SETTINGS_UPDATE">SETTINGS_UPDATE</option>
+          </select>
+
+          <select
+            value={targetTypeFilter}
+            onChange={(e) => {
+              setPage(1);
+              setTargetTypeFilter(e.target.value);
+            }}
+            className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#736B5E]"
+          >
+            <option value="ALL">All Targets</option>
+            <option value="User">User</option>
+            <option value="UserRole">UserRole</option>
+            <option value="Family">Family</option>
+            <option value="Plan">Plan</option>
+            <option value="PaymentTransaction">PaymentTransaction</option>
+            <option value="PlatformNotice">PlatformNotice</option>
+            <option value="PlatformSetting">PlatformSetting</option>
+            <option value="SupportTicket">SupportTicket</option>
+          </select>
         </div>
 
-        <div className="relative min-w-[280px]">
+        <div className="relative w-full lg:w-72">
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
           <input
             type="text"
-            placeholder="Search by actor, target, action or IP..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] py-2 pl-9 pr-4 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+            onChange={(e) => {
+              setPage(1);
+              setSearchQuery(e.target.value);
+            }}
+            placeholder="Search actor email, target, ID..."
+            className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
           />
         </div>
       </div>
 
-      {/* Audit Log Table */}
-      <div className="mt-6 overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
-              <tr>
-                <th className="py-3.5 pl-6 pr-3">Timestamp</th>
-                <th className="px-3 py-3.5">Actor</th>
-                <th className="px-3 py-3.5">Action Executed</th>
-                <th className="px-3 py-3.5">Target Entity</th>
-                <th className="px-3 py-3.5">Source IP & Region</th>
-                <th className="py-3.5 pl-3 pr-6 text-right">Severity</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAE3D6] text-[#2B2B2B]">
-              {filteredLogs.map((log) => (
-                <tr key={log.id} className="transition hover:bg-[#FAF8F5]">
-                  <td className="py-4 pl-6 pr-3 font-mono text-[11px] text-[#736B5E]">
-                    {log.timestamp}
-                  </td>
-                  <td className="px-3 py-4 font-semibold text-[#2B2B2B]">
-                    {log.actor}
-                  </td>
-                  <td className="px-3 py-4 text-[#2B2B2B]">{log.action}</td>
-                  <td className="px-3 py-4 font-mono text-[11px] text-[#C18B58]">
-                    {log.target}
-                  </td>
-                  <td className="px-3 py-4 font-mono text-[11px] text-[#736B5E]">
-                    {log.ipAddress}
-                  </td>
-                  <td className="py-4 pl-3 pr-6 text-right">
-                    {log.severity === "info" && (
-                      <span className="rounded-full bg-[#FAF5EE] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
-                        Info
-                      </span>
-                    )}
-                    {log.severity === "warning" && (
-                      <span className="rounded-full bg-[#FFF8E6] px-2.5 py-0.5 text-[10px] font-semibold text-[#B8860B]">
-                        Warning
-                      </span>
-                    )}
-                    {log.severity === "critical" && (
-                      <span className="rounded-full bg-[#FDF2F2] px-2.5 py-0.5 text-[10px] font-semibold text-[#9A3B3B]">
-                        Critical
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {errorMsg && (
+        <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
+      )}
+
+      {/* Logs Table */}
+      <div className="mt-6 overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
+        {loading ? (
+          <div className="p-10 flex justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+          </div>
+        ) : logs.length === 0 ? (
+          <div className="p-10 text-center text-xs text-[#736B5E]">
+            No audit log entries matched your filters.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
+                <tr>
+                  <th className="py-3.5 pl-6 pr-3">Timestamp</th>
+                  <th className="px-3 py-3.5">Actor</th>
+                  <th className="px-3 py-3.5">Action</th>
+                  <th className="px-3 py-3.5">Target</th>
+                  <th className="py-3.5 pl-3 pr-6">IP / Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EAE3D6]">
+                {logs.map((l) => (
+                  <tr key={l.id} className="hover:bg-[#FAF8F5]">
+                    <td className="py-4 pl-6 pr-3 text-[#736B5E] whitespace-nowrap">
+                      {new Date(l.created_at).toLocaleString()}
+                    </td>
+                    <td className="px-3 py-4 font-semibold text-[#2B2B2B]">
+                      {l.actor_email || "System"}
+                    </td>
+                    <td className="px-3 py-4">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#9C6635]">
+                        <ShieldCheck className="h-3 w-3" />
+                        {l.action}
+                      </span>
+                    </td>
+                    <td className="px-3 py-4">
+                      <p className="font-semibold text-[#2B2B2B]">
+                        {l.target_type}: {l.target_label || l.target_id}
+                      </p>
+                      <p className="font-mono text-[10px] text-[#736B5E]">{l.target_id}</p>
+                    </td>
+                    <td className="py-4 pl-3 pr-6 text-[11px] text-[#736B5E]">
+                      <p>{l.ip_address || "Internal"}</p>
+                      {l.details && Object.keys(l.details).length > 0 && (
+                        <p className="font-mono text-[10px] truncate max-w-xs">
+                          {JSON.stringify(l.details)}
+                        </p>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
+
+      {pagination.total_pages > 1 && (
+        <div className="mt-5 flex items-center justify-between text-xs text-[#736B5E]">
+          <span>
+            Page {pagination.current_page} of {pagination.total_pages}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= pagination.total_pages}
+              onClick={() => setPage((p) => p + 1)}
+              className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

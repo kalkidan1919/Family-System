@@ -1,14 +1,35 @@
 from django.urls import path
 from apps.platform_admin.views import (
-    AdminDashboardStatsView, AdminUserListView, AdminUserDetailView,
-    AdminUserSuspendView, AdminUserActivateView, AdminUserNoticeView,
-    AdminWorkspaceListView, AdminWorkspaceDetailView, AdminWorkspaceStatusView,
-    AdminAuditLogListView, AdminSupportTicketListView, AdminSupportTicketDetailView,
-    AdminPlatformSettingsView, AdminSuccessionRequestListView, AdminSuccessionReviewView
+    AdminAuditLogListView,
+    AdminDashboardStatsView,
+    AdminPaymentListView,
+    AdminPaymentReconcileView,
+    AdminPlanDetailView,
+    AdminPlanListCreateView,
+    AdminPlatformNoticeDetailView,
+    AdminPlatformNoticeListCreateView,
+    AdminPlatformSettingsView,
+    AdminStorageOverviewView,
+    AdminSubscriptionListView,
+    AdminSubscriptionManageView,
+    AdminSuccessionRequestListView,
+    AdminSuccessionReviewView,
+    AdminSupportTicketDetailView,
+    AdminSupportTicketListView,
+    AdminUserActivateView,
+    AdminUserDetailView,
+    AdminUserListView,
+    AdminUserNoticeView,
+    AdminUserRoleUpdateView,
+    AdminUserSuspendView,
+    AdminWorkspaceDetailView,
+    AdminWorkspaceListView,
+    AdminWorkspaceStatusView,
+    PlatformPublicStatusView,
 )
 
 urlpatterns = [
-    # Dashboard stats
+    path('status/', PlatformPublicStatusView.as_view(), name='platform-public-status'),
     path('dashboard/', AdminDashboardStatsView.as_view(), name='admin-dashboard'),
 
     # User management
@@ -17,11 +38,27 @@ urlpatterns = [
     path('users/<uuid:user_id>/suspend/', AdminUserSuspendView.as_view(), name='admin-users-suspend'),
     path('users/<uuid:user_id>/activate/', AdminUserActivateView.as_view(), name='admin-users-activate'),
     path('users/<uuid:user_id>/notice/', AdminUserNoticeView.as_view(), name='admin-users-notice'),
+    path('users/<uuid:user_id>/role/', AdminUserRoleUpdateView.as_view(), name='admin-users-role'),
 
     # Workspace management
     path('workspaces/', AdminWorkspaceListView.as_view(), name='admin-workspaces-list'),
     path('workspaces/<uuid:family_id>/', AdminWorkspaceDetailView.as_view(), name='admin-workspaces-detail'),
     path('workspaces/<uuid:family_id>/status/', AdminWorkspaceStatusView.as_view(), name='admin-workspaces-status'),
+
+    # Subscriptions, Plans & Payments
+    path('subscriptions/', AdminSubscriptionListView.as_view(), name='admin-subscriptions-list'),
+    path('subscriptions/<uuid:subscription_id>/manage/', AdminSubscriptionManageView.as_view(), name='admin-subscriptions-manage'),
+    path('plans/', AdminPlanListCreateView.as_view(), name='admin-plans-list-create'),
+    path('plans/<uuid:plan_id>/', AdminPlanDetailView.as_view(), name='admin-plans-detail'),
+    path('payments/', AdminPaymentListView.as_view(), name='admin-payments-list'),
+    path('payments/<uuid:payment_id>/reconcile/', AdminPaymentReconcileView.as_view(), name='admin-payments-reconcile'),
+
+    # Storage accounting & reconciliation
+    path('storage/', AdminStorageOverviewView.as_view(), name='admin-storage'),
+
+    # Platform notices
+    path('notices/', AdminPlatformNoticeListCreateView.as_view(), name='admin-notices-list-create'),
+    path('notices/<uuid:notice_id>/', AdminPlatformNoticeDetailView.as_view(), name='admin-notices-detail'),
 
     # Audit logging
     path('audit-logs/', AdminAuditLogListView.as_view(), name='admin-audit-logs'),

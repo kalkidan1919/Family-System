@@ -1,0 +1,37 @@
+@startuml
+title Figure 3-18: Creating a Family Event & Issuing Ephemeral Guest QR Token
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Family Member / Admin" as Admin
+participant "EventsPage & QRPage\n(Next.js)" as UI
+participant "EventViews & QRTokenView" as API
+database "PostgreSQL" as DB
+
+Admin -> UI : Create Wedding / Memorial / Reunion event details
+UI -> API : POST /api/v1/families/by-slug/<slug>/events/
+API -> DB : INSERT events_event (enable_guest_uploads, require_moderation)
+API --> UI : 201 Event Created
+
+Admin -> UI : Request Guest Upload QR Pass
+UI -> API : POST .../events/<event_id>/qr-tokens/
+API -> API : Generate raw cryptographic token -> store SHA-256 token_hash
+API -> DB : INSERT guest_uploads_eventqrtoken (expires_at, max_uploads)
+API --> UI : 201 Return raw_token (render QR code linking /events/upload/<token>)
+@enduml

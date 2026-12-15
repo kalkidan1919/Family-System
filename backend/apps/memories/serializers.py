@@ -17,6 +17,7 @@ def _validate_media_location(value: str) -> str:
 class MemorySerializer(serializers.ModelSerializer):
     linked_persons = PersonSerializer(many=True, read_only=True)
     uploader_name = serializers.SerializerMethodField()
+    media_asset_id = serializers.UUIDField(read_only=True)
     ethiopian_date = serializers.SerializerMethodField()
     albums = serializers.SerializerMethodField()
     event_title = serializers.SerializerMethodField()
@@ -24,7 +25,7 @@ class MemorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Memory
         fields = [
-            'id', 'family_id', 'title', 'description', 'media_type', 'media_url',
+            'id', 'family_id', 'media_asset_id', 'title', 'description', 'media_type', 'media_url',
             'thumbnail_url', 'event_id', 'event_title', 'linked_persons', 'albums',
             'taken_at', 'taken_year', 'ethiopian_date',
             'taken_at_is_approximate', 'location_name', 'status', 'moderation_status',
@@ -63,7 +64,7 @@ class CreateMemorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Memory
         fields = [
-            'title', 'description', 'media_type', 'media_url', 'thumbnail_url',
+            'media_asset', 'title', 'description', 'media_type', 'media_url', 'thumbnail_url',
             'event', 'taken_at', 'taken_year', 'taken_at_is_approximate',
             'location_name', 'linked_person_ids', 'album_id'
         ]

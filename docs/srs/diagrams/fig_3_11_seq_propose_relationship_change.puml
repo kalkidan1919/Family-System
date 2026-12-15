@@ -1,0 +1,41 @@
+@startuml
+title Figure 3-11: Proposing a Relationship Change or Unconfirmed Claim
+
+skinparam backgroundColor #FFFFFF
+skinparam dpi 180
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2B2B2B
+skinparam RoundCorner 8
+skinparam sequenceArrowColor #4A4338
+skinparam sequenceLifeLineBorderColor #C18B58
+skinparam sequenceParticipantBorderColor #C18B58
+skinparam sequenceParticipantBackgroundColor #FAF5EE
+skinparam sequenceActorBorderColor #8B5E34
+skinparam sequenceActorBackgroundColor #FAF5EE
+skinparam sequenceGroupBorderColor #C18B58
+skinparam sequenceGroupBackgroundColor #FDFBF7
+skinparam noteBorderColor #C18B58
+skinparam noteBackgroundColor #FFFDF7
+
+actor "Family Editor" as Editor
+participant "Tree / Proposal UI" as UI
+participant "RelationshipViews\n(DRF)" as API
+participant "GenealogyService" as Svc
+database "PostgreSQL" as DB
+
+Editor -> UI : Select starting person, target person & relationship type
+UI -> API : POST .../relationships/parent-child/ (or /relationship-claims/)
+API -> Svc : Assert same family & would_create_parent_child_cycle() == False
+alt Missing parent info (e.g. unconfirmed sibling claim)
+  API -> DB : INSERT RelationshipClaim (claim_kind=SIBLING_CLAIM, status=PENDING)
+  API --> UI : 201 Claim Submitted for Review
+else Parent conflict detected (existing same-gender bio parent)
+  API --> UI : 409 Conflict choices (QUEUE_CONFLICT / REPLACE / ADOPTIVE)
+else Reviewer approval required
+  API -> DB : INSERT PendingTreeChange (ADD_RELATIONSHIP, status=PENDING)
+  API -> DB : INSERT AuditLog (TREE_PROPOSAL_SUBMITTED)
+  API --> UI : 202 Proposal Submitted
+end
+@enduml

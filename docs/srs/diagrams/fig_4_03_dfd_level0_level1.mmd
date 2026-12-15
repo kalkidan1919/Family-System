@@ -1,0 +1,20 @@
+flowchart TB
+  subgraph L0["Level 0: Context Diagram"]
+    direction LR
+    U[Family User / Owner] -->|Auth, Tree, Media, Billing| K((KinKeep Platform))
+    G[Event Guest] -->|QR Token + Quarantined Photo| K
+    SA[Platform Super Admin] -->|Governance, Reconciliation, Notices| K
+    PGW[Payment & Auth Providers] <-->|OAuth, Webhooks, SMTP| K
+  end
+
+  subgraph L1["Level 1: Core Data Flows"]
+    direction TB
+    U1[Family Member] -->|1. Credentials| P1["1.0 Auth & JWT Engine"]
+    P1 --> D1[(D1: users / user_sessions)]
+    U1 -->|2. Person & Edges| P2["2.0 Genealogy & Kinship Engine"]
+    P2 <--> D2[(D2: persons / relationships / claims)]
+    U1 -->|3. Media & Plan Checkout| P3["3.0 Vault & Billing Engine"]
+    P3 <--> D3[(D3: media_assets / subscriptions / payments)]
+    SA1[Super Admin] -->|4. Audit / Reconcile / Gate| P4["4.0 Platform Admin Engine"]
+    P4 --> D4[(D4: platform_settings / audit_logs / tickets)]
+  end
