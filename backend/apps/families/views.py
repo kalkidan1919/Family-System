@@ -15,8 +15,8 @@ from apps.families.permissions import (
 )
 from apps.families.serializers import (
     FamilySerializer, FamilyMembershipSerializer, CreateFamilySerializer,
-    InviteMemberSerializer, UpdateMemberRoleSerializer, InvitationDetailSerializer,
-    FamilyInvitationListSerializer
+    UpdateFamilySerializer, InviteMemberSerializer, UpdateMemberRoleSerializer,
+    InvitationDetailSerializer, FamilyInvitationListSerializer,
 )
 from apps.families.services import (
     create_family_workspace, create_family_invitation, resend_family_invitation,
@@ -55,6 +55,8 @@ class FamilyListCreateView(APIView):
             description=serializer.validated_data.get('description', ''),
             origin_city=serializer.validated_data.get('origin_city', ''),
             origin_country=serializer.validated_data.get('origin_country', 'Ethiopia'),
+            slug=serializer.validated_data.get('slug', ''),
+            privacy_level=serializer.validated_data.get('privacy_level', ''),
         )
         return success_response(
             data=FamilySerializer(family).data,
@@ -112,26 +114,46 @@ class FamilyDetailView(APIView):
         data['subscription_status'] = build_subscription_status_summary(request.family)
         return success_response(data=data)
 
-    @extend_schema(request=CreateFamilySerializer, responses={200: FamilySerializer})
+    @extend_schema(request=UpdateFamilySerializer, responses={200: FamilySerializer})
     def patch(self, request, *args, **kwargs):
-        """Updates workspace metadata (Admin or Owner only)."""
-        if not IsFamilyAdmin().has_permission(request, self):
+        """Updates workspace metadata and settings (requires settings.manage permission)."""
+        access_payload = build_member_access_payload(request.family_membership)
+        if not access_payload['can_manage_settings']:
             return Response({
                 "success": False,
-                "error": {"code": "FORBIDDEN", "message": "Only family administrators can update workspace settings."}
+                "error": {"code": "FORBIDDEN", "message": "Only authorized family managers can update workspace settings."}
             }, status=status.HTTP_403_FORBIDDEN)
 
+        serializer = UpdateFamilySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        vdata = serializer.validated_data
+
         family = request.family
-        data = request.data
-        if 'name' in data: family.name = data['name']
-        if 'description' in data: family.description = data['description']
-        if 'origin_city' in data: family.origin_city = data['origin_city']
-        if 'origin_country' in data: family.origin_country = data['origin_country']
-        if 'settings' in data and isinstance(data['settings'], dict):
-            family.settings.update(data['settings'])
+        if 'name' in vdata:
+            family.name = vdata['name'].strip() or family.name
+        if 'description' in vdata:
+            family.description = vdata['description']
+        if 'origin_city' in vdata:
+            family.origin_city = vdata['origin_city']
+        if 'origin_country' in vdata:
+            family.origin_country = vdata['origin_country']
+        if 'settings' in vdata:
+            merged_settings = dict(family.settings or {})
+            merged_settings.update(vdata['settings'])
+            family.settings = merged_settings
+        if 'status' in vdata:
+            if not IsFamilyOwner().has_permission(request, self):
+                return Response({
+                    "success": False,
+                    "error": {"code": "FORBIDDEN", "message": "Only the Family Owner can change workspace archive status."}
+                }, status=status.HTTP_403_FORBIDDEN)
+            family.status = vdata['status']
         family.save()
 
-        return success_response(data=FamilySerializer(family).data, message="Workspace updated successfully.")
+        resp_data = FamilySerializer(family).data
+        resp_data['my_access'] = access_payload
+        resp_data['subscription_status'] = build_subscription_status_summary(family)
+        return success_response(data=resp_data, message="Workspace updated successfully.")
 
     def delete(self, request, *args, **kwargs):
         """Permanently deletes a family workspace (Owner only)."""
@@ -411,9 +433,25 @@ class FamilyDashboardSummaryView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, id=None, slug=None):
-        """Aggregates high-level metrics for the workspace dashboard."""
+        """Aggregates high-level real-time metrics for the workspace dashboard."""
+        from apps.events.models import Event
+        from apps.genealogy.models import Person
+        from apps.memories.models import Memory
+        from apps.subscriptions.services import get_family_storage_summary
+
         family = request.family
         member_count = family.memberships.filter(status=FamilyMembership.MembershipStatus.ACTIVE).count()
+        events_count = Event.objects.filter(family=family).exclude(status=Event.EventStatus.CANCELLED).count()
+        memories_count = Memory.objects.filter(family=family, status=Memory.MemoryStatus.PUBLISHED).count()
+
+        distinct_gen = (
+            Person.objects.filter(family=family, generation_level__isnull=False)
+            .values_list('generation_level', flat=True)
+            .distinct()
+            .count()
+        )
+        generations_count = distinct_gen or (1 if Person.objects.filter(family=family).exists() else 0)
+        storage_summary = get_family_storage_summary(family)
 
         return success_response(data={
             "family_id": family.id,
@@ -422,11 +460,11 @@ class FamilyDashboardSummaryView(APIView):
             "origin_city": family.origin_city,
             "origin_country": family.origin_country,
             "member_count": member_count,
-            "generations_count": 3, # Dynamic in Phase 3
-            "memories_count": 0,    # Dynamic in Phase 6
-            "events_count": 0,      # Dynamic in Phase 5
-            "storage_used_bytes": 0,
-            "storage_limit_bytes": 2 * 1024 * 1024 * 1024, # 2 GB default
+            "generations_count": generations_count,
+            "memories_count": memories_count,
+            "events_count": events_count,
+            "storage_used_bytes": storage_summary["storage_used_bytes"],
+            "storage_limit_bytes": storage_summary["storage_limit_bytes"],
             "my_access": build_member_access_payload(request.family_membership),
             "subscription_status": build_subscription_status_summary(family),
         })

@@ -4,6 +4,7 @@ from datetime import timedelta
 from typing import Tuple, Dict, Optional
 from django.utils import timezone
 from apps.events.models import Event
+from apps.events.utils import gregorian_to_ethiopian
 from apps.guest_uploads.models import EventQRToken, GuestUploadSession
 
 
@@ -41,23 +42,46 @@ def generate_event_qr_token(
 def inspect_event_qr_token(raw_token: str) -> Dict:
     """
     Inspects and validates an event QR token publicly.
-    Returns event overview without exposing workspace internal data.
+    Returns full real event metadata from the database without exposing private workspace internals.
     """
     token_h = hash_token(raw_token)
-    qr_token = EventQRToken.objects.filter(token_hash=token_h).select_related('event', 'family').first()
+    qr_token = EventQRToken.objects.filter(token_hash=token_h).select_related('event', 'event__created_by', 'family').first()
 
     if not qr_token or not qr_token.is_valid:
         raise ValueError("This QR code is invalid, expired, or has reached its upload limit.")
 
+    event = qr_token.event
+    if not event.enable_guest_uploads:
+        raise ValueError("Guest photo uploads are currently disabled for this event.")
+
+    eth = gregorian_to_ethiopian(event.start_datetime)
     return {
-        "event_id": str(qr_token.event.id),
-        "event_title": qr_token.event.title,
-        "event_type": qr_token.event.event_type,
+        "valid": True,
+        "event_id": str(event.id),
+        "event_slug": event.slug,
+        "event_title": event.title,
+        "title_amharic": event.title_amharic or "",
+        "event_type": event.event_type,
+        "description": event.description or "",
         "family_name": qr_token.family.name,
-        "location": qr_token.event.location_name,
-        "start_datetime": qr_token.event.start_datetime.isoformat(),
-        "require_moderation": qr_token.event.require_guest_upload_moderation,
+        "family_slug": qr_token.family.slug,
+        "location": event.location_name or "",
+        "location_address": event.location_address or "",
+        "location_city": event.location_city or "",
+        "location_country": event.location_country or "",
+        "location_latitude": str(event.location_latitude) if event.location_latitude is not None else None,
+        "location_longitude": str(event.location_longitude) if event.location_longitude is not None else None,
+        "start_datetime": event.start_datetime.isoformat(),
+        "end_datetime": event.end_datetime.isoformat() if event.end_datetime else None,
+        "ethiopian_date": event.ethiopian_date or (eth['formatted_amharic'] if eth else ""),
+        "ethiopian_date_english": eth['formatted_english'] if eth else "",
+        "cover_image_url": event.cover_image_url or "",
+        "host_name": event.created_by.full_name if event.created_by else qr_token.family.name,
+        "require_moderation": event.require_guest_upload_moderation,
         "token_label": qr_token.label,
+        "expires_at": qr_token.expires_at.isoformat() if qr_token.expires_at else None,
+        "max_uploads": qr_token.max_uploads,
+        "uploads_count": qr_token.uploads_count,
     }
 
 
@@ -71,10 +95,13 @@ def create_guest_upload_session(
     Initializes a temporary guest upload session for an attendee without requiring an account.
     """
     token_h = hash_token(raw_token)
-    qr_token = EventQRToken.objects.filter(token_hash=token_h).first()
+    qr_token = EventQRToken.objects.filter(token_hash=token_h).select_related('event').first()
 
     if not qr_token or not qr_token.is_valid:
         raise ValueError("Cannot establish guest session: invalid or expired QR code.")
+
+    if not qr_token.event.enable_guest_uploads:
+        raise ValueError("Guest photo uploads are currently disabled for this event.")
 
     raw_session_token = f"kinkeep_sess_{secrets.token_urlsafe(32)}"
     session_h = hash_token(raw_session_token)

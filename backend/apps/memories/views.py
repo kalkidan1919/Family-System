@@ -37,9 +37,13 @@ class MemoryListView(APIView):
         if media_type:
             queryset = queryset.filter(media_type=media_type.upper())
 
-        event_id = request.query_params.get('event_id')
-        if event_id:
-            queryset = queryset.filter(event_id=event_id)
+        event_param = request.query_params.get('event_id') or request.query_params.get('event')
+        if event_param:
+            try:
+                event_uuid = uuid.UUID(str(event_param))
+                queryset = queryset.filter(event_id=event_uuid)
+            except (ValueError, TypeError):
+                queryset = queryset.filter(event__slug=str(event_param))
 
         person_id = request.query_params.get('person_id')
         if person_id:
@@ -191,18 +195,106 @@ MEMORY_EXT_MEDIA_TYPE = {
 }
 
 
+def store_memory_media_file(
+    family: Family,
+    file_obj,
+    user=None,
+    requested_type: str = '',
+    is_quarantined: bool = False,
+):
+    """
+    Validates, checks quota, stores an uploaded memory file under MEDIA_ROOT/memories/<family.id>/,
+    and records a MediaAsset ledger entry. Raises ValueError on validation/quota failure.
+    """
+    import hashlib
+    from django.db import transaction
+    from apps.media_storage.models import MediaAsset
+    from apps.media_storage.services import check_family_storage_quota
+
+    if not file_obj:
+        raise ValueError("Media file is required.")
+
+    if file_obj.size > 50 * 1024 * 1024:
+        raise ValueError("Media file must be under 50 MB.")
+
+    ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
+    inferred_type = MEMORY_EXT_MEDIA_TYPE.get(ext)
+    if not inferred_type:
+        raise ValueError(
+            "Unsupported file type. Upload PNG, JPG, WebP, GIF, PDF, MP3, WAV, OGG, M4A, AAC, MP4, MOV, or WebM."
+        )
+
+    req_upper = (requested_type or '').upper()
+    media_type = req_upper if req_upper in dict(Memory.MediaType.choices) else inferred_type
+
+    filename = f"{uuid.uuid4()}.{ext}"
+    storage_key = f"memories/{family.id}/{filename}"
+    dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'memories', str(family.id))
+    dest_path = os.path.join(dest_dir, filename)
+    media_url = f"/api/v1/families/by-slug/{family.slug}/memories/media/{filename}/"
+    thumbnail_url = media_url if inferred_type == Memory.MediaType.IMAGE else ""
+    mime_type = getattr(file_obj, 'content_type', '') or 'application/octet-stream'
+
+    with transaction.atomic():
+        locked_family = Family.objects.select_for_update().get(pk=family.pk)
+        quota_ok, quota_err = check_family_storage_quota(locked_family, file_obj.size)
+        if not quota_ok:
+            raise ValueError(quota_err)
+
+        os.makedirs(dest_dir, exist_ok=True)
+        hasher = hashlib.sha256()
+        actual_bytes = 0
+        try:
+            with open(dest_path, 'wb+') as dest:
+                for chunk in file_obj.chunks():
+                    dest.write(chunk)
+                    hasher.update(chunk)
+                    actual_bytes += len(chunk)
+            if actual_bytes != file_obj.size:
+                quota_ok_after, quota_err_after = check_family_storage_quota(locked_family, actual_bytes)
+                if not quota_ok_after:
+                    raise ValueError(quota_err_after)
+        except Exception:
+            if os.path.isfile(dest_path):
+                try:
+                    os.remove(dest_path)
+                except OSError:
+                    pass
+            raise
+
+        asset = MediaAsset.objects.create(
+            family=locked_family,
+            uploaded_by=user,
+            media_type=media_type,
+            file_name=file_obj.name[:255],
+            mime_type=mime_type[:120],
+            file_size_bytes=actual_bytes,
+            storage_key=storage_key,
+            storage_bucket='local-media-vault',
+            public_url=media_url,
+            thumbnail_url=thumbnail_url,
+            checksum_sha256=hasher.hexdigest(),
+            processing_status=MediaAsset.ProcessingStatus.READY,
+            is_quarantined=is_quarantined,
+        )
+
+    return {
+        "media_asset_id": str(asset.id),
+        "url": media_url,
+        "thumbnail_url": thumbnail_url,
+        "filename": filename,
+        "original_name": file_obj.name,
+        "media_type": media_type,
+        "file_size_bytes": actual_bytes,
+    }
+
+
 class MemoryMediaUploadView(APIView):
     permission_classes = [IsFamilyMember]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, id=None, slug=None):
         """Uploads a real memory file (photo, PDF document, audio, or video) to family media storage with quota tracking."""
-        import hashlib
-        from django.db import transaction
-        from apps.media_storage.models import MediaAsset
-        from apps.media_storage.services import check_family_storage_quota
-
-        family = request.family
         file_obj = request.FILES.get('file')
         if not file_obj:
             return Response(
@@ -210,88 +302,22 @@ class MemoryMediaUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if file_obj.size > 50 * 1024 * 1024:
-            return Response(
-                {"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Media file must be under 50 MB."}},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
-        inferred_type = MEMORY_EXT_MEDIA_TYPE.get(ext)
-        if not inferred_type:
-            return Response(
-                {
-                    "success": False,
-                    "error": {
-                        "code": "INVALID_FORMAT",
-                        "message": "Unsupported file type. Upload PNG, JPG, WebP, GIF, PDF, MP3, WAV, OGG, M4A, AAC, MP4, MOV, or WebM.",
-                    },
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        requested_type = (request.data.get('media_type') or '').upper()
-        media_type = requested_type if requested_type in dict(Memory.MediaType.choices) else inferred_type
-
-        filename = f"{uuid.uuid4()}.{ext}"
-        storage_key = f"memories/{family.id}/{filename}"
-        dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'memories', str(family.id))
-        dest_path = os.path.join(dest_dir, filename)
-        media_url = f"/api/v1/families/by-slug/{family.slug}/memories/media/{filename}/"
-        thumbnail_url = media_url if inferred_type == Memory.MediaType.IMAGE else ""
-        mime_type = getattr(file_obj, 'content_type', '') or 'application/octet-stream'
-
         try:
-            with transaction.atomic():
-                locked_family = Family.objects.select_for_update().get(pk=family.pk)
-                check_family_storage_quota(locked_family, file_obj.size)
-                os.makedirs(dest_dir, exist_ok=True)
-                hasher = hashlib.sha256()
-                actual_bytes = 0
-                with open(dest_path, 'wb+') as dest:
-                    for chunk in file_obj.chunks():
-                        dest.write(chunk)
-                        hasher.update(chunk)
-                        actual_bytes += len(chunk)
-                if actual_bytes != file_obj.size:
-                    check_family_storage_quota(locked_family, actual_bytes)
-                asset = MediaAsset.objects.create(
-                    family=locked_family,
-                    uploaded_by=request.user,
-                    media_type=media_type,
-                    file_name=file_obj.name[:255],
-                    mime_type=mime_type[:120],
-                    file_size_bytes=actual_bytes,
-                    storage_key=storage_key,
-                    storage_bucket='local-media-vault',
-                    public_url=media_url,
-                    thumbnail_url=thumbnail_url,
-                    checksum_sha256=hasher.hexdigest(),
-                    processing_status=MediaAsset.ProcessingStatus.READY,
-                )
+            data = store_memory_media_file(
+                family=request.family,
+                file_obj=file_obj,
+                user=request.user,
+                requested_type=request.data.get('media_type', ''),
+            )
         except ValueError as exc:
-            if os.path.isfile(dest_path):
-                try:
-                    os.remove(dest_path)
-                except OSError:
-                    pass
+            msg = str(exc)
+            code = "STORAGE_QUOTA_EXCEEDED" if "quota" in msg.lower() else "VALIDATION_ERROR"
             return Response(
-                {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": str(exc)}},
+                {"success": False, "error": {"code": code, "message": msg}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        return success_response(
-            data={
-                "media_asset_id": str(asset.id),
-                "url": media_url,
-                "thumbnail_url": thumbnail_url,
-                "filename": filename,
-                "original_name": file_obj.name,
-                "media_type": media_type,
-                "file_size_bytes": actual_bytes,
-            },
-            status_code=status.HTTP_201_CREATED,
-        )
+        return success_response(data=data, status_code=status.HTTP_201_CREATED)
 
 
 class MemoryMediaServeView(APIView):

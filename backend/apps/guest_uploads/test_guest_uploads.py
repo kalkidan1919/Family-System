@@ -118,3 +118,50 @@ class GuestUploadTests(TestCase):
         res = public_client.post(session_url, {'qr_token': raw_token}, format='json')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("invalid or expired", res.data['error']['message'])
+
+    def test_inspect_real_event_fields_disabled_check_and_multipart_upload(self):
+        """QR inspect returns real DB event details; multipart guest upload creates Memory linked to event."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.event.location_name = 'Entoto Park'
+        self.event.location_city = 'Addis Ababa'
+        self.event.save()
+
+        _, raw_token = generate_event_qr_token(self.event, label='Main Entrance')
+        public_client = APIClient()
+
+        inspect_res = public_client.get(f'/api/v1/guest-uploads/public/qr/inspect/{raw_token}/')
+        self.assertEqual(inspect_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(inspect_res.data['data']['location'], 'Entoto Park')
+        self.assertEqual(inspect_res.data['data']['location_city'], 'Addis Ababa')
+        self.assertEqual(inspect_res.data['data']['host_name'], 'QR Host')
+
+        res_sess = public_client.post(
+            '/api/v1/guest-uploads/public/sessions/start/',
+            {'qr_token': raw_token, 'guest_nickname': 'Uncle Dawit'},
+            format='json',
+        )
+        self.assertEqual(res_sess.status_code, status.HTTP_201_CREATED)
+        session_token = res_sess.data['data']['session_token']
+
+        png_bytes = (
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\x0bIDATx\x9cc`\x00\x00\x00\x02\x00\x01'
+            b'\xe2!\xbc3\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        img = SimpleUploadedFile('entoto.png', png_bytes, content_type='image/png')
+        up_res = public_client.post(
+            '/api/v1/guest-uploads/public/upload/',
+            {'file': img, 'caption': 'Lovely ceremony!'},
+            format='multipart',
+            HTTP_X_GUEST_SESSION=session_token,
+        )
+        self.assertEqual(up_res.status_code, status.HTTP_201_CREATED)
+        mem = Memory.objects.get(id=up_res.data['data']['memory_id'])
+        self.assertEqual(mem.event_id, self.event.id)
+        self.assertTrue(mem.media_asset.storage_key)
+
+        self.event.enable_guest_uploads = False
+        self.event.save(update_fields=['enable_guest_uploads'])
+        closed_res = public_client.get(f'/api/v1/guest-uploads/public/qr/inspect/{raw_token}/')
+        self.assertEqual(closed_res.status_code, status.HTTP_400_BAD_REQUEST)

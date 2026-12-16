@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Bell, User as UserIcon, LogOut, Settings, LifeBuoy } from "lucide-react";
+import { Search, Bell, User as UserIcon, LogOut, Settings, LifeBuoy, Menu } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
@@ -55,6 +55,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
     localStorage.removeItem("kinkeep_access_token");
     localStorage.removeItem("kinkeep_refresh_token");
     localStorage.removeItem("kinkeep_user");
+    window.dispatchEvent(new Event("kinkeep-auth-changed"));
     router.push("/login");
   };
 
@@ -67,14 +68,25 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
 
   return (
     <header className="h-18 bg-white border-b border-border px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-40">
-      {/* Search Input */}
-      <div className="w-52 sm:w-80 lg:w-96 relative">
-        <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          placeholder={t("nav.searchPlaceholder")}
-          className="w-full pl-9 pr-4 py-2 rounded-lg border border-border text-xs text-charcoal-900 bg-ivory-50/50 focus:outline-none focus:ring-2 focus:ring-gold-500"
-        />
+      <div className="flex items-center gap-2.5 min-w-0">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("kinkeep-toggle-mobile-sidebar"))}
+          className="md:hidden p-2 rounded-lg text-charcoal-600 hover:bg-ivory-100"
+          aria-label="Toggle navigation menu"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+
+        {/* Search Input */}
+        <div className="w-44 sm:w-80 lg:w-96 relative">
+          <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder={t("nav.searchPlaceholder")}
+            className="w-full pl-9 pr-4 py-2 rounded-lg border border-border text-xs text-charcoal-900 bg-ivory-50/50 focus:outline-none focus:ring-2 focus:ring-gold-500"
+          />
+        </div>
       </div>
 
       {/* Right Controls */}
@@ -140,10 +152,17 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                 <Link
                   href={`/${familySlug}/settings`}
                   onClick={() => setUserDropdownOpen(false)}
-                  className="flex items-center px-4 py-2 text-xs text-charcoal-700 hover:bg-ivory-50 hover:text-charcoal-900"
+                  className="flex items-start px-4 py-2 text-xs text-charcoal-700 hover:bg-ivory-50 hover:text-charcoal-900"
                 >
-                  <Settings className="w-4 h-4 mr-2 text-charcoal-400" />
-                  <span>{t("nav.familySettings")}</span>
+                  <Settings className="w-4 h-4 mr-2 mt-0.5 text-charcoal-400 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="block">{t("nav.familySettings")}</span>
+                    {access.familyName && (
+                      <span className="block text-[10px] text-charcoal-500 truncate max-w-[140px]">
+                        {access.familyName}
+                      </span>
+                    )}
+                  </div>
                 </Link>
               )}
               <div className="border-t border-border my-1" />

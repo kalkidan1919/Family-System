@@ -3,74 +3,108 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Shield, Save, Check, AlertTriangle, Trash2, MapPin, Globe, Loader2 } from "lucide-react";
+import { Save, Check, AlertTriangle, Loader2, Building2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function WorkspaceSettingsPage() {
   const params = useParams();
   const router = useRouter();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
   const access = useWorkspaceAccess();
+  const { t } = useLanguage();
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const [familyName, setFamilyName] = useState("Bekele Family");
-  const [ancestralTown, setAncestralTown] = useState("Gondar");
+  const [familyMeta, setFamilyMeta] = useState<{
+    id?: string;
+    slug?: string;
+    status?: string;
+    member_count?: number;
+    created_at?: string;
+  } | null>(null);
+  const [familyName, setFamilyName] = useState("");
+  const [ancestralTown, setAncestralTown] = useState("");
   const [country, setCountry] = useState("Ethiopia");
-  const [foundationYear, setFoundationYear] = useState("1948");
-  const [motto, setMotto] = useState("Rooted in love, preserved for eternity across generations.");
+  const [foundationYear, setFoundationYear] = useState("");
+  const [motto, setMotto] = useState("");
+  const [privacyMode, setPrivacyMode] = useState("PRIVATE");
   const [approvalMode, setApprovalMode] = useState("ADMIN_APPROVAL");
   const [maskMinors, setMaskMinors] = useState(true);
   const [allowCrossSpaceLinking, setAllowCrossSpaceLinking] = useState(false);
   const [allowCrossSpaceDiscovery, setAllowCrossSpaceDiscovery] = useState(false);
   const [languageMode, setLanguageMode] = useState("AMHARIC_ENGLISH");
 
+  const hydrateFromFamily = (data: any) => {
+    setFamilyMeta({
+      id: data.id,
+      slug: data.slug,
+      status: data.status,
+      member_count: data.member_count,
+      created_at: data.created_at,
+    });
+    setFamilyName(data.name || "");
+    setAncestralTown(data.origin_city || "");
+    setCountry(data.origin_country || "Ethiopia");
+    setMotto(data.description || "");
+    const st = data.settings || {};
+    setFoundationYear(st.foundation_year ? String(st.foundation_year) : "");
+    setPrivacyMode(st.privacy || "PRIVATE");
+    setApprovalMode(st.approval_mode || "ADMIN_APPROVAL");
+    setMaskMinors(st.mask_minors !== undefined ? Boolean(st.mask_minors) : true);
+    setAllowCrossSpaceLinking(Boolean(st.allow_cross_space_linking));
+    setAllowCrossSpaceDiscovery(Boolean(st.allow_cross_space_discovery));
+    setLanguageMode(st.language_mode || "AMHARIC_ENGLISH");
+  };
+
   useEffect(() => {
+    if (!slug) return;
+    let active = true;
     async function loadFamily() {
       setLoading(true);
+      setLoadError("");
       const res = await apiRequest(`/api/v1/families/by-slug/${slug}`);
+      if (!active) return;
       if (res.success && res.data) {
-        setFamilyName(res.data.name || "");
-        setAncestralTown(res.data.origin_city || "");
-        setCountry(res.data.origin_country || "Ethiopia");
-        setMotto(res.data.description || "");
-        if (res.data.settings) {
-          if (res.data.settings.foundation_year) setFoundationYear(res.data.settings.foundation_year);
-          if (res.data.settings.approval_mode) setApprovalMode(res.data.settings.approval_mode);
-          if (res.data.settings.mask_minors !== undefined) setMaskMinors(res.data.settings.mask_minors);
-          if (res.data.settings.allow_cross_space_linking !== undefined) {
-            setAllowCrossSpaceLinking(Boolean(res.data.settings.allow_cross_space_linking));
-          }
-          if (res.data.settings.allow_cross_space_discovery !== undefined) {
-            setAllowCrossSpaceDiscovery(Boolean(res.data.settings.allow_cross_space_discovery));
-          }
-          if (res.data.settings.language_mode) setLanguageMode(res.data.settings.language_mode);
-        }
+        hydrateFromFamily(res.data);
+      } else {
+        setLoadError(res.error?.message || "Unable to load family settings.");
       }
       setLoading(false);
     }
     loadFamily();
+    return () => {
+      active = false;
+    };
   }, [slug]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!familyName.trim()) {
+      setErrorMessage("Family Space Name cannot be empty.");
+      return;
+    }
+
     setSaving(true);
     setErrorMessage("");
+    setSaved(false);
 
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}`, {
       method: "PATCH",
       body: JSON.stringify({
-        name: familyName,
-        origin_city: ancestralTown,
-        origin_country: country,
-        description: motto,
+        name: familyName.trim(),
+        origin_city: ancestralTown.trim(),
+        origin_country: country.trim() || "Ethiopia",
+        description: motto.trim(),
         settings: {
-          foundation_year: foundationYear,
+          foundation_year: foundationYear.trim(),
+          privacy: privacyMode,
           approval_mode: approvalMode,
           mask_minors: maskMinors,
           allow_cross_space_linking: allowCrossSpaceLinking,
@@ -81,300 +115,373 @@ export default function WorkspaceSettingsPage() {
     });
 
     setSaving(false);
-    if (res.success) {
+    if (res.success && res.data) {
+      hydrateFromFamily(res.data);
+      access.refreshAccess();
       setSaved(true);
-      setTimeout(() => setSaved(false), 2500);
+      setTimeout(() => setSaved(false), 3000);
     } else {
       setErrorMessage(res.error?.message || "Failed to update settings.");
     }
   };
 
-  const handleArchive = async () => {
-    if (confirm("Are you sure you want to archive this family workspace?")) {
+  const handleArchiveWorkspace = async () => {
+    if (
+      confirm(
+        `Archive "${familyName || slug}"? You can switch to another workspace, while archived data remains preserved safely.`
+      )
+    ) {
+      const res = await apiRequest(`/api/v1/families/by-slug/${slug}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "ARCHIVED" }),
+      });
+      if (res.success) {
+        access.refreshAccess();
+        router.push("/families");
+      } else {
+        setErrorMessage(res.error?.message || "Failed to archive family workspace.");
+      }
+    }
+  };
+
+  const handleDeleteWorkspace = async () => {
+    if (
+      confirm(
+        `PERMANENTLY DELETE "${familyName || slug}" and all its tree, event, and memory data? This cannot be undone.`
+      )
+    ) {
       const res = await apiRequest(`/api/v1/families/by-slug/${slug}`, {
         method: "DELETE",
       });
       if (res.success) {
         router.push("/families");
       } else {
-        alert(res.error?.message || "Failed to archive family workspace.");
+        setErrorMessage(res.error?.message || "Failed to delete family workspace.");
       }
     }
   };
 
   return (
     <WorkspacePermissionGuard familySlug={slug} required="settings.manage">
-    <div className="max-w-4xl mx-auto space-y-8 pb-16">
-      {/* Header (Figma ui_part2 Page 5) */}
-      <div className="pb-4 border-b border-[#EAE3D6]">
-        <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold">
-          SETTINGS & POLICIES
-        </span>
-        <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] mt-1">
-          Workspace Settings
-        </h1>
-        <p className="text-xs text-[#5A5A5A] font-light mt-1">
-          Manage family profile details, genealogy permissions, cultural preferences, and access rules.
-        </p>
-      </div>
-
-      {saved && (
-        <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center space-x-2">
-          <Check className="w-4 h-4 text-emerald-600" />
-          <span>Workspace settings updated successfully.</span>
-        </div>
-      )}
-
-      {errorMessage && (
-        <div className="p-3.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
-          <span>{errorMessage}</span>
-        </div>
-      )}
-
-      <form onSubmit={handleSave} className="space-y-8">
-        {/* 1. GENERAL INFORMATION */}
-        <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
-          <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
-            General Information
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                Family Space Name
-              </label>
-              <input
-                type="text"
-                required
-                value={familyName}
-                onChange={(e) => setFamilyName(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                Foundation / Historical Year
-              </label>
-              <input
-                type="text"
-                value={foundationYear}
-                onChange={(e) => setFoundationYear(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                Ancestral City / Region
-              </label>
-              <input
-                type="text"
-                value={ancestralTown}
-                onChange={(e) => setAncestralTown(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                Country
-              </label>
-              <input
-                type="text"
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-              />
-            </div>
-          </div>
-
+      <div className="max-w-4xl mx-auto space-y-8 pb-16">
+        <div className="pb-4 border-b border-[#EAE3D6] dark:border-[#342B22] flex flex-wrap items-end justify-between gap-4">
           <div>
-            <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-              Family Motto / Heritage Statement
-            </label>
-            <textarea
-              rows={2}
-              value={motto}
-              onChange={(e) => setMotto(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
-            />
-          </div>
-        </div>
-
-        {/* 2. GENEALOGY & TREE RULES */}
-        <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
-          <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
-            Genealogy Tree Rules & Privacy
-          </h2>
-
-          <div>
-            <label className="block text-xs font-medium text-[#2B2B2B] mb-2">
-              Tree Edit Verification Policy
-            </label>
-            <div className="space-y-2">
-              <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/40">
-                <input
-                  type="radio"
-                  name="approval"
-                  checked={approvalMode === "ADMIN_APPROVAL"}
-                  onChange={() => setApprovalMode("ADMIN_APPROVAL")}
-                  className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
-                />
-                <div className="ml-3 text-xs">
-                  <span className="font-semibold text-[#2B2B2B]">
-                    Require Admin Review for Tree Changes (Recommended)
-                  </span>
-                  <p className="text-[11px] text-[#5A5A5A] mt-0.5">
-                    When contributors or members add branches or edit biological relations, a change proposal is submitted for admin review before merging into the main graph.
-                  </p>
-                </div>
-              </label>
-
-              <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/40">
-                <input
-                  type="radio"
-                  name="approval"
-                  checked={approvalMode === "IMMEDIATE"}
-                  onChange={() => setApprovalMode("IMMEDIATE")}
-                  className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
-                />
-                <div className="ml-3 text-xs">
-                  <span className="font-semibold text-[#2B2B2B]">
-                    Immediate Merge (Collaborative Mode)
-                  </span>
-                  <p className="text-[11px] text-[#5A5A5A] mt-0.5">
-                    Editors can directly modify the tree canvas without an approval checkpoint.
-                  </p>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div className="pt-2 space-y-3">
-            <label className="flex items-center space-x-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={maskMinors}
-                onChange={(e) => setMaskMinors(e.target.checked)}
-                className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
-              />
-              <span className="text-xs text-[#2B2B2B] font-medium">
-                Mask exact birth dates and location for living minors from non-admin relatives
-              </span>
-            </label>
-
-            <label className="flex items-start space-x-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={allowCrossSpaceLinking}
-                onChange={(e) => setAllowCrossSpaceLinking(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
-              />
-              <div className="text-xs">
-                <span className="text-[#2B2B2B] font-medium block">
-                  Allow Cross-Space Person Identity Linking
-                </span>
-                <span className="text-[11px] text-[#5A5A5A]">
-                  Allows authorized managers from this Family Space and another participating space to verify that two separate Person profiles represent the same individual. Never shares private stories, memories, contacts, or billing.
-                </span>
-              </div>
-            </label>
-
-            <label className="flex items-start space-x-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={allowCrossSpaceDiscovery}
-                onChange={(e) => setAllowCrossSpaceDiscovery(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
-              />
-              <div className="text-xs">
-                <span className="text-[#2B2B2B] font-medium block">
-                  Allow Cross-Space Family Relationship Discovery
-                </span>
-                <span className="text-[11px] text-[#5A5A5A]">
-                  Allows verified members belonging to participating spaces to discover family paths across spaces in future network discovery views.
-                </span>
-              </div>
-            </label>
-          </div>
-        </div>
-
-        {/* 3. CULTURAL HERITAGE PREFERENCES */}
-        <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
-          <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
-            Ethiopian Heritage & Localization
-          </h2>
-
-          <div>
-            <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-              Kinship Naming Display
-            </label>
-            <select
-              value={languageMode}
-              onChange={(e) => setLanguageMode(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-            >
-              <option value="AMHARIC_ENGLISH">Dual: English & Amharic (e.g. Grandmother / አያት)</option>
-              <option value="ENGLISH_ONLY">English Only (e.g. Grandmother)</option>
-              <option value="AMHARIC_ONLY">Amharic Only (አማርኛ)</option>
-              <option value="OROMO">Afaan Oromoo</option>
-              <option value="TIGRINYA">Tigrinya (ትግርኛ)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* 4. SAVE BUTTON */}
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5 disabled:opacity-50"
-          >
-            {saving ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Save className="w-3.5 h-3.5" />
-            )}
-            <span>{saving ? "Saving Changes..." : "Save Workspace Settings"}</span>
-          </button>
-        </div>
-
-        {/* 5. DANGER ZONE (Family Owner Only) */}
-        {access.isOwner && (
-          <div className="bg-red-50/50 rounded-xl p-6 border border-red-200 space-y-4">
-            <div className="flex items-center space-x-2 text-red-800">
-              <AlertTriangle className="w-4 h-4 text-red-600" />
-              <h3 className="font-serif text-sm font-bold uppercase tracking-wider">
-                Danger Zone
-              </h3>
-            </div>
-            <p className="text-xs text-red-700 font-light">
-              Actions performed here cannot be easily undone. Only the workspace Owner can initiate these actions.
+            <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#B9AA95] font-semibold">
+              {t("nav.settings", "Settings")}
+            </span>
+            <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mt-1">
+              {familyName ? `${familyName} — ${t("settings.title", "Family Settings")}` : t("settings.title", "Family Settings")}
+            </h1>
+            <p className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] font-light mt-1">
+              {t("settings.subtitle", "Manage live family profile details, genealogy rules, cultural preferences, and privacy policies.")}
             </p>
-
-            <div className="pt-2 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => alert("Ownership transfer dialog opened")}
-                className="px-3.5 py-2 rounded-md border border-red-300 text-xs font-medium text-red-800 bg-white hover:bg-red-50 transition-colors"
-              >
-                Transfer Workspace Ownership
-              </button>
-              <button
-                type="button"
-                onClick={handleArchive}
-                className="px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition-colors"
-              >
-                Archive Family Workspace
-              </button>
-            </div>
           </div>
+          {familyMeta && (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-3.5 py-2 text-xs text-[#736B5E] dark:text-[#B9AA95]">
+              <Building2 className="h-4 w-4 text-[#C18B58]" />
+              <span>
+                Slug: <strong className="text-[#2B2B2B] dark:text-[#F4EDE2]">{familyMeta.slug}</strong> &bull;{" "}
+                {familyMeta.member_count ?? 1} {t("families.membersCount", "members")}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] p-12 text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+            <p className="mt-3 text-xs text-[#736B5E] dark:text-[#B9AA95]">{t("common.loading", "Loading...")}</p>
+          </div>
+        ) : loadError ? (
+          <div className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-6 text-xs text-red-700 dark:text-red-300">
+            {loadError}
+          </div>
+        ) : (
+          <>
+            {saved && (
+              <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center space-x-2">
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span>{t("settings.saveSuccess", "Family settings updated and synchronized across your workspace.")}</span>
+              </div>
+            )}
+
+            {errorMessage && (
+              <div className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-lg text-xs text-red-800 dark:text-red-300">
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSave} className="space-y-8">
+              {/* 1. GENERAL INFORMATION */}
+              <div className="bg-white dark:bg-[#1D1814] rounded-xl p-6 sm:p-8 border border-[#EAE3D6] dark:border-[#342B22] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
+                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#F4EDE2] pb-3 border-b border-[#F6F1E9] dark:border-[#342B22]">
+                  {t("settings.title", "General Information")}
+                </h2>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
+                      {t("settings.familyNameLabel", "Family Space Name *")}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={familyName}
+                      onChange={(e) => setFamilyName(e.target.value)}
+                      placeholder="Enter your family workspace name"
+                      className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#2B2B2B] dark:text-[#F4EDE2] bg-white dark:bg-[#221C17] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
+                      {t("settings.foundedYearLabel", "Founded Year")}
+                    </label>
+                    <input
+                      type="text"
+                      value={foundationYear}
+                      onChange={(e) => setFoundationYear(e.target.value)}
+                      placeholder="e.g. 1950 (optional)"
+                      className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#2B2B2B] dark:text-[#F4EDE2] bg-white dark:bg-[#221C17] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
+                      {t("settings.originLabel", "Ancestral City / Region")}
+                    </label>
+                    <input
+                      type="text"
+                      value={ancestralTown}
+                      onChange={(e) => setAncestralTown(e.target.value)}
+                      placeholder="e.g. Addis Ababa, Gondar, Hawassa"
+                      className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                      Country
+                    </label>
+                    <input
+                      type="text"
+                      value={country}
+                      onChange={(e) => setCountry(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                    Family Motto / Heritage Statement
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={motto}
+                    onChange={(e) => setMotto(e.target.value)}
+                    placeholder="Share a short description or motto for your family..."
+                    className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
+                  />
+                </div>
+              </div>
+
+              {/* 2. GENEALOGY & TREE RULES */}
+              <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
+                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
+                  Genealogy Tree Rules &amp; Privacy
+                </h2>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                    Workspace Privacy Level
+                  </label>
+                  <select
+                    value={privacyMode}
+                    onChange={(e) => setPrivacyMode(e.target.value)}
+                    className="w-full max-w-sm px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  >
+                    <option value="MEMBERS_ONLY">Members Only (Invited Family)</option>
+                    <option value="PRIVATE">Private (Invited Members Only)</option>
+                    <option value="STRICT_PRIVATE">Strict Private (Admin Approval + Masked Minors)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#2B2B2B] mb-2">
+                    Tree Edit Verification Policy
+                  </label>
+                  <div className="space-y-2">
+                    <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/40">
+                      <input
+                        type="radio"
+                        name="approval"
+                        checked={approvalMode === "ADMIN_APPROVAL"}
+                        onChange={() => setApprovalMode("ADMIN_APPROVAL")}
+                        className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
+                      />
+                      <div className="ml-3 text-xs">
+                        <span className="font-semibold text-[#2B2B2B]">
+                          Require Admin Review for Tree Changes (Recommended)
+                        </span>
+                        <p className="text-[11px] text-[#5A5A5A] mt-0.5">
+                          Changes by contributors enter a review proposal queue before merging into the main tree.
+                        </p>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/40">
+                      <input
+                        type="radio"
+                        name="approval"
+                        checked={approvalMode === "IMMEDIATE"}
+                        onChange={() => setApprovalMode("IMMEDIATE")}
+                        className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
+                      />
+                      <div className="ml-3 text-xs">
+                        <span className="font-semibold text-[#2B2B2B]">
+                          Immediate Merge (Collaborative Mode)
+                        </span>
+                        <p className="text-[11px] text-[#5A5A5A] mt-0.5">
+                          Editors can directly update the family tree without waiting for approval.
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="pt-2 space-y-3">
+                  <label className="flex items-center space-x-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={maskMinors}
+                      onChange={(e) => setMaskMinors(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                    />
+                    <span className="text-xs text-[#2B2B2B] font-medium">
+                      Mask exact birth dates and location for living minors from non-admin relatives
+                    </span>
+                  </label>
+
+                  <label className="flex items-start space-x-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allowCrossSpaceLinking}
+                      onChange={(e) => setAllowCrossSpaceLinking(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                    />
+                    <div className="text-xs">
+                      <span className="text-[#2B2B2B] font-medium block">
+                        Allow Cross-Space Person Identity Linking
+                      </span>
+                      <span className="text-[11px] text-[#5A5A5A]">
+                        Permits verified cross-family identity links without sharing private stories, media, or billing.
+                      </span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start space-x-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allowCrossSpaceDiscovery}
+                      onChange={(e) => setAllowCrossSpaceDiscovery(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                    />
+                    <div className="text-xs">
+                      <span className="text-[#2B2B2B] font-medium block">
+                        Allow Cross-Space Family Relationship Discovery
+                      </span>
+                      <span className="text-[11px] text-[#5A5A5A]">
+                        Permits verified members across linked workspaces to discover family connection paths.
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* 3. CULTURAL HERITAGE PREFERENCES */}
+              <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
+                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
+                  Ethiopian Heritage &amp; Localization
+                </h2>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                    Kinship Naming Display
+                  </label>
+                  <select
+                    value={languageMode}
+                    onChange={(e) => setLanguageMode(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  >
+                    <option value="AMHARIC_ENGLISH">Dual: English &amp; Amharic (e.g. Grandmother / አያት)</option>
+                    <option value="ENGLISH_ONLY">English Only (e.g. Grandmother)</option>
+                    <option value="AMHARIC_ONLY">Amharic Only (አማርኛ)</option>
+                    <option value="OROMO">Afaan Oromoo</option>
+                    <option value="TIGRINYA">Tigrinya (ትግርኛ)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* 4. SAVE BUTTON */}
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5 disabled:opacity-50"
+                >
+                  {saving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>{saving ? "Saving Changes..." : "Save Workspace Settings"}</span>
+                </button>
+              </div>
+
+              {/* 5. DANGER ZONE (Family Owner Only) */}
+              {access.isOwner && (
+                <div className="bg-red-50/50 rounded-xl p-6 border border-red-200 space-y-4">
+                  <div className="flex items-center space-x-2 text-red-800">
+                    <AlertTriangle className="w-4 h-4 text-red-600" />
+                    <h3 className="font-serif text-sm font-bold uppercase tracking-wider">
+                      Stewardship &amp; Workspace Lifecycle
+                    </h3>
+                  </div>
+                  <p className="text-xs text-red-700 font-light">
+                    Only the Family Owner can transfer generational stewardship, archive the workspace, or permanently delete records.
+                  </p>
+
+                  <div className="pt-2 flex flex-wrap gap-3">
+                    <Link
+                      href={`/${slug}/legacy`}
+                      className="px-3.5 py-2 rounded-md border border-red-300 text-xs font-medium text-red-800 bg-white hover:bg-red-50 transition-colors"
+                    >
+                      Manage Ownership Succession &rarr;
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleArchiveWorkspace}
+                      className="px-3.5 py-2 rounded-md border border-red-400 bg-white hover:bg-red-50 text-red-700 text-xs font-medium transition-colors"
+                    >
+                      Archive Family Workspace
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeleteWorkspace}
+                      className="px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition-colors"
+                    >
+                      Delete Permanently
+                    </button>
+                  </div>
+                </div>
+              )}
+            </form>
+          </>
         )}
-      </form>
-    </div>
+      </div>
     </WorkspacePermissionGuard>
   );
 }

@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle, Check, X } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { startGoogleOAuth } from "@/services/googleAuth";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -67,7 +69,7 @@ export default function RegisterPage() {
     setErrorMsg(null);
 
     if (password !== confirmPassword) {
-      setErrorMsg("Passwords do not match. Please re-enter your password.");
+      setErrorMsg(t("auth.valPasswordsMismatch", "Passwords do not match. Please re-enter your password."));
       return;
     }
     if (!agreeTerms) {
@@ -120,26 +122,26 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="bg-white py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6]">
+    <div className="bg-white dark:bg-[#1D1814] py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] dark:border-[#342B22]">
       {/* Header */}
       <div className="text-center mb-6">
         <Link href="/" className="inline-block lg:hidden mb-3">
-          <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
+          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#F4EDE2]">KinKeep</span>
         </Link>
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-          Create Your Account
+        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+          {t("auth.createTitle", "Create Your Account")}
         </h2>
-        <p className="text-xs sm:text-sm text-[#5A5A5A] mt-1 font-light">
-          A home for your roots. A legacy for the ones you love.
+        <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#B9AA95] mt-1 font-light">
+          {t("auth.createSubtitle", "Start preserving your family's stories, tree, and traditions.")}
         </p>
       </div>
 
-      <p className="text-[11px] text-[#7A7A7A] mb-4">
+      <p className="text-[11px] text-[#7A7A7A] dark:text-[#B9AA95] mb-4">
         All fields marked <span className="text-[#C18B58]">*</span> are required.
       </p>
 
       {errorMsg && (
-        <div className="mb-5 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center space-x-2">
+        <div className="mb-5 p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 text-xs flex items-center space-x-2">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -148,44 +150,44 @@ export default function RegisterPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Full Name */}
         <div>
-          <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-            Full name <span className="text-[#C18B58]">*</span>
+          <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
+            {t("auth.fullNameLabel", "Full Name")} <span className="text-[#C18B58]">*</span>
           </label>
           <input
             type="text"
             required
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="e.g. Selam Bekele"
-            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
+            placeholder={t("auth.fullNamePlaceholder", "Abebe Bikila")}
+            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-sm text-[#2B2B2B] dark:text-[#F4EDE2] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white dark:bg-[#221C17] transition-all"
           />
         </div>
 
         {/* Email */}
         <div>
-          <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-            Email address <span className="text-[#C18B58]">*</span>
+          <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
+            {t("auth.emailLabel", "Email Address")} <span className="text-[#C18B58]">*</span>
           </label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
+            placeholder={t("auth.emailPlaceholder", "you@example.com")}
+            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-sm text-[#2B2B2B] dark:text-[#F4EDE2] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white dark:bg-[#221C17] transition-all"
           />
         </div>
 
         {/* Password */}
         <div>
           <div className="flex justify-between items-center mb-1">
-            <label className="text-xs font-medium text-[#2B2B2B]">
-              Password <span className="text-[#C18B58]">*</span>
+            <label className="text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2]">
+              {t("auth.passwordLabel", "Password")} <span className="text-[#C18B58]">*</span>
             </label>
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] font-medium"
+              className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] font-medium"
             >
               {showPassword ? "Hide" : "Show"}
             </button>
@@ -195,8 +197,8 @@ export default function RegisterPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Create a password"
-            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
+            placeholder="••••••••••••"
+            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-sm text-[#2B2B2B] dark:text-[#F4EDE2] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white dark:bg-[#221C17] transition-all"
           />
           <p className="text-[11px] text-[#7A7A7A] mt-1">
             Use 12+ characters, including a number and symbol.
@@ -243,13 +245,13 @@ export default function RegisterPage() {
         {/* Confirm Password */}
         <div>
           <div className="flex justify-between items-center mb-1">
-            <label className="text-xs font-medium text-[#2B2B2B]">
-              Confirm password <span className="text-[#C18B58]">*</span>
+            <label className="text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2]">
+              {t("auth.confirmPasswordLabel", "Confirm Password")} <span className="text-[#C18B58]">*</span>
             </label>
             <button
               type="button"
               onClick={() => setShowConfirm(!showConfirm)}
-              className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] font-medium"
+              className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] font-medium"
             >
               {showConfirm ? "Hide" : "Show"}
             </button>
@@ -259,8 +261,8 @@ export default function RegisterPage() {
             required
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Re-enter your password"
-            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
+            placeholder="••••••••••••"
+            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-sm text-[#2B2B2B] dark:text-[#F4EDE2] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white dark:bg-[#221C17] transition-all"
           />
         </div>
 
@@ -273,14 +275,14 @@ export default function RegisterPage() {
             onChange={(e) => setAgreeTerms(e.target.checked)}
             className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
           />
-          <label htmlFor="terms" className="text-xs text-[#5A5A5A] leading-normal font-light">
+          <label htmlFor="terms" className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] leading-normal font-light">
             I agree to the{" "}
-            <Link href="/terms" className="text-[#2B2B2B] underline hover:text-[#C18B58]">
-              Terms of Service
+            <Link href="/terms" className="text-[#2B2B2B] dark:text-[#F4EDE2] underline hover:text-[#C18B58]">
+              {t("pub.terms", "Terms of Service")}
             </Link>{" "}
             and{" "}
-            <Link href="/privacy" className="text-[#2B2B2B] underline hover:text-[#C18B58]">
-              Privacy Policy
+            <Link href="/privacy" className="text-[#2B2B2B] dark:text-[#F4EDE2] underline hover:text-[#C18B58]">
+              {t("pub.privacy", "Privacy Policy")}
             </Link>.
           </label>
         </div>
@@ -292,16 +294,18 @@ export default function RegisterPage() {
           className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-50 mt-2"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          <span>{registrationsDisabled ? "Registrations Temporarily Closed" : "Create Account"}</span>
+          <span>{registrationsDisabled ? "Registrations Temporarily Closed" : t("auth.createAccount", "Create Account")}</span>
         </button>
 
         {/* Divider */}
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-[#EAE3D6]" />
+            <div className="w-full border-t border-[#EAE3D6] dark:border-[#342B22]" />
           </div>
           <div className="relative flex justify-center text-xs">
-            <span className="bg-white px-3 text-[#7A7A7A]">or sign up with</span>
+            <span className="bg-white dark:bg-[#1D1814] px-3 text-[#7A7A7A] dark:text-[#B9AA95]">
+              {t("auth.orEmail", "or sign up with")}
+            </span>
           </div>
         </div>
 
@@ -310,7 +314,7 @@ export default function RegisterPage() {
           type="button"
           disabled={loading || googleLoading || registrationsDisabled}
           onClick={handleGoogleRegister}
-          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-medium hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-2.5 disabled:opacity-50"
+          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-[#2B2B2B] dark:text-[#F4EDE2] text-xs font-medium hover:bg-[#F6F1E9] dark:hover:bg-[#2A221B] transition-colors flex items-center justify-center space-x-2.5 disabled:opacity-50"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
             <path
@@ -330,13 +334,13 @@ export default function RegisterPage() {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          <span>Continue with Google</span>
+          <span>{t("auth.continueGoogle", "Continue with Google")}</span>
         </button>
 
         {/* Footer Link */}
         <div className="pt-4 text-center">
-          <p className="text-xs text-[#5A5A5A]">
-            Already have an account?{" "}
+          <p className="text-xs text-[#5A5A5A] dark:text-[#B9AA95]">
+            {t("auth.haveAccount", "Already have an account?")}{" "}
             <Link
               href={
                 nextPath || email
@@ -348,7 +352,7 @@ export default function RegisterPage() {
               }
               className="font-medium text-[#C18B58] hover:underline"
             >
-              Login
+              {t("common.signIn", "Sign In")}
             </Link>
           </p>
         </div>

@@ -1,145 +1,293 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Image from "next/image";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import {
   Camera,
   Upload,
   CheckCircle2,
   Sparkles,
-  Heart,
   Image as ImageIcon,
   X,
   Send,
   Loader2,
   MessageSquare,
-  AlertTriangle
+  AlertTriangle,
+  Calendar,
+  MapPin,
+  FileText,
+  Film,
+  Volume2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { PreferenceControls } from "@/components/common/PreferenceControls";
+import { useLanguage } from "@/contexts/LanguageContext";
 
-interface UploadFileItem {
+interface StagedGuestFile {
   id: string;
+  file: File;
   name: string;
-  size: string;
+  sizeLabel: string;
   previewUrl: string;
+  kind: "IMAGE" | "VIDEO" | "AUDIO" | "DOCUMENT";
+}
+
+interface InspectedEventInfo {
+  valid: boolean;
+  event_id: string;
+  event_slug: string;
+  event_title: string;
+  title_amharic?: string;
+  event_type: string;
+  description?: string;
+  family_name: string;
+  family_slug: string;
+  location: string;
+  location_city?: string;
+  location_country?: string;
+  start_datetime: string;
+  ethiopian_date?: string;
+  ethiopian_date_english?: string;
+  cover_image_url?: string;
+  host_name?: string;
+  require_moderation: boolean;
+  token_label?: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function inferKind(file: File): StagedGuestFile["kind"] {
+  const t = (file.type || "").toLowerCase();
+  const n = file.name.toLowerCase();
+  if (t.startsWith("video/") || /\.(mp4|mov|webm)$/.test(n)) return "VIDEO";
+  if (t.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac)$/.test(n)) return "AUDIO";
+  if (t === "application/pdf" || /\.pdf$/.test(n)) return "DOCUMENT";
+  return "IMAGE";
 }
 
 export default function PublicGuestUploadPage() {
   const params = useParams();
-  const guestToken = (params?.guestToken as string) || "bkl-timkat-2026-x9q8";
+  const guestToken = decodeURIComponent((params?.guestToken as string) || "");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { t } = useLanguage();
 
-  // Form State
+  const [inspectLoading, setInspectLoading] = useState(true);
+  const [inspectError, setInspectError] = useState<string | null>(null);
+  const [eventInfo, setEventInfo] = useState<InspectedEventInfo | null>(null);
+
+  // Guest Form State (zero hardcoded demo entries)
   const [uploaderName, setUploaderName] = useState("");
   const [kinshipRelation, setKinshipRelation] = useState("Relative");
   const [blessingMessage, setBlessingMessage] = useState("");
-  const [files, setFiles] = useState<UploadFileItem[]>([
-    {
-      id: "f-1",
-      name: "timkat-procession-habesha-dress.jpg",
-      size: "2.4 MB",
-      previewUrl: "/assets/images/feature-events-qr.jpeg"
-    },
-    {
-      id: "f-2",
-      name: "elias-aster-coffee-toast.jpg",
-      size: "3.1 MB",
-      previewUrl: "/assets/images/heritage-coffee.jpeg"
-    }
-  ]);
+  const [files, setFiles] = useState<StagedGuestFile[]>([]);
 
   const [isUploading, setIsUploading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [uploadedCount, setUploadedCount] = useState(0);
 
-  const handleSimulateAddPhoto = () => {
-    const newFile: UploadFileItem = {
-      id: `f-${Date.now()}`,
-      name: `celebration-photo-${files.length + 1}.jpg`,
-      size: "2.8 MB",
-      previewUrl: "/assets/images/heritage-wedding.jpeg"
+  useEffect(() => {
+    if (!guestToken) {
+      setInspectError(t("qr.invalidToken", "Missing QR event token."));
+      setInspectLoading(false);
+      return;
+    }
+
+    let active = true;
+    async function inspectToken() {
+      setInspectLoading(true);
+      setInspectError(null);
+      const res = await apiRequest<InspectedEventInfo>(
+        `/api/v1/guest-uploads/public/qr/inspect/${encodeURIComponent(guestToken)}/`
+      );
+      if (!active) return;
+      if (res.success && res.data) {
+        setEventInfo(res.data);
+      } else {
+        setEventInfo(null);
+        setInspectError(
+          res.error?.message ||
+            t("qr.invalidToken", "This QR code is invalid, expired, or has reached its upload limit.")
+        );
+      }
+      setInspectLoading(false);
+    }
+
+    inspectToken();
+    return () => {
+      active = false;
     };
-    setFiles([...files, newFile]);
+  }, [guestToken, t]);
+
+  useEffect(() => {
+    return () => {
+      files.forEach((f) => {
+        if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+      });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleFilesSelected = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setSubmitError(null);
+    const added: StagedGuestFile[] = Array.from(fileList).map((file, idx) => ({
+      id: `f-${Date.now()}-${idx}`,
+      file,
+      name: file.name,
+      sizeLabel: formatBytes(file.size),
+      previewUrl: URL.createObjectURL(file),
+      kind: inferKind(file),
+    }));
+    setFiles((prev) => [...prev, ...added]);
   };
 
   const handleRemoveFile = (id: string) => {
-    setFiles(files.filter((f) => f.id !== id));
+    setFiles((prev) => {
+      const target = prev.find((f) => f.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((f) => f.id !== id);
+    });
   };
-
-  const [tokenStatus, setTokenStatus] = useState<{ valid: boolean; message?: string; event?: any } | null>(null);
-
-  useEffect(() => {
-    async function inspectToken() {
-      const res = await apiRequest(`/api/v1/guest-uploads/public/qr/inspect/${guestToken}/`);
-      if (res.success && res.data) {
-        setTokenStatus(res.data);
-      }
-    }
-    inspectToken();
-  }, [guestToken]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uploaderName.trim() || files.length === 0) return;
+    if (!eventInfo) return;
+    if (!uploaderName.trim()) {
+      setSubmitError(t("qr.nameRequired", "Please enter your name before uploading."));
+      return;
+    }
+    if (files.length === 0) {
+      setSubmitError(t("qr.fileRequired", "Please select at least one photo, video, or audio file."));
+      return;
+    }
+
     setIsUploading(true);
+    setSubmitError(null);
 
     try {
-      // 1. Start guest session
+      const nickname = kinshipRelation
+        ? `${uploaderName.trim()} (${kinshipRelation})`
+        : uploaderName.trim();
+
       const sessionRes = await apiRequest(`/api/v1/guest-uploads/public/sessions/start/`, {
         method: "POST",
         body: JSON.stringify({
-          raw_token: guestToken,
-          guest_display_name: uploaderName,
-          guest_relationship_note: kinshipRelation
-        })
+          qr_token: guestToken,
+          guest_nickname: nickname,
+        }),
       });
 
       const sessionToken = sessionRes.data?.session_token;
-
-      // 2. Upload memories using guest session
-      if (sessionToken) {
-        for (const file of files) {
-          await apiRequest(`/api/v1/guest-uploads/public/upload/`, {
-            method: "POST",
-            headers: {
-              "X-Guest-Session": sessionToken
-            },
-            body: JSON.stringify({
-              caption: blessingMessage,
-              media_file_name: file.name,
-              file_size_bytes: 2500000,
-              mime_type: "image/jpeg"
-            })
-          });
-        }
+      if (!sessionRes.success || !sessionToken) {
+        setSubmitError(
+          sessionRes.error?.message ||
+            "Could not start a guest upload session for this QR code."
+        );
+        setIsUploading(false);
+        return;
       }
+
+      let successUploads = 0;
+      for (const item of files) {
+        const fd = new FormData();
+        fd.append("file", item.file);
+        fd.append("media_type", item.kind);
+        if (blessingMessage.trim()) {
+          fd.append("caption", blessingMessage.trim());
+        }
+
+        const upRes = await fetch(`/api/v1/guest-uploads/public/upload/`, {
+          method: "POST",
+          headers: {
+            "X-Guest-Session": sessionToken,
+          },
+          body: fd,
+        });
+
+        let upJson: any = {};
+        try {
+          upJson = await upRes.json();
+        } catch {
+          upJson = {};
+        }
+
+        if (!upRes.ok || !upJson.success) {
+          setSubmitError(
+            upJson?.error?.message || `Failed to upload ${item.name}. Please try again.`
+          );
+          setIsUploading(false);
+          return;
+        }
+        successUploads += 1;
+      }
+
+      setUploadedCount(successUploads);
+      setIsSubmitted(true);
     } catch {
-      // Fallback gracefully
+      setSubmitError("Network error while uploading your event photos. Please try again.");
     } finally {
       setIsUploading(false);
-      setIsSubmitted(true);
     }
   };
+
+  const formattedGregDate = eventInfo?.start_datetime
+    ? new Date(eventInfo.start_datetime).toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "";
+  const localEth = eventInfo?.start_datetime ? gregorianToEthiopian(eventInfo.start_datetime) : null;
+  const ethLabel = eventInfo?.ethiopian_date || localEth?.formattedAmharic || "";
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
       {/* Mobile-First Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-5 py-4 text-center">
-        <div className="mx-auto flex max-w-lg items-center justify-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#C18B58] text-xs font-serif font-bold text-white">
-            K
+      <div className="border-b border-[#EAE3D6] bg-white px-5 py-4">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#C18B58] text-xs font-serif font-bold text-white">
+              K
+            </div>
+            <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B]">
+              KinKeep
+            </span>
+            <span className="rounded-full bg-[#FAF5EE] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
+              {t("qr.guestPortal", "Guest Portal")}
+            </span>
           </div>
-          <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B]">
-            KinKeep
-          </span>
-          <span className="rounded-full bg-[#FAF5EE] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
-            Guest Portal
-          </span>
+          <PreferenceControls compact />
         </div>
       </div>
 
       <div className="mx-auto max-w-lg px-5 py-6">
-        {isSubmitted ? (
-          /* Success Screen */
+        {inspectLoading ? (
+          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-sm">
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
+            <p className="mt-3 text-xs text-[#736B5E]">
+              {t("qr.loadingEvent", "Loading event details from KinKeep...")}
+            </p>
+          </div>
+        ) : inspectError || !eventInfo ? (
+          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center shadow-sm">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FDF2F2] text-[#9A3B3B]">
+              <AlertTriangle className="h-7 w-7" />
+            </div>
+            <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B]">
+              {t("qr.unavailableTitle", "Event QR Link Unavailable")}
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-[#736B5E]">
+              {inspectError || "This QR code could not be verified."}
+            </p>
+          </div>
+        ) : isSubmitted ? (
           <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center shadow-lg">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-8 w-8" />
@@ -149,179 +297,261 @@ export default function PublicGuestUploadPage() {
               እንኳን አደረሳችሁ!
             </p>
             <h2 className="mt-1 font-serif text-2xl font-bold text-[#2B2B2B]">
-              Thank You, {uploaderName}!
+              {t("qr.thankYou", "Thank You")}, {uploaderName}!
             </h2>
             <p className="mt-2 text-xs leading-relaxed text-[#736B5E]">
-              Your {files.length} photos and heartfelt blessing have been added to the <strong>Bekele Family Living Archive</strong>. The family treasures your contribution to our shared history.
+              Your {uploadedCount} upload{uploadedCount === 1 ? "" : "s"} for{" "}
+              <strong>{eventInfo.event_title}</strong> ({eventInfo.family_name}) have been received.
             </p>
 
             <div className="mt-6 rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 text-xs text-[#736B5E]">
               <div className="flex items-center justify-center gap-1.5 font-semibold text-[#4A7C59]">
                 <Sparkles className="h-4 w-4" />
-                <span>Memories live on the celebration screen</span>
+                <span>
+                  {eventInfo.require_moderation
+                    ? "Queued for Family Host Moderation"
+                    : "Added Directly to Event Stream & Memory Vault"}
+                </span>
               </div>
               <p className="mt-1 text-[11px]">
-                Your photos will appear on the venue live stream shortly!
+                {eventInfo.require_moderation
+                  ? `Once a moderator from ${eventInfo.family_name} approves your photo, it will appear in the event gallery.`
+                  : `Your photos are now visible in the ${eventInfo.event_title} memory stream.`}
               </p>
             </div>
 
             <button
+              type="button"
               onClick={() => {
-                setIsSubmitted(false);
+                files.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
                 setFiles([]);
                 setBlessingMessage("");
+                setIsSubmitted(false);
               }}
               className="mt-6 w-full rounded-xl bg-[#C18B58] py-3 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
             >
-              Upload More Photos
+              {t("qr.uploadMore", "Upload More Moments")}
             </button>
           </div>
         ) : (
-          /* Upload Form */
           <div className="space-y-6">
-            {/* Event Welcome Hero Card */}
-            <div className="relative overflow-hidden rounded-3xl border border-[#EAE3D6] bg-[#343434] p-6 text-white shadow-md">
-              <div className="relative z-10">
-                <span className="rounded-full bg-[#C18B58] px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
-                  Event Memory Dropzone
+            {/* Real Event Hero Header Card */}
+            <div className="rounded-3xl border border-[#EAE3D6] bg-white overflow-hidden shadow-sm">
+              {eventInfo.cover_image_url && (
+                <div className="h-44 w-full bg-[#EAE3D6]">
+                  <img
+                    src={eventInfo.cover_image_url}
+                    alt={eventInfo.event_title}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              )}
+              <div className="p-6 text-center">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>{eventInfo.family_name}</span>
                 </span>
-                <h1 className="mt-2 font-serif text-xl font-bold leading-tight">
-                  Bekele Family Timkat Annual Gathering
+                <h1 className="mt-3 font-serif text-2xl font-bold text-[#2B2B2B]">
+                  {eventInfo.event_title}
                 </h1>
-                <p className="mt-0.5 text-xs font-medium text-[#C18B58]">
-                  የጥምቀት በዓል የቤተሰብ መሰብሰቢያ
-                </p>
-                <p className="mt-2 text-[11px] text-[#F6F1E9]/80">
-                  Debre Tabor Heritage Grounds • ጥር 11, 2018 ዓ.ም
-                </p>
+                {eventInfo.title_amharic && (
+                  <p className="mt-1 text-xs font-medium text-[#C18B58]">
+                    {eventInfo.title_amharic}
+                  </p>
+                )}
+
+                <div className="mt-3 flex flex-col items-center gap-1.5 text-xs text-[#736B5E]">
+                  {formattedGregDate && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 text-[#C18B58]" />
+                      <span>
+                        {formattedGregDate}
+                        {ethLabel ? ` · ${ethLabel}` : ""}
+                      </span>
+                    </div>
+                  )}
+                  {(eventInfo.location || eventInfo.location_city) && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5 text-[#C18B58]" />
+                      <span>
+                        {[eventInfo.location, eventInfo.location_city].filter(Boolean).join(", ")}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {eventInfo.description && (
+                  <p className="mt-3 text-xs leading-relaxed text-[#736B5E]">
+                    {eventInfo.description}
+                  </p>
+                )}
               </div>
-              <div className="absolute -right-4 -bottom-6 h-28 w-28 rounded-full bg-[#C18B58]/20 blur-2xl" />
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-              {/* Guest Identity */}
-              <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Your Full Name *
-                </label>
+            {submitError && (
+              <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
+            {/* Main Upload Form */}
+            <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Step 1: Select Real Photos/Media */}
+              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
+                <h2 className="font-serif text-base font-bold text-[#2B2B2B]">
+                  1. Select Photos, Videos, or Audio ({files.length})
+                </h2>
+
                 <input
-                  type="text"
-                  required
-                  placeholder="e.g. Abebe Tadesse"
-                  value={uploaderName}
-                  onChange={(e) => setUploaderName(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept="image/*,video/*,audio/*,application/pdf"
+                  onChange={(e) => handleFilesSelected(e.target.files)}
+                  className="hidden"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Your Connection to the Family
-                </label>
-                <select
-                  value={kinshipRelation}
-                  onChange={(e) => setKinshipRelation(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                >
-                  <option value="Relative">Close Relative / Family Member (የቤተሰብ አባል)</option>
-                  <option value="In-Law">In-Law (አማች)</option>
-                  <option value="Friend">Cherished Family Friend (የቤተሰብ ወዳጅ)</option>
-                  <option value="Neighbor">Neighbor & Community (ጎረቤት)</option>
-                  <option value="Guest">Celebration Guest (እንግዳ)</option>
-                </select>
-              </div>
-
-              {/* Upload Dropzone */}
-              <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Select Photos & Videos ({files.length} attached) *
-                </label>
-                <p className="text-[11px] text-[#736B5E]">
-                  Snap a selfie, group portrait, or event video clip to share with everyone.
-                </p>
 
                 <div
-                  onClick={handleSimulateAddPhoto}
-                  className="mt-2.5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-[#FAF5EE] p-6 text-center transition hover:border-[#C18B58] hover:bg-[#F3EAD9]"
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleFilesSelected(e.dataTransfer.files);
+                  }}
+                  className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-[#FAF5EE] p-6 text-center transition hover:border-[#C18B58] hover:bg-[#F3EAD9]"
                 >
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#C18B58] shadow-sm">
-                    <Camera className="h-6 w-6" />
+                    <Upload className="h-5 w-5" />
                   </div>
-                  <p className="mt-2 text-xs font-semibold text-[#2B2B2B]">
-                    Tap to Take Photo or Browse Library
+                  <p className="mt-2.5 text-xs font-semibold text-[#2B2B2B]">
+                    Tap to choose photos or camera roll
                   </p>
-                  <p className="mt-0.5 text-[10px] text-[#736B5E]">
-                    JPG, PNG, MP4 up to 50MB
+                  <p className="mt-0.5 text-[11px] text-[#736B5E]">
+                    Real uploads go directly to {eventInfo.event_title}
                   </p>
                 </div>
 
-                {/* File Thumbnails */}
                 {files.length > 0 && (
-                  <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                     {files.map((file) => (
                       <div
                         key={file.id}
-                        className="group relative flex items-center gap-2 overflow-hidden rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-2"
+                        className="relative overflow-hidden rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] group"
                       >
-                        <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-[#EAE3D6]">
-                          <Image
-                            src={file.previewUrl}
-                            alt={file.name}
-                            fill
-                            className="object-cover"
-                          />
+                        <div className="relative h-24 w-full flex items-center justify-center bg-[#EAE3D6]">
+                          {file.kind === "IMAGE" ? (
+                            <img
+                              src={file.previewUrl}
+                              alt={file.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : file.kind === "VIDEO" ? (
+                            <Film className="h-7 w-7 text-[#C18B58]" />
+                          ) : file.kind === "AUDIO" ? (
+                            <Volume2 className="h-7 w-7 text-[#C18B58]" />
+                          ) : (
+                            <FileText className="h-7 w-7 text-[#C18B58]" />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFile(file.id)}
+                            className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1 text-white hover:bg-black"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="truncate text-[11px] font-medium text-[#2B2B2B]">
+                        <div className="p-2">
+                          <p className="truncate text-[10px] font-medium text-[#2B2B2B]">
                             {file.name}
                           </p>
-                          <p className="text-[10px] text-[#736B5E]">{file.size}</p>
+                          <p className="text-[9px] text-[#736B5E]">{file.sizeLabel}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveFile(file.id)}
-                          className="rounded-full p-1 text-[#736B5E] hover:bg-white hover:text-[#9A3B3B]"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
 
-              {/* Personal Blessing / Message */}
-              <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Add a Warm Blessing or Note for the Family
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="e.g. እንኳን ለጥምቀት በዓል በሰላም አደረሳችሁ! Wishing the entire Bekele household endless joy and health..."
-                  value={blessingMessage}
-                  onChange={(e) => setBlessingMessage(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
-                />
+              {/* Step 2: Guest Identity & Blessing */}
+              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm space-y-4">
+                <h2 className="font-serif text-base font-bold text-[#2B2B2B]">
+                  2. Sign Your Contribution
+                </h2>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                    Your Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Selamawit Tadesse"
+                    value={uploaderName}
+                    onChange={(e) => setUploaderName(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                    Relation to {eventInfo.family_name}
+                  </label>
+                  <select
+                    value={kinshipRelation}
+                    onChange={(e) => setKinshipRelation(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  >
+                    <option value="Relative">Family Member / Relative</option>
+                    <option value="Friend">Close Family Friend</option>
+                    <option value="In-Law">In-Law (አማች)</option>
+                    <option value="Elder">Family Elder (ሽማግሌ)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#2B2B2B]">
+                    <MessageSquare className="h-3.5 w-3.5 text-[#C18B58]" />
+                    <span>Blessing or Memory Caption (Optional)</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Share a note about these photos or a blessing for the event..."
+                    value={blessingMessage}
+                    onChange={(e) => setBlessingMessage(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  />
+                </div>
               </div>
 
-              {/* Submit Button */}
               <button
                 type="submit"
                 disabled={isUploading || !uploaderName.trim() || files.length === 0}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C18B58] py-3 text-xs font-semibold text-white shadow-md transition hover:bg-[#A97544] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#C18B58] py-4 text-sm font-semibold text-white shadow-md hover:bg-[#A97544] disabled:opacity-50 transition"
               >
                 {isUploading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Uploading Memories to Family Vault...</span>
+                    <span>Uploading to {eventInfo.event_title}...</span>
                   </>
                 ) : (
                   <>
-                    <Upload className="h-4 w-4" />
-                    <span>Submit {files.length} Photo{files.length === 1 ? "" : "s"} & Wishes</span>
+                    <Send className="h-4 w-4" />
+                    <span>
+                      Share {files.length} Photo{files.length === 1 ? "" : "s"} &amp; Blessing
+                    </span>
                   </>
                 )}
               </button>
+
+              {eventInfo.require_moderation && (
+                <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#736B5E]">
+                  <ImageIcon className="h-3.5 w-3.5 text-[#C18B58]" />
+                  <span>
+                    Submissions go to the {eventInfo.family_name} host moderation inbox before public display.
+                  </span>
+                </p>
+              )}
             </form>
           </div>
         )}

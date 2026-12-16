@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { Loader2, AlertCircle } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { startGoogleOAuth } from "@/services/googleAuth";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -60,6 +62,7 @@ export default function LoginPage() {
       localStorage.setItem("kinkeep_access_token", res.data.access_token);
       localStorage.setItem("kinkeep_refresh_token", res.data.refresh_token);
       localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
+      window.dispatchEvent(new Event("kinkeep-auth-changed"));
     }
 
     // Redirect back to requested invitation/page if safe; otherwise Super Admins go to /admin/dashboard and normal users to /workspaces
@@ -78,22 +81,22 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="bg-white py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6]">
+    <div className="bg-white dark:bg-[#1D1814] py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] dark:border-[#342B22]">
       {/* Header */}
       <div className="text-center mb-8">
         <Link href="/" className="inline-block lg:hidden mb-3">
-          <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
+          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#F4EDE2]">KinKeep</span>
         </Link>
-        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-          Welcome Back
+        <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+          {t("auth.welcomeBack", "Welcome Back")}
         </h2>
-        <p className="text-xs sm:text-sm text-[#5A5A5A] mt-1 font-light">
-          Your family’s story is waiting for you.
+        <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#B9AA95] mt-1 font-light">
+          {t("auth.signInSubtitle", "Sign in to access your private family heritage vault.")}
         </p>
       </div>
 
       {errorMsg && (
-        <div className="mb-6 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center space-x-2">
+        <div className="mb-6 p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-300 text-xs flex items-center space-x-2">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -102,29 +105,29 @@ export default function LoginPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Email Address */}
         <div>
-          <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-            Email address
+          <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
+            {t("auth.emailLabel", "Email Address")}
           </label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
+            placeholder={t("auth.emailPlaceholder", "you@example.com")}
+            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-sm text-[#2B2B2B] dark:text-[#F4EDE2] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white dark:bg-[#221C17] transition-all"
           />
         </div>
 
         {/* Password */}
         <div>
           <div className="flex justify-between items-center mb-1">
-            <label className="text-xs font-medium text-[#2B2B2B]">
-              Password
+            <label className="text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2]">
+              {t("auth.passwordLabel", "Password")}
             </label>
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] font-medium"
+              className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] font-medium"
             >
               {showPassword ? "Hide" : "Show"}
             </button>
@@ -134,8 +137,8 @@ export default function LoginPage() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
-            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
+            placeholder="••••••••"
+            className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-sm text-[#2B2B2B] dark:text-[#F4EDE2] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white dark:bg-[#221C17] transition-all"
           />
         </div>
 
@@ -149,7 +152,7 @@ export default function LoginPage() {
               onChange={(e) => setRememberMe(e.target.checked)}
               className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
             />
-            <label htmlFor="remember" className="text-xs text-[#5A5A5A] font-light">
+            <label htmlFor="remember" className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] font-light">
               Remember Me
             </label>
           </div>
@@ -157,7 +160,7 @@ export default function LoginPage() {
             href="/forgot-password"
             className="text-xs font-medium text-[#C18B58] hover:underline"
           >
-            Forgot Password?
+            {t("auth.forgotPassword", "Forgot password?")}
           </Link>
         </div>
 
@@ -168,16 +171,18 @@ export default function LoginPage() {
           className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70 mt-2"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          <span>Sign In</span>
+          <span>{t("common.signIn", "Sign In")}</span>
         </button>
 
         {/* Divider */}
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-[#EAE3D6]" />
+            <div className="w-full border-t border-[#EAE3D6] dark:border-[#342B22]" />
           </div>
           <div className="relative flex justify-center text-xs">
-            <span className="bg-white px-3 text-[#7A7A7A]">or sign in with</span>
+            <span className="bg-white dark:bg-[#1D1814] px-3 text-[#7A7A7A] dark:text-[#B9AA95]">
+              {t("auth.orEmail", "or sign in with")}
+            </span>
           </div>
         </div>
 
@@ -186,7 +191,7 @@ export default function LoginPage() {
           type="button"
           disabled={loading || googleLoading}
           onClick={handleGoogleLogin}
-          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-medium hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-2.5 disabled:opacity-70"
+          className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-[#2B2B2B] dark:text-[#F4EDE2] text-xs font-medium hover:bg-[#F6F1E9] dark:hover:bg-[#2A221B] transition-colors flex items-center justify-center space-x-2.5 disabled:opacity-70"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
             <path
@@ -206,13 +211,13 @@ export default function LoginPage() {
               d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
             />
           </svg>
-          <span>Continue with Google</span>
+          <span>{t("auth.continueGoogle", "Continue with Google")}</span>
         </button>
 
         {/* Footer Link */}
         <div className="pt-4 text-center">
-          <p className="text-xs text-[#5A5A5A]">
-            New to KinKeep?{" "}
+          <p className="text-xs text-[#5A5A5A] dark:text-[#B9AA95]">
+            {t("auth.noAccount", "New to KinKeep?")}{" "}
             <Link
               href={
                 nextPath || email
@@ -224,7 +229,7 @@ export default function LoginPage() {
               }
               className="font-medium text-[#C18B58] hover:underline"
             >
-              Create Account
+              {t("auth.createAccount", "Create Account")}
             </Link>
           </p>
         </div>

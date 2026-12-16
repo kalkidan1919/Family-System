@@ -32,6 +32,8 @@ class FamilySubscriptionSerializer(serializers.ModelSerializer):
 
 
 class InvoiceSerializer(serializers.ModelSerializer):
+    pdf_url = serializers.SerializerMethodField()
+
     class Meta:
         model = Invoice
         fields = [
@@ -40,3 +42,10 @@ class InvoiceSerializer(serializers.ModelSerializer):
             'billing_period_end', 'line_items', 'pdf_url', 'created_at'
         ]
         read_only_fields = fields
+
+    def get_pdf_url(self, obj):
+        if obj.pdf_url:
+            return obj.pdf_url
+        if obj.family_id:
+            return f"/api/v1/families/by-slug/{obj.family.slug}/invoices/{obj.id}/receipt/"
+        return ""

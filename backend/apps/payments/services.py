@@ -3,6 +3,8 @@ import logging
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 from typing import Dict, Any, Tuple
+from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
+from django.conf import settings
 from django.utils import timezone
 from django.db import transaction
 
@@ -12,6 +14,14 @@ from apps.payments.models import PaymentTransaction
 from apps.payments.providers import get_payment_provider
 
 logger = logging.getLogger(__name__)
+
+
+def _append_query_params(url: str, extra: Dict[str, str]) -> str:
+    parsed = urlparse(url)
+    query_pairs = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    query_pairs.update({k: v for k, v in extra.items() if v})
+    new_query = urlencode(query_pairs)
+    return urlunparse((parsed.scheme, parsed.netloc, parsed.path, parsed.params, new_query, parsed.fragment))
 
 
 def initiate_subscription_checkout(
@@ -40,10 +50,14 @@ def initiate_subscription_checkout(
     reference = f"KK-TX-{uuid.uuid4().hex[:12].upper()}"
     idempotency_key = f"IDEMP-{uuid.uuid4().hex}"
 
+    frontend_base = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+    backend_base = getattr(settings, 'BACKEND_URL', 'http://localhost:8000').rstrip('/')
+
     if not return_url:
-        return_url = f"http://localhost:3000/{family.slug}/billing/checkout?plan={plan.slug}&payment_status=returned&ref={reference}"
+        return_url = f"{frontend_base}/{family.slug}/billing/checkout?plan={plan.slug}"
+    return_url = _append_query_params(return_url, {"tx_ref": reference, "payment_status": "returned"})
     if not callback_url:
-        callback_url = f"http://localhost:8000/api/v1/payments/webhooks/{provider_name.lower()}/"
+        callback_url = f"{backend_base}/api/v1/payments/webhooks/{provider_name.lower()}/"
 
     with transaction.atomic():
         payment_tx = PaymentTransaction.objects.create(
@@ -157,6 +171,143 @@ def _validate_amount_and_currency(payment_tx: PaymentTransaction, details: Dict[
     return True, ""
 
 
+def _finalize_verified_payment(
+    payment_tx: PaymentTransaction,
+    provider_details: Dict[str, Any],
+    callback_payload: Dict[str, Any] = None,
+) -> Tuple[bool, str, Dict[str, Any]]:
+    """
+    Validates amount & currency inside a locked transaction row and activates
+    the FamilySubscription + paid Invoice idempotently.
+    Caller must hold select_for_update() inside transaction.atomic().
+    """
+    reference = payment_tx.reference
+    callback_payload = callback_payload or {}
+
+    if payment_tx.status == PaymentTransaction.TransactionStatus.COMPLETED:
+        return True, "Already processed idempotently", {"reference": reference, "status": "COMPLETED"}
+
+    amt_ok, amt_err = _validate_amount_and_currency(payment_tx, provider_details or {}, callback_payload)
+    if not amt_ok:
+        payment_tx.status = PaymentTransaction.TransactionStatus.FAILED
+        payment_tx.error_message = amt_err
+        payment_tx.webhook_payload = callback_payload or provider_details or {}
+        payment_tx.save(update_fields=['status', 'error_message', 'webhook_payload', 'updated_at'])
+        return False, amt_err, {}
+
+    now = timezone.now()
+    payment_tx.status = PaymentTransaction.TransactionStatus.COMPLETED
+    payment_tx.completed_at = now
+    payment_tx.webhook_payload = {
+        "callback": callback_payload,
+        "verified": provider_details or {},
+    }
+    payment_tx.save(update_fields=['status', 'completed_at', 'webhook_payload', 'updated_at'])
+
+    family = payment_tx.family
+    plan = payment_tx.plan
+    if not plan and payment_tx.subscription_id:
+        plan = payment_tx.subscription.plan
+    if not plan:
+        plan = Plan.objects.filter(is_active=True).exclude(price_etb=0).first() or Plan.objects.first()
+
+    period_duration = (
+        timedelta(days=365)
+        if plan and plan.billing_interval == Plan.BillingInterval.ANNUAL
+        else timedelta(days=30)
+    )
+    period_end = now + period_duration
+
+    subscription, _ = FamilySubscription.objects.update_or_create(
+        family=family,
+        defaults={
+            'plan': plan,
+            'status': FamilySubscription.SubscriptionStatus.ACTIVE,
+            'currency': payment_tx.currency,
+            'current_period_start': now,
+            'current_period_end': period_end,
+            'cancel_at_period_end': False,
+            'canceled_at': None,
+        },
+    )
+    payment_tx.subscription = subscription
+    payment_tx.save(update_fields=['subscription'])
+
+    invoice_number = f"INV-{now.year}-{uuid.uuid4().hex[:8].upper()}"
+    invoice = Invoice.objects.create(
+        family=family,
+        subscription=subscription,
+        invoice_number=invoice_number,
+        amount=payment_tx.amount,
+        currency=payment_tx.currency,
+        status=Invoice.InvoiceStatus.PAID,
+        paid_at=now,
+        due_date=now,
+        billing_period_start=now,
+        billing_period_end=period_end,
+        line_items=[
+            {
+                "description": f"{plan.name} Tier Subscription ({plan.get_billing_interval_display()})",
+                "amount": float(payment_tx.amount),
+                "storage_limit_gb": plan.storage_limit_gb,
+                "member_limit": plan.member_limit,
+            }
+        ],
+    )
+    payment_tx.invoice = invoice
+    payment_tx.save(update_fields=['invoice'])
+
+    if family.status == Family.FamilyStatus.LOCKED_STORAGE_FULL:
+        family.status = Family.FamilyStatus.ACTIVE
+        family.save(update_fields=['status'])
+
+    return True, "Payment verified and subscription activated successfully", {
+        "reference": reference,
+        "invoice_number": invoice_number,
+        "subscription_status": subscription.status,
+        "plan_name": plan.name,
+        "plan_slug": plan.slug,
+    }
+
+
+def verify_and_complete_payment(
+    reference: str,
+    callback_payload: Dict[str, Any] = None,
+) -> Tuple[bool, str, Dict[str, Any]]:
+    """
+    Server-side verification for checkout return redirects and GET callbacks.
+    Queries the payment provider's verify endpoint directly instead of requiring
+    webhook signature headers.
+    """
+    with transaction.atomic():
+        payment_tx = PaymentTransaction.objects.select_for_update().filter(reference=reference).first()
+        if not payment_tx:
+            return False, f"Transaction '{reference}' not found.", {}
+
+        if payment_tx.status == PaymentTransaction.TransactionStatus.COMPLETED:
+            return True, "Payment already verified and completed.", {
+                "reference": reference,
+                "status": "COMPLETED",
+            }
+
+        if payment_tx.provider == PaymentTransaction.PaymentProvider.BANK_TRANSFER:
+            return False, "Bank transfers require Platform Administrator verification.", {}
+
+        provider = get_payment_provider(payment_tx.provider)
+        is_verified, verify_msg, provider_details = provider.verify_transaction_status(
+            reference=payment_tx.reference,
+            provider_tx_id=payment_tx.provider_tx_id,
+        )
+        if not is_verified:
+            return False, verify_msg or "Payment has not succeeded at gateway yet.", {}
+
+        return _finalize_verified_payment(
+            payment_tx=payment_tx,
+            provider_details=provider_details or {},
+            callback_payload=callback_payload or {"tx_ref": reference},
+        )
+
+
 def process_payment_webhook(
     provider_name: str,
     raw_payload: bytes,
@@ -179,6 +330,7 @@ def process_payment_webhook(
 
     reference = (
         payload_dict.get('tx_ref')
+        or payload_dict.get('trx_ref')
         or payload_dict.get('outTradeNo')
         or payload_dict.get('client_reference_id')
         or payload_dict.get('reference')
@@ -218,84 +370,8 @@ def process_payment_webhook(
             payment_tx.save(update_fields=['status', 'error_message', 'webhook_payload', 'updated_at'])
             return False, f"Server verification failed: {verify_msg}", {}
 
-        amt_ok, amt_err = _validate_amount_and_currency(payment_tx, provider_details or {}, payload_dict)
-        if not amt_ok:
-            payment_tx.status = PaymentTransaction.TransactionStatus.FAILED
-            payment_tx.error_message = amt_err
-            payment_tx.webhook_payload = payload_dict
-            payment_tx.save(update_fields=['status', 'error_message', 'webhook_payload', 'updated_at'])
-            return False, amt_err, {}
-
-        now = timezone.now()
-        payment_tx.status = PaymentTransaction.TransactionStatus.COMPLETED
-        payment_tx.completed_at = now
-        payment_tx.webhook_payload = {
-            "callback": payload_dict,
-            "verified": provider_details or {},
-        }
-        payment_tx.save(update_fields=['status', 'completed_at', 'webhook_payload', 'updated_at'])
-
-        family = payment_tx.family
-        plan = payment_tx.plan
-        if not plan and payment_tx.subscription_id:
-            plan = payment_tx.subscription.plan
-        if not plan:
-            plan = Plan.objects.filter(is_active=True).exclude(price_etb=0).first() or Plan.objects.first()
-
-        period_duration = (
-            timedelta(days=365)
-            if plan and plan.billing_interval == Plan.BillingInterval.ANNUAL
-            else timedelta(days=30)
+        return _finalize_verified_payment(
+            payment_tx=payment_tx,
+            provider_details=provider_details or {},
+            callback_payload=payload_dict,
         )
-        period_end = now + period_duration
-
-        subscription, _ = FamilySubscription.objects.update_or_create(
-            family=family,
-            defaults={
-                'plan': plan,
-                'status': FamilySubscription.SubscriptionStatus.ACTIVE,
-                'currency': payment_tx.currency,
-                'current_period_start': now,
-                'current_period_end': period_end,
-                'cancel_at_period_end': False,
-                'canceled_at': None,
-            },
-        )
-        payment_tx.subscription = subscription
-        payment_tx.save(update_fields=['subscription'])
-
-        invoice_number = f"INV-{now.year}-{uuid.uuid4().hex[:8].upper()}"
-        invoice = Invoice.objects.create(
-            family=family,
-            subscription=subscription,
-            invoice_number=invoice_number,
-            amount=payment_tx.amount,
-            currency=payment_tx.currency,
-            status=Invoice.InvoiceStatus.PAID,
-            paid_at=now,
-            due_date=now,
-            billing_period_start=now,
-            billing_period_end=period_end,
-            line_items=[
-                {
-                    "description": f"{plan.name} Tier Subscription ({plan.get_billing_interval_display()})",
-                    "amount": float(payment_tx.amount),
-                    "storage_limit_gb": plan.storage_limit_gb,
-                    "member_limit": plan.member_limit,
-                }
-            ],
-        )
-        payment_tx.invoice = invoice
-        payment_tx.save(update_fields=['invoice'])
-
-        if family.status == Family.FamilyStatus.LOCKED_STORAGE_FULL:
-            family.status = Family.FamilyStatus.ACTIVE
-            family.save(update_fields=['status'])
-
-    return True, "Payment verified and subscription activated successfully", {
-        "reference": reference,
-        "invoice_number": invoice_number,
-        "subscription_status": subscription.status,
-        "plan_name": plan.name,
-        "plan_slug": plan.slug,
-    }

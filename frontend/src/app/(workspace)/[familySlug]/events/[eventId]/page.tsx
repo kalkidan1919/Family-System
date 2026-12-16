@@ -513,7 +513,7 @@ export default function EventDetailsPage() {
                 Open the scannable QR code to download as PNG, print table cards, or share the event link.
               </p>
 
-              <div className="mt-4 flex gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <Link
                   href={`/${slug}/events/${eventData.slug || eventId}/qr`}
                   className="flex-1 rounded-xl bg-[#C18B58] py-2 text-center text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
@@ -525,6 +525,12 @@ export default function EventDetailsPage() {
                   className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-center text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
                 >
                   Stream
+                </Link>
+                <Link
+                  href={`/${slug}/memories/upload?event=${encodeURIComponent(eventData.id)}`}
+                  className="w-full rounded-xl border border-[#C18B58]/40 bg-white py-2 text-center text-xs font-semibold text-[#C18B58] hover:bg-[#FAF5EE]"
+                >
+                  + Upload Memory to This Event
                 </Link>
               </div>
             </div>

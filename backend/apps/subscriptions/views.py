@@ -1,3 +1,4 @@
+from django.http import HttpResponse
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -10,7 +11,8 @@ from apps.subscriptions.serializers import (
     PlanSerializer, FamilySubscriptionSerializer, InvoiceSerializer
 )
 from apps.subscriptions.services import (
-    seed_default_plans, get_family_storage_summary
+    seed_default_plans, get_family_storage_summary,
+    build_invoice_pdf_bytes, get_family_export_counts, build_family_archive_zip,
 )
 
 
@@ -144,3 +146,58 @@ class FamilyCancelSubscriptionView(APIView):
         subscription.cancel_at_period_end = True
         subscription.save(update_fields=['cancel_at_period_end'])
         return success_response(message="Subscription renewal successfully cancelled for period end.")
+
+
+class FamilyResumeSubscriptionView(APIView):
+    """Restores automatic renewal for a subscription scheduled to cancel at period end."""
+    permission_classes = [IsFamilyBillingAdmin]
+
+    def post(self, request, id=None, slug=None):
+        family = request.family
+        subscription = getattr(family, 'subscription', None)
+        if not subscription:
+            return Response(
+                {"success": False, "error": {"code": "NO_SUBSCRIPTION", "message": "No subscription found to resume."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        subscription.cancel_at_period_end = False
+        subscription.save(update_fields=['cancel_at_period_end'])
+        return success_response(
+            data=FamilySubscriptionSerializer(subscription).data,
+            message="Subscription renewal resumed.",
+        )
+
+
+class InvoiceReceiptPdfView(APIView):
+    """Generates and returns a real downloadable PDF receipt for an invoice."""
+    permission_classes = [IsFamilyBillingAdmin]
+
+    def get(self, request, invoice_id, id=None, slug=None):
+        family = request.family
+        invoice = Invoice.objects.filter(id=invoice_id, family=family).first()
+        if not invoice:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Invoice not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        pdf_bytes = build_invoice_pdf_bytes(invoice)
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="KinKeep-{invoice.invoice_number}.pdf"'
+        return response
+
+
+class FamilyArchiveExportView(APIView):
+    """Returns export summary counts or downloads a live ZIP archive of family records."""
+    permission_classes = [IsFamilyBillingAdmin]
+
+    def get(self, request, id=None, slug=None):
+        family = request.family
+        if request.query_params.get('summary') in ('1', 'true', 'yes'):
+            return success_response(data=get_family_export_counts(family))
+
+        zip_bytes = build_family_archive_zip(family)
+        response = HttpResponse(zip_bytes, content_type='application/zip')
+        response['Content-Disposition'] = f'attachment; filename="kinkeep-{family.slug}-archive.zip"'
+        return response

@@ -20,13 +20,16 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { SupportedLanguage, useLanguage } from "@/contexts/LanguageContext";
+import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
 import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
+import { Sun, Moon } from "lucide-react";
 
 export default function UserProfilePage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { setLanguage, t } = useLanguage();
+  const { theme, setTheme } = useTheme();
 
   const [userMeta, setUserMeta] = useState<any>(null);
   const [fullName, setFullName] = useState("");
@@ -429,27 +432,61 @@ export default function UserProfilePage() {
 
                 <AmharicInputHelper compact />
 
-                {/* Language Preference */}
-                <div className="pt-4 border-t border-[#F6F1E9] space-y-4">
-                  <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
-                    <Globe className="w-4 h-4 text-[#C18B58]" />
-                    <span>{t("lang.label")}</span>
+                {/* Language & Theme Preferences */}
+                <div className="pt-4 border-t border-[#F6F1E9] grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
+                      <Globe className="w-4 h-4 text-[#C18B58]" />
+                      <span>{t("lang.label")}</span>
+                    </div>
+                    <div className="text-xs">
+                      <select
+                        value={selectedLang}
+                        onChange={(e) => {
+                          const next = (e.target.value === "am" ? "am" : "en") as SupportedLanguage;
+                          setSelectedLang(next);
+                          void setLanguage(next);
+                        }}
+                        className="w-full px-3 py-2.5 rounded-lg border border-[#D5C9B8] text-xs bg-white"
+                      >
+                        <option value="en">English</option>
+                        <option value="am">አማርኛ (Amharic)</option>
+                      </select>
+                    </div>
                   </div>
 
-                  <div className="max-w-sm text-xs">
-                    <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("lang.label")}</label>
-                    <select
-                      value={selectedLang}
-                      onChange={(e) => {
-                        const next = (e.target.value === "am" ? "am" : "en") as SupportedLanguage;
-                        setSelectedLang(next);
-                        void setLanguage(next);
-                      }}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#D5C9B8] text-xs bg-white"
-                    >
-                      <option value="en">English</option>
-                      <option value="am">አማርኛ (Amharic)</option>
-                    </select>
+                  <div className="space-y-3">
+                    <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
+                      <Sun className="w-4 h-4 text-[#C18B58]" />
+                      <span>{t("theme.label", "Appearance Theme")}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      {(
+                        [
+                          { id: "light", label: t("theme.light", "Light"), icon: Sun },
+                          { id: "dark", label: t("theme.dark", "Dark"), icon: Moon },
+                          { id: "system", label: t("theme.system", "System"), icon: Monitor },
+                        ] as const
+                      ).map((opt) => {
+                        const Icon = opt.icon;
+                        const active = theme === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => void setTheme(opt.id as ThemePreference)}
+                            className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border font-semibold transition ${
+                              active
+                                ? "border-[#C18B58] bg-[#FAF5EE] text-[#C18B58]"
+                                : "border-[#D5C9B8] bg-[#FAF8F5] text-[#5A5A5A] hover:border-[#C18B58]"
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 

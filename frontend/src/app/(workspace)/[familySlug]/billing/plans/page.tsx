@@ -3,12 +3,25 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, ArrowLeft, CreditCard, Loader2, AlertTriangle } from "lucide-react";
+import { Check, X, ArrowLeft, CreditCard, Loader2, AlertTriangle } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+
+const FEATURE_LABELS: Record<string, string> = {
+  genealogy_tree: "Multi-generational Family Tree",
+  audio_recording: "Elder Oral Audio Memoirs",
+  qr_uploads: "Event QR Guest Photo Uploads",
+  high_res_export: "Full ZIP Archive & High-Res Exports",
+  priority_support: "Priority Family Support",
+  dedicated_archivist: "Dedicated Archive Assistance",
+};
 
 export default function PlansPricingPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "family";
+  const slug = (params?.familySlug as string) || "";
+  const access = useWorkspaceAccess();
+  const { t } = useLanguage();
 
   const [currency, setCurrency] = useState<"ETB" | "USD">("ETB");
   const [plans, setPlans] = useState<any[]>([]);
@@ -17,6 +30,7 @@ export default function PlansPricingPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!slug) return;
     async function loadPlans() {
       setLoading(true);
       setErrorMsg(null);
@@ -40,44 +54,42 @@ export default function PlansPricingPage() {
   }, [slug]);
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
+    <div className="bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2] rounded-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/billing`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B] dark:text-[#B9AA95] dark:hover:bg-[#2A221B] dark:hover:text-[#F4EDE2]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
-                <span>Billing &amp; Plans</span>
-                <span>/</span>
-                <span>Subscriptions</span>
+                <span>{t("nav.billing", "Subscription")}</span>
               </div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Choose Your Family&apos;s Plan
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                {t("plans.title", "Choose Your Family Plan")}
               </h1>
             </div>
           </div>
 
           <Link
             href={`/${slug}/billing`}
-            className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+            className="rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] px-4 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#EAE3D6] dark:hover:bg-[#2D241C]"
           >
-            Back to Billing
+            {t("common.back", "Back")}
           </Link>
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-12 md:px-10">
+      <div className="mx-auto max-w-7xl px-6 py-10 md:px-10">
         <div className="text-center">
           <p className="text-xs font-semibold uppercase tracking-widest text-[#C18B58]">
             Live Subscription Tiers
           </p>
           <h2 className="mt-2 font-serif text-3xl font-bold text-[#2B2B2B] md:text-4xl">
-            Plans Configured for {slug}
+            Plans for {access.familyName || slug}
           </h2>
 
           <div className="mt-6 inline-flex items-center rounded-2xl border border-[#EAE3D6] bg-white p-1 shadow-sm">
@@ -88,7 +100,7 @@ export default function PlansPricingPage() {
                 currency === "ETB" ? "bg-[#FAF5EE] text-[#C18B58]" : "text-[#736B5E]"
               }`}
             >
-              ETB (Telebirr / Chapa / Bank)
+              ETB (Chapa / Telebirr / Bank)
             </button>
             <button
               type="button"
@@ -123,6 +135,8 @@ export default function PlansPricingPage() {
               const isCurrent = plan.slug === activePlanSlug;
               const isPopular = plan.badge?.toLowerCase().includes("popular");
               const isFree = Number(plan.price_etb) === 0 && Number(plan.price_usd) === 0;
+              const featureEntries = Object.entries(plan.features || {});
+
               return (
                 <div
                   key={plan.id}
@@ -132,13 +146,13 @@ export default function PlansPricingPage() {
                       : "border-[#EAE3D6] shadow-sm"
                   }`}
                 >
-                  {plan.badge && (
-                    <div className="mb-3 inline-block self-start rounded-full bg-[#FAF5EE] border border-[#EAE3D6] px-3 py-0.5 text-[10px] font-bold text-[#C18B58]">
-                      {plan.badge}
-                    </div>
-                  )}
-
                   <div>
+                    {plan.badge && (
+                      <div className="mb-3 inline-block self-start rounded-full bg-[#FAF5EE] border border-[#EAE3D6] px-3 py-0.5 text-[10px] font-bold text-[#C18B58]">
+                        {plan.badge}
+                      </div>
+                    )}
+
                     <h3 className="font-serif text-xl font-bold text-[#2B2B2B]">{plan.name}</h3>
                     <p className="mt-1 text-xs text-[#736B5E]">{plan.tagline}</p>
 
@@ -153,17 +167,29 @@ export default function PlansPricingPage() {
 
                     <div className="mt-6 space-y-2.5 border-t border-[#F2ECE1] pt-5 text-xs">
                       <div className="flex items-center gap-2">
-                        <Check className="h-3.5 w-3.5 text-[#C18B58]" />
+                        <Check className="h-3.5 w-3.5 text-[#C18B58] shrink-0" />
                         <span>
                           <strong>{plan.storage_limit_gb} GB</strong> vault storage quota
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Check className="h-3.5 w-3.5 text-[#C18B58]" />
+                        <Check className="h-3.5 w-3.5 text-[#C18B58] shrink-0" />
                         <span>
                           Up to <strong>{plan.member_limit}</strong> family members
                         </span>
                       </div>
+                      {featureEntries.map(([key, enabled]) => (
+                        <div key={key} className="flex items-center gap-2">
+                          {enabled ? (
+                            <Check className="h-3.5 w-3.5 text-[#4A7C59] shrink-0" />
+                          ) : (
+                            <X className="h-3.5 w-3.5 text-[#A89F91] shrink-0" />
+                          )}
+                          <span className={enabled ? "text-[#2B2B2B]" : "text-[#A89F91] line-through"}>
+                            {FEATURE_LABELS[key] || key.replace(/_/g, " ")}
+                          </span>
+                        </div>
+                      ))}
                       {plan.description && (
                         <p className="pt-2 text-[11px] text-[#736B5E]">{plan.description}</p>
                       )}
@@ -184,7 +210,7 @@ export default function PlansPricingPage() {
                         href={`/${slug}/billing/checkout?plan=${encodeURIComponent(plan.slug)}&cur=${currency}`}
                         className="block w-full rounded-xl bg-[#C18B58] py-2.5 text-center text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
                       >
-                        Select {plan.name}
+                        Subscribe with {currency === "ETB" ? "Chapa / ETB" : "Stripe"}
                       </Link>
                     )}
                   </div>
@@ -204,12 +230,12 @@ export default function PlansPricingPage() {
                 Ethiopian &amp; Diaspora Payment Options
               </h4>
               <p className="text-[11px] text-[#736B5E]">
-                Telebirr, Chapa, Stripe, and verified Bank Transfers (CBE / Dashen / Awash).
+                Chapa (Telebirr, CBEBirr, Awash, Amole &amp; Cards), Stripe (USD), and verified Ethiopian Bank Transfers.
               </p>
             </div>
           </div>
-          <Link href="/support" className="text-xs font-semibold text-[#C18B58] hover:underline">
-            Need help with billing? &rarr;
+          <Link href={`/support?family=${encodeURIComponent(slug)}`} className="text-xs font-semibold text-[#C18B58] hover:underline">
+            Need billing support? &rarr;
           </Link>
         </div>
       </div>

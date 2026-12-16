@@ -24,6 +24,7 @@ import {
   getTodayLocalIso,
   gregorianToEthiopian,
 } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface LocationSuggestion {
   place_id: string;
@@ -46,6 +47,7 @@ export default function CreateEventPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { t } = useLanguage();
 
   const todayIso = useMemo(() => getTodayLocalIso(), []);
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -186,7 +188,7 @@ export default function CreateEventPage() {
   const handleDateChange = (val: string) => {
     setErrorMsg(null);
     if (val && val < todayIso) {
-      setErrorMsg("Past dates cannot be selected. Please choose today or a future date.");
+      setErrorMsg(t("events.pastDateError", "Past dates cannot be selected. Choose today or a future date."));
       return;
     }
     setDate(val);
@@ -198,11 +200,11 @@ export default function CreateEventPage() {
 
     if (step === 1) {
       if (!title.trim()) {
-        setErrorMsg("Event title is required.");
+        setErrorMsg(t("events.requiredTitleDate", "Event title and start date/time are required."));
         return;
       }
       if (!date || date < todayIso) {
-        setErrorMsg("Event date must be today or a future date.");
+        setErrorMsg(t("events.pastDateError", "Past dates cannot be selected. Choose today or a future date."));
         return;
       }
       if (startTime && endTime && endTime <= startTime) {
@@ -322,20 +324,20 @@ export default function CreateEventPage() {
       : null;
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2]">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-5 md:px-10">
+      <div className="border-b border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-6 py-5 md:px-10">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/events`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#B9AA95] transition hover:bg-[#F6F1E9] dark:hover:bg-[#2A221B] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Create Family Event
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                {t("events.newTitle", "Create Family Event")}
               </h1>
               <p className="text-xs text-[#736B5E]">
                 Step {step} of 3:{" "}

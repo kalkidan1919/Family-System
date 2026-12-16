@@ -170,10 +170,10 @@ export default function FamilySelectionPage() {
           <div className="flex items-center space-x-3">
             <Link
               href="/families/join"
-              className="inline-flex items-center px-4 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] bg-white hover:bg-[#F6F1E9] transition-colors shadow-xs"
+              className="inline-flex items-center px-4 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] bg-white dark:bg-[#1D1814] hover:bg-[#F6F1E9] dark:hover:bg-[#2A221B] transition-colors shadow-xs"
             >
               <UserPlus className="w-4 h-4 mr-1.5 text-[#C18B58]" />
-              Join a Family
+              {t("families.joinFamily", "Join a Family")}
             </Link>
             <Link
               href="/families/new"
@@ -206,35 +206,32 @@ export default function FamilySelectionPage() {
           </div>
         )}
 
-        {/* 2. STATE: EMPTY (Figma Page 33) */}
+        {/* 2. STATE: EMPTY */}
         {viewState === "empty" && (
-          <div className="bg-white rounded-2xl p-12 sm:p-16 border border-[#EAE3D6] shadow-sm text-center max-w-2xl mx-auto my-6">
-            <div className="w-16 h-16 rounded-full bg-[#F6F1E9] text-[#C18B58] flex items-center justify-center mx-auto mb-6 border border-[#EAE3D6]">
+          <div className="bg-white dark:bg-[#1D1814] rounded-2xl p-12 sm:p-16 border border-[#EAE3D6] dark:border-[#342B22] shadow-sm text-center max-w-2xl mx-auto my-6">
+            <div className="w-16 h-16 rounded-full bg-[#F6F1E9] dark:bg-[#221C17] text-[#C18B58] flex items-center justify-center mx-auto mb-6 border border-[#EAE3D6] dark:border-[#342B22]">
               <Sparkles className="w-8 h-8" />
             </div>
-            <h3 className="font-serif text-2xl font-bold text-[#2B2B2B] mb-2">
-              No family spaces yet
+            <h3 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mb-2">
+              {t("families.emptyTitle", "No family spaces yet")}
             </h3>
-            <p className="text-sm text-[#5A5A5A] font-light max-w-md mx-auto mb-8 leading-relaxed">
-              A family space starts with you. Create a home for your family’s stories, or join the people you love with an invitation.
+            <p className="text-sm text-[#5A5A5A] dark:text-[#B9AA95] font-light max-w-md mx-auto mb-8 leading-relaxed">
+              {t("families.emptyDesc", "A family space starts with you. Create a home for your family's stories, or join the people you love with an invitation.")}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
                 href="/families/new"
                 className="w-full sm:w-auto px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors"
               >
-                Create a New Family
+                {t("families.createNew", "Create Family Space")}
               </Link>
               <Link
                 href="/families/join"
-                className="w-full sm:w-auto px-6 py-2.5 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-semibold hover:bg-[#F6F1E9] transition-colors"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-[#2B2B2B] dark:text-[#F4EDE2] text-xs font-semibold hover:bg-[#F6F1E9] dark:hover:bg-[#2A221B] transition-colors"
               >
-                Join a Family
+                {t("families.joinFamily", "Join a Family")}
               </Link>
             </div>
-            <p className="text-xs text-[#7A7A7A] mt-8 font-light">
-              Have an invite link? Open it to join your family’s space, or ask the owner for a code.
-            </p>
           </div>
         )}
 
@@ -319,12 +316,12 @@ export default function FamilySelectionPage() {
                   </div>
 
                   {/* Open Space Action */}
-                  <div className="mt-6 pt-4 border-t border-[#EAE3D6]">
+                  <div className="mt-6 pt-4 border-t border-[#EAE3D6] dark:border-[#342B22]">
                     <Link
                       href={`/${fam.slug}/dashboard`}
-                      className="w-full py-2 px-3 rounded-md bg-[#F6F1E9] hover:bg-[#C18B58] hover:text-white text-[#2B2B2B] text-xs font-semibold transition-colors flex items-center justify-center space-x-1"
+                      className="w-full py-2 px-3 rounded-md bg-[#F6F1E9] dark:bg-[#221C17] hover:bg-[#C18B58] hover:text-white text-[#2B2B2B] dark:text-[#F4EDE2] text-xs font-semibold transition-colors flex items-center justify-center space-x-1"
                     >
-                      <span>Open family space</span>
+                      <span>{t("families.openSpace", "Open Workspace")}</span>
                       <span className="text-xs">↗</span>
                     </Link>
                   </div>

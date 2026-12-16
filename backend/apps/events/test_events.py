@@ -197,3 +197,48 @@ class EventTests(TestCase):
         cover_url = upload_res.data['data']['url']
         serve_res = self.client.get(cover_url)
         self.assertEqual(serve_res.status_code, status.HTTP_200_OK)
+
+    def test_event_memories_count_filter_and_dashboard_summary(self):
+        """Synchronizes Events <-> Memories counts, ?event_id filter, and dashboard-summary."""
+        from apps.memories.models import Memory
+
+        ev = Event.objects.create(
+            family=self.family,
+            created_by=self.user,
+            title='Meskel Family Gathering',
+            event_type=Event.EventType.HOLIDAY,
+            start_datetime=timezone.now() + timedelta(days=3),
+        )
+        Memory.objects.create(
+            family=self.family,
+            created_by=self.user,
+            event=ev,
+            title='Bonfire Photo',
+            media_type=Memory.MediaType.IMAGE,
+            status=Memory.MemoryStatus.PUBLISHED,
+            moderation_status=Memory.ModerationStatus.APPROVED,
+        )
+        Memory.objects.create(
+            family=self.family,
+            created_by=self.user,
+            title='Other Unlinked Photo',
+            media_type=Memory.MediaType.IMAGE,
+            status=Memory.MemoryStatus.PUBLISHED,
+            moderation_status=Memory.ModerationStatus.APPROVED,
+        )
+
+        ev_res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/{ev.slug}/')
+        self.assertEqual(ev_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(ev_res.data['data']['memories_count'], 1)
+
+        filtered_by_slug = self.client.get(
+            f'/api/v1/families/by-slug/{self.family.slug}/memories/?event={ev.slug}'
+        )
+        self.assertEqual(filtered_by_slug.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(filtered_by_slug.data['data']), 1)
+        self.assertEqual(filtered_by_slug.data['data'][0]['title'], 'Bonfire Photo')
+
+        sum_res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/dashboard-summary')
+        self.assertEqual(sum_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(sum_res.data['data']['memories_count'], 2)
+        self.assertEqual(sum_res.data['data']['events_count'], 1)

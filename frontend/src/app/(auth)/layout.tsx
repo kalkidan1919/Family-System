@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Sparkles } from "lucide-react";
+import { PreferenceControls } from "@/components/common/PreferenceControls";
 
 export default function AuthLayout({
   children,
@@ -52,7 +53,10 @@ export default function AuthLayout({
       </div>
 
       {/* RIGHT COLUMN: Interactive Form Container */}
-      <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-12 py-12">
+      <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-12 py-12 relative">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
+          <PreferenceControls compact />
+        </div>
         <div className="sm:mx-auto sm:w-full sm:max-w-md">
           {children}
         </div>

@@ -184,3 +184,169 @@ def get_family_storage_summary(family: Family) -> Dict[str, Any]:
         "media_breakdown": type_summary,
         "features": features
     }
+
+
+def _pdf_escape(text: str) -> str:
+    safe = (text or "").encode("latin-1", "replace").decode("latin-1")
+    return safe.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def build_invoice_pdf_bytes(invoice) -> bytes:
+    """Generates a valid standalone PDF receipt for a family Invoice using built-in Helvetica."""
+    lines = [
+        ("KINKEEP DIGITAL HERITAGE ARCHIVE", 14, True),
+        ("OFFICIAL SUBSCRIPTION INVOICE RECEIPT", 11, True),
+        ("", 10, False),
+        (f"Invoice Number: {invoice.invoice_number}", 10, True),
+        (f"Family Workspace: {invoice.family.name} ({invoice.family.slug})", 10, False),
+        (f"Status: {invoice.status}", 10, False),
+        (f"Amount: {invoice.currency} {invoice.amount}", 11, True),
+        (f"Issued At: {invoice.created_at.strftime('%Y-%m-%d %H:%M UTC') if invoice.created_at else ''}", 10, False),
+        (f"Paid At: {invoice.paid_at.strftime('%Y-%m-%d %H:%M UTC') if invoice.paid_at else 'Pending'}", 10, False),
+        (
+            f"Billing Period: {invoice.billing_period_start.strftime('%Y-%m-%d')} to {invoice.billing_period_end.strftime('%Y-%m-%d')}",
+            10,
+            False,
+        ),
+        ("", 10, False),
+        ("Line Items:", 10, True),
+    ]
+    for item in invoice.line_items or []:
+        if isinstance(item, dict):
+            desc = item.get("description", "Subscription Plan")
+            amt = item.get("amount", invoice.amount)
+            lines.append((f" - {desc}: {invoice.currency} {amt}", 10, False))
+
+    stream_cmds = ["BT"]
+    y = 750
+    for text, size, bold in lines:
+        font = "/F2" if bold else "/F1"
+        stream_cmds.append(f"{font} {size} Tf")
+        stream_cmds.append(f"1 0 0 1 54 {y} Tm")
+        stream_cmds.append(f"({_pdf_escape(text)}) Tj")
+        y -= size + 8
+    stream_cmds.append("ET")
+    stream_bytes = "\n".join(stream_cmds).encode("latin-1")
+
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>\nendobj\n",
+        b"4 0 obj\n<< /Length " + str(len(stream_bytes)).encode("ascii") + b" >>\nstream\n" + stream_bytes + b"\nendstream\nendobj\n",
+        b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        b"6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n",
+    ]
+
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in objects:
+        offsets.append(len(pdf))
+        pdf.extend(obj)
+    xref_pos = len(pdf)
+    pdf.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode("ascii"))
+    for off in offsets[1:]:
+        pdf.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    pdf.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii")
+    )
+    return bytes(pdf)
+
+
+def get_family_export_counts(family: Family) -> Dict[str, Any]:
+    from apps.events.models import Event
+    from apps.genealogy.models import Person
+    from apps.heritage.models import Story
+    from apps.memories.models import Memory, Album
+
+    summary = get_family_storage_summary(family)
+    return {
+        "persons_count": Person.objects.filter(family=family).count(),
+        "stories_count": Story.objects.filter(family=family).count(),
+        "events_count": Event.objects.filter(family=family).count(),
+        "memories_count": Memory.objects.filter(family=family, status=Memory.MemoryStatus.PUBLISHED).count(),
+        "albums_count": Album.objects.filter(family=family).count(),
+        "storage_used_bytes": summary["storage_used_bytes"],
+        "storage_used_mb": summary["storage_used_mb"],
+    }
+
+
+def build_family_archive_zip(family: Family) -> bytes:
+    """Exports all real family workspace records into a downloadable ZIP archive."""
+    import io
+    import json
+    import zipfile
+    from django.utils import timezone
+    from apps.events.models import Event
+    from apps.genealogy.models import Person
+    from apps.heritage.models import Story
+    from apps.memories.models import Memory, Album
+
+    persons = list(
+        Person.objects.filter(family=family).values(
+            "id", "first_name", "father_name", "grandfather_name", "gender",
+            "birth_year", "death_year", "is_living", "birth_place", "biography", "created_at"
+        )
+    )
+    stories = list(
+        Story.objects.filter(family=family).values(
+            "id", "title", "title_amharic", "category", "era", "event_year",
+            "location_name", "summary", "content", "status", "created_at"
+        )
+    )
+    events = list(
+        Event.objects.filter(family=family).values(
+            "id", "title", "title_amharic", "event_type", "start_datetime", "end_datetime",
+            "ethiopian_date", "location_name", "location_city", "location_country",
+            "description", "status", "created_at"
+        )
+    )
+    memories = list(
+        Memory.objects.filter(family=family, status=Memory.MemoryStatus.PUBLISHED).values(
+            "id", "title", "description", "media_type", "media_url",
+            "taken_at", "taken_year", "location_name", "event_id", "created_at"
+        )
+    )
+    albums = list(
+        Album.objects.filter(family=family).values(
+            "id", "title", "slug", "description", "cover_media_url", "created_at"
+        )
+    )
+
+    manifest = {
+        "exported_at": timezone.now().isoformat(),
+        "family_name": family.name,
+        "family_slug": family.slug,
+        "counts": {
+            "persons": len(persons),
+            "stories": len(stories),
+            "events": len(events),
+            "memories": len(memories),
+            "albums": len(albums),
+        },
+    }
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            "family_profile.json",
+            json.dumps(
+                {
+                    "id": str(family.id),
+                    "name": family.name,
+                    "slug": family.slug,
+                    "description": family.description,
+                    "origin_city": family.origin_city,
+                    "origin_country": family.origin_country,
+                    "settings": family.settings,
+                },
+                indent=2,
+                default=str,
+            ),
+        )
+        zf.writestr("export_manifest.json", json.dumps(manifest, indent=2, default=str))
+        zf.writestr("persons.json", json.dumps(persons, indent=2, default=str))
+        zf.writestr("stories.json", json.dumps(stories, indent=2, default=str))
+        zf.writestr("events.json", json.dumps(events, indent=2, default=str))
+        zf.writestr("memories.json", json.dumps(memories, indent=2, default=str))
+        zf.writestr("albums.json", json.dumps(albums, indent=2, default=str))
+    return buf.getvalue()

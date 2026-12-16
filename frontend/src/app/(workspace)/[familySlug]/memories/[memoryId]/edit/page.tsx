@@ -40,10 +40,12 @@ export default function EditMemoryMetadataPage() {
   const [isApproximateDate, setIsApproximateDate] = useState(false);
   const [location, setLocation] = useState("");
   const [selectedAlbumId, setSelectedAlbumId] = useState("");
+  const [selectedEventId, setSelectedEventId] = useState("");
   const [selectedPersonIds, setSelectedPersonIds] = useState<string[]>([]);
   const [description, setDescription] = useState("");
 
   const [albums, setAlbums] = useState<AlbumOption[]>([]);
+  const [events, setEvents] = useState<AlbumOption[]>([]);
   const [people, setPeople] = useState<PersonOption[]>([]);
 
   const [isSaving, setIsSaving] = useState(false);
@@ -57,10 +59,11 @@ export default function EditMemoryMetadataPage() {
       setLoading(true);
       setError(null);
 
-      const [memRes, albRes, perRes] = await Promise.all([
+      const [memRes, albRes, perRes, evRes] = await Promise.all([
         apiRequest(`/api/v1/families/by-slug/${slug}/memories/${memoryId}/`),
         apiRequest(`/api/v1/families/by-slug/${slug}/albums/`),
         apiRequest(`/api/v1/families/by-slug/${slug}/persons/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/events/`),
       ]);
 
       if (!memRes.success || !memRes.data) {
@@ -76,12 +79,16 @@ export default function EditMemoryMetadataPage() {
       setLocation(m.location_name || "");
       setDescription(m.description || "");
       setSelectedAlbumId(Array.isArray(m.albums) && m.albums[0] ? m.albums[0].id : "");
+      setSelectedEventId(m.event_id || "");
       setSelectedPersonIds(
         Array.isArray(m.linked_persons) ? m.linked_persons.map((p: any) => p.id) : []
       );
 
       if (albRes.success && Array.isArray(albRes.data)) {
         setAlbums(albRes.data.map((a: any) => ({ id: a.id, title: a.title })));
+      }
+      if (evRes.success && Array.isArray(evRes.data)) {
+        setEvents(evRes.data.map((ev: any) => ({ id: ev.id, title: ev.title })));
       }
       if (perRes.success && Array.isArray(perRes.data)) {
         setPeople(
@@ -122,6 +129,7 @@ export default function EditMemoryMetadataPage() {
       taken_at: dateGregorian || null,
       taken_at_is_approximate: isApproximateDate,
       album_id: selectedAlbumId || null,
+      event: selectedEventId || null,
       linked_person_ids: selectedPersonIds,
     };
 
@@ -299,6 +307,24 @@ export default function EditMemoryMetadataPage() {
                   {albums.map((alb) => (
                     <option key={alb.id} value={alb.id}>
                       {alb.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  Linked Family Event
+                </label>
+                <select
+                  value={selectedEventId}
+                  onChange={(e) => setSelectedEventId(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                >
+                  <option value="">No Event Linked</option>
+                  {events.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title}
                     </option>
                   ))}
                 </select>

@@ -357,4 +357,32 @@ class MultiTenantWorkspaceTests(TestCase):
         self.assertFalse(custom_detail.data['data']['my_access']['can_manage_billing'])
         self.assertEqual(self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/members").status_code, status.HTTP_200_OK)
 
+    def test_family_settings_patch_persists_and_archives_cleanly(self):
+        """Updating family settings persists real DB values and supports owner archiving."""
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        patch_res = self.client.patch(
+            f"/api/v1/families/by-slug/{self.family_a.slug}",
+            {
+                "name": "Bekele Heritage House",
+                "origin_city": "Lalibela",
+                "description": "Rooted in stone and song.",
+                "settings": {"privacy": "FAMILY_NETWORK", "foundation_year": "1955"},
+            },
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(patch_res.data['data']['name'], "Bekele Heritage House")
+        self.assertEqual(patch_res.data['data']['origin_city'], "Lalibela")
+        self.assertEqual(patch_res.data['data']['settings']['foundation_year'], "1955")
+        self.assertIn('my_access', patch_res.data['data'])
+
+        arch_res = self.client.patch(
+            f"/api/v1/families/by-slug/{self.family_a.slug}",
+            {"status": "ARCHIVED"},
+            format="json",
+        )
+        self.assertEqual(arch_res.status_code, status.HTTP_200_OK)
+        self.family_a.refresh_from_db()
+        self.assertEqual(self.family_a.status, Family.FamilyStatus.ARCHIVED)
+
 

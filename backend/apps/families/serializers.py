@@ -35,9 +35,23 @@ class FamilyMembershipSerializer(serializers.ModelSerializer):
 
 class CreateFamilySerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200)
+    slug = serializers.SlugField(max_length=250, required=False, allow_blank=True)
     description = serializers.CharField(required=False, allow_blank=True)
     origin_city = serializers.CharField(max_length=120, required=False, allow_blank=True)
     origin_country = serializers.CharField(max_length=100, default='Ethiopia')
+    privacy_level = serializers.CharField(max_length=40, required=False, allow_blank=True)
+
+
+class UpdateFamilySerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=200, required=False)
+    description = serializers.CharField(required=False, allow_blank=True)
+    origin_city = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    origin_country = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    settings = serializers.DictField(required=False)
+    status = serializers.ChoiceField(
+        choices=[Family.FamilyStatus.ACTIVE, Family.FamilyStatus.ARCHIVED],
+        required=False,
+    )
 
 class InviteMemberSerializer(serializers.Serializer):
     ROLE_ALIASES = {

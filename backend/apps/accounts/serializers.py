@@ -15,6 +15,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'location_country',
             'location_city',
             'timezone',
+            'theme_preference',
         ]
 
     def get_avatar_url(self, obj):
@@ -129,6 +130,14 @@ class UserUpdateSerializer(serializers.ModelSerializer):
     location_country = serializers.CharField(required=False, allow_blank=True, max_length=100)
     location_city = serializers.CharField(required=False, allow_blank=True, max_length=100)
     timezone = serializers.CharField(required=False, allow_blank=True, max_length=50)
+    theme_preference = serializers.CharField(required=False, allow_blank=False, max_length=10)
+
+    def validate_theme_preference(self, value):
+        normalized = (value or '').strip().upper()
+        valid = {choice[0] for choice in UserProfile.ThemePreference.choices}
+        if normalized not in valid:
+            raise serializers.ValidationError("Theme must be 'light', 'dark', or 'system'.")
+        return normalized
 
     class Meta:
         model = User
@@ -140,11 +149,12 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             'location_country',
             'location_city',
             'timezone',
+            'theme_preference',
         ]
 
     def update(self, instance, validated_data):
         profile_data = {}
-        for field in ['bio', 'location_country', 'location_city', 'timezone']:
+        for field in ['bio', 'location_country', 'location_city', 'timezone', 'theme_preference']:
             if field in validated_data:
                 profile_data[field] = validated_data.pop(field)
 

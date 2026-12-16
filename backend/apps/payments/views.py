@@ -18,6 +18,7 @@ from apps.payments.services import (
     initiate_bank_transfer_payment,
     initiate_subscription_checkout,
     process_payment_webhook,
+    verify_and_complete_payment,
 )
 from apps.payments.providers import get_payment_provider
 
@@ -41,7 +42,9 @@ class CheckoutInitiateView(APIView):
         plan_slug = serializer.validated_data['plan_slug']
         provider_name = serializer.validated_data['provider']
         return_url = serializer.validated_data.get('return_url', '')
-        cancel_url = serializer.validated_data.get('cancel_url', '')
+        webhook_callback_url = request.build_absolute_uri(
+            f"/api/v1/payments/webhooks/{provider_name.lower()}/"
+        )
 
         plan = Plan.objects.filter(slug=plan_slug, is_active=True).first()
         if not plan:
@@ -57,7 +60,7 @@ class CheckoutInitiateView(APIView):
                 plan=plan,
                 provider_name=provider_name,
                 return_url=return_url,
-                callback_url=cancel_url
+                callback_url=webhook_callback_url,
             )
         except ValueError as exc:
             return Response(
@@ -143,10 +146,41 @@ class PaymentWebhookView(APIView):
     """
     Public unauthenticated callback endpoint receiving payment events from
     Telebirr, Chapa, and Stripe.
-    Enforces signature verification, duplicate callback idempotency, and server-side status checks.
+    Supports both POST signed webhooks and Chapa GET callbacks (always verifying
+    authoritative status server-side via the provider API).
     """
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+
+    def get(self, request, provider):
+        reference = (
+            request.GET.get('trx_ref')
+            or request.GET.get('tx_ref')
+            or request.GET.get('ref')
+            or request.GET.get('reference')
+            or ''
+        ).strip()
+        if not reference:
+            return Response(
+                {"status": "error", "message": "Missing transaction reference query parameter."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        tx = PaymentTransaction.objects.filter(reference=reference, provider=provider.upper()).first()
+        if not tx:
+            return Response(
+                {"status": "error", "message": f"Transaction '{reference}' not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        ok, msg, details = verify_and_complete_payment(
+            reference=reference,
+            callback_payload=dict(request.GET.items()),
+        )
+        if not ok:
+            logger.warning("Payment GET callback failed for %s (%s): %s", provider.upper(), reference, msg)
+            return Response({"status": "error", "message": msg}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"status": "success", "message": msg, "data": details}, status=status.HTTP_200_OK)
 
     def post(self, request, provider):
         provider_name = provider.upper()
@@ -217,27 +251,12 @@ class VerifyPaymentStatusView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        provider = get_payment_provider(payment_tx.provider)
-        is_verified, msg, data = provider.verify_transaction_status(
-            reference=payment_tx.reference, provider_tx_id=payment_tx.provider_tx_id
-        )
-
-        if is_verified:
-            ok, proc_msg, _ = process_payment_webhook(
-                provider_name=payment_tx.provider,
-                raw_payload=b"",
-                payload_dict={"tx_ref": payment_tx.reference, **(data if isinstance(data, dict) else {})},
-                headers={}
-            )
-            payment_tx.refresh_from_db()
-            if not ok:
-                return Response(
-                    {"success": False, "error": {"code": "PAYMENT_VERIFICATION_FAILED", "message": proc_msg}},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+        ok, proc_msg, _ = verify_and_complete_payment(reference=payment_tx.reference)
+        payment_tx.refresh_from_db()
+        if ok:
             return success_response(data=PaymentTransactionSerializer(payment_tx).data, message=proc_msg)
 
         return Response(
-            {"success": False, "error": {"code": "PAYMENT_NOT_VERIFIED", "message": msg}},
+            {"success": False, "error": {"code": "PAYMENT_NOT_VERIFIED", "message": proc_msg}},
             status=status.HTTP_400_BAD_REQUEST,
         )

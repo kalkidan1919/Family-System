@@ -33,7 +33,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    if (typeof window !== "undefined") {
+
+    const syncFromAccount = () => {
+      if (typeof window === "undefined") return;
       const saved = localStorage.getItem("kinkeep_language");
       if (saved) {
         const normalized = normalizeLanguage(saved);
@@ -52,9 +54,20 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           }
         });
       }
+    };
+
+    syncFromAccount();
+    if (typeof window !== "undefined") {
+      window.addEventListener("kinkeep-auth-changed", syncFromAccount);
+      window.addEventListener("storage", syncFromAccount);
     }
+
     return () => {
       active = false;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("kinkeep-auth-changed", syncFromAccount);
+        window.removeEventListener("storage", syncFromAccount);
+      }
     };
   }, []);
 

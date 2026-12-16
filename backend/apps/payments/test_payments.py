@@ -51,7 +51,8 @@ class PaymentAndCheckoutTests(TestCase):
 
         self.assertIn('KK-TX-', res['reference'])
         self.assertEqual(res['currency'], 'ETB')
-        self.assertIn('checkout.chapa.co', res['checkout_url'])
+        self.assertIn('chapa_sandbox=1', res['checkout_url'])
+        self.assertIn(res['reference'], res['checkout_url'])
 
         # Verify persisted in database
         tx = PaymentTransaction.objects.get(reference=res['reference'])
@@ -296,3 +297,63 @@ class PaymentAndCheckoutTests(TestCase):
         self.assertEqual(sub.plan.slug, 'dynasty-legacy')
         self.assertEqual(sub.status, FamilySubscription.SubscriptionStatus.ACTIVE)
         self.assertTrue(Invoice.objects.filter(family=self.family, status=Invoice.InvoiceStatus.PAID).exists())
+
+    def test_chapa_return_verify_pdf_receipt_zip_export_and_get_webhook(self):
+        """
+        Proves VerifyPaymentStatusView succeeds with live webhook secret set,
+        GET webhook verifies server-side, invoice PDF downloads %PDF-, and export returns ZIP.
+        """
+        import os
+        import hmac
+        import hashlib
+        from unittest.mock import patch
+        from apps.subscriptions.models import Invoice
+
+        self.client.force_authenticate(user=self.owner)
+        with patch.dict(os.environ, {"PAYMENT_SANDBOX_MODE": "True", "CHAPA_WEBHOOK_SECRET": "real-chapa-webhook-secret"}):
+            init_res = self.client.post(
+                f"/api/v1/families/by-slug/{self.family.slug}/payments/checkout/",
+                {"plan_slug": "family-roots", "provider": "CHAPA"},
+                format="json",
+            )
+            self.assertEqual(init_res.status_code, 200)
+            ref = init_res.data['data']['reference']
+            self.assertIn("chapa_sandbox=1", init_res.data['data']['checkout_url'])
+
+            # Return verify works even when CHAPA_WEBHOOK_SECRET is configured
+            ver_res = self.client.post(
+                f"/api/v1/families/by-slug/{self.family.slug}/payments/verify/",
+                {"reference": ref},
+                format="json",
+            )
+            self.assertEqual(ver_res.status_code, 200)
+            self.assertEqual(ver_res.data['data']['status'], 'COMPLETED')
+
+            # Signed Chapa POST webhook also succeeds & validates signature
+            raw = b'{"tx_ref":"' + ref.encode('utf-8') + b'","status":"success"}'
+            sig = hmac.new(b"real-chapa-webhook-secret", raw, hashlib.sha256).hexdigest()
+            hook_res = self.client.post(
+                "/api/v1/payments/webhooks/chapa/",
+                data=raw,
+                content_type="application/json",
+                HTTP_CHAPA_SIGNATURE=sig,
+            )
+            self.assertEqual(hook_res.status_code, 200)
+
+            # GET Chapa callback verification also succeeds idempotently
+            get_hook = self.client.get(f"/api/v1/payments/webhooks/chapa/?trx_ref={ref}")
+            self.assertEqual(get_hook.status_code, 200)
+
+        # Download real generated PDF invoice receipt
+        inv = Invoice.objects.filter(family=self.family).first()
+        self.assertIsNotNone(inv)
+        pdf_res = self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/invoices/{inv.id}/receipt/")
+        self.assertEqual(pdf_res.status_code, 200)
+        self.assertEqual(pdf_res['Content-Type'], 'application/pdf')
+        self.assertTrue(pdf_res.content.startswith(b'%PDF-'))
+
+        # Download real ZIP archive export
+        zip_res = self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/export/")
+        self.assertEqual(zip_res.status_code, 200)
+        self.assertEqual(zip_res['Content-Type'], 'application/zip')
+        self.assertTrue(zip_res.content.startswith(b'PK'))

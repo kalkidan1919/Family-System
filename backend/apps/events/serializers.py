@@ -74,7 +74,7 @@ class EventSerializer(serializers.ModelSerializer):
         return obj.guests.filter(rsvp_status=EventGuest.RSVPStatus.TENTATIVE).count()
 
     def get_memories_count(self, obj):
-        return obj.memories.count() if hasattr(obj, 'memories') else 0
+        return obj.linked_memories.filter(status='PUBLISHED').count()
 
     def get_guestbook_count(self, obj):
         return obj.guestbook_entries.count()

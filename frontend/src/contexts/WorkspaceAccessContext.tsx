@@ -68,7 +68,11 @@ export function WorkspaceAccessProvider({
   useEffect(() => {
     let cancelled = false;
     async function loadAccess() {
-      setState((prev) => ({ ...prev, loading: true, familyName: fallbackName }));
+      setState((prev) => ({
+        ...prev,
+        loading: true,
+        familyName: prev.familyName || fallbackName,
+      }));
       const res = await apiRequest<any>(`/api/v1/families/by-slug/${familySlug}`);
       if (cancelled) return;
 

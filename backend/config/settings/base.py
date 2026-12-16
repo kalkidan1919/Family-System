@@ -166,6 +166,13 @@ CELERY_TIMEZONE = TIME_ZONE
 
 # Frontend & Redirect URLs
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
+BACKEND_URL = os.getenv('BACKEND_URL', 'http://localhost:8000')
+
+# Payment Gateways (Chapa, Telebirr, Stripe)
+PAYMENT_SANDBOX_MODE = os.getenv('PAYMENT_SANDBOX_MODE', 'True' if DEBUG else 'False').lower() in ('true', '1', 't')
+CHAPA_SECRET_KEY = os.getenv('CHAPA_SECRET_KEY', '').strip()
+CHAPA_WEBHOOK_SECRET = os.getenv('CHAPA_WEBHOOK_SECRET', '').strip()
+CHAPA_BASE_URL = os.getenv('CHAPA_BASE_URL', 'https://api.chapa.co/v1').strip()
 
 # Email Configuration (Real SMTP Delivery)
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')

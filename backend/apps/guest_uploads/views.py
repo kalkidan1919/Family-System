@@ -1,6 +1,7 @@
 import uuid
 from django.conf import settings
 from rest_framework import status, permissions
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
@@ -151,10 +152,13 @@ class PublicGuestSessionStartView(APIView):
 class PublicGuestUploadView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     @extend_schema(request=GuestMemoryUploadSerializer)
     def post(self, request):
-        """Processes an authenticated guest upload into the moderation quarantine queue."""
+        """Processes an authenticated guest upload (real multipart binary file or metadata intent) into vault/moderation."""
+        from apps.memories.views import store_memory_media_file
+
         auth_header = request.headers.get('Authorization', '')
         session_token = request.headers.get('X-Guest-Session') or (
             auth_header.split(' ')[1] if auth_header.startswith('Bearer ') else auth_header
@@ -173,26 +177,57 @@ class PublicGuestUploadView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED
             )
 
-        serializer = GuestMemoryUploadSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
         event = session.qr_token.event
-        family = session.qr_token.family
-
-        # Create media upload intent
-        try:
-            intent = create_media_upload_intent(
-                family=family,
-                file_name=serializer.validated_data['file_name'],
-                mime_type=serializer.validated_data['mime_type'],
-                file_size_bytes=serializer.validated_data['file_size_bytes'],
-                is_quarantined=event.require_guest_upload_moderation
-            )
-        except ValueError as e:
+        if not event.enable_guest_uploads:
             return Response(
-                {"success": False, "error": {"code": "UPLOAD_REJECTED", "message": str(e)}},
-                status=status.HTTP_400_BAD_REQUEST
+                {"success": False, "error": {"code": "GUEST_UPLOADS_DISABLED", "message": "Guest uploads are disabled for this event."}},
+                status=status.HTTP_403_FORBIDDEN,
             )
+
+        family = session.qr_token.family
+        file_obj = request.FILES.get('file')
+
+        if file_obj:
+            try:
+                stored = store_memory_media_file(
+                    family=family,
+                    file_obj=file_obj,
+                    requested_type=request.data.get('media_type', ''),
+                    is_quarantined=event.require_guest_upload_moderation,
+                )
+            except ValueError as e:
+                return Response(
+                    {"success": False, "error": {"code": "UPLOAD_REJECTED", "message": str(e)}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            media_asset_id = stored['media_asset_id']
+            media_type = stored['media_type']
+            media_url = stored['url']
+            thumbnail_url = stored['thumbnail_url']
+            upload_url = stored['url']
+            raw_caption = (request.data.get('caption') or '').strip()
+        else:
+            serializer = GuestMemoryUploadSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            try:
+                intent = create_media_upload_intent(
+                    family=family,
+                    file_name=serializer.validated_data['file_name'],
+                    mime_type=serializer.validated_data['mime_type'],
+                    file_size_bytes=serializer.validated_data['file_size_bytes'],
+                    is_quarantined=event.require_guest_upload_moderation
+                )
+            except ValueError as e:
+                return Response(
+                    {"success": False, "error": {"code": "UPLOAD_REJECTED", "message": str(e)}},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            media_asset_id = intent['media_asset_id']
+            media_type = intent['media_type']
+            media_url = intent['public_url']
+            thumbnail_url = intent['thumbnail_url']
+            upload_url = intent['upload_url']
+            raw_caption = (serializer.validated_data.get('caption') or '').strip()
 
         # Create memory record in vault (either Published or Pending Review based on event policy)
         moderation_status = (
@@ -204,16 +239,19 @@ class PublicGuestUploadView(APIView):
             else Memory.MemoryStatus.PUBLISHED
         )
 
-        caption = serializer.validated_data.get('caption') or f"Photo by {session.guest_nickname}"
+        caption = raw_caption or f"Photo by {session.guest_nickname}"
         memory = Memory.objects.create(
             family=family,
-            media_asset_id=intent['media_asset_id'],
+            media_asset_id=media_asset_id,
             title=caption[:100],
             description=caption,
-            media_type=intent['media_type'],
-            media_url=intent['public_url'],
-            thumbnail_url=intent['thumbnail_url'],
+            media_type=media_type,
+            media_url=media_url,
+            thumbnail_url=thumbnail_url,
             event=event,
+            taken_at=event.start_datetime.date() if event.start_datetime else None,
+            taken_year=event.start_datetime.year if event.start_datetime else None,
+            location_name=event.location_name or '',
             status=memory_status,
             moderation_status=moderation_status,
             guest_session=session
@@ -225,7 +263,8 @@ class PublicGuestUploadView(APIView):
         return success_response(
             data={
                 "memory_id": str(memory.id),
-                "upload_url": intent['upload_url'],
+                "upload_url": upload_url,
+                "media_url": media_url,
                 "status": memory.status,
                 "message": "Upload queued for moderation." if event.require_guest_upload_moderation else "Upload completed!"
             },

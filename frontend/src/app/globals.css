@@ -10,11 +10,39 @@
   --bg-ivory: #F6F1E9;
   --gold-primary: #C18B58;
   --charcoal: #343434;
+  --kk-bg: #F6F1E9;
+  --kk-surface: #FFFFFF;
+  --kk-surface-subtle: #FAF8F5;
+  --kk-surface-warm: #FAF5EE;
+  --kk-surface-muted: #EFE9DF;
+  --kk-border: #EAE3D6;
+  --kk-border-soft: #F2ECE1;
+  --kk-text: #2B2B2B;
+  --kk-text-secondary: #5A5A5A;
+  --kk-text-muted: #736B5E;
+  --kk-input-bg: #FAF8F5;
+}
+
+html.dark {
+  --bg-ivory: #121110;
+  --charcoal: #F3EFE8;
+  --kk-bg: #121110;
+  --kk-surface: #1B1917;
+  --kk-surface-subtle: #23201D;
+  --kk-surface-warm: #29241E;
+  --kk-surface-muted: #2E2924;
+  --kk-border: #38322C;
+  --kk-border-soft: #2D2823;
+  --kk-text: #F3EFE8;
+  --kk-text-secondary: #D4CCC0;
+  --kk-text-muted: #A89F91;
+  --kk-input-bg: #161412;
+  color-scheme: dark;
 }
 
 body {
-  color: var(--charcoal);
-  background-color: var(--bg-ivory);
+  color: var(--kk-text);
+  background-color: var(--kk-bg);
   font-family: var(--font-inter);
   -webkit-font-smoothing: antialiased;
 }
@@ -30,4 +58,163 @@ h1, h2, h3, h4, .font-serif {
   background-size: 26px 26px;
   background-position: 0 0, 13px 13px;
   opacity: 0.12;
+}
+
+html.dark .ethiopian-pattern-overlay {
+  background-color: #121110;
+  background-image: radial-gradient(#C18B58 0.65px, transparent 0.65px), radial-gradient(#C18B58 0.65px, #121110 0.65px);
+  opacity: 0.14;
+}
+
+/* Comprehensive Dark Theme Surface, Text, Border, Form & Status Tokens */
+html.dark .bg-white {
+  background-color: var(--kk-surface) !important;
+}
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70 {
+  background-color: rgba(27, 25, 23, 0.92) !important;
+}
+html.dark .bg-ivory-100,
+html.dark .bg-\[\#F6F1E9\] {
+  background-color: var(--kk-bg) !important;
+}
+html.dark .bg-ivory-50,
+html.dark .bg-ivory-50\/50,
+html.dark .bg-\[\#FAF8F5\],
+html.dark .bg-\[\#FAF7F2\] {
+  background-color: var(--kk-surface-subtle) !important;
+}
+html.dark .bg-gold-50,
+html.dark .bg-\[\#FAF5EE\],
+html.dark .bg-\[\#F9F5EF\],
+html.dark .bg-\[\#F3EAD9\] {
+  background-color: var(--kk-surface-warm) !important;
+}
+html.dark .bg-\[\#EFE9DF\],
+html.dark .bg-\[\#EAE3D6\],
+html.dark .bg-\[\#ECE3D4\],
+html.dark .bg-ivory-200 {
+  background-color: var(--kk-surface-muted) !important;
+}
+
+/* Hover backgrounds in Dark Mode */
+html.dark .hover\:bg-ivory-50:hover,
+html.dark .hover\:bg-ivory-100:hover,
+html.dark .hover\:bg-\[\#FAF8F5\]:hover,
+html.dark .hover\:bg-\[\#F6F1E9\]:hover,
+html.dark .hover\:bg-\[\#EAE3D6\]:hover,
+html.dark .hover\:bg-\[\#F3EAD9\]:hover,
+html.dark .hover\:bg-white:hover {
+  background-color: #2E2924 !important;
+}
+
+/* Borders */
+html.dark .border-border,
+html.dark .border-\[\#EAE3D6\],
+html.dark .border-\[\#E5DEC9\],
+html.dark .border-\[\#D5CBB9\],
+html.dark .border-\[\#F2ECE1\],
+html.dark .border-\[\#F6F1E9\],
+html.dark .border-ivory-200,
+html.dark .border-ivory-300 {
+  border-color: var(--kk-border) !important;
+}
+html.dark .divide-\[\#EAE3D6\] > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-border > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--kk-border) !important;
+}
+
+/* Typography in Dark Mode */
+html.dark .text-charcoal-900,
+html.dark .text-\[\#2B2B2B\],
+html.dark .text-\[\#343434\],
+html.dark .text-gray-900,
+html.dark .text-slate-900 {
+  color: var(--kk-text) !important;
+}
+html.dark .text-charcoal-800,
+html.dark .text-charcoal-700,
+html.dark .text-\[\#3D3D3D\],
+html.dark .text-\[\#4A4A4A\],
+html.dark .text-\[\#5A5A5A\],
+html.dark .text-gray-700 {
+  color: var(--kk-text-secondary) !important;
+}
+html.dark .text-charcoal-600,
+html.dark .text-charcoal-500,
+html.dark .text-charcoal-400,
+html.dark .text-\[\#736B5E\],
+html.dark .text-\[\#7A7A7A\],
+html.dark .text-\[\#A89F91\],
+html.dark .text-gray-600,
+html.dark .text-gray-500 {
+  color: var(--kk-text-muted) !important;
+}
+html.dark .hover\:text-charcoal-900:hover,
+html.dark .hover\:text-\[\#2B2B2B\]:hover {
+  color: #FFFFFF !important;
+}
+
+/* Gold accent contrast adjustments for dark backgrounds */
+html.dark .text-gold-800,
+html.dark .text-gold-700 {
+  color: #E3BE8B !important;
+}
+html.dark .bg-gold-50 .text-gold-700,
+html.dark .bg-gold-100,
+html.dark .bg-gold-200 {
+  background-color: #3B2D1F !important;
+}
+html.dark .bg-gold-50 {
+  background-color: rgba(193, 139, 88, 0.16) !important;
+}
+
+/* Status Tints & Alerts in Dark Mode */
+html.dark .bg-emerald-50,
+html.dark .bg-\[\#EAF3EC\] {
+  background-color: rgba(74, 124, 89, 0.18) !important;
+}
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #8CD4A3 !important;
+}
+html.dark .border-emerald-200 {
+  border-color: rgba(74, 124, 89, 0.45) !important;
+}
+html.dark .bg-red-50,
+html.dark .bg-\[\#FDF2F2\] {
+  background-color: rgba(185, 65, 65, 0.18) !important;
+}
+html.dark .text-red-800,
+html.dark .text-red-700,
+html.dark .text-\[\#9A3B3B\] {
+  color: #F49797 !important;
+}
+html.dark .border-red-200 {
+  border-color: rgba(185, 65, 65, 0.45) !important;
+}
+html.dark .bg-amber-50 {
+  background-color: rgba(217, 155, 38, 0.16) !important;
+}
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #F5C76B !important;
+}
+html.dark .border-amber-200 {
+  border-color: rgba(217, 155, 38, 0.4) !important;
+}
+
+/* Form Controls in Dark Mode */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+html.dark select,
+html.dark textarea {
+  background-color: var(--kk-input-bg) !important;
+  color: var(--kk-text) !important;
+  border-color: var(--kk-border) !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #857B6D !important;
 }

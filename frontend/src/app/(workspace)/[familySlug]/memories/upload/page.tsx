@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Upload,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TreePersonOption {
   id: string;
@@ -48,10 +49,13 @@ function inferMediaTypeFromFile(file: File): "IMAGE" | "DOCUMENT" | "AUDIO" | "V
   return "IMAGE";
 }
 
-export default function UploadMemoryPage() {
+function UploadMemoryContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const slug = (params?.familySlug as string) || "";
+  const preselectedEventId = searchParams.get("event") || "";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const { t } = useLanguage();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
@@ -68,7 +72,7 @@ export default function UploadMemoryPage() {
   const [location, setLocation] = useState("");
   const [selectedPersonIds, setSelectedPersonIds] = useState<string[]>([]);
   const [selectedAlbumId, setSelectedAlbumId] = useState("");
-  const [selectedEventId, setSelectedEventId] = useState("");
+  const [selectedEventId, setSelectedEventId] = useState(preselectedEventId);
   const [description, setDescription] = useState("");
   const [isApproximateDate, setIsApproximateDate] = useState(false);
 
@@ -98,6 +102,9 @@ export default function UploadMemoryPage() {
       }
       if (eventsRes.success && Array.isArray(eventsRes.data)) {
         setEventOptions(eventsRes.data.map((ev: any) => ({ id: ev.id, title: ev.title })));
+        if (preselectedEventId) {
+          setSelectedEventId((prev) => prev || preselectedEventId);
+        }
       }
     }
     loadOptions();
@@ -222,11 +229,11 @@ export default function UploadMemoryPage() {
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Upload to Memory Vault
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                {t("memories.uploadTitle", "Upload Family Memory")}
               </h1>
-              <p className="text-xs text-[#736B5E]">
-                Upload real photographs, PDFs, audio recordings, or videos to your family archive
+              <p className="text-xs text-[#736B5E] dark:text-[#B9AA95]">
+                {t("memories.subtitle", "Preserve cherished photos, videos, and audio recordings across generations.")}
               </p>
             </div>
           </div>
@@ -566,5 +573,19 @@ export default function UploadMemoryPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function UploadMemoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[360px] items-center justify-center">
+          <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+        </div>
+      }
+    >
+      <UploadMemoryContent />
+    </Suspense>
   );
 }

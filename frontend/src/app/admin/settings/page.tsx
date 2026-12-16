@@ -166,11 +166,11 @@ export default function AdminSettingsPage() {
   return (
     <div className="p-6 md:p-10">
       <div>
-        <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-          Platform Settings &amp; Notices
+        <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#F4EDE2] md:text-3xl">
+          {t("admin.settingsNotices", "Settings & Notices")}
         </h1>
-        <p className="mt-1 text-xs text-[#736B5E]">
-          Enforce system-wide Maintenance Mode, public registration controls, quotas, and targeted in-app Platform Notices.
+        <p className="mt-1 text-xs text-[#736B5E] dark:text-[#B9AA95]">
+          {t("admin.platformControls", "Platform Controls")} — {t("admin.manageNotices", "Manage Platform Notices")}
         </p>
       </div>
 
@@ -194,12 +194,12 @@ export default function AdminSettingsPage() {
               Platform Operations &amp; Access Controls
             </h3>
 
-            <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
+            <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] p-4">
               <div>
-                <h4 className="text-xs font-bold text-[#2B2B2B]">
-                  Allow New User Registrations
+                <h4 className="text-xs font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                  {t("admin.allowRegistrations", "Allow New User Registrations")}
                 </h4>
-                <p className="text-[11px] text-[#736B5E]">
+                <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
                   Controls public sign-up and new Google OAuth account creation. Existing users can always log in.
                 </p>
               </div>
@@ -211,10 +211,12 @@ export default function AdminSettingsPage() {
               />
             </div>
 
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+            <div className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/30 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-amber-950">Maintenance Mode</h4>
+                  <h4 className="text-xs font-bold text-amber-950 dark:text-amber-200">
+                    {t("admin.maintenanceMode", "Maintenance Mode")}
+                  </h4>
                   <p className="text-[11px] text-amber-900">
                     Blocks ordinary workspace APIs with HTTP 503 and routes ordinary users to the Maintenance page. Super Admins keep full access.
                   </p>

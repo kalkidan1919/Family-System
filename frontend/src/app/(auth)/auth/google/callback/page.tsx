@@ -73,6 +73,7 @@ function GoogleCallbackContent() {
       localStorage.setItem("kinkeep_access_token", res.data.access_token);
       localStorage.setItem("kinkeep_refresh_token", res.data.refresh_token);
       localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
+      window.dispatchEvent(new Event("kinkeep-auth-changed"));
 
       const isSuperAdmin = Boolean(res.data?.user?.is_staff || res.data?.user?.is_superuser);
       router.push(nextPath || (isSuperAdmin ? "/admin/dashboard" : "/workspaces"));

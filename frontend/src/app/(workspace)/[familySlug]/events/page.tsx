@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { buildVenueNavigationUrl, gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface FamilyEvent {
   id: string;
@@ -53,6 +54,7 @@ interface FamilyEvent {
 export default function FamilyEventsPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
+  const { t } = useLanguage();
 
   const [events, setEvents] = useState<FamilyEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -155,20 +157,20 @@ export default function FamilyEventsPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2]">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-[#FFFFFF] px-6 py-6 md:px-10">
+      <div className="border-b border-[#EAE3D6] dark:border-[#342B22] bg-[#FFFFFF] dark:bg-[#1D1814] px-6 py-6 md:px-10">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#C18B58] uppercase">
               <Sparkles className="h-4 w-4" />
-              <span>Family Gatherings & Occasions</span>
+              <span>{t("nav.events", "Events")}</span>
             </div>
-            <h1 className="mt-1 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-              Family Events & Celebrations
+            <h1 className="mt-1 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#F4EDE2] md:text-3xl">
+              {t("events.title", "Family Events & Gatherings")}
             </h1>
-            <p className="mt-1 text-sm text-[#736B5E]">
-              Plan reunions, track RSVPs, navigate to venues, and collect live photos from guests via QR codes.
+            <p className="mt-1 text-sm text-[#736B5E] dark:text-[#B9AA95]">
+              {t("events.subtitle", "Plan ceremonies, graduations, weddings, and collect guest photos with a private QR portal.")}
             </p>
           </div>
 
@@ -178,7 +180,7 @@ export default function FamilyEventsPage() {
               className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#A97544]"
             >
               <Plus className="h-4 w-4" />
-              <span>Create Event</span>
+              <span>{t("events.createNew", "+ Create Event")}</span>
             </Link>
           </div>
         </div>

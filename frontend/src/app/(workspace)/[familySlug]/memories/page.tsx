@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface VaultMemory {
   id: string;
@@ -36,6 +37,8 @@ interface VaultMemory {
   location: string;
   taggedPeople: string[];
   albumNames: string[];
+  eventId?: string | null;
+  eventTitle?: string | null;
   uploader: string;
 }
 
@@ -91,6 +94,8 @@ function mapBackendMemory(m: any): VaultMemory {
           .filter(Boolean)
       : [],
     albumNames: Array.isArray(m.albums) ? m.albums.map((a: any) => a.title).filter(Boolean) : [],
+    eventId: m.event_id || null,
+    eventTitle: m.event_title || null,
     uploader: m.uploader_name || "Family Member",
   };
 }
@@ -98,6 +103,7 @@ function mapBackendMemory(m: any): VaultMemory {
 export default function FamilyMemoriesVaultPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
+  const { t } = useLanguage();
 
   const [memories, setMemories] = useState<VaultMemory[]>([]);
   const [albums, setAlbums] = useState<AlbumOption[]>([]);
@@ -249,44 +255,44 @@ export default function FamilyMemoriesVaultPage() {
   };
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-6 md:px-10 rounded-t-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-6 py-6 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
               <Sparkles className="h-4 w-4" />
-              <span>Living Family Archive</span>
+              <span>{t("nav.memories", "Memories")}</span>
             </div>
-            <h1 className="mt-1 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-              Memory & Media Vault
+            <h1 className="mt-1 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#F4EDE2] md:text-3xl">
+              {t("memories.title", "Family Memory Vault")}
             </h1>
-            <p className="mt-1 text-sm text-[#736B5E]">
-              Safeguard photographs, church certificates, audio memoirs, and family artifacts across generations.
+            <p className="mt-1 text-sm text-[#736B5E] dark:text-[#B9AA95]">
+              {t("memories.subtitle", "Preserve cherished photos, videos, and audio recordings across generations.")}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href={`/${slug}/albums`}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] px-4 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#EAE3D6] dark:hover:bg-[#2D241C]"
             >
               <Layers className="h-4 w-4 text-[#C18B58]" />
-              <span>Albums ({albums.length})</span>
+              <span>{t("nav.albums", "Albums")} ({albums.length})</span>
             </Link>
             <Link
               href={`/${slug}/memories/moderation`}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] px-4 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#EAE3D6] dark:hover:bg-[#2D241C]"
             >
               <ShieldAlert className="h-4 w-4 text-[#C18B58]" />
-              <span>Review Inbox ({moderationCount})</span>
+              <span>{t("memories.moderationQueue", "Review Inbox")} ({moderationCount})</span>
             </Link>
             <Link
               href={`/${slug}/memories/upload`}
               className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
             >
               <Plus className="h-4 w-4" />
-              <span>Upload Memory</span>
+              <span>{t("memories.uploadNew", "+ Upload Memory")}</span>
             </Link>
           </div>
         </div>
@@ -593,6 +599,16 @@ export default function FamilyMemoriesVaultPage() {
                         <MapPin className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
                         <span className="truncate">{mem.location}</span>
                       </div>
+                    )}
+
+                    {mem.eventId && mem.eventTitle && (
+                      <Link
+                        href={`/${slug}/events/${mem.eventId}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-2 inline-flex w-fit items-center gap-1 rounded-full bg-[#FAF5EE] border border-[#C18B58]/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58] hover:underline"
+                      >
+                        Event: {mem.eventTitle}
+                      </Link>
                     )}
 
                     {/* Tagged Relatives */}

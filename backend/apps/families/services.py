@@ -30,16 +30,34 @@ def ensure_system_roles_exist():
         )
 
 @transaction.atomic
-def create_family_workspace(creator: User, name: str, description: str = "", origin_city: str = "", origin_country: str = "Ethiopia") -> Family:
+def create_family_workspace(
+    creator: User,
+    name: str,
+    description: str = "",
+    origin_city: str = "",
+    origin_country: str = "Ethiopia",
+    slug: str = "",
+    privacy_level: str = "",
+) -> Family:
     """Creates a new family workspace and sets the creator as Family Owner and Generation 1 Steward."""
     ensure_system_roles_exist()
     owner_role = FamilyRole.objects.get(code=FamilyRole.SystemRole.OWNER)
 
+    clean_slug = (slug or "").strip()
+    if clean_slug and Family.objects.filter(slug=clean_slug).exists():
+        clean_slug = ""
+
+    settings_data = {}
+    if privacy_level:
+        settings_data["privacy"] = privacy_level
+
     family = Family.objects.create(
         name=name,
+        slug=clean_slug or '',
         description=description,
         origin_city=origin_city,
         origin_country=origin_country,
+        settings=settings_data,
         created_by=creator,
         current_steward=creator,
     )

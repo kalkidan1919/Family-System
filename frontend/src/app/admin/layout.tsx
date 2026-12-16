@@ -21,6 +21,8 @@ import {
   LogOut,
   Bell,
   CheckCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
@@ -46,6 +48,23 @@ export default function SuperAdminLayout({
   const router = useRouter();
   const { t } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setSidebarCollapsed(localStorage.getItem("kinkeep_admin_sidebar_collapsed") === "true");
+    }
+  }, []);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        localStorage.setItem("kinkeep_admin_sidebar_collapsed", String(next));
+      }
+      return next;
+    });
+  };
   const [globalSearch, setGlobalSearch] = useState("");
   const [authState, setAuthState] = useState<"loading" | "authorized" | "unauthenticated" | "forbidden">("loading");
   const [adminUser, setAdminUser] = useState<AdminIdentity | null>(null);
@@ -138,6 +157,7 @@ export default function SuperAdminLayout({
       localStorage.removeItem("kinkeep_access_token");
       localStorage.removeItem("kinkeep_refresh_token");
       localStorage.removeItem("kinkeep_user");
+      window.dispatchEvent(new Event("kinkeep-auth-changed"));
     }
     router.push("/login");
   };
@@ -407,18 +427,36 @@ export default function SuperAdminLayout({
             className="fixed inset-0 z-20 bg-black/40 md:hidden"
           />
         )}
-        {/* Fixed / Independently Scrollable Sidebar */}
+        {/* Fixed / Collapsible / Independently Scrollable Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 top-[57px] md:top-0 z-30 w-64 shrink-0 transform border-r border-[#EAE3D6] bg-white transition-transform duration-200 ease-in-out md:static md:h-full md:translate-x-0 overflow-y-auto ${
+          className={`fixed inset-y-0 left-0 top-[57px] md:top-0 z-30 ${
+            sidebarCollapsed ? "md:w-[74px]" : "w-64"
+          } w-64 shrink-0 transform border-r border-[#EAE3D6] bg-white transition-[width,transform] duration-200 ease-in-out md:static md:h-full md:translate-x-0 overflow-y-auto overscroll-contain ${
             mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-          <div className="flex h-full flex-col justify-between p-4">
+          <div className={`flex h-full flex-col justify-between ${sidebarCollapsed ? "p-2.5" : "p-4"}`}>
             <div className="space-y-6">
               <div>
-                <p className="px-3 text-[10px] font-semibold uppercase tracking-wider text-[#A89F91]">
-                  Platform Controls
-                </p>
+                <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "justify-between px-3"}`}>
+                  {!sidebarCollapsed && (
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#A89F91]">
+                      Platform Controls
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleSidebarCollapsed}
+                    title={sidebarCollapsed ? t("nav.expandSidebar", "Expand sidebar") : t("nav.collapseSidebar", "Collapse sidebar")}
+                    className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+                  >
+                    {sidebarCollapsed ? (
+                      <PanelLeftOpen className="h-4 w-4" />
+                    ) : (
+                      <PanelLeftClose className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
                 <nav className="mt-2 space-y-1">
                   {navItems.map((item) => {
                     const isActive =
@@ -429,15 +467,19 @@ export default function SuperAdminLayout({
                       <Link
                         key={item.href}
                         href={item.href}
+                        title={item.label}
+                        aria-label={item.label}
                         onClick={() => setMobileMenuOpen(false)}
-                        className={`flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                        className={`flex items-center ${
+                          sidebarCollapsed ? "justify-center px-2 py-2.5" : "gap-3 px-3 py-2"
+                        } rounded-xl text-xs font-semibold transition ${
                           isActive
                             ? "bg-[#FAF5EE] text-[#C18B58]"
                             : "text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
                         }`}
                       >
-                        <Icon className={`h-4 w-4 ${isActive ? "text-[#C18B58]" : "text-[#736B5E]"}`} />
-                        <span>{item.label}</span>
+                        <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-[#C18B58]" : "text-[#736B5E]"}`} />
+                        {!sidebarCollapsed && <span>{item.label}</span>}
                       </Link>
                     );
                   })}
@@ -445,51 +487,59 @@ export default function SuperAdminLayout({
               </div>
 
               {/* Quick Admin Actions */}
-              <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#C18B58]">
-                  Quick Navigation
-                </p>
-                <div className="mt-2 space-y-1">
-                  <Link
-                    href="/admin/settings#notices"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block rounded-lg px-2 py-1 text-[11px] text-[#736B5E] hover:bg-white hover:text-[#2B2B2B]"
-                  >
-                    Manage Platform Notices
-                  </Link>
-                  <Link
-                    href="/admin/billing?tab=payments"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block rounded-lg px-2 py-1 text-[11px] text-[#736B5E] hover:bg-white hover:text-[#2B2B2B]"
-                  >
-                    Reconcile Pending Payments
-                  </Link>
-                  <Link
-                    href="/workspaces"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block rounded-lg px-2 py-1 text-[11px] text-[#736B5E] hover:bg-white hover:text-[#2B2B2B]"
-                  >
-                    Back to Family App &rarr;
-                  </Link>
+              {!sidebarCollapsed && (
+                <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#C18B58]">
+                    Quick Navigation
+                  </p>
+                  <div className="mt-2 space-y-1">
+                    <Link
+                      href="/admin/settings#notices"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block rounded-lg px-2 py-1 text-[11px] text-[#736B5E] hover:bg-white hover:text-[#2B2B2B]"
+                    >
+                      Manage Platform Notices
+                    </Link>
+                    <Link
+                      href="/admin/billing?tab=payments"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block rounded-lg px-2 py-1 text-[11px] text-[#736B5E] hover:bg-white hover:text-[#2B2B2B]"
+                    >
+                      Reconcile Pending Payments
+                    </Link>
+                    <Link
+                      href="/workspaces"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block rounded-lg px-2 py-1 text-[11px] text-[#736B5E] hover:bg-white hover:text-[#2B2B2B]"
+                    >
+                      Back to Family App &rarr;
+                    </Link>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Privacy Safeguard Notice */}
-            <div className="rounded-2xl border border-[#EAE3D6] bg-white p-3 text-[11px] text-[#736B5E] leading-relaxed">
-              <div className="flex items-center gap-1.5 font-bold text-[#2B2B2B]">
-                <Lock className="h-3.5 w-3.5 text-[#4A7C59]" />
-                <span>Privacy Safeguard</span>
+            {sidebarCollapsed ? (
+              <div className="flex justify-center py-2" title="Privacy Safeguard">
+                <Lock className="h-4 w-4 text-[#4A7C59]" />
               </div>
-              <p className="mt-1 text-[10px]">
-                Platform-level operational data only. Private family trees, stories, and media vaults remain strictly isolated.
-              </p>
-            </div>
+            ) : (
+              <div className="rounded-2xl border border-[#EAE3D6] bg-white p-3 text-[11px] text-[#736B5E] leading-relaxed">
+                <div className="flex items-center gap-1.5 font-bold text-[#2B2B2B]">
+                  <Lock className="h-3.5 w-3.5 text-[#4A7C59]" />
+                  <span>Privacy Safeguard</span>
+                </div>
+                <p className="mt-1 text-[10px]">
+                  Platform-level operational data only. Private family trees, stories, and media vaults remain strictly isolated.
+                </p>
+              </div>
+            )}
           </div>
         </aside>
 
         {/* Independently Scrollable Main Admin Area */}
-        <main className="flex-1 h-full overflow-y-auto overflow-x-hidden">{children}</main>
+        <main className="flex-1 h-full overflow-y-auto overflow-x-hidden overscroll-contain">{children}</main>
       </div>
     </div>
   );

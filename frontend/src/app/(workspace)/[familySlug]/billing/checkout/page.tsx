@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
@@ -15,14 +15,25 @@ import {
   Clock,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
-export default function BillingCheckoutPage() {
+const PENDING_TX_STORAGE_KEY = "kinkeep_pending_tx_ref";
+
+function BillingCheckoutContent() {
   const params = useParams();
   const searchParams = useSearchParams();
   const slug = (params?.familySlug as string) || "family";
+  const { t } = useLanguage();
 
   const selectedPlanSlug = searchParams.get("plan") || "family-roots";
   const initialCur = (searchParams.get("cur") || "ETB").toUpperCase() === "USD" ? "USD" : "ETB";
+  const returnedTxRef =
+    searchParams.get("tx_ref") ||
+    searchParams.get("trx_ref") ||
+    searchParams.get("ref") ||
+    "";
+  const isReturningFromGateway =
+    Boolean(returnedTxRef) || searchParams.get("payment_status") === "returned";
 
   const [plan, setPlan] = useState<any>(null);
   const [loadingPlan, setLoadingPlan] = useState(true);
@@ -35,10 +46,46 @@ export default function BillingCheckoutPage() {
   const [bankNote, setBankNote] = useState("");
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isAutoVerifying, setIsAutoVerifying] = useState(false);
   const [checkoutResult, setCheckoutResult] = useState<any>(null);
   const [verifiedTx, setVerifiedTx] = useState<any>(null);
   const [bankSubmittedTx, setBankSubmittedTx] = useState<any>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const autoVerifiedRef = useRef<string | null>(null);
+
+  const verifyReference = useCallback(
+    async (reference: string, isAuto = false) => {
+      if (!reference) return;
+      if (isAuto) {
+        setIsAutoVerifying(true);
+      } else {
+        setIsProcessing(true);
+      }
+      setCheckoutError(null);
+
+      const verifyRes = await apiRequest(`/api/v1/families/by-slug/${slug}/payments/verify/`, {
+        method: "POST",
+        body: JSON.stringify({ reference }),
+      });
+
+      if (isAuto) {
+        setIsAutoVerifying(false);
+      } else {
+        setIsProcessing(false);
+      }
+
+      if (!verifyRes.success) {
+        setCheckoutError(verifyRes.error?.message || "Server payment verification failed.");
+        return;
+      }
+
+      if (typeof window !== "undefined") {
+        sessionStorage.removeItem(PENDING_TX_STORAGE_KEY);
+      }
+      setVerifiedTx(verifyRes.data);
+    },
+    [slug]
+  );
 
   useEffect(() => {
     async function loadPlan() {
@@ -52,6 +99,18 @@ export default function BillingCheckoutPage() {
     }
     loadPlan();
   }, [selectedPlanSlug]);
+
+  // Automatically verify when redirected back from Chapa / hosted gateway
+  useEffect(() => {
+    if (!isReturningFromGateway) return;
+    const storedRef =
+      typeof window !== "undefined" ? sessionStorage.getItem(PENDING_TX_STORAGE_KEY) || "" : "";
+    const targetRef = (returnedTxRef || storedRef).trim();
+    if (!targetRef || autoVerifiedRef.current === targetRef) return;
+
+    autoVerifiedRef.current = targetRef;
+    verifyReference(targetRef, true);
+  }, [isReturningFromGateway, returnedTxRef, verifyReference]);
 
   const handleGatewayCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,12 +138,19 @@ export default function BillingCheckoutPage() {
       return;
     }
 
+    const cleanReturnBase =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/${slug}/billing/checkout?plan=${encodeURIComponent(plan.slug)}&cur=${
+            paymentMethod === "STRIPE" ? "USD" : "ETB"
+          }`
+        : "";
+
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}/payments/checkout/`, {
       method: "POST",
       body: JSON.stringify({
         plan_slug: plan.slug,
         provider: paymentMethod,
-        return_url: typeof window !== "undefined" ? window.location.href : "",
+        return_url: cleanReturnBase,
       }),
     });
     setIsProcessing(false);
@@ -95,27 +161,25 @@ export default function BillingCheckoutPage() {
     }
 
     setCheckoutResult(res.data);
+    if (typeof window !== "undefined" && res.data.reference) {
+      sessionStorage.setItem(PENDING_TX_STORAGE_KEY, res.data.reference);
+    }
 
-    // For real live gateway sessions, redirect directly to hosted provider checkout URL
-    if (!res.data.is_sandbox && res.data.checkout_url && typeof window !== "undefined") {
+    // Redirect automatically to hosted Chapa / Stripe / Telebirr page when gateway returned a real URL
+    const isSimulatedSandbox =
+      typeof res.data.checkout_url === "string" &&
+      (res.data.checkout_url.includes("chapa_sandbox=1") ||
+        res.data.raw_response?.status === "sandbox");
+
+    if (!isSimulatedSandbox && res.data.checkout_url && typeof window !== "undefined") {
       window.location.href = res.data.checkout_url;
     }
   };
 
   const handleServerVerify = async () => {
-    if (!checkoutResult?.reference) return;
-    setIsProcessing(true);
-    setCheckoutError(null);
-    const verifyRes = await apiRequest(`/api/v1/families/by-slug/${slug}/payments/verify/`, {
-      method: "POST",
-      body: JSON.stringify({ reference: checkoutResult.reference }),
-    });
-    setIsProcessing(false);
-    if (!verifyRes.success) {
-      setCheckoutError(verifyRes.error?.message || "Server payment verification failed.");
-      return;
-    }
-    setVerifiedTx(verifyRes.data);
+    const ref = checkoutResult?.reference || returnedTxRef;
+    if (!ref) return;
+    await verifyReference(ref, false);
   };
 
   const displayAmount =
@@ -123,92 +187,114 @@ export default function BillingCheckoutPage() {
       ? `$${plan?.price_usd ?? "0.00"} USD`
       : `${plan?.price_etb ?? "0.00"} ETB`;
 
+  const isFreePlan =
+    plan &&
+    ((paymentMethod === "STRIPE" && Number(plan.price_usd) <= 0) ||
+      (paymentMethod !== "STRIPE" && Number(plan.price_etb) <= 0));
+
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
+    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B] dark:bg-[#14110E] dark:text-[#F4EDE2]">
+      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 dark:border-[#342B22] dark:bg-[#1D1814] md:px-10">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/billing/plans`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B] dark:text-[#B9AA95] dark:hover:bg-[#2A221B] dark:hover:text-[#F4EDE2]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">Secure Checkout</h1>
-              <p className="text-xs text-[#736B5E]">
-                Chapa, Telebirr, Stripe, or verified Ethiopian Bank Transfer
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                {t("checkout.title", "Secure Checkout")}
+              </h1>
+              <p className="text-xs text-[#736B5E] dark:text-[#B9AA95]">
+                {t("checkout.subtitle", "Chapa, Telebirr, Stripe, or verified Ethiopian Bank Transfer")}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4A7C59]">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#4A7C59] dark:text-[#7BBF8E]">
             <Lock className="h-4 w-4" />
-            <span>Server-Verified Billing</span>
+            <span>{t("checkout.serverVerified", "Server-Verified Billing")}</span>
           </div>
         </div>
       </div>
 
       <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
         {checkoutError && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
             {checkoutError}
           </div>
         )}
 
-        {loadingPlan ? (
-          <div className="py-12 flex justify-center">
+        {isAutoVerifying ? (
+          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-lg dark:border-[#342B22] dark:bg-[#1D1814]">
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
+            <p className="mt-4 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+              {t("checkout.verifyingReturn", "Confirming your payment with the gateway...")}
+            </p>
+            <p className="mt-1 font-mono text-xs text-[#736B5E] dark:text-[#B9AA95]">
+              {returnedTxRef}
+            </p>
+          </div>
+        ) : loadingPlan ? (
+          <div className="flex justify-center py-12">
             <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
           </div>
         ) : !plan ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center text-xs text-[#736B5E]">
+          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center text-xs text-[#736B5E] dark:border-[#342B22] dark:bg-[#1D1814] dark:text-[#B9AA95]">
             Selected subscription plan was not found.
           </div>
         ) : verifiedTx ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center shadow-lg">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
+          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center shadow-lg dark:border-[#342B22] dark:bg-[#1D1814]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59] dark:bg-[#1E3324] dark:text-[#7BBF8E]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <p className="mt-4 font-serif text-xs font-semibold text-[#C18B58] uppercase tracking-wider">
-              Payment Verified &amp; Activated
+            <p className="mt-4 font-serif text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+              {t("checkout.verifiedTitle", "Payment Verified & Activated")}
             </p>
-            <h2 className="mt-1 font-serif text-2xl font-bold text-[#2B2B2B]">
-              {plan.name} is Now Active
+            <h2 className="mt-1 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+              {plan.name}
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#736B5E]">
-              Reference <strong className="font-mono">{verifiedTx.reference}</strong> ({verifiedTx.amount} {verifiedTx.currency}) was verified by the backend. Your workspace storage quota is updated.
+            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#736B5E] dark:text-[#B9AA95]">
+              Reference <strong className="font-mono">{verifiedTx.reference}</strong> ({verifiedTx.amount}{" "}
+              {verifiedTx.currency}) was verified by the backend. Your workspace storage quota is updated.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={`/${slug}/billing`}
                 className="rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
               >
-                Go to Billing Hub
+                {t("checkout.goBilling", "Go to Billing Hub")}
               </Link>
             </div>
           </div>
         ) : bankSubmittedTx ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center shadow-lg">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center shadow-lg dark:border-[#342B22] dark:bg-[#1D1814]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
               <Clock className="h-8 w-8" />
             </div>
-            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B]">
+            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
               Bank Transfer Submitted for Verification
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#736B5E]">
-              Reference <strong className="font-mono">{bankSubmittedTx.reference}</strong> is currently <strong>PENDING</strong>. Your subscription will activate once a Platform Administrator verifies the bank settlement reference.
+            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#736B5E] dark:text-[#B9AA95]">
+              Reference <strong className="font-mono">{bankSubmittedTx.reference}</strong> is currently{" "}
+              <strong>PENDING</strong>. Your subscription will activate once a Platform Administrator verifies
+              the bank settlement reference.
             </p>
             <Link
               href={`/${slug}/billing`}
               className="mt-6 inline-block rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white"
             >
-              Return to Billing
+              {t("checkout.goBilling", "Return to Billing")}
             </Link>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
             <div className="space-y-6 md:col-span-2">
-              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-                <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">Select Payment Method</h3>
+              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
+                <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                  {t("checkout.selectMethod", "Select Payment Method")}
+                </h3>
 
                 <div className="mt-4 grid grid-cols-2 gap-3">
                   {[
@@ -229,8 +315,8 @@ export default function BillingCheckoutPage() {
                         }}
                         className={`flex items-center justify-center gap-2 rounded-2xl border-2 p-3 text-xs font-semibold transition ${
                           paymentMethod === g.id
-                            ? "border-[#C18B58] bg-[#FAF5EE] text-[#C18B58]"
-                            : "border-[#EAE3D6] bg-white text-[#736B5E]"
+                            ? "border-[#C18B58] bg-[#FAF5EE] text-[#C18B58] dark:bg-[#2B2118]"
+                            : "border-[#EAE3D6] bg-white text-[#736B5E] dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#B9AA95]"
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -241,26 +327,28 @@ export default function BillingCheckoutPage() {
                 </div>
 
                 {checkoutResult ? (
-                  <div className="mt-6 rounded-2xl border border-[#C18B58]/40 bg-[#FAF5EE] p-5 space-y-4 text-xs">
+                  <div className="mt-6 space-y-4 rounded-2xl border border-[#C18B58]/40 bg-[#FAF5EE] p-5 text-xs dark:bg-[#2B2118]">
                     <div>
-                      <p className="font-bold text-[#2B2B2B]">
+                      <p className="font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
                         Transaction Initiated: <span className="font-mono">{checkoutResult.reference}</span>
                       </p>
-                      <p className="text-[#736B5E] mt-1">
+                      <p className="mt-1 text-[#736B5E] dark:text-[#B9AA95]">
                         Gateway: <strong>{checkoutResult.provider}</strong> · Amount:{" "}
-                        <strong>{checkoutResult.amount} {checkoutResult.currency}</strong>
+                        <strong>
+                          {checkoutResult.amount} {checkoutResult.currency}
+                        </strong>
                         {checkoutResult.is_sandbox ? " · Sandbox Test Mode" : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-3">
-                      {checkoutResult.checkout_url && (
+                      {checkoutResult.checkout_url && !String(checkoutResult.checkout_url).includes("chapa_sandbox=1") && (
                         <a
                           href={checkoutResult.checkout_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 font-semibold text-[#2B2B2B]"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 font-semibold text-[#2B2B2B] dark:border-[#342B22] dark:bg-[#1D1814] dark:text-[#F4EDE2]"
                         >
-                          <span>Open Gateway Checkout</span>
+                          <span>{t("checkout.openGateway", "Open Gateway Checkout")}</span>
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       )}
@@ -271,37 +359,41 @@ export default function BillingCheckoutPage() {
                         className="rounded-xl bg-[#C18B58] px-5 py-2 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
                       >
                         {isProcessing
-                          ? "Verifying..."
+                          ? t("checkout.verifying", "Verifying...")
                           : checkoutResult.is_sandbox
-                          ? "Verify Sandbox Payment Status"
-                          : "Confirm & Verify Payment"}
+                          ? t("checkout.verifySandbox", "Verify Sandbox Payment Status")
+                          : t("checkout.confirmVerify", "Confirm & Verify Payment")}
                       </button>
                     </div>
                   </div>
                 ) : (
                   <form onSubmit={handleGatewayCheckout} className="mt-6 space-y-4 text-xs">
                     {paymentMethod === "BANK_TRANSFER" ? (
-                      <div className="space-y-3 rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-5">
-                        <p className="font-semibold text-[#2B2B2B]">
+                      <div className="space-y-3 rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-5 dark:border-[#342B22] dark:bg-[#221C17]">
+                        <p className="font-semibold text-[#2B2B2B] dark:text-[#F4EDE2]">
                           Manual Bank Transfer Instructions
                         </p>
-                        <p className="text-[#736B5E]">
-                          Transfer <strong>{plan.price_etb} ETB</strong> to KinKeep Heritage PLC (CBE / Dashen / Awash) and enter your bank transaction reference below. An administrator will verify settlement before activating your plan.
+                        <p className="text-[#736B5E] dark:text-[#B9AA95]">
+                          Transfer <strong>{plan.price_etb} ETB</strong> to KinKeep Heritage PLC (CBE /
+                          Dashen / Awash) and enter your bank transaction reference below. An administrator will
+                          verify settlement before activating your plan.
                         </p>
                         <div>
-                          <label className="block font-semibold mb-1">Bank Used *</label>
+                          <label className="mb-1 block font-semibold">Bank Used *</label>
                           <select
                             value={bankName}
                             onChange={(e) => setBankName(e.target.value)}
-                            className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5"
+                            className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5 dark:border-[#342B22] dark:bg-[#1D1814]"
                           >
-                            <option value="Commercial Bank of Ethiopia (CBE)">Commercial Bank of Ethiopia (CBE)</option>
+                            <option value="Commercial Bank of Ethiopia (CBE)">
+                              Commercial Bank of Ethiopia (CBE)
+                            </option>
                             <option value="Dashen Bank">Dashen Bank</option>
                             <option value="Awash Bank">Awash Bank</option>
                           </select>
                         </div>
                         <div>
-                          <label className="block font-semibold mb-1">Bank Transfer Reference Number *</label>
+                          <label className="mb-1 block font-semibold">Bank Transfer Reference Number *</label>
                           <input
                             type="text"
                             required
@@ -309,35 +401,45 @@ export default function BillingCheckoutPage() {
                             value={bankRef}
                             onChange={(e) => setBankRef(e.target.value)}
                             placeholder="e.g. FT2634890123"
-                            className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5"
+                            className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5 dark:border-[#342B22] dark:bg-[#1D1814]"
                           />
                         </div>
                         <div>
-                          <label className="block font-semibold mb-1">Transfer Date / Note (Optional)</label>
+                          <label className="mb-1 block font-semibold">Transfer Date / Note (Optional)</label>
                           <input
                             type="text"
                             value={bankNote}
                             onChange={(e) => setBankNote(e.target.value)}
                             placeholder="Sender name or branch"
-                            className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5"
+                            className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5 dark:border-[#342B22] dark:bg-[#1D1814]"
                           />
                         </div>
                       </div>
                     ) : (
-                      <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-5 text-[#736B5E]">
-                        Clicking below creates an official server-side transaction record and generates your {paymentMethod} checkout link.
+                      <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-5 text-[#736B5E] dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#B9AA95]">
+                        {isFreePlan ? (
+                          <span>
+                            This plan is currently priced at 0.00. Choose a paid subscription tier on the Plans page to run a Chapa checkout.
+                          </span>
+                        ) : (
+                          <span>
+                            Clicking below creates an official server-side transaction record and prepares your{" "}
+                            <strong>{paymentMethod}</strong> checkout session (supports CBEBirr, Telebirr, Awash,
+                            and Cards via Chapa).
+                          </span>
+                        )}
                       </div>
                     )}
 
                     <button
                       type="submit"
-                      disabled={isProcessing}
+                      disabled={isProcessing || Boolean(isFreePlan)}
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C18B58] py-3 text-xs font-semibold text-white shadow-md hover:bg-[#A97544] disabled:opacity-50"
                     >
                       {isProcessing ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Processing...</span>
+                          <span>{t("checkout.verifying", "Processing...")}</span>
                         </>
                       ) : paymentMethod === "BANK_TRANSFER" ? (
                         <span>Submit Bank Transfer for Verification</span>
@@ -351,28 +453,32 @@ export default function BillingCheckoutPage() {
             </div>
 
             <div className="space-y-4">
-              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm text-xs">
-                <h4 className="font-serif text-base font-bold text-[#2B2B2B]">Order Summary</h4>
-                <div className="mt-4 space-y-2 border-b border-[#F2ECE1] pb-4 text-[#736B5E]">
+              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 text-xs shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
+                <h4 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                  {t("checkout.orderSummary", "Order Summary")}
+                </h4>
+                <div className="mt-4 space-y-2 border-b border-[#F2ECE1] pb-4 text-[#736B5E] dark:border-[#342B22] dark:text-[#B9AA95]">
                   <div className="flex justify-between">
-                    <span>Selected Plan:</span>
-                    <span className="font-semibold text-[#2B2B2B]">{plan.name}</span>
+                    <span>{t("checkout.selectedPlan", "Selected Plan")}:</span>
+                    <span className="font-semibold text-[#2B2B2B] dark:text-[#F4EDE2]">{plan.name}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Interval:</span>
+                    <span>{t("checkout.interval", "Interval")}:</span>
                     <span>{plan.billing_interval}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Storage Quota:</span>
+                    <span>{t("checkout.storageQuota", "Storage Quota")}:</span>
                     <span>{plan.storage_limit_gb} GB</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Member Limit:</span>
+                    <span>{t("checkout.memberLimit", "Member Limit")}:</span>
                     <span>{plan.member_limit}</span>
                   </div>
                 </div>
                 <div className="mt-4 flex items-baseline justify-between">
-                  <span className="font-serif text-base font-bold text-[#2B2B2B]">Total Due:</span>
+                  <span className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                    {t("checkout.totalDue", "Total Due")}:
+                  </span>
                   <span className="font-serif text-xl font-bold text-[#C18B58]">{displayAmount}</span>
                 </div>
               </div>
@@ -381,5 +487,19 @@ export default function BillingCheckoutPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function BillingCheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9] dark:bg-[#14110E]">
+          <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+        </div>
+      }
+    >
+      <BillingCheckoutContent />
+    </Suspense>
   );
 }

@@ -495,3 +495,28 @@ class AuthenticationTests(TestCase):
 
         rotate_resp = self.client.post(self.refresh_url, {"refresh_token": raw_refresh}, format='json')
         self.assertEqual(rotate_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_theme_preference_persists_across_patch_and_get(self):
+        user = User.objects.create_user(
+            email="theme@example.com",
+            password="Password123!",
+            full_name="Theme User",
+            status=User.AccountStatus.ACTIVE,
+        )
+        _, access_token = create_user_session(user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access_token}')
+
+        resp = self.client.patch(
+            self.me_url,
+            {"theme_preference": "DARK", "preferred_language": "am"},
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        me_resp = self.client.get(self.me_url)
+        self.assertEqual(me_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(me_resp.data['data']['user']['preferred_language'], 'am')
+        self.assertEqual(me_resp.data['data']['user']['profile']['theme_preference'], 'DARK')
+
+        bad_resp = self.client.patch(self.me_url, {"theme_preference": "NEON"}, format='json')
+        self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)

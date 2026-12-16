@@ -21,11 +21,13 @@ import {
 import { apiRequest } from "@/services/api";
 import RealQRCode from "@/components/events/RealQRCode";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function EventQrManagementPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
   const eventId = (params?.eventId as string) || "";
+  const { t } = useLanguage();
 
   const [eventData, setEventData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -212,11 +214,11 @@ export default function EventQrManagementPage() {
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Event QR Code &amp; Printable Card
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                {t("events.qrPortalTitle", "Event QR Code & Printable Card")}
               </h1>
-              <p className="text-xs text-[#736B5E]">
-                Real scannable QR code for {eventData?.title || "this event"}
+              <p className="text-xs text-[#736B5E] dark:text-[#B9AA95]">
+                {eventData?.title || ""}
               </p>
             </div>
           </div>
@@ -225,18 +227,18 @@ export default function EventQrManagementPage() {
             <button
               type="button"
               onClick={handleDownloadPng}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3.5 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#2B2118] px-3.5 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9] dark:hover:bg-[#3A2C20]"
             >
               <Download className="h-4 w-4" />
-              <span>Download PNG</span>
+              <span>{t("events.qrDownload", "Download QR PNG")}</span>
             </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#EAE3D6] dark:hover:bg-[#2D241C]"
             >
               <Printer className="h-4 w-4 text-[#C18B58]" />
-              <span>Print Card</span>
+              <span>{t("events.qrPrint", "Print QR Flyer")}</span>
             </button>
             {guestToken && (
               <Link
