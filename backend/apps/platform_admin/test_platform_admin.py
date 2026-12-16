@@ -754,3 +754,197 @@ class PlatformSuperAdminTests(TestCase):
         pay_csv = self.client.get('/api/v1/platform-admin/payments/?export=csv')
         self.assertEqual(pay_csv.status_code, status.HTTP_200_OK)
         self.assertIn('text/csv', pay_csv['Content-Type'])
+
+
+class PlatformProfileSupportThemeNotificationTests(TestCase):
+    """Verifies theme defaults/overrides, profile/avatar/session APIs, support visibility, and notifications."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.owner_user = User.objects.create_user(
+            email='famowner@kinkeep.com',
+            password='SecurePassword123!',
+            full_name='Abebe Kebede',
+            is_verified=True,
+            status=User.AccountStatus.ACTIVE,
+        )
+        self.other_user = User.objects.create_user(
+            email='stranger@kinkeep.com',
+            password='SecurePassword123!',
+            full_name='Other Person',
+            is_verified=True,
+            status=User.AccountStatus.ACTIVE,
+        )
+        self.superadmin = User.objects.create_user(
+            email='rootadmin@kinkeep.com',
+            password='RootPassword123!',
+            full_name='Root Admin',
+            is_verified=True,
+            status=User.AccountStatus.ACTIVE,
+            is_staff=True,
+            is_superuser=True,
+        )
+        from apps.accounts.models import UserProfile
+        UserProfile.objects.get_or_create(user=self.owner_user)
+        UserProfile.objects.get_or_create(user=self.superadmin)
+        self.owner_role, _ = FamilyRole.objects.get_or_create(
+            code='OWNER', defaults={'name': 'Owner', 'is_system': True}
+        )
+        self.family = Family.objects.create(
+            name='Abebe Family',
+            slug='abebe-family',
+            created_by=self.owner_user,
+        )
+        FamilyMembership.objects.create(
+            family=self.family,
+            user=self.owner_user,
+            role=self.owner_role,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        )
+
+    def test_theme_default_and_user_override(self):
+        # Super Admin sets platform default_theme = DARK
+        self.client.force_authenticate(user=self.superadmin)
+        res = self.client.post(
+            '/api/v1/platform-admin/settings/',
+            {'key': 'general_operations', 'value': {'default_theme': 'DARK', 'default_storage_quota_gb': 5, 'session_timeout_hours': 24}},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        status_res = self.client.get('/api/v1/platform-admin/status/')
+        self.assertEqual(status_res.json()['data']['default_theme'], 'DARK')
+
+        # User with null theme_preference inherits DARK from platform default
+        self.client.force_authenticate(user=self.owner_user)
+        me1 = self.client.get('/api/v1/auth/me')
+        self.assertIsNone(me1.json()['data']['user']['profile']['theme_preference'])
+        self.assertEqual(me1.json()['data']['user']['effective_theme'], 'DARK')
+
+        # User overrides preference to LIGHT; must take priority over platform DARK
+        patch = self.client.patch(
+            '/api/v1/auth/me',
+            {'theme_preference': 'LIGHT', 'preferred_language': 'am', 'bio': 'ተጠቃሚ መግለጫ', 'location_country': 'Ethiopia'},
+            format='json',
+        )
+        self.assertEqual(patch.status_code, status.HTTP_200_OK)
+        u_data = patch.json()['data']['user']
+        self.assertEqual(u_data['profile']['theme_preference'], 'LIGHT')
+        self.assertEqual(u_data['effective_theme'], 'LIGHT')
+        self.assertEqual(u_data['preferred_language'], 'am')
+        self.assertEqual(u_data['profile']['bio'], 'ተጠቃሚ መግለጫ')
+
+    def test_profile_avatar_password_and_sessions(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # Valid 1x1 PNG header bytes
+        png_bytes = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde'
+        self.client.force_authenticate(user=self.owner_user)
+
+        bad_file = SimpleUploadedFile('bad.txt', b'not an image', content_type='text/plain')
+        bad_res = self.client.post('/api/v1/auth/me/avatar', {'file': bad_file}, format='multipart')
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        good_file = SimpleUploadedFile('avatar.png', png_bytes, content_type='image/png')
+        up_res = self.client.post('/api/v1/auth/me/avatar', {'file': good_file}, format='multipart')
+        self.assertEqual(up_res.status_code, status.HTTP_200_OK)
+        avatar_url = up_res.json()['data']['user']['profile']['avatar_url']
+        self.assertTrue(avatar_url.startswith('/api/v1/auth/avatar/'))
+
+        serve_res = self.client.get(avatar_url)
+        self.assertEqual(serve_res.status_code, status.HTTP_200_OK)
+        self.assertGreater(len(b"".join(serve_res.streaming_content)), 0)
+        if getattr(serve_res, 'file_to_stream', None):
+            serve_res.file_to_stream.close()
+
+        del_res = self.client.delete('/api/v1/auth/me/avatar')
+        self.assertEqual(del_res.status_code, status.HTTP_200_OK)
+        self.assertIsNone(del_res.json()['data']['user']['profile']['avatar_url'])
+
+        # Password change
+        pw_bad = self.client.post(
+            '/api/v1/auth/password/change',
+            {'current_password': 'WrongPassword1!', 'new_password': 'NewStrongPassword123!', 'confirm_password': 'NewStrongPassword123!'},
+            format='json',
+        )
+        self.assertEqual(pw_bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+        pw_ok = self.client.post(
+            '/api/v1/auth/password/change',
+            {'current_password': 'SecurePassword123!', 'new_password': 'NewStrongPassword123!', 'confirm_password': 'NewStrongPassword123!'},
+            format='json',
+        )
+        self.assertEqual(pw_ok.status_code, status.HTTP_200_OK)
+        self.owner_user.refresh_from_db()
+        self.assertTrue(self.owner_user.check_password('NewStrongPassword123!'))
+
+        # Session listing and revoke
+        create_user_session(self.owner_user, ip_address='127.0.0.1', user_agent='Mozilla/5.0 Chrome/120 Windows')
+        create_user_session(self.owner_user, ip_address='127.0.0.2', user_agent='Mozilla/5.0 Safari iPhone')
+        sess_res = self.client.get('/api/v1/auth/sessions')
+        self.assertEqual(sess_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(sess_res.json()['data']), 2)
+        first_sid = sess_res.json()['data'][0]['id']
+        rev = self.client.delete(f'/api/v1/auth/sessions/{first_sid}')
+        self.assertEqual(rev.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(self.client.get('/api/v1/auth/sessions').json()['data']), 1)
+
+    def test_support_conversation_privacy_and_notifications(self):
+        from apps.notifications.models import Notification
+
+        # Owner creates a workspace-linked support ticket
+        self.client.force_authenticate(user=self.owner_user)
+        create_res = self.client.post(
+            '/api/v1/support/tickets/',
+            {
+                'subject': 'Need help with Chapa verification',
+                'category': 'BILLING',
+                'priority': 'HIGH',
+                'family_slug': self.family.slug,
+                'description': 'Our bank transfer reference was submitted today.',
+            },
+            format='json',
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        ticket_id = create_res.json()['data']['id']
+
+        # Super Admin must receive persistent unread SUPPORT notification
+        self.client.force_authenticate(user=self.superadmin)
+        admin_unread = self.client.get('/api/v1/notifications/unread-count/').json()['data']['unread_count']
+        self.assertGreaterEqual(admin_unread, 1)
+
+        # Super Admin posts an Internal Staff Note AND a Public Reply
+        self.client.post(
+            f'/api/v1/platform-admin/support/{ticket_id}/',
+            {'message': 'INTERNAL: checking CBE ledger', 'is_internal_note': True, 'status': 'IN_PROGRESS'},
+            format='json',
+        )
+        self.client.post(
+            f'/api/v1/platform-admin/support/{ticket_id}/',
+            {'message': 'We received your ticket and are verifying it now.', 'is_internal_note': False, 'status': 'WAITING_USER'},
+            format='json',
+        )
+
+        # Family owner fetches ticket -> MUST see public reply, MUST NEVER see internal note
+        self.client.force_authenticate(user=self.owner_user)
+        t_detail = self.client.get(f'/api/v1/support/tickets/{ticket_id}/').json()['data']
+        msgs = [m['message'] for m in t_detail['messages']]
+        self.assertIn('We received your ticket and are verifying it now.', msgs)
+        self.assertNotIn('INTERNAL: checking CBE ledger', msgs)
+
+        # Family workspace unread count & notification list reflect Super Admin reply
+        fam_unread = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/notifications/unread-count/').json()['data']['unread_count']
+        self.assertGreaterEqual(fam_unread, 1)
+
+        # Mark all read in family workspace resets unread count to 0
+        self.client.post(f'/api/v1/families/by-slug/{self.family.slug}/notifications/mark-read/', {}, format='json')
+        self.assertEqual(
+            self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/notifications/unread-count/').json()['data']['unread_count'],
+            0,
+        )
+
+        # Unrelated user gets 404 on this ticket
+        self.client.force_authenticate(user=self.other_user)
+        self.assertEqual(self.client.get(f'/api/v1/support/tickets/{ticket_id}/').status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(Notification.objects.filter(recipient=self.owner_user, category='SUPPORT').exists())
+

@@ -137,6 +137,7 @@ class PlatformPublicStatusView(APIView):
             "maintenance_mode": bool(cfg.get("maintenance_mode", False)),
             "maintenance_message": cfg.get("maintenance_message", ""),
             "allow_registrations": bool(cfg.get("allow_registrations", True)),
+            "default_theme": str(cfg.get("default_theme", "LIGHT")),
             "active_notices": PlatformNoticeSerializer(notices, many=True).data,
         })
 
@@ -1097,7 +1098,8 @@ class AdminSupportTicketDetailView(APIView):
             return _error_response("NOT_FOUND", "Ticket not found.", status.HTTP_404_NOT_FOUND)
 
         message_text = (request.data.get('message') or '').strip()
-        is_internal = bool(request.data.get('is_internal_note', False))
+        raw_internal = request.data.get('is_internal_note', False)
+        is_internal = raw_internal in (True, 'true', 'True', '1', 1)
         new_status = (request.data.get('status') or '').strip().upper()
         assign_self = bool(request.data.get('assign_to_me', False))
 
@@ -1137,22 +1139,47 @@ class AdminSupportTicketDetailView(APIView):
                     request=request,
                 )
 
-            # Notify submitting user when a public (non-internal) reply is sent
-            if message_text and not is_internal and ticket.user:
-                Notification.objects.create(
-                    family=ticket.family,
-                    recipient=ticket.user,
-                    actor=request.user,
-                    category=Notification.Category.SUPPORT,
-                    title=f"Support Reply on {ticket.ticket_number}",
-                    description=message_text[:200],
-                    action_url=f"/support?ticket={ticket.id}",
+            # Notify submitting user (and workspace owners if family-scoped) when a public reply is sent
+            if message_text and not is_internal:
+                action_url = (
+                    f"/support?ticket={ticket.id}&family={ticket.family.slug}"
+                    if ticket.family_id
+                    else f"/support?ticket={ticket.id}"
                 )
-                dispatch_notice_email(
-                    ticket.user.email,
-                    f"[KinKeep Support] Update on {ticket.ticket_number}: {ticket.subject}",
-                    f"A KinKeep Support Administrator replied to your ticket {ticket.ticket_number}:\n\n{message_text}\n\nView full conversation in KinKeep Support.",
-                )
+                recipients = []
+                if ticket.user and ticket.user.deleted_at is None:
+                    recipients.append(ticket.user)
+                if ticket.family_id:
+                    from apps.families.models import FamilyMembership, FamilyRole
+                    owner_users = User.objects.filter(
+                        family_memberships__family=ticket.family,
+                        family_memberships__status=FamilyMembership.MembershipStatus.ACTIVE,
+                        family_memberships__role__code__in=[
+                            FamilyRole.SystemRole.OWNER,
+                            FamilyRole.SystemRole.LEGACY_STEWARD,
+                        ],
+                        deleted_at__isnull=True,
+                        status=User.AccountStatus.ACTIVE,
+                    ).distinct()
+                    for owner_user in owner_users:
+                        if owner_user.id != getattr(ticket.user, 'id', None):
+                            recipients.append(owner_user)
+
+                for recipient in recipients:
+                    Notification.objects.create(
+                        family=ticket.family,
+                        recipient=recipient,
+                        actor=request.user,
+                        category=Notification.Category.SUPPORT,
+                        title=f"Support Reply on {ticket.ticket_number}",
+                        description=message_text[:200],
+                        action_url=action_url,
+                    )
+                    dispatch_notice_email(
+                        recipient.email,
+                        f"[KinKeep Support] Update on {ticket.ticket_number}: {ticket.subject}",
+                        f"A KinKeep Support Administrator replied to ticket {ticket.ticket_number}:\n\n{message_text}\n\nView full conversation in KinKeep Support.",
+                    )
 
         return success_response(
             data={"message_id": str(msg.id) if msg else None, "ticket": SupportTicketDetailSerializer(ticket).data},
@@ -1191,6 +1218,10 @@ class AdminPlatformSettingsView(APIView):
             if quota_gb < 1 or timeout_h < 1:
                 return _error_response("VALIDATION_ERROR", "Storage quota and session timeout must be at least 1.", status.HTTP_400_BAD_REQUEST)
 
+            raw_theme = str(value.get('default_theme', 'LIGHT') or 'LIGHT').strip().upper()
+            if raw_theme not in ('LIGHT', 'DARK', 'SYSTEM'):
+                return _error_response("VALIDATION_ERROR", "Default theme must be LIGHT, DARK, or SYSTEM.", status.HTTP_400_BAD_REQUEST)
+
             value = {
                 'maintenance_mode': bool(value.get('maintenance_mode', False)),
                 'maintenance_message': str(value.get('maintenance_message') or '').strip() or (
@@ -1200,6 +1231,7 @@ class AdminPlatformSettingsView(APIView):
                 'allow_registrations': bool(value.get('allow_registrations', True)),
                 'default_storage_quota_gb': quota_gb,
                 'session_timeout_hours': timeout_h,
+                'default_theme': raw_theme,
             }
 
         with transaction.atomic():

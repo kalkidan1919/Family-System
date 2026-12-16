@@ -29,6 +29,7 @@ DEFAULT_GENERAL_SETTINGS: Dict[str, Any] = {
     'allow_registrations': True,
     'default_storage_quota_gb': 5,
     'session_timeout_hours': 24,
+    'default_theme': 'LIGHT',
 }
 
 
@@ -330,6 +331,25 @@ def reconcile_payment_transaction(
             },
             request=request,
         )
+
+        if tx.family_id and normalized_target in (
+            PaymentTransaction.TransactionStatus.COMPLETED,
+            PaymentTransaction.TransactionStatus.FAILED,
+        ):
+            from apps.notifications.services import notify_family_members
+            status_word = "Approved & Activated" if normalized_target == PaymentTransaction.TransactionStatus.COMPLETED else "Marked Failed"
+            notify_family_members(
+                family=tx.family,
+                title=f"Payment {status_word}: {tx.reference}",
+                description=(
+                    f"Payment of {tx.amount} {tx.currency} ({tx.provider}) was {status_word.lower()}. "
+                    f"Note: {cleaned_reason}"
+                ),
+                category=Notification.Category.PAYMENT,
+                actor=actor,
+                action_url=f"/{tx.family.slug}/billing",
+                role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.LEGACY_STEWARD],
+            )
 
     return tx, old_status
 

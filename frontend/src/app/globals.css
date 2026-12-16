@@ -1,15 +1,30 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --font-playfair: 'Playfair Display', Georgia, serif;
-  --font-inter: 'Inter', system-ui, sans-serif;
+  --font-playfair: 'Playfair Display', 'Noto Sans Ethiopic', Georgia, serif;
+  --font-inter: 'Inter', 'Noto Sans Ethiopic', system-ui, sans-serif;
   --bg-ivory: #F6F1E9;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #FAF8F5;
+  --border-warm: #EAE3D6;
   --gold-primary: #C18B58;
   --charcoal: #343434;
+  --text-muted: #736B5E;
+}
+
+.dark {
+  --bg-ivory: #141210;
+  --surface-card: #1C1916;
+  --surface-subtle: #241F1A;
+  --border-warm: #342D25;
+  --gold-primary: #D49B63;
+  --charcoal: #F2ECE1;
+  --text-muted: #B6AC9B;
+  color-scheme: dark;
 }
 
 body {
@@ -17,10 +32,87 @@ body {
   background-color: var(--bg-ivory);
   font-family: var(--font-inter);
   -webkit-font-smoothing: antialiased;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 h1, h2, h3, h4, .font-serif {
   font-family: var(--font-playfair);
+}
+
+/* Warm archival dark-mode surface harmonization for KinKeep hex/palette tokens */
+.dark body,
+.dark .bg-ivory-100,
+.dark .bg-\[\#F6F1E9\] {
+  background-color: #141210 !important;
+  color: #F2ECE1;
+}
+
+.dark .bg-white {
+  background-color: #1C1916 !important;
+}
+
+.dark .bg-ivory-50,
+.dark .bg-ivory-50\/50,
+.dark .bg-\[\#FAF8F5\],
+.dark .bg-\[\#FAF5EE\],
+.dark .bg-\[\#FAF5EE\]\/60,
+.dark .bg-\[\#FDFBF7\] {
+  background-color: #241F1A !important;
+}
+
+.dark .bg-\[\#F2ECE1\] {
+  background-color: #2C261F !important;
+}
+
+.dark .text-charcoal-900,
+.dark .text-\[\#2B2B2B\],
+.dark .text-\[\#343434\] {
+  color: #F2ECE1 !important;
+}
+
+.dark .text-charcoal-700,
+.dark .text-charcoal-600,
+.dark .text-\[\#5A5A5A\] {
+  color: #D4CBBD !important;
+}
+
+.dark .text-charcoal-500,
+.dark .text-charcoal-400,
+.dark .text-\[\#736B5E\],
+.dark .text-\[\#7A7A7A\],
+.dark .text-\[\#A89F91\] {
+  color: #A89F91 !important;
+}
+
+.dark .border-border,
+.dark .border-\[\#EAE3D6\],
+.dark .border-\[\#E5DEC9\],
+.dark .border-\[\#F2ECE1\] {
+  border-color: #342D25 !important;
+}
+
+.dark .divide-\[\#EAE3D6\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #342D25 !important;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]),
+.dark select,
+.dark textarea {
+  background-color: #241F1A !important;
+  color: #F2ECE1 !important;
+  border-color: #3D352B !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #8F8577 !important;
+}
+
+.dark .hover\:bg-\[\#FAF8F5\]:hover,
+.dark .hover\:bg-ivory-50:hover,
+.dark .hover\:bg-ivory-100:hover,
+.dark .hover\:bg-white:hover {
+  background-color: #2B251E !important;
 }
 
 /* Subtle Ethiopian cross motif / geometric pattern styling */
@@ -30,4 +122,10 @@ h1, h2, h3, h4, .font-serif {
   background-size: 26px 26px;
   background-position: 0 0, 13px 13px;
   opacity: 0.12;
+}
+
+.dark .ethiopian-pattern-overlay {
+  background-color: #141210;
+  background-image: radial-gradient(#D49B63 0.65px, transparent 0.65px), radial-gradient(#D49B63 0.65px, #141210 0.65px);
+  opacity: 0.08;
 }

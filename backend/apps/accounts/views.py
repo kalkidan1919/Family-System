@@ -446,3 +446,233 @@ class CurrentUserView(APIView):
     )
     def put(self, request):
         return self.patch(request)
+
+
+def _describe_user_agent(ua: str) -> str:
+    agent = (ua or '').strip()
+    if not agent:
+        return "Web Browser"
+    browser = "Browser"
+    for name in ("Edg", "Chrome", "Firefox", "Safari"):
+        if name in agent:
+            browser = "Microsoft Edge" if name == "Edg" else name
+            break
+    os_name = "Unknown Device"
+    for os_key, label in (
+        ("Windows", "Windows"),
+        ("iPhone", "iPhone"),
+        ("iPad", "iPad"),
+        ("Android", "Android"),
+        ("Macintosh", "macOS"),
+        ("Linux", "Linux"),
+    ):
+        if os_key in agent:
+            os_name = label
+            break
+    return f"{browser} on {os_name}"
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from apps.accounts.serializers import ChangePasswordSerializer
+
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        if not request.user.check_password(serializer.validated_data['current_password']):
+            return _error_response(
+                code="INVALID_PASSWORD",
+                message="Your current password is incorrect.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        request.user.set_password(serializer.validated_data['new_password'])
+        request.user.save(update_fields=['password', 'updated_at'])
+        return success_response(message="Password changed successfully.")
+
+
+class UserSessionListView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from apps.accounts.models import UserSession
+
+        sessions = UserSession.objects.filter(
+            user=request.user,
+            is_revoked=False,
+            expires_at__gt=timezone.now(),
+        ).order_by('-created_at')[:25]
+        data = [
+            {
+                "id": str(s.id),
+                "device_label": _describe_user_agent(s.user_agent),
+                "user_agent": (s.user_agent or "")[:180],
+                "ip_address": s.ip_address or "Unknown IP",
+                "created_at": s.created_at.isoformat(),
+                "expires_at": s.expires_at.isoformat(),
+            }
+            for s in sessions
+        ]
+        return success_response(data=data)
+
+
+class UserSessionRevokeView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def delete(self, request, session_id):
+        from apps.accounts.models import UserSession
+
+        updated = UserSession.objects.filter(
+            id=session_id,
+            user=request.user,
+            is_revoked=False,
+        ).update(is_revoked=True)
+        if not updated:
+            return _error_response(
+                code="SESSION_NOT_FOUND",
+                message="Active session not found.",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        return success_response(message="Session revoked successfully.")
+
+
+class UserSessionRevokeOthersView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        import hashlib
+        from apps.accounts.models import UserSession
+
+        current_refresh = (request.data.get('current_refresh_token') or '').strip()
+        qs = UserSession.objects.filter(user=request.user, is_revoked=False)
+        if current_refresh:
+            current_hash = hashlib.sha256(current_refresh.encode('utf-8')).hexdigest()
+            qs = qs.exclude(refresh_token_hash=current_hash)
+        revoked = qs.update(is_revoked=True)
+        return success_response(
+            data={"revoked_count": revoked},
+            message=f"Revoked {revoked} session(s).",
+        )
+
+
+def _detect_avatar_ext(header: bytes):
+    if header.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'png', 'image/png'
+    if header.startswith(b'\xff\xd8\xff'):
+        return 'jpg', 'image/jpeg'
+    if len(header) >= 12 and header[:4] == b'RIFF' and header[8:12] == b'WEBP':
+        return 'webp', 'image/webp'
+    return None, None
+
+
+class UserAvatarUploadView(APIView):
+    from rest_framework.parsers import FormParser, MultiPartParser
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        import os
+        import uuid
+        from django.conf import settings
+        from apps.accounts.models import UserProfile
+
+        file_obj = request.FILES.get('file') or request.FILES.get('avatar')
+        if not file_obj:
+            return _error_response("MISSING_FILE", "Please select an image file (PNG, JPG, or WEBP).", status.HTTP_400_BAD_REQUEST)
+        if file_obj.size > 5 * 1024 * 1024:
+            return _error_response("FILE_TOO_LARGE", "Profile photo must be 5 MB or smaller.", status.HTTP_400_BAD_REQUEST)
+
+        header = file_obj.read(16)
+        file_obj.seek(0)
+        ext, _ = _detect_avatar_ext(header)
+        if not ext:
+            return _error_response("INVALID_IMAGE", "Unsupported image format. Please upload a PNG, JPG, or WEBP image.", status.HTTP_400_BAD_REQUEST)
+
+        avatars_dir = os.path.realpath(os.path.join(str(settings.MEDIA_ROOT), 'user_avatars'))
+        os.makedirs(avatars_dir, exist_ok=True)
+
+        media_id = uuid.uuid4()
+        filename = f"{media_id}.{ext}"
+        dest_path = os.path.realpath(os.path.join(avatars_dir, filename))
+        if not dest_path.startswith(avatars_dir + os.sep):
+            return _error_response("INVALID_PATH", "Invalid storage path.", status.HTTP_400_BAD_REQUEST)
+
+        with open(dest_path, 'wb+') as dest:
+            for chunk in file_obj.chunks():
+                dest.write(chunk)
+
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        old_filename = profile.avatar_filename
+        profile.avatar_media_id = media_id
+        profile.avatar_filename = filename
+        profile.save(update_fields=['avatar_media_id', 'avatar_filename', 'updated_at'])
+        request.user.profile = profile
+
+        if old_filename and old_filename != filename:
+            old_path = os.path.realpath(os.path.join(avatars_dir, old_filename))
+            if old_path.startswith(avatars_dir + os.sep) and os.path.exists(old_path):
+                try:
+                    os.remove(old_path)
+                except OSError:
+                    pass
+
+        return success_response(
+            data={"user": UserSerializer(request.user).data},
+            message="Profile photo updated successfully.",
+        )
+
+    def delete(self, request):
+        import os
+        from django.conf import settings
+        from apps.accounts.models import UserProfile
+
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        old_filename = profile.avatar_filename
+        profile.avatar_media_id = None
+        profile.avatar_filename = ''
+        profile.save(update_fields=['avatar_media_id', 'avatar_filename', 'updated_at'])
+        request.user.profile = profile
+
+        if old_filename:
+            avatars_dir = os.path.realpath(os.path.join(str(settings.MEDIA_ROOT), 'user_avatars'))
+            old_path = os.path.realpath(os.path.join(avatars_dir, old_filename))
+            if old_path.startswith(avatars_dir + os.sep) and os.path.exists(old_path):
+                try:
+                    os.remove(old_path)
+                except OSError:
+                    pass
+
+        return success_response(
+            data={"user": UserSerializer(request.user).data},
+            message="Profile photo removed.",
+        )
+
+
+class UserAvatarServeView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, user_id):
+        import os
+        import re
+        from django.conf import settings
+        from django.http import FileResponse, Http404
+        from apps.accounts.models import UserProfile
+
+        profile = UserProfile.objects.filter(user_id=user_id).first()
+        if not profile or not profile.avatar_filename:
+            raise Http404("Avatar not found.")
+        if not re.match(r'^[a-f0-9-]+\.(png|jpg|webp)$', profile.avatar_filename, re.IGNORECASE):
+            raise Http404("Invalid avatar reference.")
+
+        avatars_dir = os.path.realpath(os.path.join(str(settings.MEDIA_ROOT), 'user_avatars'))
+        target_path = os.path.realpath(os.path.join(avatars_dir, profile.avatar_filename))
+        if not target_path.startswith(avatars_dir + os.sep) or not os.path.isfile(target_path):
+            raise Http404("Avatar file missing.")
+
+        ext = profile.avatar_filename.rsplit('.', 1)[-1].lower()
+        content_type = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp'}.get(ext, 'application/octet-stream')
+        resp = FileResponse(open(target_path, 'rb'), content_type=content_type)
+        resp['Cache-Control'] = 'public, max-age=3600'
+        return resp

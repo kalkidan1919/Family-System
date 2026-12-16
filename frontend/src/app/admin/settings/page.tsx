@@ -11,8 +11,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AdminSettingsPage() {
+  const { refreshTheme } = useTheme();
+  const { t } = useLanguage();
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState(
     "KinKeep is currently undergoing scheduled platform maintenance. Family archives are safe and access will resume shortly."
@@ -20,6 +24,7 @@ export default function AdminSettingsPage() {
   const [allowRegistrations, setAllowRegistrations] = useState(true);
   const [defaultStorageQuota, setDefaultStorageQuota] = useState(5);
   const [sessionTimeoutHours, setSessionTimeoutHours] = useState(24);
+  const [defaultTheme, setDefaultTheme] = useState<ThemePreference>("LIGHT");
 
   const [notices, setNotices] = useState<any[]>([]);
   const [noticeTitle, setNoticeTitle] = useState("");
@@ -50,6 +55,7 @@ export default function AdminSettingsPage() {
       if (cfg.allow_registrations !== undefined) setAllowRegistrations(Boolean(cfg.allow_registrations));
       if (cfg.default_storage_quota_gb !== undefined) setDefaultStorageQuota(Number(cfg.default_storage_quota_gb));
       if (cfg.session_timeout_hours !== undefined) setSessionTimeoutHours(Number(cfg.session_timeout_hours));
+      if (cfg.default_theme) setDefaultTheme(String(cfg.default_theme).toUpperCase() as ThemePreference);
     } else {
       setErrorMsg(sRes.error?.message || "Failed to load platform settings.");
     }
@@ -88,8 +94,9 @@ export default function AdminSettingsPage() {
           allow_registrations: allowRegistrations,
           default_storage_quota_gb: Number(defaultStorageQuota),
           session_timeout_hours: Number(sessionTimeoutHours),
+          default_theme: defaultTheme,
         },
-        description: "System-wide maintenance, registration, quota, and session settings",
+        description: "System-wide maintenance, registration, quota, session, and default theme settings",
       }),
     });
 
@@ -98,6 +105,7 @@ export default function AdminSettingsPage() {
       setErrorMsg(res.error?.message || "Failed to save platform settings.");
       return;
     }
+    await refreshTheme();
     setSavedFeedback(res.message || "Platform settings saved and enforced.");
   };
 
@@ -263,6 +271,33 @@ export default function AdminSettingsPage() {
                   onChange={(e) => setSessionTimeoutHours(Number(e.target.value))}
                   className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2"
                 />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 text-xs space-y-2">
+              <div>
+                <h4 className="font-bold text-[#2B2B2B]">{t("admin.defaultTheme")}</h4>
+                <p className="text-[11px] text-[#736B5E] mt-0.5">{t("admin.defaultThemeHelp")}</p>
+              </div>
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                {(["LIGHT", "DARK", "SYSTEM"] as ThemePreference[]).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setDefaultTheme(opt)}
+                    className={`rounded-xl border px-3 py-2 font-semibold transition ${
+                      defaultTheme === opt
+                        ? "border-[#C18B58] bg-[#C18B58] text-white"
+                        : "border-[#EAE3D6] bg-white text-[#2B2B2B] hover:border-[#C18B58]"
+                    }`}
+                  >
+                    {opt === "LIGHT"
+                      ? t("theme.light")
+                      : opt === "DARK"
+                      ? t("theme.dark")
+                      : t("theme.system")}
+                  </button>
+                ))}
               </div>
             </div>
 

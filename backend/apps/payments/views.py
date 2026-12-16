@@ -107,6 +107,17 @@ class BankTransferSubmitView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_platform_super_admins
+        notify_platform_super_admins(
+            title="Bank Transfer Verification Needed",
+            description=f"{family.name} submitted a {tx.currency} {tx.amount} bank transfer reference ({tx.reference}).",
+            category=Notification.Category.PAYMENT,
+            actor=request.user,
+            family=family,
+            action_url="/admin/billing",
+        )
+
         return success_response(
             data=PaymentTransactionSerializer(tx).data,
             message="Bank transfer reference submitted and queued for administrator verification.",

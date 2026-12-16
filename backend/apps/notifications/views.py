@@ -60,6 +60,24 @@ class FamilyNotificationMarkReadView(APIView):
         return success_response(data={"marked_read": updated}, message="Notifications marked as read.")
 
 
+class FamilyNotificationUnreadCountView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, *args, **kwargs):
+        unread_count = (
+            Notification.objects.filter(recipient=request.user, is_read=False)
+            .filter(
+                Q(family=request.family)
+                | Q(
+                    family__isnull=True,
+                    category__in=[Notification.Category.PLATFORM_NOTICE, Notification.Category.SUPPORT],
+                )
+            )
+            .count()
+        )
+        return success_response(data={"unread_count": unread_count})
+
+
 class UserGlobalNotificationListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -82,3 +100,11 @@ class UserGlobalNotificationMarkReadView(APIView):
             qs = qs.filter(id=notification_id)
         updated = qs.update(is_read=True)
         return success_response(data={"marked_read": updated}, message="Notifications marked as read.")
+
+
+class UserGlobalNotificationUnreadCountView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        unread_count = Notification.objects.filter(recipient=request.user, is_read=False).count()
+        return success_response(data={"unread_count": unread_count})

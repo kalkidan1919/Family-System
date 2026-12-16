@@ -4,7 +4,9 @@ from apps.accounts.views import (
     VerifyEmailView, ResendVerificationEmailView,
     GoogleOAuthUrlView, GoogleOAuthCallbackView,
     PasswordResetRequestView, PasswordResetConfirmView,
-    CurrentUserView
+    CurrentUserView, ChangePasswordView,
+    UserSessionListView, UserSessionRevokeView, UserSessionRevokeOthersView,
+    UserAvatarUploadView, UserAvatarServeView,
 )
 
 urlpatterns = [
@@ -18,5 +20,11 @@ urlpatterns = [
     path('google/callback', GoogleOAuthCallbackView.as_view(), name='auth-google-callback'),
     path('password-reset/request', PasswordResetRequestView.as_view(), name='auth-reset-request'),
     path('password-reset/confirm', PasswordResetConfirmView.as_view(), name='auth-reset-confirm'),
+    path('password/change', ChangePasswordView.as_view(), name='auth-password-change'),
     path('me', CurrentUserView.as_view(), name='auth-me'),
+    path('me/avatar', UserAvatarUploadView.as_view(), name='auth-me-avatar'),
+    path('avatar/<uuid:user_id>/', UserAvatarServeView.as_view(), name='auth-avatar-serve'),
+    path('sessions', UserSessionListView.as_view(), name='auth-sessions'),
+    path('sessions/revoke-others', UserSessionRevokeOthersView.as_view(), name='auth-sessions-revoke-others'),
+    path('sessions/<uuid:session_id>', UserSessionRevokeView.as_view(), name='auth-session-revoke'),
 ]

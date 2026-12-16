@@ -85,13 +85,27 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDModel, TimestampedModel):
         return self.status == self.AccountStatus.ACTIVE and self.deleted_at is None
 
 class UserProfile(UUIDModel, TimestampedModel):
-    """Extended user metadata, bio, location and timezone."""
+    """Extended user metadata, bio, location, timezone, avatar, and theme preference."""
+
+    class ThemePreference(models.TextChoices):
+        SYSTEM = 'SYSTEM', 'System Default'
+        LIGHT = 'LIGHT', 'Light Mode'
+        DARK = 'DARK', 'Dark Mode'
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     avatar_media_id = models.UUIDField(null=True, blank=True)
+    avatar_filename = models.CharField(max_length=120, blank=True, default='')
     bio = models.TextField(blank=True, null=True)
     location_country = models.CharField(max_length=100, blank=True, null=True)
     location_city = models.CharField(max_length=100, blank=True, null=True)
     timezone = models.CharField(max_length=50, default='UTC')
+    theme_preference = models.CharField(
+        max_length=10,
+        choices=ThemePreference.choices,
+        null=True,
+        blank=True,
+        default=None,
+    )
 
     class Meta:
         db_table = 'user_profiles'

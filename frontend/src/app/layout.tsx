@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { PlatformStatusGate } from "@/components/platform/PlatformStatusGate";
+import { ThemeProvider } from "@/contexts/ThemeContext";
+import { LanguageProvider } from "@/contexts/LanguageContext";
 
 export const metadata: Metadata = {
   title: "KinKeep — Digital Family Heritage & Memory Preservation Platform",
@@ -13,9 +15,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-ivory-100 text-charcoal-900 antialiased selection:bg-gold-500 selection:text-white">
-        <PlatformStatusGate>{children}</PlatformStatusGate>
+        <ThemeProvider>
+          <LanguageProvider>
+            <PlatformStatusGate>{children}</PlatformStatusGate>
+          </LanguageProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -97,6 +97,24 @@ def create_family_invitation(family: Family, inviter: User, email: str, role_cod
         expires_at=expires_at,
     )
 
+    existing_invitee = User.objects.filter(
+        email=normalized_email,
+        deleted_at__isnull=True,
+        status=User.AccountStatus.ACTIVE,
+    ).first()
+    if existing_invitee and existing_invitee.id != getattr(inviter, 'id', None):
+        from apps.notifications.models import Notification
+        from apps.notifications.services import create_notification
+        create_notification(
+            family=family,
+            recipient=existing_invitee,
+            actor=inviter,
+            category=Notification.Category.INVITE,
+            title=f"Invitation to Join {family.name}",
+            description=f"{inviter.full_name or inviter.email} invited you as {role.name}. Check your invitation email to accept.",
+            action_url="/families",
+        )
+
     return invitation, raw_token
 
 
@@ -234,5 +252,18 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
 
     from apps.families.legacy_services import attach_invited_user_to_pending_nomination
     attach_invited_user_to_pending_nomination(invitation=invitation, user=user)
+
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_family_members
+    notify_family_members(
+        family=invitation.family,
+        title="New Family Member Joined",
+        description=f"{user.full_name or user.email} accepted the invitation and joined {invitation.family.name} as {invitation.role.name}.",
+        category=Notification.Category.INVITE,
+        actor=user,
+        action_url=f"/{invitation.family.slug}/members",
+        role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN, FamilyRole.SystemRole.LEGACY_STEWARD],
+        exclude_user_id=user.id,
+    )
 
     return membership

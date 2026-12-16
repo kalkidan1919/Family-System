@@ -19,8 +19,10 @@ import {
   User as UserIcon,
   ChevronRight,
   ShieldCheck,
+  LifeBuoy,
 } from "lucide-react";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface WorkspaceSidebarProps {
   familySlug: string;
@@ -30,23 +32,25 @@ interface WorkspaceSidebarProps {
 export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const access = useWorkspaceAccess();
+  const { t } = useLanguage();
   const displayFamilyName = access.familyName || familyName;
 
   const navigation = [
-    { name: "Dashboard", href: `/${familySlug}/dashboard`, icon: LayoutDashboard, visible: true },
-    { name: "Family Tree", href: `/${familySlug}/tree`, icon: GitFork, visible: true },
-    { name: "Members", href: `/${familySlug}/members`, icon: Users, visible: !access.loading && access.canViewMembers },
-    { name: "Heritage", href: `/${familySlug}/heritage`, icon: Scroll, visible: true },
-    { name: "Stories", href: `/${familySlug}/stories`, icon: BookOpen, visible: true },
-    { name: "Timeline", href: `/${familySlug}/timeline`, icon: Clock, visible: true },
-    { name: "Events", href: `/${familySlug}/events`, icon: Calendar, visible: true },
-    { name: "Memories", href: `/${familySlug}/memories`, icon: ImageIcon, visible: true },
-    { name: "Albums", href: `/${familySlug}/albums`, icon: FolderArchive, visible: true },
-    { name: "Notifications", href: `/${familySlug}/notifications`, icon: Bell, visible: true },
-    { name: "Family Legacy", href: `/${familySlug}/legacy`, icon: Crown, visible: true },
-    { name: "Subscription", href: `/${familySlug}/billing`, icon: CreditCard, visible: !access.loading && access.canManageBilling },
-    { name: "Settings", href: `/${familySlug}/settings`, icon: Settings, visible: !access.loading && access.canManageSettings },
-    { name: "My Account", href: "/profile", icon: UserIcon, visible: !access.loading && !access.isOwner },
+    { name: t("nav.dashboard"), href: `/${familySlug}/dashboard`, icon: LayoutDashboard, visible: true },
+    { name: t("nav.familyTree"), href: `/${familySlug}/tree`, icon: GitFork, visible: true },
+    { name: t("nav.members"), href: `/${familySlug}/members`, icon: Users, visible: !access.loading && access.canViewMembers },
+    { name: t("nav.heritage"), href: `/${familySlug}/heritage`, icon: Scroll, visible: true },
+    { name: t("nav.stories"), href: `/${familySlug}/stories`, icon: BookOpen, visible: true },
+    { name: t("nav.timeline"), href: `/${familySlug}/timeline`, icon: Clock, visible: true },
+    { name: t("nav.events"), href: `/${familySlug}/events`, icon: Calendar, visible: true },
+    { name: t("nav.memories"), href: `/${familySlug}/memories`, icon: ImageIcon, visible: true },
+    { name: t("nav.albums"), href: `/${familySlug}/albums`, icon: FolderArchive, visible: true },
+    { name: t("nav.notifications"), href: `/${familySlug}/notifications`, icon: Bell, visible: true },
+    { name: t("nav.legacy"), href: `/${familySlug}/legacy`, icon: Crown, visible: true },
+    { name: t("nav.billing"), href: `/${familySlug}/billing`, icon: CreditCard, visible: !access.loading && access.canManageBilling },
+    { name: t("nav.support"), href: `/support?family=${encodeURIComponent(familySlug)}`, icon: LifeBuoy, visible: true },
+    { name: t("nav.settings"), href: `/${familySlug}/settings`, icon: Settings, visible: !access.loading && access.canManageSettings },
+    { name: t("nav.myAccount"), href: "/profile", icon: UserIcon, visible: !access.loading && !access.isOwner },
   ].filter((item) => item.visible);
 
   return (
@@ -73,7 +77,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
         {/* Current Family Badge */}
         <div className="p-4 mx-3 my-3 rounded-xl bg-ivory-100 border border-border">
           <div className="text-[10px] uppercase font-bold tracking-widest text-gold-700">
-            Active Workspace
+            {t("nav.activeWorkspace")}
           </div>
           <div className="font-serif font-bold text-sm text-charcoal-900 truncate mt-0.5">
             {displayFamilyName}
@@ -90,7 +94,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
             href="/families"
             className="text-[11px] text-gold-600 hover:text-gold-700 font-medium mt-1 inline-flex items-center"
           >
-            Switch family <ChevronRight className="w-3 h-3 ml-0.5" />
+            {t("nav.switchFamily")} <ChevronRight className="w-3 h-3 ml-0.5" />
           </Link>
         </div>
 
@@ -121,7 +125,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
       <div className="p-4 border-t border-border bg-ivory-50/50 shrink-0">
         <div className="flex items-center space-x-2 text-[11px] text-charcoal-500">
           <ShieldCheck className="w-4 h-4 text-gold-600 shrink-0" />
-          <span>Tenant Isolated & Encrypted</span>
+          <span>{t("nav.tenantIsolated")}</span>
         </div>
       </div>
     </aside>

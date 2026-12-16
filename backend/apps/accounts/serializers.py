@@ -4,21 +4,64 @@ from django.contrib.auth.password_validation import validate_password
 from apps.accounts.models import User, UserProfile
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    avatar_url = serializers.SerializerMethodField()
+
     class Meta:
         model = UserProfile
-        fields = ['avatar_media_id', 'bio', 'location_country', 'location_city', 'timezone']
+        fields = [
+            'avatar_media_id',
+            'avatar_url',
+            'bio',
+            'location_country',
+            'location_city',
+            'timezone',
+            'theme_preference',
+        ]
+
+    def get_avatar_url(self, obj):
+        if obj.avatar_filename:
+            ts = int(obj.updated_at.timestamp()) if obj.updated_at else 0
+            return f"/api/v1/auth/avatar/{obj.user_id}/?v={ts}"
+        return None
+
 
 class UserSerializer(serializers.ModelSerializer):
     profile = UserProfileSerializer(read_only=True)
+    effective_theme = serializers.SerializerMethodField()
+    family_memberships = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             'id', 'email', 'full_name', 'phone_number', 'status',
             'is_verified', 'is_staff', 'is_superuser',
-            'preferred_language', 'last_login_at', 'created_at', 'profile'
+            'preferred_language', 'effective_theme',
+            'last_login_at', 'created_at', 'profile', 'family_memberships'
         ]
         read_only_fields = ['id', 'status', 'is_verified', 'is_staff', 'is_superuser', 'last_login_at', 'created_at']
+
+    def get_effective_theme(self, obj):
+        prof = getattr(obj, 'profile', None)
+        if prof and prof.theme_preference:
+            return prof.theme_preference
+        from apps.platform_admin.services import get_general_platform_settings
+        return str(get_general_platform_settings().get('default_theme', 'LIGHT'))
+
+    def get_family_memberships(self, obj):
+        memberships = obj.family_memberships.select_related('family', 'role').filter(
+            status='ACTIVE'
+        ).order_by('-created_at')[:20]
+        return [
+            {
+                'family_id': str(m.family_id),
+                'family_name': m.family.name,
+                'family_slug': m.family.slug,
+                'role_code': m.role.code if m.role else '',
+                'role_name': m.role.name if m.role else '',
+                'joined_at': m.created_at.isoformat() if m.created_at else None,
+            }
+            for m in memberships
+        ]
 
 class RegisterSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=320)
@@ -95,16 +138,34 @@ class UserUpdateSerializer(serializers.ModelSerializer):
     location_country = serializers.CharField(required=False, allow_blank=True, max_length=100)
     location_city = serializers.CharField(required=False, allow_blank=True, max_length=100)
     timezone = serializers.CharField(required=False, allow_blank=True, max_length=50)
+    theme_preference = serializers.ChoiceField(
+        choices=UserProfile.ThemePreference.choices,
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+    )
 
     class Meta:
         model = User
-        fields = ['full_name', 'phone_number', 'preferred_language', 'bio', 'location_country', 'location_city', 'timezone']
+        fields = [
+            'full_name',
+            'phone_number',
+            'preferred_language',
+            'bio',
+            'location_country',
+            'location_city',
+            'timezone',
+            'theme_preference',
+        ]
 
     def update(self, instance, validated_data):
         profile_data = {}
-        for field in ['bio', 'location_country', 'location_city', 'timezone']:
+        for field in ['bio', 'location_country', 'location_city', 'timezone', 'theme_preference']:
             if field in validated_data:
-                profile_data[field] = validated_data.pop(field)
+                val = validated_data.pop(field)
+                if field == 'theme_preference' and val == '':
+                    val = None
+                profile_data[field] = val
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
@@ -115,6 +176,19 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             for attr, value in profile_data.items():
                 setattr(profile, attr, value)
             profile.save()
+            instance.profile = profile
 
         return instance
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+    confirm_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate(self, data):
+        if data['new_password'] != data['confirm_password']:
+            raise serializers.ValidationError({"confirm_password": "New passwords do not match."})
+        validate_password(data['new_password'])
+        return data
 

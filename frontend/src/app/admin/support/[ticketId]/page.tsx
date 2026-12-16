@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Send, Loader2, AlertTriangle, CheckCircle2, UserCheck } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AdminTicketDetailPage() {
+  const { t } = useLanguage();
   const params = useParams();
   const ticketId = params?.ticketId as string;
 
@@ -219,16 +221,32 @@ export default function AdminTicketDetailPage() {
                   <option value="CLOSED">CLOSED</option>
                 </select>
               </div>
-              <div className="flex items-end pb-1">
-                <label className="flex items-center gap-2 font-semibold text-[#5A5A5A]">
-                  <input
-                    type="checkbox"
-                    checked={isInternalNote}
-                    onChange={(e) => setIsInternalNote(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#D5C9B8]"
-                  />
-                  <span>Mark reply as Internal Staff Note (private)</span>
-                </label>
+              <div>
+                <label className="block font-semibold mb-1">Visibility Mode</label>
+                <div className="grid grid-cols-1 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsInternalNote(false)}
+                    className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${
+                      !isInternalNote
+                        ? "border-[#C18B58] bg-[#FAF5EE] text-[#8E5C36]"
+                        : "border-[#EAE3D6] bg-white text-[#5A5A5A]"
+                    }`}
+                  >
+                    {t("support.publicReply")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsInternalNote(true)}
+                    className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${
+                      isInternalNote
+                        ? "border-amber-500 bg-amber-50 text-amber-900"
+                        : "border-[#EAE3D6] bg-white text-[#5A5A5A]"
+                    }`}
+                  >
+                    {t("support.internalNote")}
+                  </button>
+                </div>
               </div>
             </div>
 

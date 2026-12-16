@@ -29,6 +29,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ParentEdgeMeta {
   id: string;
@@ -119,6 +121,7 @@ interface DuplicateCandidate {
 export default function FamilyTreePage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "family";
+  const { t } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"DUAL_SIDE" | "NETWORK">("DUAL_SIDE");
@@ -894,7 +897,7 @@ export default function FamilyTreePage() {
               {generationNumbers.length === 1 ? "generation" : "generations"}
             </span>
           </div>
-          <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">Our Family Tree</h1>
+          <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">{t("tree.title")}</h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
             Explore paternal and maternal ancestry together across generations. Click any relative to inspect relationships or re-center the tree.
           </p>
@@ -907,7 +910,7 @@ export default function FamilyTreePage() {
             className="inline-flex items-center px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] bg-white hover:bg-[#F6F1E9] transition-colors shadow-xs space-x-1.5"
           >
             <Calculator className="w-3.5 h-3.5 text-[#C18B58]" />
-            <span>Find My Relationship</span>
+            <span>{t("tree.findRelationship")}</span>
           </Link>
 
           <Link
@@ -915,7 +918,7 @@ export default function FamilyTreePage() {
             className="inline-flex items-center px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] bg-white hover:bg-[#F6F1E9] transition-colors shadow-xs space-x-1.5"
           >
             <Clock className="w-3.5 h-3.5 text-[#C18B58]" />
-            <span>Pending Proposals{pendingProposalsCount > 0 ? ` (${pendingProposalsCount})` : ""}</span>
+            <span>{t("tree.pendingProposals")}{pendingProposalsCount > 0 ? ` (${pendingProposalsCount})` : ""}</span>
           </Link>
 
           <button
@@ -923,7 +926,7 @@ export default function FamilyTreePage() {
             className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{canDirectEdit ? "Add Family Member" : "Propose Relative"}</span>
+            <span>{canDirectEdit ? t("tree.addMember") : "Propose Relative"}</span>
           </button>
         </div>
       </div>
@@ -1801,10 +1804,12 @@ export default function FamilyTreePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium text-[#2B2B2B] mb-1">
-                    Amharic / Local Script Name (Optional)
+                    {t("tree.amharicName")}
                   </label>
                   <input
                     type="text"
+                    lang="am"
+                    dir="ltr"
                     value={newAmharicName}
                     onChange={(e) => setNewAmharicName(e.target.value)}
                     placeholder="e.g. ኪዳነማርያም ሚክሬ"
@@ -1813,7 +1818,7 @@ export default function FamilyTreePage() {
                 </div>
                 <div>
                   <label className="block font-medium text-[#2B2B2B] mb-1">
-                    Alternate Spellings / Aliases / Additional Names
+                    {t("tree.aliases")}
                   </label>
                   <input
                     type="text"
@@ -1824,6 +1829,7 @@ export default function FamilyTreePage() {
                   />
                 </div>
               </div>
+              <AmharicInputHelper compact />
 
               {/* Gender & Living Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

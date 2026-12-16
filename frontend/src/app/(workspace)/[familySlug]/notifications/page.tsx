@@ -11,12 +11,17 @@ import {
   UserPlus,
   Crown,
   CheckCheck,
+  LifeBuoy,
+  CreditCard,
+  Calendar,
+  Megaphone,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface NotificationItem {
   id: string;
-  type: "LEGACY_NOMINATION" | "LEGACY_SUCCESSION" | "TREE" | "STORY" | "MEMORY" | "INVITE";
+  type: string;
   title: string;
   description: string;
   actor: string;
@@ -25,12 +30,14 @@ interface NotificationItem {
   link: string;
 }
 
+type NotifFilter = "ALL" | "SUPPORT" | "PLATFORM_NOTICE" | "PAYMENT" | "LEGACY" | "TREE" | "EVENT" | "INVITE" | "STORY";
+
 export default function WorkspaceNotificationsPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "bekele-family";
+  const { t } = useLanguage();
 
-  const [filter, setFilter] = useState<"ALL" | "LEGACY" | "TREE" | "STORY" | "INVITE">("ALL");
-
+  const [filter, setFilter] = useState<NotifFilter>("ALL");
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   useEffect(() => {
@@ -45,12 +52,7 @@ export default function WorkspaceNotificationsPage() {
             description: item.description,
             actor: item.actor_name || "System",
             timeAgo: item.created_at
-              ? new Date(item.created_at).toLocaleString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })
+              ? new Date(item.created_at).toLocaleString()
               : "Recent",
             read: Boolean(item.is_read),
             link: item.action_url || `/${slug}/legacy`,
@@ -62,10 +64,20 @@ export default function WorkspaceNotificationsPage() {
   }, [slug]);
 
   const markAllRead = async () => {
-    setNotifications(notifications.map((n) => ({ ...n, read: true })));
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     await apiRequest(`/api/v1/families/by-slug/${slug}/notifications/mark-read/`, {
       method: "POST",
       body: JSON.stringify({}),
+    });
+  };
+
+  const markSingleRead = async (notificationId: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
+    );
+    await apiRequest(`/api/v1/families/by-slug/${slug}/notifications/mark-read/`, {
+      method: "POST",
+      body: JSON.stringify({ notification_id: notificationId }),
     });
   };
 
@@ -77,19 +89,43 @@ export default function WorkspaceNotificationsPage() {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
+  const filterTabs: { id: NotifFilter; label: string }[] = [
+    { id: "ALL", label: t("notif.filterAll") },
+    { id: "SUPPORT", label: t("notif.filterSupport") },
+    { id: "PLATFORM_NOTICE", label: t("notif.filterNotices") },
+    { id: "PAYMENT", label: t("notif.filterPayments") },
+    { id: "TREE", label: t("notif.filterTree") },
+    { id: "INVITE", label: t("notif.filterInvite") },
+    { id: "EVENT", label: t("notif.filterEvents") },
+    { id: "LEGACY", label: t("notif.filterLegacy") },
+    { id: "STORY", label: t("notif.filterStory") },
+  ];
+
+  const renderIcon = (type: string) => {
+    if (type === "LEGACY_NOMINATION" || type === "LEGACY_SUCCESSION") return <Crown className="w-4 h-4" />;
+    if (type === "TREE") return <GitFork className="w-4 h-4" />;
+    if (type === "STORY") return <BookOpen className="w-4 h-4" />;
+    if (type === "MEMORY") return <ImageIcon className="w-4 h-4" />;
+    if (type === "SUPPORT") return <LifeBuoy className="w-4 h-4" />;
+    if (type === "PAYMENT") return <CreditCard className="w-4 h-4" />;
+    if (type === "EVENT") return <Calendar className="w-4 h-4" />;
+    if (type === "PLATFORM_NOTICE") return <Megaphone className="w-4 h-4" />;
+    if (type === "INVITE") return <UserPlus className="w-4 h-4" />;
+    return <Bell className="w-4 h-4" />;
+  };
+
   return (
-    <div className="max-w-3xl mx-auto space-y-6 pb-12">
-      {/* Header (Figma ui_part2 Page 7) */}
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-4 border-b border-[#EAE3D6] gap-4">
         <div>
           <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold">
-            ACTIVITY ALERTS
+            {t("notif.subtitle")}
           </span>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] mt-1">
-            Notifications
+            {t("notif.title")}
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            {unreadCount > 0 ? `${unreadCount} unread activity alerts` : "You're all caught up!"}
+            {unreadCount > 0 ? `${unreadCount} ${t("notif.unread")}` : t("notif.allCaughtUp")}
           </p>
         </div>
 
@@ -99,70 +135,33 @@ export default function WorkspaceNotificationsPage() {
             className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center space-x-1"
           >
             <CheckCheck className="w-4 h-4 mr-1" />
-            <span>Mark all as read</span>
+            <span>{t("notif.markAllRead")}</span>
           </button>
         )}
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex border-b border-[#EAE3D6] space-x-6 text-xs font-medium">
-        <button
-          onClick={() => setFilter("ALL")}
-          className={`pb-3 transition-colors relative ${
-            filter === "ALL"
-              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
-          }`}
-        >
-          All
-        </button>
-        <button
-          onClick={() => setFilter("LEGACY")}
-          className={`pb-3 transition-colors relative ${
-            filter === "LEGACY"
-              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
-          }`}
-        >
-          Legacy & Succession
-        </button>
-        <button
-          onClick={() => setFilter("TREE")}
-          className={`pb-3 transition-colors relative ${
-            filter === "TREE"
-              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
-          }`}
-        >
-          Tree Changes
-        </button>
-        <button
-          onClick={() => setFilter("STORY")}
-          className={`pb-3 transition-colors relative ${
-            filter === "STORY"
-              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
-          }`}
-        >
-          Stories & Audio
-        </button>
-        <button
-          onClick={() => setFilter("INVITE")}
-          className={`pb-3 transition-colors relative ${
-            filter === "INVITE"
-              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
-          }`}
-        >
-          Invitations
-        </button>
+      <div className="flex flex-wrap border-b border-[#EAE3D6] gap-4 text-xs font-medium">
+        {filterTabs.map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setFilter(tab.id)}
+            className={`pb-3 transition-colors relative whitespace-nowrap ${
+              filter === tab.id
+                ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
+                : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Notification List */}
       <div className="bg-white rounded-xl border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] divide-y divide-[#F6F1E9] overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-12 text-center text-xs text-[#7A7A7A]">
-            No notifications in this filter category.
+            {t("notif.empty")}
           </div>
         ) : (
           filtered.map((item) => (
@@ -173,30 +172,8 @@ export default function WorkspaceNotificationsPage() {
               }`}
             >
               <div className="flex items-start space-x-3.5">
-                <div
-                  className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                    item.type === "LEGACY_NOMINATION" || item.type === "LEGACY_SUCCESSION"
-                      ? "bg-[#F6F1E9] text-[#C18B58]"
-                      : item.type === "TREE"
-                      ? "bg-blue-100 text-blue-700"
-                      : item.type === "STORY"
-                      ? "bg-amber-100 text-amber-700"
-                      : item.type === "MEMORY"
-                      ? "bg-purple-100 text-purple-700"
-                      : "bg-emerald-100 text-emerald-700"
-                  }`}
-                >
-                  {item.type === "LEGACY_NOMINATION" || item.type === "LEGACY_SUCCESSION" ? (
-                    <Crown className="w-4 h-4" />
-                  ) : item.type === "TREE" ? (
-                    <GitFork className="w-4 h-4" />
-                  ) : item.type === "STORY" ? (
-                    <BookOpen className="w-4 h-4" />
-                  ) : item.type === "MEMORY" ? (
-                    <ImageIcon className="w-4 h-4" />
-                  ) : (
-                    <UserPlus className="w-4 h-4" />
-                  )}
+                <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-[#FAF5EE] text-[#C18B58] border border-[#EAE3D6]">
+                  {renderIcon(item.type)}
                 </div>
 
                 <div className="space-y-1">
@@ -209,15 +186,20 @@ export default function WorkspaceNotificationsPage() {
                   <p className="text-xs text-[#5A5A5A] font-light leading-relaxed">
                     {item.description}
                   </p>
-                  <p className="text-[10px] text-[#7A7A7A]">{item.timeAgo}</p>
+                  <p className="text-[10px] text-[#7A7A7A]">
+                    {item.actor} · {item.timeAgo}
+                  </p>
                 </div>
               </div>
 
               <Link
                 href={item.link}
+                onClick={() => {
+                  if (!item.read) void markSingleRead(item.id);
+                }}
                 className="shrink-0 ml-4 px-3 py-1.5 rounded bg-white border border-[#D5C9B8] text-[11px] font-semibold text-[#2B2B2B] hover:bg-[#F6F1E9] transition-colors"
               >
-                View
+                {t("common.viewDetails")}
               </Link>
             </div>
           ))

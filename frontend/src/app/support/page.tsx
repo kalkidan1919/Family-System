@@ -2,13 +2,26 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Send, Plus, Loader2, AlertTriangle, CheckCircle2, LifeBuoy } from "lucide-react";
+import {
+  ArrowLeft,
+  Send,
+  Plus,
+  Loader2,
+  AlertTriangle,
+  CheckCircle2,
+  LifeBuoy,
+  RefreshCw,
+} from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { PreferenceControls } from "@/components/common/PreferenceControls";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function UserSupportCenterPage() {
+  const { t } = useLanguage();
   const [tickets, setTickets] = useState<any[]>([]);
   const [families, setFamilies] = useState<any[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
+  const [originFamilySlug, setOriginFamilySlug] = useState("");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -26,6 +39,15 @@ export default function UserSupportCenterPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
+    const params =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const famParam = params?.get("family") || "";
+    const ticketParam = params?.get("ticket") || "";
+    if (famParam) {
+      setOriginFamilySlug(famParam);
+      setFamilySlug((prev) => prev || famParam);
+    }
+
     const [tRes, fRes] = await Promise.all([
       apiRequest("/api/v1/support/tickets/"),
       apiRequest("/api/v1/families"),
@@ -37,13 +59,11 @@ export default function UserSupportCenterPage() {
     }
     if (tRes.success && Array.isArray(tRes.data)) {
       setTickets(tRes.data);
-      if (typeof window !== "undefined") {
-        const tid = new URLSearchParams(window.location.search).get("ticket");
-        if (tid) {
-          const match = tRes.data.find((x: any) => x.id === tid);
-          if (match) setSelectedTicket(match);
-        }
-      }
+      setSelectedTicket((prev: any) => {
+        const targetId = ticketParam || prev?.id;
+        if (!targetId) return tRes.data[0] || null;
+        return tRes.data.find((x: any) => x.id === targetId) || tRes.data[0] || null;
+      });
     } else {
       setErrorMsg(tRes.error?.message || "Please sign in to view or submit support tickets.");
     }
@@ -52,6 +72,14 @@ export default function UserSupportCenterPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleSelectTicket = async (ticket: any) => {
+    setSelectedTicket(ticket);
+    const detailRes = await apiRequest(`/api/v1/support/tickets/${ticket.id}/`);
+    if (detailRes.success && detailRes.data) {
+      setSelectedTicket(detailRes.data);
+    }
+  };
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,25 +127,39 @@ export default function UserSupportCenterPage() {
     loadData();
   };
 
+  const backHref = originFamilySlug ? `/${originFamilySlug}/dashboard` : "/families";
+  const notifHref = originFamilySlug ? `/${originFamilySlug}/notifications` : "/notifications";
+
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B] p-6 md:p-10">
       <div className="max-w-5xl mx-auto space-y-8">
-        <div className="flex items-center justify-between border-b border-[#EAE3D6] pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE3D6] pb-5">
           <div className="flex items-center gap-3">
-            <Link href="/families" className="rounded-lg p-1.5 text-[#736B5E] hover:bg-white">
+            <Link href={backHref} className="rounded-lg p-1.5 text-[#736B5E] hover:bg-white">
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#C18B58] flex items-center gap-1.5">
                 <LifeBuoy className="h-3.5 w-3.5" />
-                <span>KinKeep Support Center</span>
+                <span>{t("support.center")}</span>
               </p>
-              <h1 className="font-serif text-2xl font-bold">Help &amp; Support Tickets</h1>
+              <h1 className="font-serif text-2xl font-bold">{t("support.title")}</h1>
             </div>
           </div>
-          <Link href="/notifications" className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B]">
-            View Notifications
-          </Link>
+          <div className="flex items-center gap-2">
+            <PreferenceControls compact />
+            <button
+              type="button"
+              onClick={loadData}
+              className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#2B2B2B] inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-[#C18B58]" />
+              <span>{t("common.refresh")}</span>
+            </button>
+            <Link href={notifHref} className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B]">
+              {t("nav.notifications")}
+            </Link>
+          </div>
         </div>
 
         {errorMsg && (
@@ -139,14 +181,14 @@ export default function UserSupportCenterPage() {
             <form onSubmit={handleCreateTicket} className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm space-y-3 text-xs">
               <h2 className="font-serif text-base font-bold flex items-center gap-2">
                 <Plus className="h-4 w-4 text-[#C18B58]" />
-                <span>Submit New Support Request</span>
+                <span>{t("support.submitNew")}</span>
               </h2>
               <input
                 type="text"
                 required
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="Subject (e.g. Payment confirmation or storage question)"
+                placeholder={t("support.subjectPlaceholder")}
                 className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
               />
               <div className="grid grid-cols-2 gap-2">
@@ -177,7 +219,7 @@ export default function UserSupportCenterPage() {
                 required
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe your issue..."
+                placeholder={t("support.descriptionPlaceholder")}
                 className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
               />
               <button
@@ -185,31 +227,40 @@ export default function UserSupportCenterPage() {
                 disabled={submitting}
                 className="w-full rounded-xl bg-[#C18B58] py-2.5 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
               >
-                {submitting ? "Submitting..." : "Submit Support Ticket"}
+                {submitting ? t("common.saving") : t("support.submitBtn")}
               </button>
             </form>
 
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm space-y-2">
-              <h3 className="font-serif text-base font-bold">Your Tickets ({tickets.length})</h3>
+              <h3 className="font-serif text-base font-bold">
+                {t("support.yourTickets")} ({tickets.length})
+              </h3>
               {loading ? (
-                <div className="py-6 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#C18B58]" /></div>
+                <div className="py-6 flex justify-center">
+                  <Loader2 className="h-5 w-5 animate-spin text-[#C18B58]" />
+                </div>
               ) : tickets.length === 0 ? (
-                <p className="text-xs text-[#736B5E] py-4">No support tickets submitted yet.</p>
+                <p className="text-xs text-[#736B5E] py-4">{t("support.noTickets")}</p>
               ) : (
-                tickets.map((t) => (
+                tickets.map((tItem) => (
                   <button
-                    key={t.id}
+                    key={tItem.id}
                     type="button"
-                    onClick={() => setSelectedTicket(t)}
+                    onClick={() => handleSelectTicket(tItem)}
                     className={`w-full text-left rounded-2xl border p-3 text-xs transition ${
-                      selectedTicket?.id === t.id ? "border-[#C18B58] bg-[#FAF5EE]" : "border-[#EAE3D6] hover:bg-[#FAF8F5]"
+                      selectedTicket?.id === tItem.id
+                        ? "border-[#C18B58] bg-[#FAF5EE]"
+                        : "border-[#EAE3D6] hover:bg-[#FAF8F5]"
                     }`}
                   >
                     <div className="flex justify-between font-semibold">
-                      <span className="font-mono">{t.ticket_number}</span>
-                      <span className="text-[#C18B58]">{t.status}</span>
+                      <span className="font-mono">{tItem.ticket_number}</span>
+                      <span className="text-[#C18B58]">{tItem.status}</span>
                     </div>
-                    <p className="font-semibold text-[#2B2B2B] mt-1">{t.subject}</p>
+                    <p className="font-semibold text-[#2B2B2B] mt-1">{tItem.subject}</p>
+                    <p className="text-[11px] text-[#736B5E] mt-0.5">
+                      {tItem.family_name || "General"} · {(tItem.messages || []).length} reply(ies)
+                    </p>
                   </button>
                 ))
               )}
@@ -218,10 +269,10 @@ export default function UserSupportCenterPage() {
 
           {/* Selected Ticket Thread */}
           <div className="lg:col-span-7">
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm min-h-[380px]">
+            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm min-h-[400px]">
               {!selectedTicket ? (
                 <div className="py-16 text-center text-xs text-[#736B5E]">
-                  Select a ticket on the left or submit a new support request.
+                  {t("support.selectPrompt")}
                 </div>
               ) : (
                 <div className="space-y-4 text-xs">
@@ -237,20 +288,30 @@ export default function UserSupportCenterPage() {
                   </div>
 
                   <div className="rounded-2xl bg-[#FAF8F5] border border-[#EAE3D6] p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#736B5E] mb-1">Initial Request</p>
                     <p className="whitespace-pre-wrap">{selectedTicket.description}</p>
                   </div>
 
-                  <div className="space-y-2.5">
+                  <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
                     {(selectedTicket.messages || []).map((m: any) => (
                       <div
                         key={m.id}
                         className={`rounded-2xl p-3.5 border ${
-                          m.is_staff_reply ? "border-[#C18B58]/40 bg-[#FAF5EE]" : "border-[#EAE3D6] bg-white"
+                          m.is_staff_reply
+                            ? "border-[#C18B58]/40 bg-[#FAF5EE]"
+                            : "border-[#EAE3D6] bg-white"
                         }`}
                       >
-                        <div className="flex justify-between font-semibold mb-1">
-                          <span>{m.sender_name} {m.is_staff_reply ? "(KinKeep Support)" : "(You)"}</span>
-                          <span className="text-[10px] font-normal text-[#A89F91]">{new Date(m.created_at).toLocaleString()}</span>
+                        <div className="flex justify-between font-semibold mb-1 gap-2">
+                          <span>
+                            {m.sender_name}{" "}
+                            <span className="text-[10px] font-bold text-[#C18B58]">
+                              {m.is_staff_reply ? "(KinKeep Support)" : "(Family Member)"}
+                            </span>
+                          </span>
+                          <span className="text-[10px] font-normal text-[#A89F91]">
+                            {new Date(m.created_at).toLocaleString()}
+                          </span>
                         </div>
                         <p className="whitespace-pre-wrap">{m.message}</p>
                       </div>
@@ -262,7 +323,7 @@ export default function UserSupportCenterPage() {
                       type="text"
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
-                      placeholder="Write a follow-up message..."
+                      placeholder={t("support.replyPlaceholder")}
                       className="flex-1 rounded-xl border border-[#EAE3D6] px-3 py-2 text-xs"
                     />
                     <button
@@ -271,7 +332,7 @@ export default function UserSupportCenterPage() {
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white disabled:opacity-50"
                     >
                       <Send className="h-3.5 w-3.5" />
-                      <span>Reply</span>
+                      <span>{t("support.replyBtn")}</span>
                     </button>
                   </form>
                 </div>

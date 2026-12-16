@@ -1,11 +1,14 @@
 import uuid
 from django.db import transaction
+from django.db.models import Q
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.responses import success_response
-from apps.families.models import FamilyMembership
+from apps.families.models import FamilyMembership, FamilyRole
+from apps.notifications.models import Notification
+from apps.notifications.services import notify_platform_super_admins
 from apps.support.models import SupportTicket, SupportTicketMessage
 from apps.support.serializers import (
     UserSupportTicketCreateSerializer,
@@ -13,18 +16,37 @@ from apps.support.serializers import (
 )
 
 
+def _accessible_tickets_queryset(user):
+    admin_family_ids = FamilyMembership.objects.filter(
+        user=user,
+        status=FamilyMembership.MembershipStatus.ACTIVE,
+        role__code__in=[
+            FamilyRole.SystemRole.OWNER,
+            FamilyRole.SystemRole.ADMIN,
+            FamilyRole.SystemRole.LEGACY_STEWARD,
+        ],
+    ).values_list('family_id', flat=True)
+    return SupportTicket.objects.filter(
+        Q(user=user) | Q(family_id__in=admin_family_ids)
+    ).select_related('family').distinct()
+
+
 class UserSupportTicketListCreateView(APIView):
     """
-    Allows any authenticated user to submit support tickets and view their own tickets.
+    Allows any authenticated user to submit support tickets and view their own tickets
+    or family-scoped tickets where they are Owner/Admin/Legacy Steward.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        tickets = (
-            SupportTicket.objects.filter(user=request.user)
-            .select_related('family')
-            .order_by('-created_at')[:50]
-        )
+        tickets = _accessible_tickets_queryset(request.user).order_by('-created_at')[:50]
+        family_slug = (request.query_params.get('family') or '').strip()
+        if family_slug:
+            tickets = (
+                _accessible_tickets_queryset(request.user)
+                .filter(family__slug=family_slug)
+                .order_by('-created_at')[:50]
+            )
         return success_response(data=UserSupportTicketSerializer(tickets, many=True).data)
 
     def post(self, request):
@@ -57,6 +79,14 @@ class UserSupportTicketListCreateView(APIView):
                 priority=serializer.validated_data['priority'],
                 description=serializer.validated_data['description'].strip(),
             )
+            notify_platform_super_admins(
+                title=f"New Support Ticket {ticket.ticket_number}",
+                description=f"{request.user.full_name or request.user.email}: {ticket.subject}",
+                category=Notification.Category.SUPPORT,
+                actor=request.user,
+                family=family,
+                action_url=f"/admin/support/{ticket.id}",
+            )
 
         return success_response(
             data=UserSupportTicketSerializer(ticket).data,
@@ -67,13 +97,13 @@ class UserSupportTicketListCreateView(APIView):
 
 class UserSupportTicketDetailView(APIView):
     """
-    Allows the ticket owner to view public conversation history (excluding internal notes)
-    and post follow-up replies.
+    Allows the ticket owner or authorized family workspace administrators to view public
+    conversation history (strictly excluding internal notes) and post follow-up replies.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, ticket_id):
-        ticket = SupportTicket.objects.filter(id=ticket_id, user=request.user).select_related('family').first()
+        ticket = _accessible_tickets_queryset(request.user).filter(id=ticket_id).first()
         if not ticket:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Support ticket not found."}},
@@ -82,7 +112,7 @@ class UserSupportTicketDetailView(APIView):
         return success_response(data=UserSupportTicketSerializer(ticket).data)
 
     def post(self, request, ticket_id):
-        ticket = SupportTicket.objects.filter(id=ticket_id, user=request.user).first()
+        ticket = _accessible_tickets_queryset(request.user).filter(id=ticket_id).first()
         if not ticket:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Support ticket not found."}},
@@ -106,6 +136,15 @@ class UserSupportTicketDetailView(APIView):
             if ticket.status in (SupportTicket.Status.WAITING_USER, SupportTicket.Status.RESOLVED):
                 ticket.status = SupportTicket.Status.OPEN
                 ticket.save(update_fields=['status', 'updated_at'])
+
+            notify_platform_super_admins(
+                title=f"User Reply on {ticket.ticket_number}",
+                description=f"{request.user.full_name or request.user.email}: {message_text[:180]}",
+                category=Notification.Category.SUPPORT,
+                actor=request.user,
+                family=ticket.family,
+                action_url=f"/admin/support/{ticket.id}",
+            )
 
         return success_response(
             data=UserSupportTicketSerializer(ticket).data,

@@ -5,6 +5,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, UserPlus, Shield, MapPin, ChevronDown, Bell, Users, Clock, Sparkles } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { PreferenceControls } from "@/components/common/PreferenceControls";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface FamilySpace {
   id: string;
@@ -25,6 +27,7 @@ interface CurrentUser {
 
 export default function FamilySelectionPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [filterSort, setFilterSort] = useState<"recently_opened" | "name_az">("recently_opened");
   const [viewState, setViewState] = useState<"active" | "empty" | "loading">("loading");
   const [familySpaces, setFamilySpaces] = useState<FamilySpace[]>([]);
@@ -117,15 +120,17 @@ export default function FamilySelectionPage() {
         </Link>
 
         {/* User Navigation Pill */}
-        <div className="flex items-center space-x-5">
+        <div className="flex items-center space-x-3 sm:space-x-4">
+          <PreferenceControls compact />
           <Link
             href="/support"
             className="text-xs font-semibold text-[#5A5A5A] hover:text-[#C18B58] transition-colors"
           >
-            Support
+            {t("nav.support")}
           </Link>
           <Link
             href="/notifications"
+            title={t("nav.notifications")}
             className="relative p-2 text-[#5A5A5A] hover:text-[#2B2B2B] transition-colors"
           >
             <Bell className="w-5 h-5" />
@@ -140,7 +145,7 @@ export default function FamilySelectionPage() {
             </div>
             <div className="hidden sm:flex flex-col text-left">
               <span className="text-xs font-semibold text-[#2B2B2B]">{displayName}</span>
-              <span className="text-[10px] text-[#7A7A7A]">Personal account ⌄</span>
+              <span className="text-[10px] text-[#7A7A7A]">{t("nav.personalProfile")} ⌄</span>
             </div>
           </Link>
         </div>
@@ -155,10 +160,10 @@ export default function FamilySelectionPage() {
               WELCOME BACK, {firstName.toUpperCase()}
             </p>
             <h1 className="font-serif text-3xl sm:text-4xl text-[#2B2B2B] font-normal tracking-tight">
-              Choose Your Family Space
+              {t("families.title")}
             </h1>
             <p className="text-sm text-[#5A5A5A] font-light mt-2 max-w-xl">
-              Pick up where you left off, or begin a new branch of your family’s story.
+              {t("app.tagline")}
             </p>
           </div>
 
@@ -175,7 +180,7 @@ export default function FamilySelectionPage() {
               className="inline-flex items-center px-5 py-2.5 rounded-md text-xs font-semibold text-white bg-[#C18B58] hover:bg-[#b07d4b] transition-colors shadow-xs"
             >
               <Plus className="w-4 h-4 mr-1.5" />
-              Create a New Family
+              {t("families.createNew")}
             </Link>
           </div>
         </div>

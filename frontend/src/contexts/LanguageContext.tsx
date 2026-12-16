@@ -1,0 +1,91 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { apiRequest } from "@/services/api";
+import { SupportedLanguage, TRANSLATIONS } from "@/lib/i18n";
+
+export type { SupportedLanguage };
+
+interface LanguageContextValue {
+  language: SupportedLanguage;
+  setLanguage: (next: SupportedLanguage) => Promise<void>;
+  t: (key: string, fallback?: string) => string;
+}
+
+const LanguageContext = createContext<LanguageContextValue>({
+  language: "en",
+  setLanguage: async () => {},
+  t: (key, fallback) => fallback || TRANSLATIONS.en[key] || key,
+});
+
+function normalizeLanguage(raw?: string | null): SupportedLanguage {
+  return raw && raw.toLowerCase().startsWith("am") ? "am" : "en";
+}
+
+function applyHtmlLang(lang: SupportedLanguage) {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = lang;
+  }
+}
+
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const [language, setLangState] = useState<SupportedLanguage>("en");
+
+  useEffect(() => {
+    let active = true;
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("kinkeep_language");
+      if (saved) {
+        const normalized = normalizeLanguage(saved);
+        setLangState(normalized);
+        applyHtmlLang(normalized);
+      }
+      if (localStorage.getItem("kinkeep_access_token")) {
+        apiRequest("/api/v1/auth/me").then((res) => {
+          if (!active || !res.success) return;
+          const userObj = res.data?.user || res.data;
+          if (userObj?.preferred_language) {
+            const backendLang = normalizeLanguage(userObj.preferred_language);
+            setLangState(backendLang);
+            applyHtmlLang(backendLang);
+            localStorage.setItem("kinkeep_language", backendLang);
+          }
+        });
+      }
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setLanguage = useCallback(async (next: SupportedLanguage) => {
+    setLangState(next);
+    applyHtmlLang(next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("kinkeep_language", next);
+      if (localStorage.getItem("kinkeep_access_token")) {
+        await apiRequest("/api/v1/auth/me", {
+          method: "PATCH",
+          body: JSON.stringify({ preferred_language: next }),
+        });
+      }
+    }
+  }, []);
+
+  const t = useCallback(
+    (key: string, fallback?: string) => {
+      return TRANSLATIONS[language][key] || TRANSLATIONS.en[key] || fallback || key;
+    },
+    [language]
+  );
+
+  return (
+    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+      {children}
+    </LanguageContext.Provider>
+  );
+}
+
+export function useLanguage() {
+  return useContext(LanguageContext);
+}

@@ -73,6 +73,17 @@ class EventListView(APIView):
         serializer.is_valid(raise_exception=True)
 
         event = serializer.save(family=family, created_by=request.user)
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_family_members
+        notify_family_members(
+            family=family,
+            title=f"New Family Event: {event.title}",
+            description=f"{request.user.full_name or request.user.email} scheduled an event in {family.name}.",
+            category=Notification.Category.EVENT,
+            actor=request.user,
+            action_url=f"/{family.slug}/events",
+            exclude_user_id=request.user.id,
+        )
         return success_response(
             data=EventSerializer(event).data,
             message=f"Event '{event.title}' created.",

@@ -15,6 +15,8 @@ class Notification(models.Model):
         STORY = 'STORY', 'Story & Audio'
         MEMORY = 'MEMORY', 'Memory Vault'
         INVITE = 'INVITE', 'Invitation'
+        EVENT = 'EVENT', 'Family Event'
+        PAYMENT = 'PAYMENT', 'Billing & Payments'
         PLATFORM_NOTICE = 'PLATFORM_NOTICE', 'Platform Notice'
         SUPPORT = 'SUPPORT', 'Support Update'
 
