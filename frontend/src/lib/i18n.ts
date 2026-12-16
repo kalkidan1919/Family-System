@@ -22,11 +22,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
     "common.empty": "No records found.",
     "common.errorGeneric": "Something went wrong. Please try again.",
 
-    // Theme & Language
-    "theme.label": "Theme Preference",
-    "theme.light": "Light Mode",
-    "theme.dark": "Dark Mode",
-    "theme.system": "System Default",
+    // Language & Keyboard Support
     "lang.label": "Interface Language",
     "lang.en": "English",
     "lang.am": "አማርኛ (Amharic)",
@@ -135,7 +131,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
 
     // Profile
     "profile.title": "Personal Profile & Account",
-    "profile.subtitle": "Manage your personal identity, photo, language, theme, password, and active login sessions.",
+    "profile.subtitle": "Manage your personal identity, photo, language, password, and active login sessions.",
     "profile.uploadPhoto": "Upload Photo",
     "profile.removePhoto": "Remove",
     "profile.fullName": "Full Name",
@@ -176,8 +172,6 @@ export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
     "admin.backToFamilyApp": "Back to Family App →",
     "admin.searchUsers": "Search users by email or name...",
     "admin.maintenanceBanner": "Maintenance Mode ACTIVE — Ordinary users see maintenance gate",
-    "admin.defaultTheme": "Default Platform Theme Preference",
-    "admin.defaultThemeHelp": "Applied to new users and users who have not explicitly chosen their own theme. Personal user selections always override this default.",
     "admin.maintenanceMode": "Maintenance Mode",
     "admin.allowRegistrations": "Allow New User Registrations",
   },
@@ -202,11 +196,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
     "common.empty": "ምንም መዝገብ አልተገኘም።",
     "common.errorGeneric": "ስህተት ተከስቷል። እባክዎ እንደገና ይሞክሩ።",
 
-    // Theme & Language
-    "theme.label": "የገጽታ ምርጫ (Theme)",
-    "theme.light": "ብሩህ ገጽታ (Light)",
-    "theme.dark": "ጨለማ ገጽታ (Dark)",
-    "theme.system": "የመሳሪያ ነባሪ (System)",
+    // Language & Keyboard Support
     "lang.label": "የበይነገጽ ቋንቋ (Language)",
     "lang.en": "English",
     "lang.am": "አማርኛ (Amharic)",
@@ -315,7 +305,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
 
     // Profile
     "profile.title": "የግል መገለጫ እና መለያ",
-    "profile.subtitle": "የግል መረጃዎን፣ ፎቶዎን፣ ቋንቋዎን፣ ገጽታዎን፣ የይለፍ ቃልዎን እና ንቁ ክፍለ-ጊዜዎችን ያስተዳድሩ።",
+    "profile.subtitle": "የግል መረጃዎን፣ ፎቶዎን፣ ቋንቋዎን፣ የይለፍ ቃልዎን እና ንቁ ክፍለ-ጊዜዎችን ያስተዳድሩ።",
     "profile.uploadPhoto": "ፎቶ ስቀል",
     "profile.removePhoto": "አስወግድ",
     "profile.fullName": "ሙሉ ስም",
@@ -356,8 +346,6 @@ export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
     "admin.backToFamilyApp": "ወደ ቤተሰብ መተግበሪያ ተመለስ →",
     "admin.searchUsers": "ተጠቃሚዎችን በኢሜይል ወይም በስም ፈልግ...",
     "admin.maintenanceBanner": "የጥገና ሁኔታ ንቁ ነው — መደበኛ ተጠቃሚዎች የጥገና ገጽ ያያሉ",
-    "admin.defaultTheme": "የመድረኩ ነባሪ ገጽታ (Default Platform Theme)",
-    "admin.defaultThemeHelp": "ለአዲስ ተጠቃሚዎች ወይም የራሳቸውን ገጽታ ላልመረጡ ይተገበራል። የግል ተጠቃሚ ምርጫ ሁልጊዜ ቅድሚያ አለው።",
     "admin.maintenanceMode": "የጥገና ሁኔታ (Maintenance Mode)",
     "admin.allowRegistrations": "አዲስ የተጠቃሚ ምዝገባ ፍቀድ",
   },

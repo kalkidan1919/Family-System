@@ -238,9 +238,9 @@ export default function SuperAdminLayout({
     .toUpperCase();
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-[#F6F1E9] dark:bg-[#141210] text-[#2B2B2B] dark:text-[#F2ECE1]">
+    <div className="h-screen flex flex-col overflow-hidden bg-[#F6F1E9] text-[#2B2B2B]">
       {/* Fixed Top Header */}
-      <header className="shrink-0 z-40 border-b border-[#EAE3D6] dark:border-[#342D25] bg-white dark:bg-[#1C1916] px-4 py-3 md:px-8">
+      <header className="shrink-0 z-40 border-b border-[#EAE3D6] bg-white px-4 py-3 md:px-8">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -253,13 +253,13 @@ export default function SuperAdminLayout({
             </button>
 
             <div className="flex items-center gap-2 shrink-0">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2B2B2B] dark:bg-[#C18B58] text-xs font-serif font-bold text-white">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2B2B2B] text-xs font-serif font-bold text-white">
                 K
               </div>
-              <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B] dark:text-[#F2ECE1]">
+              <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B]">
                 KinKeep
               </span>
-              <span className="hidden sm:inline rounded bg-[#FAF5EE] dark:bg-[#241F1A] px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[#C18B58]">
+              <span className="hidden sm:inline rounded bg-[#FAF5EE] px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[#C18B58]">
                 {t("admin.badge")}
               </span>
             </div>
@@ -267,7 +267,7 @@ export default function SuperAdminLayout({
             {maintenanceMode && (
               <Link
                 href="/admin/settings"
-                className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 dark:bg-amber-950/50 dark:border-amber-700 px-3 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800"
               >
                 <Wrench className="h-3 w-3 shrink-0" />
                 <span>{t("admin.maintenanceBanner")}</span>
@@ -297,7 +297,7 @@ export default function SuperAdminLayout({
                 onClick={() => setNotifOpen((v) => !v)}
                 title={t("nav.notifications")}
                 aria-label={t("nav.notifications")}
-                className="relative rounded-xl border border-[#EAE3D6] dark:border-[#342D25] bg-[#FAF8F5] dark:bg-[#241F1A] p-2 text-[#736B5E] dark:text-[#D4CBBD] hover:border-[#C18B58]"
+                className="relative rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-2 text-[#736B5E] hover:border-[#C18B58]"
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
@@ -308,8 +308,8 @@ export default function SuperAdminLayout({
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-[#EAE3D6] dark:border-[#342D25] bg-white dark:bg-[#1C1916] shadow-xl z-50 overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-[#EAE3D6] dark:border-[#342D25] px-4 py-2.5">
+                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-[#EAE3D6] bg-white shadow-xl z-50 overflow-hidden">
+                  <div className="flex items-center justify-between border-b border-[#EAE3D6] px-4 py-2.5">
                     <span className="text-xs font-bold">{t("notif.title")} ({unreadCount})</span>
                     {unreadCount > 0 && (
                       <button
@@ -322,7 +322,7 @@ export default function SuperAdminLayout({
                       </button>
                     )}
                   </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-[#EAE3D6] dark:divide-[#342D25]">
+                  <div className="max-h-72 overflow-y-auto divide-y divide-[#EAE3D6]">
                     {recentNotifs.length === 0 ? (
                       <p className="p-4 text-center text-xs text-[#736B5E]">{t("notif.empty")}</p>
                     ) : (
@@ -335,21 +335,21 @@ export default function SuperAdminLayout({
                             setNotifOpen(false);
                             if (n.action_url) router.push(n.action_url);
                           }}
-                          className={`w-full text-left px-4 py-3 text-xs hover:bg-[#FAF8F5] dark:hover:bg-[#241F1A] ${
-                            !n.is_read ? "bg-[#FAF5EE]/70 dark:bg-[#2B241C]" : ""
+                          className={`w-full text-left px-4 py-3 text-xs hover:bg-[#FAF8F5] ${
+                            !n.is_read ? "bg-[#FAF5EE]/70" : ""
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-[10px] uppercase tracking-wider text-[#C18B58]">{n.category}</span>
                             {!n.is_read && <span className="h-2 w-2 rounded-full bg-[#C18B58]" />}
                           </div>
-                          <p className="mt-0.5 font-semibold text-[#2B2B2B] dark:text-[#F2ECE1] line-clamp-1">{n.title}</p>
+                          <p className="mt-0.5 font-semibold text-[#2B2B2B] line-clamp-1">{n.title}</p>
                           <p className="mt-0.5 text-[11px] text-[#736B5E] line-clamp-2">{n.description}</p>
                         </button>
                       ))
                     )}
                   </div>
-                  <div className="border-t border-[#EAE3D6] dark:border-[#342D25] px-4 py-2 text-center bg-[#FAF8F5] dark:bg-[#241F1A]">
+                  <div className="border-t border-[#EAE3D6] px-4 py-2 text-center bg-[#FAF8F5]">
                     <Link
                       href="/notifications"
                       onClick={() => setNotifOpen(false)}
@@ -365,7 +365,7 @@ export default function SuperAdminLayout({
             <Link
               href="/profile"
               title={t("nav.personalProfile")}
-              className="flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#342D25] bg-[#FAF8F5] dark:bg-[#241F1A] px-2.5 py-1.5 hover:border-[#C18B58] transition-colors"
+              className="flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-2.5 py-1.5 hover:border-[#C18B58] transition-colors"
             >
               {adminUser?.profile?.avatar_url ? (
                 <img
@@ -379,7 +379,7 @@ export default function SuperAdminLayout({
                 </div>
               )}
               <div className="text-left hidden sm:block">
-                <p className="text-xs font-bold text-[#2B2B2B] dark:text-[#F2ECE1] leading-none">
+                <p className="text-xs font-bold text-[#2B2B2B] leading-none">
                   {adminUser?.full_name || "Administrator"}
                 </p>
                 <p className="mt-0.5 text-[10px] text-[#736B5E]">
@@ -392,7 +392,7 @@ export default function SuperAdminLayout({
               type="button"
               onClick={handleSignOut}
               title={t("common.signOut")}
-              className="rounded-xl border border-[#EAE3D6] dark:border-[#342D25] p-2 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+              className="rounded-xl border border-[#EAE3D6] p-2 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -409,7 +409,7 @@ export default function SuperAdminLayout({
         )}
         {/* Fixed / Independently Scrollable Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 top-[57px] md:top-0 z-30 w-64 shrink-0 transform border-r border-[#EAE3D6] dark:border-[#342D25] bg-white dark:bg-[#1C1916] transition-transform duration-200 ease-in-out md:static md:h-full md:translate-x-0 overflow-y-auto ${
+          className={`fixed inset-y-0 left-0 top-[57px] md:top-0 z-30 w-64 shrink-0 transform border-r border-[#EAE3D6] bg-white transition-transform duration-200 ease-in-out md:static md:h-full md:translate-x-0 overflow-y-auto ${
             mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >

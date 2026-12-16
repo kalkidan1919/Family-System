@@ -802,37 +802,18 @@ class PlatformProfileSupportThemeNotificationTests(TestCase):
             status=FamilyMembership.MembershipStatus.ACTIVE,
         )
 
-    def test_theme_default_and_user_override(self):
-        # Super Admin sets platform default_theme = DARK
-        self.client.force_authenticate(user=self.superadmin)
-        res = self.client.post(
-            '/api/v1/platform-admin/settings/',
-            {'key': 'general_operations', 'value': {'default_theme': 'DARK', 'default_storage_quota_gb': 5, 'session_timeout_hours': 24}},
-            format='json',
-        )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-
-        status_res = self.client.get('/api/v1/platform-admin/status/')
-        self.assertEqual(status_res.json()['data']['default_theme'], 'DARK')
-
-        # User with null theme_preference inherits DARK from platform default
+    def test_profile_language_and_details(self):
         self.client.force_authenticate(user=self.owner_user)
-        me1 = self.client.get('/api/v1/auth/me')
-        self.assertIsNone(me1.json()['data']['user']['profile']['theme_preference'])
-        self.assertEqual(me1.json()['data']['user']['effective_theme'], 'DARK')
-
-        # User overrides preference to LIGHT; must take priority over platform DARK
         patch = self.client.patch(
             '/api/v1/auth/me',
-            {'theme_preference': 'LIGHT', 'preferred_language': 'am', 'bio': 'ተጠቃሚ መግለጫ', 'location_country': 'Ethiopia'},
+            {'preferred_language': 'am', 'bio': 'ተጠቃሚ መግለጫ', 'location_country': 'Ethiopia'},
             format='json',
         )
         self.assertEqual(patch.status_code, status.HTTP_200_OK)
         u_data = patch.json()['data']['user']
-        self.assertEqual(u_data['profile']['theme_preference'], 'LIGHT')
-        self.assertEqual(u_data['effective_theme'], 'LIGHT')
         self.assertEqual(u_data['preferred_language'], 'am')
         self.assertEqual(u_data['profile']['bio'], 'ተጠቃሚ መግለጫ')
+        self.assertEqual(u_data['profile']['location_country'], 'Ethiopia')
 
     def test_profile_avatar_password_and_sessions(self):
         from django.core.files.uploadedfile import SimpleUploadedFile

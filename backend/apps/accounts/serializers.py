@@ -15,7 +15,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'location_country',
             'location_city',
             'timezone',
-            'theme_preference',
         ]
 
     def get_avatar_url(self, obj):
@@ -27,7 +26,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     profile = UserProfileSerializer(read_only=True)
-    effective_theme = serializers.SerializerMethodField()
     family_memberships = serializers.SerializerMethodField()
 
     class Meta:
@@ -35,17 +33,10 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'email', 'full_name', 'phone_number', 'status',
             'is_verified', 'is_staff', 'is_superuser',
-            'preferred_language', 'effective_theme',
+            'preferred_language',
             'last_login_at', 'created_at', 'profile', 'family_memberships'
         ]
         read_only_fields = ['id', 'status', 'is_verified', 'is_staff', 'is_superuser', 'last_login_at', 'created_at']
-
-    def get_effective_theme(self, obj):
-        prof = getattr(obj, 'profile', None)
-        if prof and prof.theme_preference:
-            return prof.theme_preference
-        from apps.platform_admin.services import get_general_platform_settings
-        return str(get_general_platform_settings().get('default_theme', 'LIGHT'))
 
     def get_family_memberships(self, obj):
         memberships = obj.family_memberships.select_related('family', 'role').filter(
@@ -138,12 +129,6 @@ class UserUpdateSerializer(serializers.ModelSerializer):
     location_country = serializers.CharField(required=False, allow_blank=True, max_length=100)
     location_city = serializers.CharField(required=False, allow_blank=True, max_length=100)
     timezone = serializers.CharField(required=False, allow_blank=True, max_length=50)
-    theme_preference = serializers.ChoiceField(
-        choices=UserProfile.ThemePreference.choices,
-        required=False,
-        allow_null=True,
-        allow_blank=True,
-    )
 
     class Meta:
         model = User
@@ -155,17 +140,13 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             'location_country',
             'location_city',
             'timezone',
-            'theme_preference',
         ]
 
     def update(self, instance, validated_data):
         profile_data = {}
-        for field in ['bio', 'location_country', 'location_city', 'timezone', 'theme_preference']:
+        for field in ['bio', 'location_country', 'location_city', 'timezone']:
             if field in validated_data:
-                val = validated_data.pop(field)
-                if field == 'theme_preference' and val == '':
-                    val = None
-                profile_data[field] = val
+                profile_data[field] = validated_data.pop(field)
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)

@@ -137,7 +137,6 @@ class PlatformPublicStatusView(APIView):
             "maintenance_mode": bool(cfg.get("maintenance_mode", False)),
             "maintenance_message": cfg.get("maintenance_message", ""),
             "allow_registrations": bool(cfg.get("allow_registrations", True)),
-            "default_theme": str(cfg.get("default_theme", "LIGHT")),
             "active_notices": PlatformNoticeSerializer(notices, many=True).data,
         })
 
@@ -1218,10 +1217,6 @@ class AdminPlatformSettingsView(APIView):
             if quota_gb < 1 or timeout_h < 1:
                 return _error_response("VALIDATION_ERROR", "Storage quota and session timeout must be at least 1.", status.HTTP_400_BAD_REQUEST)
 
-            raw_theme = str(value.get('default_theme', 'LIGHT') or 'LIGHT').strip().upper()
-            if raw_theme not in ('LIGHT', 'DARK', 'SYSTEM'):
-                return _error_response("VALIDATION_ERROR", "Default theme must be LIGHT, DARK, or SYSTEM.", status.HTTP_400_BAD_REQUEST)
-
             value = {
                 'maintenance_mode': bool(value.get('maintenance_mode', False)),
                 'maintenance_message': str(value.get('maintenance_message') or '').strip() or (
@@ -1231,7 +1226,6 @@ class AdminPlatformSettingsView(APIView):
                 'allow_registrations': bool(value.get('allow_registrations', True)),
                 'default_storage_quota_gb': quota_gb,
                 'session_timeout_hours': timeout_h,
-                'default_theme': raw_theme,
             }
 
         with transaction.atomic():

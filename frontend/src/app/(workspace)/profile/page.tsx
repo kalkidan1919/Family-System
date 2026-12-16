@@ -14,14 +14,11 @@ import {
   Loader2,
   Camera,
   Trash2,
-  Sun,
-  Moon,
   LogOut,
   Building2,
   AlertTriangle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
-import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
 import { SupportedLanguage, useLanguage } from "@/contexts/LanguageContext";
 import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
@@ -29,8 +26,7 @@ import { PreferenceControls } from "@/components/common/PreferenceControls";
 export default function UserProfilePage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { themePreference, setThemePreference } = useTheme();
-  const { language, setLanguage, t } = useLanguage();
+  const { setLanguage, t } = useLanguage();
 
   const [userMeta, setUserMeta] = useState<any>(null);
   const [fullName, setFullName] = useState("");
@@ -41,7 +37,6 @@ export default function UserProfilePage() {
   const [city, setCity] = useState("");
   const [timezone, setTimezone] = useState("Africa/Addis_Ababa");
   const [selectedLang, setSelectedLang] = useState<SupportedLanguage>("en");
-  const [selectedTheme, setSelectedTheme] = useState<ThemePreference>("LIGHT");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const [sessions, setSessions] = useState<any[]>([]);
@@ -67,7 +62,6 @@ export default function UserProfilePage() {
     setTimezone(u.profile?.timezone || "Africa/Addis_Ababa");
     setAvatarUrl(u.profile?.avatar_url || null);
     setSelectedLang(u.preferred_language === "am" ? "am" : "en");
-    setSelectedTheme((u.profile?.theme_preference || themePreference || "LIGHT") as ThemePreference);
   };
 
   useEffect(() => {
@@ -109,7 +103,6 @@ export default function UserProfilePage() {
         location_city: city,
         timezone,
         preferred_language: selectedLang,
-        theme_preference: selectedTheme,
       }),
     });
 
@@ -117,7 +110,6 @@ export default function UserProfilePage() {
     if (res.success && res.data?.user) {
       hydrateUser(res.data.user);
       await setLanguage(selectedLang);
-      await setThemePreference(selectedTheme);
       if (typeof window !== "undefined") {
         localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
       }
@@ -437,59 +429,27 @@ export default function UserProfilePage() {
 
                 <AmharicInputHelper compact />
 
-                {/* Language & Theme Preferences */}
+                {/* Language Preference */}
                 <div className="pt-4 border-t border-[#F6F1E9] space-y-4">
                   <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
                     <Globe className="w-4 h-4 text-[#C18B58]" />
-                    <span>{t("lang.label")} &amp; {t("theme.label")}</span>
+                    <span>{t("lang.label")}</span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                    <div>
-                      <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("lang.label")}</label>
-                      <select
-                        value={selectedLang}
-                        onChange={(e) => {
-                          const next = (e.target.value === "am" ? "am" : "en") as SupportedLanguage;
-                          setSelectedLang(next);
-                          void setLanguage(next);
-                        }}
-                        className="w-full px-3 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
-                      >
-                        <option value="en">English</option>
-                        <option value="am">አማርኛ (Amharic)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("theme.label")}</label>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {([
-                          { val: "LIGHT", icon: Sun, label: "Light" },
-                          { val: "DARK", icon: Moon, label: "Dark" },
-                          { val: "SYSTEM", icon: Monitor, label: "System" },
-                        ] as const).map((opt) => {
-                          const Icon = opt.icon;
-                          return (
-                            <button
-                              key={opt.val}
-                              type="button"
-                              onClick={() => {
-                                setSelectedTheme(opt.val);
-                                void setThemePreference(opt.val);
-                              }}
-                              className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-2 text-[11px] font-semibold transition ${
-                                selectedTheme === opt.val
-                                  ? "border-[#C18B58] bg-[#C18B58] text-white"
-                                  : "border-[#D5C9B8] bg-[#FAF8F5] text-[#2B2B2B]"
-                              }`}
-                            >
-                              <Icon className="w-3.5 h-3.5" />
-                              <span>{opt.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                  <div className="max-w-sm text-xs">
+                    <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("lang.label")}</label>
+                    <select
+                      value={selectedLang}
+                      onChange={(e) => {
+                        const next = (e.target.value === "am" ? "am" : "en") as SupportedLanguage;
+                        setSelectedLang(next);
+                        void setLanguage(next);
+                      }}
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#D5C9B8] text-xs bg-white"
+                    >
+                      <option value="en">English</option>
+                      <option value="am">አማርኛ (Amharic)</option>
+                    </select>
                   </div>
                 </div>
 
@@ -545,7 +505,7 @@ export default function UserProfilePage() {
                   <button
                     type="submit"
                     disabled={passwordLoading}
-                    className="px-4 py-2 rounded-lg bg-[#2B2B2B] dark:bg-[#C18B58] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+                    className="px-4 py-2 rounded-lg bg-[#2B2B2B] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50"
                   >
                     {passwordLoading ? t("common.saving") : t("profile.updatePassword")}
                   </button>

@@ -29,7 +29,6 @@ DEFAULT_GENERAL_SETTINGS: Dict[str, Any] = {
     'allow_registrations': True,
     'default_storage_quota_gb': 5,
     'session_timeout_hours': 24,
-    'default_theme': 'LIGHT',
 }
 
 
