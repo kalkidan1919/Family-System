@@ -26,10 +26,12 @@ from apps.accounts.services import (
 
 def _attach_access_cookie(response: Response, access_token: str) -> Response:
     """Sets the HTTP-only access token cookie on authenticated responses."""
+    from django.conf import settings as django_settings
     response.set_cookie(
         key='kinkeep_access_token',
         value=access_token,
         httponly=True,
+        secure=not django_settings.DEBUG,
         samesite='Lax',
         max_age=15 * 60,  # 15 minutes
     )
@@ -586,22 +588,16 @@ class UserAvatarUploadView(APIView):
 
         header = file_obj.read(16)
         file_obj.seek(0)
-        ext, _ = _detect_avatar_ext(header)
+        ext, content_type = _detect_avatar_ext(header)
         if not ext:
             return _error_response("INVALID_IMAGE", "Unsupported image format. Please upload a PNG, JPG, or WEBP image.", status.HTTP_400_BAD_REQUEST)
 
-        avatars_dir = os.path.realpath(os.path.join(str(settings.MEDIA_ROOT), 'user_avatars'))
-        os.makedirs(avatars_dir, exist_ok=True)
+        from apps.media_storage.object_store import delete_storage_object, put_storage_object
 
         media_id = uuid.uuid4()
         filename = f"{media_id}.{ext}"
-        dest_path = os.path.realpath(os.path.join(avatars_dir, filename))
-        if not dest_path.startswith(avatars_dir + os.sep):
-            return _error_response("INVALID_PATH", "Invalid storage path.", status.HTTP_400_BAD_REQUEST)
-
-        with open(dest_path, 'wb+') as dest:
-            for chunk in file_obj.chunks():
-                dest.write(chunk)
+        storage_key = f"user_avatars/{filename}"
+        put_storage_object(storage_key, file_obj, content_type=content_type)
 
         profile, _ = UserProfile.objects.get_or_create(user=request.user)
         old_filename = profile.avatar_filename
@@ -611,12 +607,7 @@ class UserAvatarUploadView(APIView):
         request.user.profile = profile
 
         if old_filename and old_filename != filename:
-            old_path = os.path.realpath(os.path.join(avatars_dir, old_filename))
-            if old_path.startswith(avatars_dir + os.sep) and os.path.exists(old_path):
-                try:
-                    os.remove(old_path)
-                except OSError:
-                    pass
+            delete_storage_object(f"user_avatars/{old_filename}")
 
         return success_response(
             data={"user": UserSerializer(request.user).data},
@@ -624,9 +615,8 @@ class UserAvatarUploadView(APIView):
         )
 
     def delete(self, request):
-        import os
-        from django.conf import settings
         from apps.accounts.models import UserProfile
+        from apps.media_storage.object_store import delete_storage_object
 
         profile, _ = UserProfile.objects.get_or_create(user=request.user)
         old_filename = profile.avatar_filename
@@ -636,13 +626,7 @@ class UserAvatarUploadView(APIView):
         request.user.profile = profile
 
         if old_filename:
-            avatars_dir = os.path.realpath(os.path.join(str(settings.MEDIA_ROOT), 'user_avatars'))
-            old_path = os.path.realpath(os.path.join(avatars_dir, old_filename))
-            if old_path.startswith(avatars_dir + os.sep) and os.path.exists(old_path):
-                try:
-                    os.remove(old_path)
-                except OSError:
-                    pass
+            delete_storage_object(f"user_avatars/{old_filename}")
 
         return success_response(
             data={"user": UserSerializer(request.user).data},
@@ -651,14 +635,14 @@ class UserAvatarUploadView(APIView):
 
 
 class UserAvatarServeView(APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, user_id):
-        import os
         import re
-        from django.conf import settings
-        from django.http import FileResponse, Http404
+        from django.http import Http404
         from apps.accounts.models import UserProfile
+        from apps.media_storage.object_store import open_storage_response
 
         profile = UserProfile.objects.filter(user_id=user_id).first()
         if not profile or not profile.avatar_filename:
@@ -666,13 +650,6 @@ class UserAvatarServeView(APIView):
         if not re.match(r'^[a-f0-9-]+\.(png|jpg|webp)$', profile.avatar_filename, re.IGNORECASE):
             raise Http404("Invalid avatar reference.")
 
-        avatars_dir = os.path.realpath(os.path.join(str(settings.MEDIA_ROOT), 'user_avatars'))
-        target_path = os.path.realpath(os.path.join(avatars_dir, profile.avatar_filename))
-        if not target_path.startswith(avatars_dir + os.sep) or not os.path.isfile(target_path):
-            raise Http404("Avatar file missing.")
-
         ext = profile.avatar_filename.rsplit('.', 1)[-1].lower()
         content_type = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp'}.get(ext, 'application/octet-stream')
-        resp = FileResponse(open(target_path, 'rb'), content_type=content_type)
-        resp['Cache-Control'] = 'public, max-age=3600'
-        return resp
+        return open_storage_response(f"user_avatars/{profile.avatar_filename}", content_type=content_type, cache_seconds=3600)

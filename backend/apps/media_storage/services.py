@@ -210,8 +210,8 @@ def save_uploaded_media_file(
     ext = file_name.rsplit('.', 1)[-1].lower() if '.' in file_name else 'bin'
     asset_id = uuid.uuid4()
     storage_key = f"vault/{family.id}/{asset_id.hex}.{ext}"
-    dest_path = os.path.join(str(settings.MEDIA_ROOT), storage_key)
-    os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+
+    from apps.media_storage.object_store import get_active_storage_bucket_label, put_storage_object, delete_storage_object
 
     with transaction.atomic():
         # Lock family row briefly to prevent concurrent uploads racing past quota
@@ -220,25 +220,14 @@ def save_uploaded_media_file(
         if not quota_ok:
             raise ValueError(quota_err)
 
-        hasher = hashlib.sha256()
-        actual_bytes = 0
+        checksum_hex, actual_bytes = put_storage_object(storage_key, file_obj, content_type=mime_type)
         try:
-            with open(dest_path, 'wb+') as dest:
-                for chunk in file_obj.chunks():
-                    dest.write(chunk)
-                    hasher.update(chunk)
-                    actual_bytes += len(chunk)
-
             # Re-verify actual written bytes against quota
             quota_ok_after, quota_err_after = check_family_storage_quota(locked_family, actual_bytes)
             if not quota_ok_after:
                 raise ValueError(quota_err_after)
         except Exception:
-            if os.path.isfile(dest_path):
-                try:
-                    os.remove(dest_path)
-                except OSError:
-                    pass
+            delete_storage_object(storage_key)
             raise
 
         file_url = f"/api/v1/families/by-slug/{family.slug}/media/{asset_id}/file/"
@@ -253,10 +242,10 @@ def save_uploaded_media_file(
             mime_type=mime_type[:120],
             file_size_bytes=actual_bytes,
             storage_key=storage_key,
-            storage_bucket='local-media-vault',
+            storage_bucket=get_active_storage_bucket_label(),
             public_url=file_url,
             thumbnail_url=thumb_url,
-            checksum_sha256=hasher.hexdigest(),
+            checksum_sha256=checksum_hex,
             processing_status=MediaAsset.ProcessingStatus.READY,
             is_quarantined=is_quarantined,
         )
@@ -273,7 +262,9 @@ def record_person_photo_asset(
     photo_url: str,
     user=None,
 ) -> MediaAsset:
-    """Tracks a person profile photo stored on local disk in the unified MediaAsset ledger."""
+    """Tracks a person profile photo in the unified MediaAsset ledger."""
+    from apps.media_storage.object_store import get_active_storage_bucket_label
+
     return MediaAsset.objects.create(
         family=family,
         uploaded_by=user,
@@ -282,7 +273,7 @@ def record_person_photo_asset(
         mime_type=mime_type[:120],
         file_size_bytes=file_size_bytes,
         storage_key=f"person_photos/{family.id}/{filename}",
-        storage_bucket='local-media-vault',
+        storage_bucket=get_active_storage_bucket_label(),
         public_url=photo_url,
         thumbnail_url=photo_url,
         checksum_sha256=checksum_sha256,
@@ -300,47 +291,43 @@ def resolve_local_media_path(storage_key: str) -> str | None:
 
 
 def delete_media_asset_and_file(media_asset: MediaAsset) -> bool:
-    """Deletes a MediaAsset record and removes its local binary file if stored locally."""
+    """Deletes a MediaAsset record and removes its binary object from storage."""
     if not media_asset:
         return False
-    local_path = resolve_local_media_path(media_asset.storage_key)
+    from apps.media_storage.object_store import delete_storage_object
+    storage_key = media_asset.storage_key
     with transaction.atomic():
         media_asset.delete()
-    if local_path and os.path.isfile(local_path):
-        try:
-            os.remove(local_path)
-        except OSError:
-            pass
+    delete_storage_object(storage_key)
     return True
 
 
 def reconcile_platform_storage() -> Dict[str, Any]:
     """
-    Reconciles MediaAsset metadata against physical files on disk under MEDIA_ROOT.
-    - Fixes byte mismatches if local file size differs from DB metadata.
-    - Marks missing local-stored READY assets as FAILED so reported storage stays accurate.
+    Reconciles MediaAsset metadata against physical files on disk under MEDIA_ROOT
+    or configured S3/R2/Supabase object storage.
     """
+    from apps.media_storage.object_store import object_exists_and_size
+
     verified = 0
     size_corrected = 0
     missing_marked_failed = 0
 
-    local_assets = MediaAsset.objects.filter(
-        models.Q(storage_bucket='local-media-vault')
-        | models.Q(storage_key__startswith='vault/')
+    tracked_assets = MediaAsset.objects.filter(
+        models.Q(storage_key__startswith='vault/')
         | models.Q(storage_key__startswith='memories/')
         | models.Q(storage_key__startswith='person_photos/')
     )
 
-    for asset in local_assets:
-        local_path = resolve_local_media_path(asset.storage_key)
-        if not local_path or not os.path.isfile(local_path):
+    for asset in tracked_assets:
+        exists, disk_size = object_exists_and_size(asset.storage_key, bucket_name=asset.storage_bucket)
+        if not exists:
             if asset.processing_status == MediaAsset.ProcessingStatus.READY:
                 asset.processing_status = MediaAsset.ProcessingStatus.FAILED
                 asset.save(update_fields=['processing_status', 'updated_at'])
                 missing_marked_failed += 1
             continue
 
-        disk_size = os.path.getsize(local_path)
         if asset.file_size_bytes != disk_size:
             asset.file_size_bytes = disk_size
             asset.save(update_fields=['file_size_bytes', 'updated_at'])

@@ -1,0 +1,41 @@
+name: Deploy Staging Environment
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+jobs:
+  verify-before-staging-deploy:
+    uses: ./.github/workflows/ci.yml
+
+  trigger-staging-backend:
+    name: Trigger Render Staging Deploy & Health Verification
+    needs: verify-before-staging-deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - name: Trigger Render Staging Deploy Hook (if configured)
+        env:
+          HOOK_URL: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL }}
+          HEALTH_URL: ${{ vars.STAGING_BACKEND_HEALTH_URL }}
+        run: |
+          if [ -z "$HOOK_URL" ]; then
+            echo "RENDER_STAGING_DEPLOY_HOOK_URL secret is not set yet. Skipping automated Render trigger."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK_URL"
+          echo "Triggered Render staging deployment."
+          if [ -n "$HEALTH_URL" ]; then
+            echo "Waiting for staging health endpoint: $HEALTH_URL"
+            for i in $(seq 1 24); do
+              if curl -fsS "$HEALTH_URL" >/dev/null; then
+                echo "Staging backend is healthy!"
+                exit 0
+              fi
+              sleep 10
+            done
+            echo "Staging health endpoint did not become ready in time."
+            exit 1
+          fi

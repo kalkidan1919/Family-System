@@ -253,18 +253,18 @@ class EventCoverUploadView(APIView):
             )
 
         filename = f"{uuid.uuid4()}.{ext}"
-        dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'event_covers', str(family.id))
-        os.makedirs(dest_dir, exist_ok=True)
-        dest_path = os.path.join(dest_dir, filename)
-        with open(dest_path, 'wb+') as dest:
-            for chunk in file_obj.chunks():
-                dest.write(chunk)
+        storage_key = f"event_covers/{family.id}/{filename}"
+        from apps.media_storage.object_store import put_storage_object
+
+        content_type = getattr(file_obj, 'content_type', '') or f"image/{'jpeg' if ext == 'jpg' else ext}"
+        put_storage_object(storage_key, file_obj, content_type=content_type)
 
         cover_url = f"/api/v1/families/by-slug/{family.slug}/events/cover/{filename}/"
         return success_response(data={"url": cover_url, "filename": filename}, status_code=status.HTTP_201_CREATED)
 
 
 class EventCoverServeView(APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, filename, id=None, slug=None):
@@ -280,10 +280,9 @@ class EventCoverServeView(APIView):
         if not family:
             raise Http404("Family not found.")
 
-        file_path = os.path.join(str(settings.MEDIA_ROOT), 'event_covers', str(family.id), filename)
-        if not os.path.isfile(file_path):
-            raise Http404("Cover image not found.")
-        return FileResponse(open(file_path, 'rb'))
+        from apps.media_storage.object_store import open_storage_response
+
+        return open_storage_response(f"event_covers/{family.id}/{filename}")
 
 
 class EventLocationSearchView(APIView):

@@ -1,0 +1,41 @@
+name: Deploy Production Environment
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify-before-production-deploy:
+    uses: ./.github/workflows/ci.yml
+
+  trigger-production-backend:
+    name: Controlled Production Deployment & Health Check
+    needs: verify-before-production-deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Trigger Render Production Deploy Hook (when approved & configured)
+        env:
+          HOOK_URL: ${{ secrets.RENDER_PRODUCTION_DEPLOY_HOOK_URL }}
+          HEALTH_URL: ${{ vars.PRODUCTION_BACKEND_HEALTH_URL }}
+        run: |
+          if [ -z "$HOOK_URL" ]; then
+            echo "RENDER_PRODUCTION_DEPLOY_HOOK_URL is not configured yet. Production deploy paused until configured and approved."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK_URL"
+          echo "Triggered Render production deployment."
+          if [ -n "$HEALTH_URL" ]; then
+            echo "Waiting for production health endpoint: $HEALTH_URL"
+            for i in $(seq 1 24); do
+              if curl -fsS "$HEALTH_URL" >/dev/null; then
+                echo "Production backend is healthy!"
+                exit 0
+              fi
+              sleep 10
+            done
+            echo "Production health endpoint failed verification."
+            exit 1
+          fi

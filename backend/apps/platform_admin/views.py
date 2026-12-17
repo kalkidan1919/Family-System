@@ -117,6 +117,41 @@ def _parse_iso_dt_or_date(raw: str, end_of_day: bool = False):
     return None
 
 
+class HealthCheckView(APIView):
+    """
+    Lightweight unauthenticated health probe for Render / load balancers / CI post-deploy checks.
+    Verifies PostgreSQL connectivity without exposing sensitive config values.
+    """
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        from django.conf import settings as django_settings
+        from apps.media_storage.object_store import is_object_storage_enabled
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        except Exception:
+            return Response(
+                {
+                    "success": False,
+                    "data": {"status": "unhealthy", "database": "unreachable"},
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return success_response(
+            data={
+                "status": "healthy",
+                "database": "connected",
+                "environment": getattr(django_settings, "ENVIRONMENT", "development"),
+                "storage_backend": "s3" if is_object_storage_enabled() else "local",
+            }
+        )
+
+
 class PlatformPublicStatusView(APIView):
     """
     Public read-only operational status endpoint used by Maintenance Gate, Registration Gate,

@@ -4,9 +4,11 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from apps.families.urls import invitation_urlpatterns
 from apps.families.views import FamilyListCreateView
 from apps.genealogy.urls import network_urlpatterns
+from apps.platform_admin.views import HealthCheckView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/v1/health/', HealthCheckView.as_view(), name='api-health-check'),
     
     # OpenAPI 3 Documentation
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

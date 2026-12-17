@@ -229,11 +229,11 @@ def store_memory_media_file(
 
     filename = f"{uuid.uuid4()}.{ext}"
     storage_key = f"memories/{family.id}/{filename}"
-    dest_dir = os.path.join(str(settings.MEDIA_ROOT), 'memories', str(family.id))
-    dest_path = os.path.join(dest_dir, filename)
     media_url = f"/api/v1/families/by-slug/{family.slug}/memories/media/{filename}/"
     thumbnail_url = media_url if inferred_type == Memory.MediaType.IMAGE else ""
     mime_type = getattr(file_obj, 'content_type', '') or 'application/octet-stream'
+
+    from apps.media_storage.object_store import get_active_storage_bucket_label, put_storage_object, delete_storage_object
 
     with transaction.atomic():
         locked_family = Family.objects.select_for_update().get(pk=family.pk)
@@ -241,25 +241,14 @@ def store_memory_media_file(
         if not quota_ok:
             raise ValueError(quota_err)
 
-        os.makedirs(dest_dir, exist_ok=True)
-        hasher = hashlib.sha256()
-        actual_bytes = 0
+        checksum_hex, actual_bytes = put_storage_object(storage_key, file_obj, content_type=mime_type)
         try:
-            with open(dest_path, 'wb+') as dest:
-                for chunk in file_obj.chunks():
-                    dest.write(chunk)
-                    hasher.update(chunk)
-                    actual_bytes += len(chunk)
             if actual_bytes != file_obj.size:
                 quota_ok_after, quota_err_after = check_family_storage_quota(locked_family, actual_bytes)
                 if not quota_ok_after:
                     raise ValueError(quota_err_after)
         except Exception:
-            if os.path.isfile(dest_path):
-                try:
-                    os.remove(dest_path)
-                except OSError:
-                    pass
+            delete_storage_object(storage_key)
             raise
 
         asset = MediaAsset.objects.create(
@@ -270,10 +259,10 @@ def store_memory_media_file(
             mime_type=mime_type[:120],
             file_size_bytes=actual_bytes,
             storage_key=storage_key,
-            storage_bucket='local-media-vault',
+            storage_bucket=get_active_storage_bucket_label(),
             public_url=media_url,
             thumbnail_url=thumbnail_url,
-            checksum_sha256=hasher.hexdigest(),
+            checksum_sha256=checksum_hex,
             processing_status=MediaAsset.ProcessingStatus.READY,
             is_quarantined=is_quarantined,
         )
@@ -321,6 +310,7 @@ class MemoryMediaUploadView(APIView):
 
 
 class MemoryMediaServeView(APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, filename, id=None, slug=None):
@@ -336,10 +326,8 @@ class MemoryMediaServeView(APIView):
         if not family:
             raise Http404("Family not found.")
 
-        file_path = os.path.join(str(settings.MEDIA_ROOT), 'memories', str(family.id), filename)
-        if not os.path.isfile(file_path):
-            raise Http404("Media file not found.")
-        return FileResponse(open(file_path, 'rb'))
+        from apps.media_storage.object_store import open_storage_response
+        return open_storage_response(f"memories/{family.id}/{filename}")
 
 
 class ModerationQueueView(APIView):

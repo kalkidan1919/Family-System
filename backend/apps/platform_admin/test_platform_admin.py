@@ -929,3 +929,56 @@ class PlatformProfileSupportThemeNotificationTests(TestCase):
         self.assertEqual(self.client.get(f'/api/v1/support/tickets/{ticket_id}/').status_code, status.HTTP_404_NOT_FOUND)
         self.assertTrue(Notification.objects.filter(recipient=self.owner_user, category='SUPPORT').exists())
 
+    def test_health_endpoint_and_object_store_s3_and_local(self):
+        import io
+        from unittest.mock import MagicMock, patch
+        from django.test import override_settings
+        from apps.media_storage.object_store import (
+            is_object_storage_enabled,
+            put_storage_object,
+            open_storage_response,
+            object_exists_and_size,
+            delete_storage_object,
+        )
+
+        # Public health check must succeed even if an expired Bearer header is sent
+        health_res = self.client.get('/api/v1/health/', HTTP_AUTHORIZATION='Bearer expired.token')
+        self.assertEqual(health_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(health_res.json()['data']['status'], 'healthy')
+        self.assertEqual(health_res.json()['data']['database'], 'connected')
+
+        # S3 mode upload / serve / head / delete via mocked boto3 client
+        mock_client = MagicMock()
+        mock_body = MagicMock()
+        mock_body.iter_chunks.return_value = [b'kinkeep-s3-bytes']
+        mock_client.get_object.return_value = {
+            'Body': mock_body,
+            'ContentType': 'image/png',
+            'ContentLength': 16,
+        }
+        mock_client.head_object.return_value = {'ContentLength': 16}
+
+        with override_settings(
+            STORAGE_BACKEND='s3',
+            S3_BUCKET_NAME='kinkeep-staging',
+            S3_ACCESS_KEY_ID='test-key',
+            S3_SECRET_ACCESS_KEY='test-secret',
+            S3_ENDPOINT_URL='https://r2.example.com',
+        ):
+            self.assertTrue(is_object_storage_enabled())
+            with patch('apps.media_storage.object_store.get_s3_client', return_value=mock_client):
+                checksum, size = put_storage_object('memories/test/photo.png', io.BytesIO(b'kinkeep-s3-bytes'), 'image/png')
+                self.assertEqual(size, 16)
+                self.assertTrue(len(checksum) == 64)
+                mock_client.put_object.assert_called_once()
+
+                exists, head_size = object_exists_and_size('memories/test/photo.png', bucket_name='kinkeep-staging')
+                self.assertTrue(exists)
+                self.assertEqual(head_size, 16)
+
+                resp = open_storage_response('memories/test/photo.png', content_type='image/png')
+                self.assertEqual(b''.join(resp.streaming_content), b'kinkeep-s3-bytes')
+
+                delete_storage_object('memories/test/photo.png')
+                mock_client.delete_object.assert_called_once()
+

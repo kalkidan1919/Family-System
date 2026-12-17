@@ -53,6 +53,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -112,6 +113,25 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'collected_static'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
+
+# Persistent Object Storage (local disk in development, S3-compatible R2 / Supabase / S3 in staging & production)
+ENVIRONMENT = os.getenv('ENVIRONMENT', 'development').strip().lower()
+STORAGE_BACKEND = os.getenv('STORAGE_BACKEND', 'local').strip().lower()
+S3_ENDPOINT_URL = os.getenv('S3_ENDPOINT_URL', os.getenv('MINIO_ENDPOINT', '')).strip()
+S3_ACCESS_KEY_ID = os.getenv('S3_ACCESS_KEY_ID', os.getenv('AWS_ACCESS_KEY_ID', os.getenv('MINIO_ROOT_USER', ''))).strip()
+S3_SECRET_ACCESS_KEY = os.getenv('S3_SECRET_ACCESS_KEY', os.getenv('AWS_SECRET_ACCESS_KEY', os.getenv('MINIO_ROOT_PASSWORD', ''))).strip()
+S3_BUCKET_NAME = os.getenv('S3_BUCKET_NAME', os.getenv('AWS_STORAGE_BUCKET_NAME', os.getenv('MINIO_BUCKET_NAME', 'kinkeep-private-media'))).strip()
+S3_REGION_NAME = os.getenv('S3_REGION_NAME', os.getenv('AWS_S3_REGION_NAME', 'auto')).strip()
+S3_ADDRESSING_STYLE = os.getenv('S3_ADDRESSING_STYLE', 'auto').strip().lower()
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

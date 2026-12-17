@@ -100,13 +100,12 @@ class MediaFileServeView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, asset_id, id=None, slug=None):
+        from apps.media_storage.object_store import open_storage_response
+
         asset = MediaAsset.objects.filter(id=asset_id, family=request.family).first()
         if not asset:
             raise Http404("Media file not found.")
-        local_path = resolve_local_media_path(asset.storage_key)
-        if not local_path or not os.path.isfile(local_path):
-            raise Http404("Media binary not found on storage volume.")
-        return FileResponse(open(local_path, 'rb'), content_type=asset.mime_type or 'application/octet-stream')
+        return open_storage_response(asset.storage_key, content_type=asset.mime_type or 'application/octet-stream')
 
 
 class MediaAssetDetailView(APIView):
