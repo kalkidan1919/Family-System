@@ -122,6 +122,7 @@ class PlatformPublicStatusView(APIView):
     Public read-only operational status endpoint used by Maintenance Gate, Registration Gate,
     and active due Platform Notice banners. Never exposes private data.
     """
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):

@@ -10,6 +10,7 @@ class EventSerializer(serializers.ModelSerializer):
     declined_count = serializers.SerializerMethodField()
     tentative_count = serializers.SerializerMethodField()
     memories_count = serializers.SerializerMethodField()
+    pending_memories_count = serializers.SerializerMethodField()
     guestbook_count = serializers.SerializerMethodField()
     ethiopian_date = serializers.SerializerMethodField()
     ethiopian_date_english = serializers.SerializerMethodField()
@@ -28,7 +29,7 @@ class EventSerializer(serializers.ModelSerializer):
             'enable_guest_uploads', 'require_guest_upload_moderation', 'status',
             'host', 'host_name', 'host_email',
             'guest_count', 'attending_count', 'declined_count', 'tentative_count',
-            'memories_count', 'guestbook_count', 'created_at', 'updated_at'
+            'memories_count', 'pending_memories_count', 'guestbook_count', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'family_id', 'slug', 'created_at', 'updated_at']
 
@@ -75,6 +76,9 @@ class EventSerializer(serializers.ModelSerializer):
 
     def get_memories_count(self, obj):
         return obj.linked_memories.filter(status='PUBLISHED').count()
+
+    def get_pending_memories_count(self, obj):
+        return obj.linked_memories.filter(status='PENDING_REVIEW').count()
 
     def get_guestbook_count(self, obj):
         return obj.guestbook_entries.count()

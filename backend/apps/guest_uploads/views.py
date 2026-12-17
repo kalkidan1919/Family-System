@@ -260,6 +260,27 @@ class PublicGuestUploadView(APIView):
         session.qr_token.uploads_count += 1
         session.qr_token.save(update_fields=['uploads_count'])
 
+        from apps.families.models import FamilyRole
+        from apps.notifications.models import Notification
+        from apps.notifications.services import notify_family_members
+        notif_desc = (
+            f"{session.guest_nickname} uploaded a photo to {event.title}. "
+            + (
+                "Open the event to approve and publish it."
+                if event.require_guest_upload_moderation
+                else "It is now visible in the Event Memory Stream."
+            )
+        )
+        notify_family_members(
+            family=family,
+            title=f"New Guest Photo for {event.title}",
+            description=notif_desc,
+            category=Notification.Category.MEMORY,
+            actor=None,
+            action_url=f"/{family.slug}/events/{event.slug}/stream",
+            role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN, FamilyRole.SystemRole.LEGACY_STEWARD],
+        )
+
         return success_response(
             data={
                 "memory_id": str(memory.id),

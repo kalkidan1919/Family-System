@@ -22,7 +22,11 @@ class GuestUploadTests(TestCase):
             code=FamilyRole.SystemRole.OWNER, defaults={'name': 'Family Owner'}
         )
         self.user = User.objects.create_user(
-            email='qr.host@kinkeep.com', password='Password123!', full_name='QR Host'
+            email='qr.host@kinkeep.com',
+            password='Password123!',
+            full_name='QR Host',
+            is_verified=True,
+            status=User.AccountStatus.ACTIVE,
         )
         self.family = Family.objects.create(
             name='QR Test Family', slug='qr-test-family', created_by=self.user
@@ -165,3 +169,68 @@ class GuestUploadTests(TestCase):
         self.event.save(update_fields=['enable_guest_uploads'])
         closed_res = public_client.get(f'/api/v1/guest-uploads/public/qr/inspect/{raw_token}/')
         self.assertEqual(closed_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_event_pending_moderation_filter_and_notification(self):
+        """Guest upload creates host notification, increments pending_memories_count, and filters moderation by event."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from apps.notifications.models import Notification
+
+        other_event = Event.objects.create(
+            family=self.family,
+            created_by=self.user,
+            title='Other Reunion',
+            start_datetime=timezone.now() + timedelta(days=5),
+            require_guest_upload_moderation=True,
+        )
+        _, raw_token = generate_event_qr_token(self.event, label='Main QR')
+        public_client = APIClient()
+        sess_res = public_client.post(
+            '/api/v1/guest-uploads/public/sessions/start/',
+            {'qr_token': raw_token, 'guest_nickname': 'Aunt Marta'},
+            format='json',
+        )
+        session_token = sess_res.data['data']['session_token']
+
+        png_bytes = (
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\x0bIDATx\x9cc`\x00\x00\x00\x02\x00\x01'
+            b'\xe2!\xbc3\x00\x00\x00\x00IEND\xaeB`\x82'
+        )
+        img = SimpleUploadedFile('camera_shot.png', png_bytes, content_type='image/png')
+        up_res = public_client.post(
+            '/api/v1/guest-uploads/public/upload/',
+            {'file': img, 'caption': 'Taken directly from camera'},
+            format='multipart',
+            HTTP_X_GUEST_SESSION=session_token,
+        )
+        self.assertEqual(up_res.status_code, status.HTTP_201_CREATED)
+        memory_id = up_res.data['data']['memory_id']
+
+        # Owner should have a persistent MEMORY notification
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.user, family=self.family, category=Notification.Category.MEMORY
+            ).exists()
+        )
+
+        # Event detail exposes pending_memories_count == 1
+        ev_res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/{self.event.id}/')
+        self.assertEqual(ev_res.data['data']['pending_memories_count'], 1)
+        self.assertEqual(ev_res.data['data']['memories_count'], 0)
+
+        # Filtering moderation by this event returns 1; filtering by other_event returns 0
+        mod_this = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/memories/moderation/?event_id={self.event.id}')
+        mod_other = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/memories/moderation/?event_id={other_event.id}')
+        self.assertEqual(len(mod_this.data['data']), 1)
+        self.assertEqual(len(mod_other.data['data']), 0)
+
+        # Approving moves photo into published event memories
+        app_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/memories/moderation/{memory_id}/',
+            {'action': 'APPROVE', 'notes': 'Looks great'},
+            format='json',
+        )
+        self.assertEqual(app_res.status_code, status.HTTP_200_OK)
+        ev_after = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/{self.event.id}/')
+        self.assertEqual(ev_after.data['data']['pending_memories_count'], 0)
+        self.assertEqual(ev_after.data['data']['memories_count'], 1)

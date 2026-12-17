@@ -346,11 +346,20 @@ class ModerationQueueView(APIView):
     permission_classes = [IsFamilyAdmin]
 
     def get(self, request, id=None, slug=None):
-        """Lists unapproved guest uploads waiting for family review."""
+        """Lists unapproved guest uploads waiting for family review, optionally filtered by event_id/slug."""
         family = request.family
         pending_memories = Memory.objects.filter(
             family=family, moderation_status=Memory.ModerationStatus.PENDING
-        )
+        ).select_related('event', 'guest_session', 'created_by').order_by('-created_at')
+
+        event_param = request.query_params.get('event_id') or request.query_params.get('event')
+        if event_param:
+            try:
+                event_uuid = uuid.UUID(str(event_param))
+                pending_memories = pending_memories.filter(event_id=event_uuid)
+            except (ValueError, TypeError):
+                pending_memories = pending_memories.filter(event__slug=str(event_param))
+
         return success_response(data=MemorySerializer(pending_memories, many=True).data)
 
     @extend_schema(request=ModerationActionSerializer)

@@ -15,6 +15,9 @@ import {
   Volume2,
   Film,
   Calendar,
+  ShieldCheck,
+  Check,
+  X,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
@@ -26,6 +29,8 @@ export default function EventMemoryStreamPage() {
 
   const [eventData, setEventData] = useState<any>(null);
   const [memories, setMemories] = useState<any[]>([]);
+  const [pendingUploads, setPendingUploads] = useState<any[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -37,13 +42,19 @@ export default function EventMemoryStreamPage() {
     const evRes = await apiRequest(`/api/v1/families/by-slug/${slug}/events/${eventId}/`);
     if (evRes.success && evRes.data) {
       setEventData(evRes.data);
-      const memRes = await apiRequest(
-        `/api/v1/families/by-slug/${slug}/memories/?event_id=${encodeURIComponent(evRes.data.id)}`
-      );
+      const [memRes, modRes] = await Promise.all([
+        apiRequest(`/api/v1/families/by-slug/${slug}/memories/?event_id=${encodeURIComponent(evRes.data.id)}`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/memories/moderation/?event_id=${encodeURIComponent(evRes.data.id)}`),
+      ]);
       if (memRes.success && Array.isArray(memRes.data)) {
         setMemories(memRes.data);
       } else {
         setMemories([]);
+      }
+      if (modRes.success && Array.isArray(modRes.data)) {
+        setPendingUploads(modRes.data);
+      } else {
+        setPendingUploads([]);
       }
     }
     setLoading(false);
@@ -53,6 +64,30 @@ export default function EventMemoryStreamPage() {
   useEffect(() => {
     loadStream(false);
   }, [loadStream]);
+
+  const handleModerate = async (memoryId: string, action: "APPROVE" | "REJECT") => {
+    setBusyId(memoryId);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/moderation/${memoryId}/`, {
+      method: "POST",
+      body: JSON.stringify({
+        action,
+        notes: action === "APPROVE" ? "Approved in event stream" : "Rejected in event stream",
+      }),
+    });
+    setBusyId(null);
+    if (res.success) {
+      setPendingUploads((prev) => prev.filter((item) => item.id !== memoryId));
+      if (action === "APPROVE" && res.data) {
+        setMemories((prev) => [res.data, ...prev]);
+      }
+    }
+  };
+
+  const handleApproveAll = async () => {
+    for (const item of [...pendingUploads]) {
+      await handleModerate(item.id, "APPROVE");
+    }
+  };
 
   const ethDate =
     eventData?.ethiopian_date ||
@@ -120,7 +155,70 @@ export default function EventMemoryStreamPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-7xl px-6 py-8 md:px-10 space-y-6">
+        {/* Pending QR Guest Uploads Waiting Approval */}
+        {!loading && pendingUploads.length > 0 && (
+          <div className="rounded-3xl border border-amber-200 bg-amber-50/80 p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>{pendingUploads.length} Guest QR Upload{pendingUploads.length === 1 ? "" : "s"} Waiting Approval</span>
+                </div>
+                <p className="text-xs text-amber-900 mt-0.5">
+                  Photos uploaded via this event&apos;s QR code stay here until you approve them into the gallery.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleApproveAll}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#4A7C59] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#3B6448]"
+              >
+                <Check className="h-4 w-4" />
+                <span>Approve All ({pendingUploads.length})</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {pendingUploads.map((m) => (
+                <div key={m.id} className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+                  <div className="h-44 w-full bg-[#EAE3D6] flex items-center justify-center overflow-hidden">
+                    {m.thumbnail_url || m.media_url ? (
+                      <img src={m.thumbnail_url || m.media_url} alt={m.title} className="h-full w-full object-cover" />
+                    ) : (
+                      <Camera className="h-8 w-8 text-[#C18B58]" />
+                    )}
+                  </div>
+                  <div className="p-4 text-xs space-y-2">
+                    <p className="font-serif text-sm font-bold text-[#2B2B2B]">{m.uploader_name || "Guest Contributor"}</p>
+                    <p className="text-[#736B5E] line-clamp-2">{m.description || m.title}</p>
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={busyId === m.id}
+                        onClick={() => handleModerate(m.id, "APPROVE")}
+                        className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#4A7C59] py-2 font-semibold text-white hover:bg-[#3B6448] disabled:opacity-50"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        <span>Approve &amp; Publish</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === m.id}
+                        onClick={() => handleModerate(m.id, "REJECT")}
+                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-red-200 px-3 py-2 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        <span>Reject</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <div className="flex justify-center p-12">
             <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
@@ -129,10 +227,14 @@ export default function EventMemoryStreamPage() {
           <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white p-12 text-center">
             <Camera className="mx-auto h-10 w-10 text-[#C18B58]/60" />
             <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B]">
-              No event memories uploaded yet
+              {pendingUploads.length > 0
+                ? "Guest photos are waiting approval above"
+                : "No event memories uploaded yet"}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              Upload a memory directly or share the Event QR Card so guests can contribute photos to this stream.
+              {pendingUploads.length > 0
+                ? "Click 'Approve All' above to publish the guest QR photos directly into this Event Memory Stream."
+                : "Upload a memory directly or share the Event QR Card so guests can contribute photos to this stream."}
             </p>
             {eventData?.id && (
               <div className="mt-5 flex justify-center gap-3">

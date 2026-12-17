@@ -281,6 +281,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
     "events.guestSelectFiles": "Select Photos or Videos",
     "events.guestUploadBtn": "Upload to Event",
     "events.guestDisabled": "Guest uploads are currently closed for this event.",
+    "qr.takeCamera": "Take Photo with Camera",
+    "qr.takeCameraHint": "Open camera to snap & upload now",
+    "qr.uploadGallery": "Upload from Gallery",
+    "qr.uploadGalleryHint": "Pick existing photos, videos, or audio",
+    "qr.capturePhoto": "Capture Photo",
+    "qr.switchCamera": "Flip Camera",
+    "qr.useDeviceCamera": "Use Phone Camera App",
+    "qr.pendingNotice": "Pending Host Approval",
+    "events.photosHeading": "Event Photos & Guest Uploads",
 
     // Memories & Albums
     "memories.title": "Family Memory Vault",
@@ -633,6 +642,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, Record<string, string>> = {
     "events.guestSelectFiles": "ፎቶዎችን ወይም ቪዲዮዎችን ይምረጡ",
     "events.guestUploadBtn": "ወደ ዝግጅቱ ጫን",
     "events.guestDisabled": "ለዚህ ዝግጅት የእንግዶች ፎቶ መስቀያ ለጊዜው ተዘግቷል።",
+    "qr.takeCamera": "በካሜራ ፎቶ አንሳ",
+    "qr.takeCameraHint": "ካሜራውን ከፍተው ቀጥታ ፎቶ ያንሱ",
+    "qr.uploadGallery": "ከጋለሪ / ፋይል ምረጥ",
+    "qr.uploadGalleryHint": "ቀድሞ የተነሱ ፎቶዎችን ወይም ቪዲዮዎችን ይምረጡ",
+    "qr.capturePhoto": "ፎቶ አንሳ",
+    "qr.switchCamera": "ካሜራ ቀይር",
+    "qr.useDeviceCamera": "የስልኩን ካሜራ መተግበሪያ ተጠቀም",
+    "qr.pendingNotice": "የአስተናጋጅ ማጽደቅ የሚጠባበቁ",
+    "events.photosHeading": "የዝግጅቱ ፎቶዎች እና የእንግዶች ስቀላዎች",
 
     // Memories & Albums
     "memories.title": "የቤተሰብ ትውስታ ማህደር",

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams } from "next/navigation";
 import {
   Camera,
@@ -18,6 +18,7 @@ import {
   FileText,
   Film,
   Volume2,
+  RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
@@ -73,7 +74,10 @@ function inferKind(file: File): StagedGuestFile["kind"] {
 export default function PublicGuestUploadPage() {
   const params = useParams();
   const guestToken = decodeURIComponent((params?.guestToken as string) || "");
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const { t } = useLanguage();
 
   const [inspectLoading, setInspectLoading] = useState(true);
@@ -86,10 +90,26 @@ export default function PublicGuestUploadPage() {
   const [blessingMessage, setBlessingMessage] = useState("");
   const [files, setFiles] = useState<StagedGuestFile[]>([]);
 
+  // Direct Camera Modal State
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
+
   const [isUploading, setIsUploading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [uploadedCount, setUploadedCount] = useState(0);
+
+  const stopCameraStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
 
   useEffect(() => {
     if (!guestToken) {
@@ -126,6 +146,7 @@ export default function PublicGuestUploadPage() {
 
   useEffect(() => {
     return () => {
+      stopCameraStream();
       files.forEach((f) => {
         if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
       });
@@ -133,7 +154,7 @@ export default function PublicGuestUploadPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleFilesSelected = (fileList: FileList | null) => {
+  const handleFilesSelected = (fileList: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     setSubmitError(null);
     const added: StagedGuestFile[] = Array.from(fileList).map((file, idx) => ({
@@ -155,6 +176,86 @@ export default function PublicGuestUploadPage() {
     });
   };
 
+  const startLiveCamera = async (mode: "environment" | "user") => {
+    stopCameraStream();
+    setCameraError(null);
+    setCameraStarting(true);
+
+    if (typeof navigator === "undefined" || typeof navigator.mediaDevices?.getUserMedia !== "function") {
+      setCameraStarting(false);
+      setCameraModalOpen(false);
+      // Plain HTTP LAN mobile contexts block getUserMedia; open native phone camera input directly
+      cameraInputRef.current?.click();
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: mode } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+    } catch {
+      setCameraError(
+        "Live camera permission unavailable in this browser context. Tap 'Use Phone Camera App' below to open your device camera directly."
+      );
+    } finally {
+      setCameraStarting(false);
+    }
+  };
+
+  const handleOpenCameraOption = () => {
+    setSubmitError(null);
+    if (typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function") {
+      setCameraModalOpen(true);
+      void startLiveCamera(facingMode);
+    } else {
+      cameraInputRef.current?.click();
+    }
+  };
+
+  const handleFlipCamera = () => {
+    const next = facingMode === "environment" ? "user" : "environment";
+    setFacingMode(next);
+    void startLiveCamera(next);
+  };
+
+  const handleCaptureSnapshot = () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const captured = new File([blob], `camera_${Date.now()}.jpg`, {
+          type: "image/jpeg",
+        });
+        handleFilesSelected([captured]);
+        stopCameraStream();
+        setCameraModalOpen(false);
+      },
+      "image/jpeg",
+      0.92
+    );
+  };
+
+  const handleCloseCameraModal = () => {
+    stopCameraStream();
+    setCameraModalOpen(false);
+    setCameraError(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eventInfo) return;
@@ -163,7 +264,7 @@ export default function PublicGuestUploadPage() {
       return;
     }
     if (files.length === 0) {
-      setSubmitError(t("qr.fileRequired", "Please select at least one photo, video, or audio file."));
+      setSubmitError(t("qr.fileRequired", "Please take a photo or choose a file from your gallery."));
       return;
     }
 
@@ -309,13 +410,13 @@ export default function PublicGuestUploadPage() {
                 <Sparkles className="h-4 w-4" />
                 <span>
                   {eventInfo.require_moderation
-                    ? "Queued for Family Host Moderation"
+                    ? "Queued for Family Host Approval"
                     : "Added Directly to Event Stream & Memory Vault"}
                 </span>
               </div>
               <p className="mt-1 text-[11px]">
                 {eventInfo.require_moderation
-                  ? `Once a moderator from ${eventInfo.family_name} approves your photo, it will appear in the event gallery.`
+                  ? `The host can view and approve your upload right inside the ${eventInfo.event_title} Event page.`
                   : `Your photos are now visible in the ${eventInfo.event_title} memory stream.`}
               </p>
             </div>
@@ -397,39 +498,80 @@ export default function PublicGuestUploadPage() {
 
             {/* Main Upload Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Step 1: Select Real Photos/Media */}
+              {/* Step 1: Two Clear Options — Camera Directly OR Upload from Gallery */}
               <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
                 <h2 className="font-serif text-base font-bold text-[#2B2B2B]">
-                  1. Select Photos, Videos, or Audio ({files.length})
+                  1. Capture or Choose Photos ({files.length})
                 </h2>
+                <p className="mt-1 text-[11px] text-[#736B5E]">
+                  Take a live photo with your camera or choose existing photos &amp; videos from your gallery.
+                </p>
 
+                {/* Native camera input (mobile fallback) & Gallery multi-select input */}
                 <input
-                  ref={fileInputRef}
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => {
+                    handleFilesSelected(e.target.files);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+                <input
+                  ref={galleryInputRef}
                   type="file"
                   multiple
                   accept="image/*,video/*,audio/*,application/pdf"
-                  onChange={(e) => handleFilesSelected(e.target.files)}
+                  onChange={(e) => {
+                    handleFilesSelected(e.target.files);
+                    e.target.value = "";
+                  }}
                   className="hidden"
                 />
 
                 <div
-                  onClick={() => fileInputRef.current?.click()}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     e.preventDefault();
                     handleFilesSelected(e.dataTransfer.files);
                   }}
-                  className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-[#FAF5EE] p-6 text-center transition hover:border-[#C18B58] hover:bg-[#F3EAD9]"
+                  className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"
                 >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#C18B58] shadow-sm">
-                    <Upload className="h-5 w-5" />
-                  </div>
-                  <p className="mt-2.5 text-xs font-semibold text-[#2B2B2B]">
-                    Tap to choose photos or camera roll
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#736B5E]">
-                    Real uploads go directly to {eventInfo.event_title}
-                  </p>
+                  {/* Option 1: Take Photo Directly with Camera */}
+                  <button
+                    type="button"
+                    onClick={handleOpenCameraOption}
+                    className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#C18B58] bg-[#FAF5EE] p-5 text-center transition hover:bg-[#F3EAD9]"
+                  >
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#C18B58] text-white shadow-sm">
+                      <Camera className="h-5 w-5" />
+                    </div>
+                    <p className="mt-2.5 text-xs font-bold text-[#2B2B2B]">
+                      {t("qr.takeCamera", "Take Photo with Camera")}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#736B5E]">
+                      {t("qr.takeCameraHint", "Open camera to snap & upload now")}
+                    </p>
+                  </button>
+
+                  {/* Option 2: Upload from Gallery / Device Files */}
+                  <button
+                    type="button"
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#D5C9B8] bg-[#FAF8F5] p-5 text-center transition hover:border-[#C18B58] hover:bg-[#FAF5EE]"
+                  >
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#C18B58] border border-[#EAE3D6] shadow-sm">
+                      <Upload className="h-5 w-5" />
+                    </div>
+                    <p className="mt-2.5 text-xs font-bold text-[#2B2B2B]">
+                      {t("qr.uploadGallery", "Upload from Gallery")}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#736B5E]">
+                      {t("qr.uploadGalleryHint", "Pick existing photos, videos, or audio")}
+                    </p>
+                  </button>
                 </div>
 
                 {files.length > 0 && (
@@ -548,7 +690,7 @@ export default function PublicGuestUploadPage() {
                 <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#736B5E]">
                   <ImageIcon className="h-3.5 w-3.5 text-[#C18B58]" />
                   <span>
-                    Submissions go to the {eventInfo.family_name} host moderation inbox before public display.
+                    Submissions appear in the host&apos;s Event review section before public display.
                   </span>
                 </p>
               )}
@@ -556,6 +698,86 @@ export default function PublicGuestUploadPage() {
           </div>
         )}
       </div>
+
+      {/* Live Camera Capture Modal */}
+      {cameraModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#EAE3D6] px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <Camera className="h-4 w-4 text-[#C18B58]" />
+                <span className="font-serif text-sm font-bold text-[#2B2B2B]">
+                  {t("qr.takeCamera", "Take Photo with Camera")}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseCameraModal}
+                className="rounded-lg p-1 text-[#736B5E] hover:bg-[#FAF8F5]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative bg-black aspect-[4/3] flex items-center justify-center">
+              {cameraStarting && (
+                <div className="text-center text-white text-xs space-y-2">
+                  <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#C18B58]" />
+                  <p>Starting camera...</p>
+                </div>
+              )}
+              {cameraError ? (
+                <div className="p-6 text-center text-xs text-white space-y-3">
+                  <AlertTriangle className="h-7 w-7 mx-auto text-amber-400" />
+                  <p className="leading-relaxed">{cameraError}</p>
+                </div>
+              ) : (
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="h-full w-full object-cover"
+                />
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4 bg-[#FAF8F5]">
+              <button
+                type="button"
+                onClick={handleFlipCamera}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#2B2B2B] hover:border-[#C18B58]"
+              >
+                <RefreshCw className="h-3.5 w-3.5 text-[#C18B58]" />
+                <span>{t("qr.switchCamera", "Flip Camera")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleCloseCameraModal();
+                  cameraInputRef.current?.click();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#736B5E] hover:border-[#C18B58]"
+              >
+                <span>{t("qr.useDeviceCamera", "Use Phone Camera App")}</span>
+              </button>
+
+              {!cameraError && (
+                <button
+                  type="button"
+                  onClick={handleCaptureSnapshot}
+                  disabled={cameraStarting}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
+                >
+                  <Camera className="h-4 w-4" />
+                  <span>{t("qr.capturePhoto", "Capture Photo")}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

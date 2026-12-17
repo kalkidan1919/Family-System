@@ -22,12 +22,31 @@ async function proxyRequest(request: NextRequest) {
   const hasBody = !["GET", "HEAD"].includes(request.method.toUpperCase());
   const body = hasBody ? await request.arrayBuffer() : undefined;
 
-  const backendRes = await fetch(targetUrl, {
-    method: request.method,
-    headers,
-    body,
-    redirect: "manual",
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  let backendRes: Response;
+  try {
+    backendRes = await fetch(targetUrl, {
+      method: request.method,
+      headers,
+      body,
+      redirect: "manual",
+      signal: controller.signal,
+    });
+  } catch (err: any) {
+    clearTimeout(timeout);
+    return Response.json(
+      {
+        success: false,
+        error: {
+          code: "BACKEND_UNREACHABLE",
+          message: err?.name === "AbortError" ? "Backend request timed out." : "Backend service unavailable.",
+        },
+      },
+      { status: err?.name === "AbortError" ? 504 : 502 }
+    );
+  }
+  clearTimeout(timeout);
 
   const resHeaders = new Headers();
   backendRes.headers.forEach((value, key) => {
