@@ -18,9 +18,11 @@ import {
   Clock,
   Compass,
 } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function FamilyHeritagePage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "bekele-family";
 
   const familyName = slug
@@ -67,14 +69,14 @@ export default function FamilyHeritagePage() {
               className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Create Story</span>
+              <span>{tr("Create Story")}</span>
             </Link>
             <Link
               href={`/${slug}/timeline`}
               className="inline-flex items-center px-4 py-2 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium border border-white/20 transition-colors space-x-1.5"
             >
               <Clock className="w-3.5 h-3.5" />
-              <span>View Full Timeline</span>
+              <span>{tr("View Full Timeline")}</span>
             </Link>
           </div>
         </div>
@@ -83,13 +85,13 @@ export default function FamilyHeritagePage() {
       {/* 2. OUR STORY STATEMENT */}
       <div className="bg-white rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
         <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#C18B58]">
-          THREE GENERATIONS. MANY CHAPTERS. ONE FAMILY.
+          {tr("THREE GENERATIONS. MANY CHAPTERS. ONE FAMILY.")}
         </span>
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-          More than a name. A story we keep together.
+          {tr("More than a name. A story we keep together.")}
         </h2>
         <p className="text-xs sm:text-sm text-[#5A5A5A] font-light leading-relaxed max-w-3xl">
-          From the hills of Gondar to the homes we’ve made around the world, our family’s story lives in the things we carry: a favourite recipe, a familiar saying, a photograph passed from one hand to another. This is our place to remember where we come from—and leave something for those still to come.
+          {tr("From the hills of Gondar to the homes we’ve made around the world, our family’s story lives in the things we carry: a favourite recipe, a familiar saying, a photograph passed from one hand to another. This is our place to remember where we come from—and leave something for those still to come.")}
         </p>
       </div>
 

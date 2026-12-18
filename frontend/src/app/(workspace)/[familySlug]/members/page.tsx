@@ -18,6 +18,7 @@ import {
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface MemberItem {
   id: string;
@@ -35,6 +36,7 @@ export default function FamilyMembersPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "bekele-family";
   const access = useWorkspaceAccess();
+  const { tr } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<"all" | "invitations" | "requests">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -150,23 +152,18 @@ export default function FamilyMembersPage() {
   return (
     <WorkspacePermissionGuard familySlug={slug} required="members.view">
     <div className="space-y-6 pb-12">
-      {/* Header (Figma ui_part2 Page 2) */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-[#EAE3D6] gap-4">
         <div>
           <p className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold mb-1">
-            YOUR FAMILY CIRCLE
+            {tr("YOUR FAMILY CIRCLE")}
           </p>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">
-            Family Members
+            {tr("Family Members")}
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            {members.length} {members.length === 1 ? "relative" : "relatives"} active
-            {access.canManageMembers && (
-              <>
-                {" "}· {pendingInvitations.length}{" "}
-                {pendingInvitations.length === 1 ? "invitation" : "invitations"} pending
-              </>
-            )}
+            {members.length} {tr("Members")}
+            {access.canManageMembers && <> · {pendingInvitations.length} {tr("Pending Invitations")}</>}
           </p>
         </div>
 
@@ -176,14 +173,14 @@ export default function FamilyMembersPage() {
               href={`/${slug}/members/permissions`}
               className="px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:bg-[#F6F1E9] transition-colors"
             >
-              Roles & Permissions
+              {tr("Roles & Permissions")}
             </Link>
             <Link
               href={`/${slug}/members/invite`}
               className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Invite Member</span>
+              <span>{tr("Invite Member")}</span>
             </Link>
           </div>
         )}
@@ -199,7 +196,7 @@ export default function FamilyMembersPage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          All Members ({members.length})
+          {tr("All Members")} ({members.length})
         </button>
         {access.canManageMembers && (
           <button
@@ -210,7 +207,7 @@ export default function FamilyMembersPage() {
                 : "text-[#7A7A7A] hover:text-[#2B2B2B]"
             }`}
           >
-            Pending Invitations ({pendingInvitations.length})
+            {tr("Pending Invitations")} ({pendingInvitations.length})
           </button>
         )}
         <button
@@ -221,7 +218,7 @@ export default function FamilyMembersPage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          Join Requests (0)
+          {tr("Join Requests")} (0)
         </button>
       </div>
 
@@ -234,7 +231,7 @@ export default function FamilyMembersPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name or email"
+              placeholder={tr("Search by name or email")}
               className="w-full pl-9 pr-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58] bg-white"
             />
           </div>
@@ -245,13 +242,13 @@ export default function FamilyMembersPage() {
               onChange={(e) => setRoleFilter(e.target.value)}
               className="px-3 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
             >
-              <option value="ALL">All Roles</option>
-              <option value="OWNER">Owner</option>
-              <option value="STEWARD">Legacy Steward</option>
-              <option value="ADMIN">Admin</option>
-              <option value="EDITOR">Editor</option>
-              <option value="CONTRIBUTOR">Contributor</option>
-              <option value="MEMBER">Member</option>
+              <option value="ALL">{tr("All Roles")}</option>
+              <option value="OWNER">{tr("Owner")}</option>
+              <option value="STEWARD">{tr("Legacy Steward")}</option>
+              <option value="ADMIN">{tr("Admin")}</option>
+              <option value="EDITOR">{tr("Editor")}</option>
+              <option value="CONTRIBUTOR">{tr("Contributor")}</option>
+              <option value="MEMBER">{tr("Member")}</option>
             </select>
           </div>
         </div>
@@ -264,11 +261,11 @@ export default function FamilyMembersPage() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[#EAE3D6] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A]">
-                  <th className="py-3 px-6 font-semibold">Relative</th>
-                  <th className="py-3 px-4 font-semibold">Kinship Relation</th>
-                  <th className="py-3 px-4 font-semibold">Role</th>
-                  <th className="py-3 px-4 font-semibold">Status</th>
-                  <th className="py-3 px-6 font-semibold text-right">Actions</th>
+                  <th className="py-3 px-6 font-semibold">{tr("Relative")}</th>
+                  <th className="py-3 px-4 font-semibold">{tr("Kinship Relation")}</th>
+                  <th className="py-3 px-4 font-semibold">{tr("Role")}</th>
+                  <th className="py-3 px-4 font-semibold">{tr("Status")}</th>
+                  <th className="py-3 px-6 font-semibold text-right">{tr("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F6F1E9]">

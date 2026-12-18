@@ -5,10 +5,12 @@ import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Shield, Check, Loader2, AlertCircle } from "lucide-react";
 import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function MemberPermissionsPage() {
   const router = useRouter();
   const params = useParams();
+  const { tr } = useLanguage();
   const familySlug = (params?.familySlug as string) || "family";
 
   const [selectedRole, setSelectedRole] = useState("FAMILY_EDITOR");
@@ -51,33 +53,33 @@ export default function MemberPermissionsPage() {
         className="inline-flex items-center text-xs font-semibold text-charcoal-700 hover:text-charcoal-900"
       >
         <ArrowLeft className="w-4 h-4 mr-1.5" />
-        Back to Member Directory
+        {tr("Back to Member Directory")}
       </Link>
 
       <div className="bg-white p-8 rounded-2xl border border-border shadow-card space-y-6">
         <div>
           <span className="text-[11px] uppercase font-bold tracking-widest text-gold-600">
-            Access Control (RBAC)
+            {tr("Access Control (RBAC)")}
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-charcoal-900 mt-1">
-            Manage Member Permissions
+            {tr("Manage Member Permissions")}
           </h1>
           <p className="text-xs sm:text-sm text-charcoal-700 mt-1">
-            Configure access levels for <span className="font-semibold text-charcoal-900">Dawit Solomon</span> (Brother).
+            {tr("Configure access levels and workspace permissions.")}
           </p>
         </div>
 
         {saved && (
           <div className="p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-xs flex items-center space-x-2">
             <Check className="w-4 h-4" />
-            <span>Permissions updated successfully!</span>
+            <span>{tr("Permissions updated successfully!")}</span>
           </div>
         )}
 
         {/* Role Presets */}
         <div className="space-y-3">
           <label className="block text-xs font-semibold uppercase tracking-wider text-charcoal-700">
-            Select Workspace Role Preset
+            {tr("Select Workspace Role Preset")}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {roles.map((r) => (
@@ -92,7 +94,7 @@ export default function MemberPermissionsPage() {
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-charcoal-900">{r.name}</span>
+                  <span className="text-xs font-bold text-charcoal-900">{tr(r.name)}</span>
                   {selectedRole === r.code && <Check className="w-4 h-4 text-gold-600" />}
                 </div>
                 <p className="text-[11px] text-charcoal-600 mt-1 leading-snug">{r.desc}</p>

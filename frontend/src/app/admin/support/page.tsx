@@ -4,8 +4,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, ChevronRight, Loader2, AlertTriangle } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AdminSupportPage() {
+  const { tr } = useLanguage();
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -43,14 +45,14 @@ export default function AdminSupportPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-            Support Tickets &amp; Inquiries
+            {tr("Support Tickets & Inquiries")}
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Assist family workspace administrators with billing, storage, account verification, and technical issues.
+            {tr("Assist family workspace administrators with billing, storage, account verification, and technical issues.")}
           </p>
         </div>
         <div className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs text-[#736B5E]">
-          Matching tickets: <strong className="text-[#2B2B2B]">{pagination.count}</strong>
+          {tr("Matching tickets:")} <strong className="text-[#2B2B2B]">{pagination.count}</strong>
         </div>
       </div>
 
@@ -71,7 +73,7 @@ export default function AdminSupportPage() {
                   : "border border-[#EAE3D6] bg-white text-[#736B5E] hover:border-[#C18B58]"
               }`}
             >
-              {st === "ALL" ? "All Statuses" : st.replace(/_/g, " ")}
+              {st === "ALL" ? tr("All Statuses") : tr(st)}
             </button>
           ))}
 
@@ -83,12 +85,12 @@ export default function AdminSupportPage() {
             }}
             className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E]"
           >
-            <option value="ALL">All Categories</option>
-            <option value="BILLING">Billing</option>
-            <option value="STORAGE">Storage</option>
-            <option value="ACCOUNT">Account</option>
-            <option value="GENEALOGY">Genealogy</option>
-            <option value="TECHNICAL">Technical</option>
+            <option value="ALL">{tr("All Categories")}</option>
+            <option value="BILLING">{tr("Billing")}</option>
+            <option value="STORAGE">{tr("Storage")}</option>
+            <option value="ACCOUNT">{tr("Account")}</option>
+            <option value="GENEALOGY">{tr("Genealogy")}</option>
+            <option value="TECHNICAL">{tr("Technical")}</option>
           </select>
         </div>
 

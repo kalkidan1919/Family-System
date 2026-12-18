@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ShieldCheck, Users, CheckCircle, ArrowRight, AlertCircle, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { PreferenceControls } from "@/components/common/PreferenceControls";
 
 interface InvitationData {
   id: string;
@@ -22,6 +24,7 @@ interface InvitationData {
 export default function AcceptInvitationPage() {
   const params = useParams();
   const router = useRouter();
+  const { tr } = useLanguage();
   const token = params?.token as string;
 
   const [inspectLoading, setInspectLoading] = useState(true);
@@ -141,15 +144,15 @@ export default function AcceptInvitationPage() {
     return (
       <div className="min-h-screen bg-[#F6F1E9] flex flex-col justify-center items-center p-6 text-center">
         <div className="bg-white p-8 rounded-2xl border border-[#EAE3D6] max-w-md w-full shadow-sm space-y-4">
-          <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">Invitation Declined</h2>
+          <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">{tr("Invitation Declined")}</h2>
           <p className="text-xs text-[#5A5A5A]">
-            You have declined the invitation to join {invitation?.family_name || "the family space"}. No membership was created.
+            {tr("You have declined the invitation to join")} {invitation?.family_name || tr("the family space")}. {tr("No membership was created.")}
           </p>
           <Link
             href="/families"
             className="inline-block mt-4 text-xs font-semibold text-[#C18B58] hover:underline"
           >
-            Return to Family Spaces &rarr;
+            {tr("Return to Family Spaces")} &rarr;
           </Link>
         </div>
       </div>
@@ -160,7 +163,7 @@ export default function AcceptInvitationPage() {
     return (
       <div className="min-h-screen bg-[#F6F1E9] flex flex-col items-center justify-center p-6 text-center">
         <Loader2 className="w-8 h-8 text-[#C18B58] animate-spin mb-3" />
-        <p className="text-xs text-[#5A5A5A]">Validating family invitation...</p>
+        <p className="text-xs text-[#5A5A5A]">{tr("Validating family invitation...")}</p>
       </div>
     );
   }
@@ -172,7 +175,7 @@ export default function AcceptInvitationPage() {
           <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto border border-red-200">
             <AlertCircle className="w-6 h-6" />
           </div>
-          <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">Invitation Unavailable</h2>
+          <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">{tr("Invitation Unavailable")}</h2>
           <p className="text-xs text-red-600 font-light">
             {errorMessage}
           </p>
@@ -180,7 +183,7 @@ export default function AcceptInvitationPage() {
             href="/families"
             className="inline-block mt-4 text-xs font-semibold text-[#C18B58] hover:underline"
           >
-            Return to Family Spaces &rarr;
+            {tr("Return to Family Spaces")} &rarr;
           </Link>
         </div>
       </div>
@@ -194,9 +197,12 @@ export default function AcceptInvitationPage() {
         <Link href="/" className="flex items-center">
           <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
         </Link>
-        <Link href="/families" className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B]">
-          Return to Family Spaces
-        </Link>
+        <div className="flex items-center gap-3">
+          <PreferenceControls compact />
+          <Link href="/families" className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B]">
+            {tr("Return to Family Spaces")}
+          </Link>
+        </div>
       </header>
 
       {/* Main Preview Container (Figma Page 50) */}
@@ -204,13 +210,13 @@ export default function AcceptInvitationPage() {
         <div className="bg-white rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] shadow-[0_4px_24px_rgba(0,0,0,0.04)] space-y-6">
           <div className="text-center">
             <span className="text-[10px] uppercase tracking-widest px-2.5 py-1 rounded bg-[#F6F1E9] text-[#7A7A7A] font-semibold border border-[#EAE3D6]">
-              INVITATION PREVIEW
+              {tr("INVITATION PREVIEW")}
             </span>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] mt-4">
-              You've Been Invited to Join This Family
+              {tr("You've Been Invited to Join This Family")}
             </h1>
             <p className="text-xs sm:text-sm text-[#5A5A5A] mt-2 font-light">
-              A place for your roots, your people, and the stories you share.
+              {tr("A place for your roots, your people, and the stories you share.")}
             </p>
           </div>
 
@@ -221,7 +227,7 @@ export default function AcceptInvitationPage() {
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 space-y-2">
               <p>
                 {errorMessage ||
-                  `You are currently signed in as ${signedInEmail}, while this invitation is for ${invitation?.email}. Switch accounts to join with the invited email.`}
+                  `${tr("You are signed in with a different email than the invited recipient.")} (${signedInEmail} vs ${invitation?.email})`}
               </p>
               {(emailMismatch ||
                 (signedInEmail &&
@@ -233,7 +239,7 @@ export default function AcceptInvitationPage() {
                   disabled={actionLoading}
                   className="font-semibold text-[#C18B58] hover:underline"
                 >
-                  Switch Account & Sign In as {invitation?.email} &rarr;
+                  {tr("Switch Account & Sign In as")} {invitation?.email} &rarr;
                 </button>
               )}
             </div>
@@ -243,7 +249,7 @@ export default function AcceptInvitationPage() {
           <div className="p-5 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-[#C18B58] font-bold">
-                PRIVATE FAMILY SPACE
+                {tr("PRIVATE FAMILY SPACE")}
               </span>
               <span className="text-xs text-[#7A7A7A]">
                 {[invitation?.origin_city, invitation?.origin_country].filter(Boolean).join(", ") || "Ethiopia"}
@@ -253,16 +259,16 @@ export default function AcceptInvitationPage() {
               {invitation?.family_name}
             </h3>
             <p className="text-xs text-[#5A5A5A]">
-              Invited by <span className="font-semibold text-[#2B2B2B]">{invitation?.inviter_name || "Family Administrator"}</span>
+              {tr("Invited by")} <span className="font-semibold text-[#2B2B2B]">{invitation?.inviter_name || tr("Family Administrator")}</span>
             </p>
 
             {/* Note from inviter */}
             <div className="pt-3 border-t border-[#EAE3D6]">
               <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold mb-1">
-                INVITATION NOTE
+                {tr("INVITATION NOTE")}
               </p>
               <p className="text-xs font-serif italic text-[#343434] leading-relaxed">
-                “Come help us keep our family’s stories, photos, and traditions together. It wouldn’t be the same without you.”
+                {tr("“Come help us keep our family’s stories, photos, and traditions together. It wouldn’t be the same without you.”")}
               </p>
             </div>
           </div>
@@ -271,18 +277,18 @@ export default function AcceptInvitationPage() {
           <div className="space-y-2 text-xs">
             {invitation?.email && (
               <div className="flex justify-between py-2 border-b border-[#F6F1E9]">
-                <span className="text-[#5A5A5A]">Invited Email</span>
+                <span className="text-[#5A5A5A]">{tr("Invited Email")}</span>
                 <span className="font-semibold text-[#2B2B2B]">{invitation.email}</span>
               </div>
             )}
             <div className="flex justify-between py-2 border-b border-[#F6F1E9]">
-              <span className="text-[#5A5A5A]">Assigned Role</span>
-              <span className="font-semibold text-[#2B2B2B]">{invitation?.role_name}</span>
+              <span className="text-[#5A5A5A]">{tr("Assigned Role")}</span>
+              <span className="font-semibold text-[#2B2B2B]">{tr(invitation?.role_name || "")}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-[#F6F1E9]">
-              <span className="text-[#5A5A5A]">Valid Until</span>
+              <span className="text-[#5A5A5A]">{tr("Valid Until")}</span>
               <span className="text-[#2B2B2B]">
-                {invitation?.expires_at ? new Date(invitation.expires_at).toLocaleDateString() : "Active"}
+                {invitation?.expires_at ? new Date(invitation.expires_at).toLocaleDateString() : tr("Active")}
               </span>
             </div>
           </div>
@@ -291,9 +297,9 @@ export default function AcceptInvitationPage() {
           <div className="pt-2 space-y-3">
             {!signedInEmail && invitation?.has_account === false && (
               <div className="p-3 rounded-lg bg-[#F6F1E9] border border-[#EAE3D6] text-[11px] text-[#5A5A5A] leading-relaxed">
-                No KinKeep account exists for{" "}
-                <span className="font-semibold text-[#2B2B2B]">{invitation.email}</span> yet.
-                Create your account (choose your own password or continue with Google) to join{" "}
+                {tr("No KinKeep account exists for")}{" "}
+                <span className="font-semibold text-[#2B2B2B]">{invitation.email}</span>.{" "}
+                {tr("Create your account (choose your own password or continue with Google) to join")}{" "}
                 <span className="font-semibold text-[#2B2B2B]">{invitation.family_name}</span>.
               </div>
             )}
@@ -308,8 +314,8 @@ export default function AcceptInvitationPage() {
                 <>
                   <span>
                     {!signedInEmail && invitation?.has_account === false
-                      ? "Create Account & Join Space"
-                      : "Accept Invitation & Join Space"}
+                      ? tr("Create Account & Join Space")
+                      : tr("Accept Invitation & Join Space")}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </>
@@ -320,16 +326,16 @@ export default function AcceptInvitationPage() {
               disabled={actionLoading}
               className="w-full py-2.5 px-4 rounded-md border border-[#D5C9B8] text-[#7A7A7A] hover:text-red-600 text-xs font-medium transition-colors disabled:opacity-50"
             >
-              Decline Invitation
+              {tr("Decline Invitation")}
             </button>
             {!signedInEmail && invitation?.has_account === false && (
               <p className="text-center text-[11px] text-[#7A7A7A] pt-1">
-                Already registered?{" "}
+                {tr("Already registered?")}{" "}
                 <Link
                   href={`/login?${buildAuthQuery()}`}
                   className="font-semibold text-[#C18B58] hover:underline"
                 >
-                  Sign In Instead
+                  {tr("Sign In Instead")}
                 </Link>
               </p>
             )}

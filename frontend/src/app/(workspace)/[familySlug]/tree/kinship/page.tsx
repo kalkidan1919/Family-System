@@ -14,6 +14,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PersonOption {
   id: string;
@@ -71,6 +72,7 @@ interface KinshipApiResult {
 
 export default function FindMyRelationshipPage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "family";
 
   const [loading, setLoading] = useState(true);
@@ -247,7 +249,7 @@ export default function FindMyRelationshipPage() {
                     onChange={(e) => setClaimPersonId(e.target.value)}
                     className="flex-1 min-w-[200px] px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                   >
-                    <option value="">-- Select your profile in the tree --</option>
+                    <option value="">-- {tr("Select your profile in the tree")} --</option>
                     {relatives.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.full_name}
@@ -260,7 +262,7 @@ export default function FindMyRelationshipPage() {
                     onClick={handleRequestLink}
                     className="px-4 py-1.5 rounded bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
                   >
-                    {linkClaimBusy ? "Submitting..." : "Link My Account"}
+                    {linkClaimBusy ? tr("Submitting...") : tr("Link My Account")}
                   </button>
                 </div>
               )}
@@ -271,7 +273,7 @@ export default function FindMyRelationshipPage() {
           <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-6">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
-                Search for a Relative
+                {tr("Search for a Relative")}
               </label>
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#7A7A7A]" />
@@ -286,7 +288,7 @@ export default function FindMyRelationshipPage() {
                     );
                     if (match && q.trim()) setPersonB(match.id);
                   }}
-                  placeholder="Type a relative's name (e.g. Bekele Dawit)..."
+                  placeholder={tr("Type a relative's name...")}
                   className="w-full pl-9 pr-4 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>
@@ -313,18 +315,18 @@ export default function FindMyRelationshipPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
-                  {myVerifiedPersonId ? "From You (Verified Profile)" : "From Relative (Person 1)"}
+                  {myVerifiedPersonId ? tr("From You (Verified Profile)") : tr("From Relative (Person 1)")}
                 </label>
                 <select
                   value={personA}
                   onChange={(e) => setPersonA(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 >
-                  <option value="">-- Select starting person --</option>
+                  <option value="">-- {tr("Select starting person")} --</option>
                   {relatives.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.full_name}
-                      {r.id === myVerifiedPersonId ? " (You)" : ""}
+                      {r.id === myVerifiedPersonId ? ` (${tr("You")})` : ""}
                     </option>
                   ))}
                 </select>
@@ -332,14 +334,14 @@ export default function FindMyRelationshipPage() {
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
-                  Target Relative (Person 2)
+                  {tr("Target Relative (Person 2)")}
                 </label>
                 <select
                   value={personB}
                   onChange={(e) => setPersonB(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 >
-                  <option value="">-- Select target relative --</option>
+                  <option value="">-- {tr("Select target relative")} --</option>
                   {filteredTargets.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.full_name}
@@ -351,7 +353,7 @@ export default function FindMyRelationshipPage() {
 
             {(!personA || !personB) && (
               <div className="p-5 rounded-xl bg-[#FAF5EE] border border-[#EAE3D6] text-xs text-[#5A5A5A]">
-                Select both <strong>Person 1</strong> and <strong>Target Relative (Person 2)</strong> above (or search by name) to calculate their confirmed relationship path.
+                {tr("Select both Person 1 and Target Relative above to calculate their confirmed relationship path.")}
               </div>
             )}
 
@@ -359,7 +361,7 @@ export default function FindMyRelationshipPage() {
             {calculating ? (
               <div className="p-6 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] flex items-center space-x-2 text-xs text-[#5A5A5A]">
                 <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
-                <span>Calculating relationship path...</span>
+                <span>{tr("Calculating relationship path...")}</span>
               </div>
             ) : (
               result &&

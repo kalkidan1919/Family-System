@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TreeProposal {
   id: string;
@@ -44,6 +45,7 @@ export default function TreeProposalsPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "family";
   const access = useWorkspaceAccess();
+  const { tr } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<"pending" | "history" | "cross_space">("pending");
   const [loading, setLoading] = useState(true);
@@ -329,19 +331,19 @@ export default function TreeProposalsPage() {
             className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center mb-2"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-            Back to Family Tree Canvas
+            {tr("Back to Family Tree Canvas")}
           </Link>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">
-            Tree Change Proposals &amp; Review Queue
+            {tr("Tree Change Proposals & Review Queue")}
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            Review proposed genealogy additions, relationship connections, and account link requests before merging into the official family tree.
+            {tr("Review proposed genealogy additions, relationship connections, and account link requests before merging into the official family tree.")}
           </p>
         </div>
 
         <div className="flex items-center space-x-2 text-xs">
           <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium">
-            {pendingList.length + pendingLinks.length} Pending Approval
+            {pendingList.length + pendingLinks.length} {tr("Pending Approval")}
           </span>
         </div>
       </div>
@@ -363,7 +365,7 @@ export default function TreeProposalsPage() {
         <div className="bg-[#FAF5EE] rounded-xl p-5 border border-[#EAE3D6] space-y-3">
           <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
             <UserCheck className="w-4 h-4 text-[#C18B58]" />
-            <span>Pending Account-to-Profile Link Requests ({pendingLinks.length})</span>
+            <span>{tr("Pending Account-to-Profile Link Requests")} ({pendingLinks.length})</span>
           </div>
           <div className="space-y-2.5">
             {pendingLinks.map((lnk) => (
@@ -373,7 +375,7 @@ export default function TreeProposalsPage() {
               >
                 <div>
                   <p className="font-semibold text-[#2B2B2B]">
-                    {lnk.user_name} ({lnk.user_email}) requested link to tree profile{" "}
+                    {lnk.user_name} ({lnk.user_email}) {tr("requested link to tree profile")}{" "}
                     <span className="text-[#C18B58]">{lnk.person_name}</span>
                   </p>
                 </div>
@@ -385,7 +387,7 @@ export default function TreeProposalsPage() {
                       onClick={() => handleLinkAction(lnk.id, "reject")}
                       className="px-3 py-1.5 rounded border border-[#D5C9B8] text-xs text-red-700 hover:bg-red-50"
                     >
-                      Decline
+                      {tr("Decline")}
                     </button>
                     <button
                       type="button"
@@ -393,7 +395,7 @@ export default function TreeProposalsPage() {
                       onClick={() => handleLinkAction(lnk.id, "approve")}
                       className="px-3.5 py-1.5 rounded bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
                     >
-                      Verify Link
+                      {tr("Verify Link")}
                     </button>
                   </div>
                 )}
@@ -413,7 +415,7 @@ export default function TreeProposalsPage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          Pending Review ({pendingList.length})
+          {tr("Pending Review")} ({pendingList.length})
         </button>
         <button
           onClick={() => setActiveTab("history")}
@@ -423,7 +425,7 @@ export default function TreeProposalsPage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          Audit History &amp; Merged ({historyList.length})
+          {tr("Audit History & Merged")} ({historyList.length})
         </button>
         <button
           onClick={() => setActiveTab("cross_space")}

@@ -10,7 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -129,7 +129,7 @@ export default function LoginPage() {
               onClick={() => setShowPassword(!showPassword)}
               className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] font-medium"
             >
-              {showPassword ? "Hide" : "Show"}
+              {showPassword ? tr("Hide") : tr("Show")}
             </button>
           </div>
           <input
@@ -153,7 +153,7 @@ export default function LoginPage() {
               className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
             />
             <label htmlFor="remember" className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] font-light">
-              Remember Me
+              {tr("Remember Me")}
             </label>
           </div>
           <Link

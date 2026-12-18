@@ -39,7 +39,7 @@ export default function FamilyDashboardPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
   const access = useWorkspaceAccess();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -197,17 +197,17 @@ export default function FamilyDashboardPage() {
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#F6F1E9]">
               <div>
                 <h3 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                  Recent Stories &amp; Oral Histories
+                  {tr("Recent Stories & Oral Histories")}
                 </h3>
                 <p className="text-xs text-[#5A5A5A] font-light mt-0.5">
-                  Biographies and family histories preserved in this workspace.
+                  {tr("Biographies and family histories preserved in this workspace.")}
                 </p>
               </div>
               <Link
                 href={`/${slug}/stories`}
                 className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center"
               >
-                View all stories <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                {tr("View all stories")} <ArrowRight className="w-3.5 h-3.5 ml-1" />
               </Link>
             </div>
 
@@ -217,9 +217,9 @@ export default function FamilyDashboardPage() {
               </div>
             ) : recentStories.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[#EAE3D6] p-6 text-center text-xs text-[#736B5E]">
-                No stories recorded yet.{" "}
+                {tr("No stories recorded yet.")}{" "}
                 <Link href={`/${slug}/stories/new`} className="font-semibold text-[#C18B58] hover:underline">
-                  Write the first family story &rarr;
+                  {tr("Write the first family story")} &rarr;
                 </Link>
               </div>
             ) : (
@@ -235,7 +235,7 @@ export default function FamilyDashboardPage() {
                       <p className="text-xs text-[#5A5A5A] mt-1 line-clamp-2 font-light">{st.summary}</p>
                     )}
                     <div className="flex items-center space-x-4 mt-2 text-[11px] text-[#7A7A7A]">
-                      {st.author_name && <span>By {st.author_name}</span>}
+                      {st.author_name && <span>{st.author_name}</span>}
                       {st.created_at && <span>{new Date(st.created_at).toLocaleDateString()}</span>}
                     </div>
                   </Link>
@@ -248,21 +248,21 @@ export default function FamilyDashboardPage() {
           <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-xs">
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#F6F1E9]">
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                Upcoming Milestones &amp; Celebrations
+                {tr("Upcoming Milestones & Celebrations")}
               </h3>
               <Link
                 href={`/${slug}/events/new`}
                 className="text-xs font-semibold text-[#C18B58] hover:underline"
               >
-                Create Event +
+                {tr("Create Event +")}
               </Link>
             </div>
 
             {upcomingEvents.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[#EAE3D6] p-6 text-center text-xs text-[#736B5E]">
-                No upcoming events scheduled.{" "}
+                {tr("No upcoming events scheduled.")}{" "}
                 <Link href={`/${slug}/events/new`} className="font-semibold text-[#C18B58] hover:underline">
-                  Schedule an event &rarr;
+                  {tr("Schedule an event")} &rarr;
                 </Link>
               </div>
             ) : (
@@ -304,7 +304,7 @@ export default function FamilyDashboardPage() {
         <div className="lg:col-span-4 space-y-6">
           <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-xs space-y-3">
             <h3 className="font-serif text-sm font-bold text-[#2B2B2B] mb-2 uppercase tracking-wider">
-              Quick Actions
+              {tr("Quick Actions")}
             </h3>
             <Link
               href={`/${slug}/tree`}
@@ -312,7 +312,7 @@ export default function FamilyDashboardPage() {
             >
               <span className="flex items-center">
                 <Plus className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
-                Add Person to Tree
+                {tr("Add Person to Tree")}
               </span>
               <span className="text-xs">&rarr;</span>
             </Link>
@@ -322,7 +322,7 @@ export default function FamilyDashboardPage() {
             >
               <span className="flex items-center">
                 <Mic className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
-                Upload Memory
+                {tr("Upload Memory")}
               </span>
               <span className="text-xs">&rarr;</span>
             </Link>
@@ -332,7 +332,7 @@ export default function FamilyDashboardPage() {
             >
               <span className="flex items-center">
                 <QrCode className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
-                Create Event &amp; QR
+                {tr("Create Event & QR")}
               </span>
               <span className="text-xs">&rarr;</span>
             </Link>
@@ -341,14 +341,14 @@ export default function FamilyDashboardPage() {
           <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-xs">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-serif text-sm font-bold text-[#2B2B2B] uppercase tracking-wider">
-                Recent Memories
+                {tr("Recent Memories")}
               </h3>
               <Link href={`/${slug}/memories`} className="text-[11px] font-semibold text-[#C18B58] hover:underline">
-                View Vault
+                {tr("View Vault")}
               </Link>
             </div>
             {recentMemories.length === 0 ? (
-              <p className="text-xs text-[#7A7A7A]">No memories uploaded yet.</p>
+              <p className="text-xs text-[#7A7A7A]">{tr("No memories uploaded yet.")}</p>
             ) : (
               <div className="space-y-3 text-xs">
                 {recentMemories.map((m) => (
@@ -361,7 +361,7 @@ export default function FamilyDashboardPage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-[#2B2B2B] truncate">{m.title}</p>
                       <span className="text-[10px] text-[#7A7A7A]">
-                        By {m.uploader_name || "Family Member"} &bull;{" "}
+                        {m.uploader_name || tr("Family Member")} &bull;{" "}
                         {new Date(m.created_at).toLocaleDateString()}
                       </span>
                     </div>

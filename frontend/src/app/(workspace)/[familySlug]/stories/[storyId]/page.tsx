@@ -19,9 +19,11 @@ import {
   Loader2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function StoryReaderPage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "bekele-family";
   const storyId = (params?.storyId as string) || "story-coffee-ceremony";
 
@@ -96,7 +98,7 @@ My father would sip the first cup, Abol, in quiet contemplation. 'Abol is for th
           className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center"
         >
           <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-          Back to Family Stories
+          {tr("Back to Family Stories")}
         </Link>
         <div className="flex items-center space-x-2">
           {/* Language Toggle */}

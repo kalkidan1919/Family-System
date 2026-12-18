@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiRequest } from "@/services/api";
-import { SupportedLanguage, TRANSLATIONS } from "@/lib/i18n";
+import { SupportedLanguage, TRANSLATIONS, translateText } from "@/lib/i18n";
 
 export type { SupportedLanguage };
 
@@ -10,12 +10,14 @@ interface LanguageContextValue {
   language: SupportedLanguage;
   setLanguage: (next: SupportedLanguage) => Promise<void>;
   t: (key: string, fallback?: string) => string;
+  tr: (englishText: string) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
   language: "en",
   setLanguage: async () => {},
   t: (key, fallback) => fallback || TRANSLATIONS.en[key] || key,
+  tr: (englishText) => englishText,
 });
 
 function normalizeLanguage(raw?: string | null): SupportedLanguage {
@@ -92,8 +94,15 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [language]
   );
 
+  const tr = useCallback(
+    (englishText: string) => {
+      return translateText(language, englishText);
+    },
+    [language]
+  );
+
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, tr }}>
       {children}
     </LanguageContext.Provider>
   );

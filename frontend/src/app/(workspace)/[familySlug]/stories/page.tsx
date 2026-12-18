@@ -18,6 +18,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface StoryItem {
   id: string;
@@ -36,82 +37,16 @@ interface StoryItem {
 export default function FamilyStoriesPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "bekele-family";
+  const { tr } = useLanguage();
 
   const [activeCategory, setActiveCategory] = useState<"ALL" | "AUDIO" | "RECIPE" | "MIGRATION" | "MEMOIR">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-
-  const [stories, setStories] = useState<StoryItem[]>([
-    {
-      id: "story-coffee-ceremony",
-      title: "The Sunday Morning Coffee Ceremony in Gondar",
-      amharicTitle: "የጎንደር የሰንበት ጠዋት የቡና ቁርስ",
-      storyteller: "Almaz Tesfaye",
-      role: "Grandmother",
-      date: "Recorded Nov 18, 2026",
-      category: "AUDIO",
-      durationOrReadTime: "14 min audio recording",
-      excerpt: "Roasting fresh green beans over charcoal, the aromatic smoke of frankincense, and the three sacred rounds of Abol, Tona, and Baraka that brought neighbors together.",
-      hasAudio: true,
-      avatarColor: "bg-[#A75D5D]",
-    },
-    {
-      id: "story-aster-photos",
-      title: "The Photographs Aster Kept",
-      amharicTitle: "አስቴር ያስቀመጠቻቸው የድሮ ፎቶግራፎች",
-      storyteller: "Selam Mekonnen",
-      role: "You · Granddaughter",
-      date: "Written Nov 10, 2026",
-      category: "MEMOIR",
-      durationOrReadTime: "6 min read · 4 photos",
-      excerpt: "A vintage metal tin filled with sepia prints from Axum and Gondar, handwritten notes on the back, and the quiet afternoons spent identifying faces with our grandfather.",
-      hasAudio: false,
-      avatarColor: "bg-[#C18B58]",
-    },
-    {
-      id: "story-doro-wat",
-      title: "Traditional Doro Wat: The Secret 12-Spice Blend",
-      amharicTitle: "የእናቴ የዶሮ ወጥ አዘገጃጀት ሚስጥር",
-      storyteller: "Hana Mekonnen",
-      role: "Mother",
-      date: "Documented Oct 24, 2026",
-      category: "RECIPE",
-      durationOrReadTime: "Family Recipe · 5 min read",
-      excerpt: "Slow-caramelizing red onions without oil, the balanced Berbere from Harar, and the exact timing for adding the hard-boiled eggs and niter kibbeh.",
-      hasAudio: false,
-      avatarColor: "bg-[#293241]",
-    },
-    {
-      id: "story-1982-migration",
-      title: "From Axum to Addis Ababa: Our 1982 Journey",
-      amharicTitle: "ከአክሱም ወደ አዲስ አበባ የተደረገ ጉዞ",
-      storyteller: "Dawit Mekonnen",
-      role: "Father",
-      date: "Recorded Sep 14, 2026",
-      category: "MIGRATION",
-      durationOrReadTime: "18 min audio & text",
-      excerpt: "The historic relocation across the highlands during the 1980s, setting up our new home in Kazanchis, and finding our relatives through community word of mouth.",
-      hasAudio: true,
-      avatarColor: "bg-[#3D5A80]",
-    },
-    {
-      id: "story-sunday-calls",
-      title: "Home is a Voice on the Other End",
-      amharicTitle: "የእሁድ ስልክ ጥሪዎች",
-      storyteller: "Yonas Mekonnen",
-      role: "Brother",
-      date: "Written Aug 02, 2026",
-      category: "MEMOIR",
-      durationOrReadTime: "4 min read",
-      excerpt: "Living abroad in Europe, Sunday calls with home in Addis Ababa became an irreplaceable tradition. Distance shrinks when familiar laughter fills the room.",
-      hasAudio: false,
-      avatarColor: "bg-[#588157]",
-    },
-  ]);
+  const [stories, setStories] = useState<StoryItem[]>([]);
 
   useEffect(() => {
     async function loadStories() {
       const res = await apiRequest(`/api/v1/families/by-slug/${slug}/stories/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+      if (res.success && Array.isArray(res.data)) {
         const liveItems: StoryItem[] = res.data.map((s: any) => ({
           id: s.slug || s.id,
           title: s.title,
@@ -146,13 +81,13 @@ export default function FamilyStoriesPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-[#EAE3D6] gap-4">
         <div>
           <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold">
-            HERITAGE ARCHIVE
+            {tr("HERITAGE ARCHIVE")}
           </span>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] mt-0.5">
-            Family Stories & Oral Histories
+            {tr("Family Stories & Oral Histories")}
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            Preserve elder audio memoirs, traditional recipes, folklore, and family migration stories.
+            {tr("Preserve elder audio memoirs, traditional recipes, folklore, and family migration stories.")}
           </p>
         </div>
 
@@ -161,7 +96,7 @@ export default function FamilyStoriesPage() {
           className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5 shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Record or Write Story</span>
+          <span>{tr("Record or Write Story")}</span>
         </Link>
       </div>
 
@@ -177,7 +112,7 @@ export default function FamilyStoriesPage() {
                 : "text-[#7A7A7A] hover:text-[#2B2B2B]"
             }`}
           >
-            All Stories ({stories.length})
+            {tr("All Stories")} ({stories.length})
           </button>
           <button
             onClick={() => setActiveCategory("AUDIO")}
@@ -188,7 +123,7 @@ export default function FamilyStoriesPage() {
             }`}
           >
             <Mic className="w-3 h-3 text-[#C18B58]" />
-            <span>Voice Memos</span>
+            <span>{tr("Voice Memos")}</span>
           </button>
           <button
             onClick={() => setActiveCategory("RECIPE")}
@@ -199,7 +134,7 @@ export default function FamilyStoriesPage() {
             }`}
           >
             <Coffee className="w-3 h-3 text-[#C18B58]" />
-            <span>Traditions & Recipes</span>
+            <span>{tr("Traditions & Recipes")}</span>
           </button>
           <button
             onClick={() => setActiveCategory("MIGRATION")}
@@ -209,7 +144,7 @@ export default function FamilyStoriesPage() {
                 : "text-[#7A7A7A] hover:text-[#2B2B2B]"
             }`}
           >
-            Migrations
+            {tr("Migrations")}
           </button>
         </div>
 
@@ -220,7 +155,7 @@ export default function FamilyStoriesPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search stories or teller..."
+            placeholder={tr("Search stories or teller...")}
             className="w-full pl-8 pr-3.5 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
           />
         </div>

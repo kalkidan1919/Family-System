@@ -93,6 +93,10 @@ def initiate_subscription_checkout(
         payment_tx.status = PaymentTransaction.TransactionStatus.PENDING
         payment_tx.save(update_fields=['checkout_url', 'provider_tx_id', 'status'])
 
+    gateway_mode = "real_gateway"
+    if hasattr(provider, "get_gateway_status"):
+        gateway_mode = provider.get_gateway_status().get("mode", gateway_mode)
+
     return {
         "transaction_id": str(payment_tx.id),
         "reference": payment_tx.reference,
@@ -103,6 +107,7 @@ def initiate_subscription_checkout(
         "plan_name": plan.name,
         "checkout_url": payment_tx.checkout_url,
         "is_sandbox": bool(init_result.get('is_sandbox', False)),
+        "gateway_mode": gateway_mode,
         "status": payment_tx.status,
     }
 

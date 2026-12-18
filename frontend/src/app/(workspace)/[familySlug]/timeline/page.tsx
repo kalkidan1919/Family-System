@@ -17,6 +17,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Milestone {
   id: string;
@@ -31,6 +32,7 @@ interface Milestone {
 
 export default function FamilyTimelinePage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "bekele-family";
 
   const [selectedEra, setSelectedEra] = useState<string>("ALL");
@@ -43,83 +45,12 @@ export default function FamilyTimelinePage() {
   const [newCategory, setNewCategory] = useState<Milestone["category"]>("BIRTH");
   const [newDesc, setNewDesc] = useState("");
 
-  const [milestones, setMilestones] = useState<Milestone[]>([
-    {
-      id: "m-1943",
-      year: "1943",
-      exactDate: "Circa 1943",
-      title: "Birth of Patriarch Elias Bekele",
-      location: "Gondar, Begemder, Ethiopia",
-      category: "BIRTH",
-      description: "Elias is born in the historic city of Gondar, the foundational root of our family archive.",
-      relatives: ["Elias Bekele"],
-    },
-    {
-      id: "m-1962",
-      year: "1962",
-      exactDate: "January 14, 1962",
-      title: "Wedding of Elias Bekele & Aster Gebre",
-      location: "Gondar, Ethiopia",
-      category: "WEDDING",
-      description: "A traditional celebratory union marked by a festive family gathering and traditional music.",
-      relatives: ["Elias Bekele", "Aster Gebre"],
-    },
-    {
-      id: "m-1964",
-      year: "1964",
-      exactDate: "June 20, 1964",
-      title: "Birth of Dawit Elias Mekonnen",
-      location: "Gondar, Ethiopia",
-      category: "BIRTH",
-      description: "The arrival of Dawit deepens the roots, carrying our family traditions into the modern era.",
-      relatives: ["Dawit Mekonnen", "Elias Bekele", "Aster Gebre"],
-    },
-    {
-      id: "m-1982",
-      year: "1982",
-      exactDate: "Autumn 1982",
-      title: "Family Relocation to Addis Ababa",
-      location: "Addis Ababa, Ethiopia",
-      category: "MIGRATION",
-      description: "The family establishes a new permanent residence in the Kazanchis district of Addis Ababa.",
-      relatives: ["Elias Bekele", "Aster Gebre", "Dawit Mekonnen", "Tigist Alemu"],
-    },
-    {
-      id: "m-1988",
-      year: "1988",
-      exactDate: "December 04, 1988",
-      title: "Wedding of Dawit Mekonnen & Hana Tadesse",
-      location: "Addis Ababa, Ethiopia",
-      category: "WEDDING",
-      description: "A joyous celebration joining the Mekonnen and Tadesse lineages with traditional Habesha attire.",
-      relatives: ["Dawit Mekonnen", "Hana Mekonnen"],
-    },
-    {
-      id: "m-1994",
-      year: "1994",
-      exactDate: "March 15, 1994",
-      title: "Birth of Selam Dawit Mekonnen",
-      location: "Addis Ababa, Ethiopia",
-      category: "BIRTH",
-      description: "The third generation begins, welcomed by her loving grandparents and parents.",
-      relatives: ["Selam Mekonnen", "Dawit Mekonnen", "Hana Mekonnen"],
-    },
-    {
-      id: "m-2025",
-      year: "2025",
-      exactDate: "September 2025",
-      title: "Three Generations Reunion around the Table",
-      location: "Addis Ababa & Global Diaspora",
-      category: "REUNION",
-      description: "Relatives from Gondar, Addis Ababa, and Washington D.C. gather to celebrate and preserve our oral history.",
-      relatives: ["Elias Bekele", "Dawit Mekonnen", "Hana Mekonnen", "Selam Mekonnen", "Yonas Mekonnen"],
-    },
-  ]);
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
 
   useEffect(() => {
     async function loadMilestones() {
       const res = await apiRequest(`/api/v1/families/by-slug/${slug}/timeline/`);
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+      if (res.success && Array.isArray(res.data)) {
         const liveMilestones: Milestone[] = res.data.map((m: any) => ({
           id: m.id,
           year: String(m.year),
@@ -182,13 +113,13 @@ export default function FamilyTimelinePage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-[#EAE3D6] gap-4">
         <div>
           <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold">
-            FAMILY CONTINUUM
+            {tr("FAMILY CONTINUUM")}
           </span>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] mt-0.5">
-            Historical Timeline & Milestones
+            {tr("Historical Timeline & Milestones")}
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            Chronological continuum of births, marriages, migrations, and achievements from 1943 to 2026.
+            {tr("Chronological continuum of births, marriages, migrations, and achievements.")}
           </p>
         </div>
 
@@ -197,7 +128,7 @@ export default function FamilyTimelinePage() {
           className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5 shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Add Milestone</span>
+          <span>{tr("Add Milestone")}</span>
         </button>
       </div>
 
@@ -211,7 +142,7 @@ export default function FamilyTimelinePage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          All Eras ({milestones.length})
+          {tr("All Eras")} ({milestones.length})
         </button>
         <button
           onClick={() => setSelectedEra("EARLY")}
@@ -221,7 +152,7 @@ export default function FamilyTimelinePage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          1940s–1960s (Foundational Roots)
+          {tr("1940s–1960s (Foundational Roots)")}
         </button>
         <button
           onClick={() => setSelectedEra("MID")}
@@ -231,7 +162,7 @@ export default function FamilyTimelinePage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          1970s–1980s (Migrations & Capital)
+          {tr("1970s–1980s (Migrations & Capital)")}
         </button>
         <button
           onClick={() => setSelectedEra("LATE")}
@@ -241,7 +172,7 @@ export default function FamilyTimelinePage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          1990s–2000s (New Generations)
+          {tr("1990s–2000s (New Generations)")}
         </button>
         <button
           onClick={() => setSelectedEra("MODERN")}
@@ -251,9 +182,16 @@ export default function FamilyTimelinePage() {
               : "text-[#7A7A7A] hover:text-[#2B2B2B]"
           }`}
         >
-          2010s–Present (Living Heritage)
+          {tr("2010s–Present (Living Heritage)")}
         </button>
       </div>
+
+      {/* CONTINUUM VERTICAL TIMELINE */}
+      {filtered.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[#D5C9B8] bg-white p-10 text-center text-xs text-[#736B5E]">
+          {tr("No milestones recorded yet. Add your first family milestone above.")}
+        </div>
+      ) : null}
 
       {/* CONTINUUM VERTICAL TIMELINE */}
       <div className="relative pl-6 sm:pl-8 space-y-8 border-l-2 border-[#C18B58]/40 my-8">
@@ -314,10 +252,10 @@ export default function FamilyTimelinePage() {
             <div className="flex justify-between items-start">
               <div>
                 <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold">
-                  TIMELINE REGISTRATION
+                  {tr("TIMELINE REGISTRATION")}
                 </span>
                 <h3 className="font-serif text-2xl font-bold text-[#2B2B2B] mt-0.5">
-                  Add Historical Milestone
+                  {tr("Add Historical Milestone")}
                 </h3>
               </div>
               <button
@@ -332,7 +270,7 @@ export default function FamilyTimelinePage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium text-[#2B2B2B] mb-1">
-                    Year (e.g. 1974) *
+                    {tr("Year")} *
                   </label>
                   <input
                     type="text"
@@ -345,25 +283,25 @@ export default function FamilyTimelinePage() {
                 </div>
                 <div>
                   <label className="block font-medium text-[#2B2B2B] mb-1">
-                    Category
+                    {tr("Category")}
                   </label>
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value as Milestone["category"])}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
-                    <option value="BIRTH">Birth</option>
-                    <option value="WEDDING">Wedding</option>
-                    <option value="MIGRATION">Migration</option>
-                    <option value="REUNION">Reunion</option>
-                    <option value="ACHIEVEMENT">Achievement</option>
+                    <option value="BIRTH">{tr("Birth")}</option>
+                    <option value="WEDDING">{tr("Wedding")}</option>
+                    <option value="MIGRATION">{tr("Migration")}</option>
+                    <option value="REUNION">{tr("Reunion")}</option>
+                    <option value="ACHIEVEMENT">{tr("Achievement")}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block font-medium text-[#2B2B2B] mb-1">
-                  Milestone Title *
+                  {tr("Milestone Title")} *
                 </label>
                 <input
                   type="text"
@@ -377,7 +315,7 @@ export default function FamilyTimelinePage() {
 
               <div>
                 <label className="block font-medium text-[#2B2B2B] mb-1">
-                  Location / City
+                  {tr("Location / City")}
                 </label>
                 <input
                   type="text"
@@ -389,13 +327,13 @@ export default function FamilyTimelinePage() {
 
               <div>
                 <label className="block font-medium text-[#2B2B2B] mb-1">
-                  Description
+                  {tr("Description")}
                 </label>
                 <textarea
                   rows={3}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Tell what occurred during this milestone..."
+                  placeholder={tr("Tell what occurred during this milestone...")}
                   className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
                 />
               </div>
@@ -406,13 +344,13 @@ export default function FamilyTimelinePage() {
                   onClick={() => setShowAddModal(false)}
                   className="px-4 py-2 rounded-md border border-[#D5C9B8] text-[#5A5A5A] hover:bg-[#F6F1E9]"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-semibold"
                 >
-                  Save Milestone
+                  {tr("Save Milestone")}
                 </button>
               </div>
             </form>

@@ -32,7 +32,7 @@ interface LiveInvoice {
 export default function SubscriptionBillingPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [subData, setSubData] = useState<any>(null);
@@ -250,32 +250,31 @@ export default function SubscriptionBillingPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-[#C18B58] px-3 py-0.5 text-[11px] font-semibold text-white">
-                      {subData?.status || "ACTIVE"}
+                      {tr(subData?.status || "ACTIVE")}
                     </span>
-                    <span className="text-xs text-[#736B5E]">{intervalLabel}</span>
+                    <span className="text-xs text-[#736B5E]">{tr(intervalLabel)}</span>
                     {subData?.cancel_at_period_end && (
                       <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                        Cancels on {periodEndFormatted}
+                        {periodEndFormatted}
                       </span>
                     )}
                   </div>
                   <h2 className="mt-2 font-serif text-3xl font-bold text-[#2B2B2B]">
-                    {currentPlanName} Plan
+                    {currentPlanName}
                   </h2>
                   <p className="mt-1 text-xs text-[#736B5E]">
                     {isPaidPlan && periodEndFormatted ? (
                       subData?.cancel_at_period_end ? (
                         <>
-                          Active until <strong>{periodEndFormatted}</strong> ({subData?.days_remaining ?? 0} days left). Auto-renewal is paused.
+                          {periodEndFormatted} ({subData?.days_remaining ?? 0})
                         </>
                       ) : (
                         <>
-                          Current period ends <strong>{periodEndFormatted}</strong> ({subData?.days_remaining ?? 0} days remaining) &bull;{" "}
-                          <strong>{renewalPrice}</strong> / {currentPlan?.billing_interval === "ANNUAL" ? "year" : "month"}
+                          <strong>{periodEndFormatted}</strong> &bull; <strong>{renewalPrice}</strong>
                         </>
                       )
                     ) : (
-                      <>Default Free Heritage tier &bull; Upgrade via Chapa or bank transfer for more storage and QR guest uploads.</>
+                      <>{tr("Upgrade via Chapa or bank transfer for more storage and QR guest uploads.")}</>
                     )}
                   </p>
                 </div>
@@ -285,7 +284,7 @@ export default function SubscriptionBillingPage() {
                     href={`/${slug}/billing/plans`}
                     className="rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
                   >
-                    {currentPlanSlug === "free-heritage" ? "Upgrade Plan" : "Change Plan"}
+                    {currentPlanSlug === "free-heritage" ? tr("Upgrade Plan") : tr("Change Plan")}
                   </Link>
                   {isPaidPlan && subData?.id && !subData?.cancel_at_period_end && (
                     <button
@@ -293,7 +292,7 @@ export default function SubscriptionBillingPage() {
                       onClick={() => setShowCancelModal(true)}
                       className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2.5 text-xs font-semibold text-[#736B5E] hover:text-[#9A3B3B]"
                     >
-                      Cancel Renewal
+                      {tr("Cancel Renewal")}
                     </button>
                   )}
                   {isPaidPlan && subData?.id && subData?.cancel_at_period_end && (
@@ -304,7 +303,7 @@ export default function SubscriptionBillingPage() {
                       className="inline-flex items-center gap-1.5 rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] px-4 py-2.5 text-xs font-semibold text-[#4A7C59] hover:bg-[#DCEDE0]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>{isResuming ? "Resuming..." : "Resume Renewal"}</span>
+                      <span>{isResuming ? tr("Resuming...") : tr("Resume Renewal")}</span>
                     </button>
                   )}
                 </div>
@@ -317,15 +316,10 @@ export default function SubscriptionBillingPage() {
                   className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-white p-4 transition hover:border-[#C18B58]"
                 >
                   <div>
-                    <span className="text-[11px] text-[#736B5E]">Vault Storage</span>
+                    <span className="text-[11px] text-[#736B5E]">{tr("Vault Storage")}</span>
                     <p className="font-serif text-lg font-bold text-[#2B2B2B]">
                       {usedMb} MB ({usedGb} GB) / {limitGb} GB
                     </p>
-                    {isNearLimit && (
-                      <p className="text-[10px] font-semibold text-[#9A3B3B]">
-                        Approaching storage quota ({usagePercent}%)
-                      </p>
-                    )}
                     <div className="mt-1.5 h-1.5 w-32 rounded-full bg-[#EAE3D6]">
                       <div
                         className="h-full rounded-full bg-[#C18B58]"
@@ -338,12 +332,9 @@ export default function SubscriptionBillingPage() {
 
                 <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-white p-4">
                   <div>
-                    <span className="text-[11px] text-[#736B5E]">Family Relatives</span>
+                    <span className="text-[11px] text-[#736B5E]">{tr("Family Relatives")}</span>
                     <p className="font-serif text-lg font-bold text-[#2B2B2B]">
-                      {membersCount} / {memberLimit} Members
-                    </p>
-                    <p className="text-[10px] text-[#4A7C59]">
-                      {membersCount >= memberLimit ? "Member limit reached" : `${memberLimit - membersCount} seats available`}
+                      {membersCount} / {memberLimit} {tr("Members")}
                     </p>
                   </div>
                   <Users className="h-5 w-5 text-[#C18B58]" />
@@ -351,16 +342,16 @@ export default function SubscriptionBillingPage() {
 
                 <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-white p-4">
                   <div>
-                    <span className="text-[11px] text-[#736B5E]">Latest Payment</span>
+                    <span className="text-[11px] text-[#736B5E]">{tr("Latest Payment")}</span>
                     <p className="font-serif text-base font-bold text-[#2B2B2B]">
                       {latestCompletedTx
-                        ? `${latestCompletedTx.provider} (${latestCompletedTx.currency} ${latestCompletedTx.amount})`
-                        : "Free Tier Active"}
+                        ? `${tr(latestCompletedTx.provider)} (${latestCompletedTx.currency} ${latestCompletedTx.amount})`
+                        : tr("Free Tier Active")}
                     </p>
                     <p className="text-[10px] text-[#736B5E]">
                       {latestCompletedTx
-                        ? `Status: ${latestCompletedTx.status} · Ref ${latestCompletedTx.reference}`
-                        : "Pay seamlessly via Chapa or Bank Transfer"}
+                        ? `${tr(latestCompletedTx.status)} · ${latestCompletedTx.reference}`
+                        : tr("Pay seamlessly via Chapa or Bank Transfer")}
                     </p>
                   </div>
                   <CreditCard className="h-5 w-5 text-[#C18B58]" />
@@ -373,10 +364,10 @@ export default function SubscriptionBillingPage() {
               <div className="border-b border-[#EAE3D6] px-6 py-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
-                    Payment History &amp; Invoices ({invoices.length})
+                    {t("billing.invoicesTitle", "Invoices & Receipts")} ({invoices.length})
                   </h3>
                   <p className="text-xs text-[#736B5E]">
-                    Official PDF receipts generated for every verified payment
+                    {tr("Official PDF receipts generated for every verified payment")}
                   </p>
                 </div>
                 {transactions.some((tx) => tx.status === "PENDING") && (
@@ -386,26 +377,26 @@ export default function SubscriptionBillingPage() {
                     )}`}
                     className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
                   >
-                    Pending payment found &mdash; Verify or Resume &rarr;
+                    {tr("Pending payment found — Verify or Resume")} &rarr;
                   </Link>
                 )}
               </div>
 
               {invoices.length === 0 ? (
                 <div className="p-10 text-center text-xs text-[#736B5E]">
-                  No paid invoices yet. When you subscribe to a plan via Chapa or another gateway, receipts appear here automatically.
+                  {tr("No paid invoices yet. When you subscribe to a plan via Chapa or another gateway, receipts appear here automatically.")}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
                       <tr>
-                        <th className="py-3.5 pl-6 pr-3">Invoice Number</th>
-                        <th className="px-3 py-3.5">Date</th>
-                        <th className="px-3 py-3.5">Plan Description</th>
-                        <th className="px-3 py-3.5">Amount Paid</th>
-                        <th className="px-3 py-3.5">Status</th>
-                        <th className="py-3.5 pl-3 pr-6 text-right">Download Receipt</th>
+                        <th className="py-3.5 pl-6 pr-3">{tr("Invoice Number")}</th>
+                        <th className="px-3 py-3.5">{tr("Date")}</th>
+                        <th className="px-3 py-3.5">{tr("Plan Description")}</th>
+                        <th className="px-3 py-3.5">{tr("Amount Paid")}</th>
+                        <th className="px-3 py-3.5">{tr("Status")}</th>
+                        <th className="py-3.5 pl-3 pr-6 text-right">{tr("Download Receipt")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EAE3D6] text-[#2B2B2B]">
@@ -422,7 +413,7 @@ export default function SubscriptionBillingPage() {
                           <td className="px-3 py-4">
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF3EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A7C59]">
                               <CheckCircle2 className="h-3 w-3" />
-                              {inv.status}
+                              {tr(inv.status)}
                             </span>
                           </td>
                           <td className="py-4 pl-3 pr-6 text-right">
@@ -434,7 +425,7 @@ export default function SubscriptionBillingPage() {
                             >
                               <FileText className="h-3.5 w-3.5 text-[#C18B58]" />
                               <span>
-                                {downloadingId === inv.rawId ? "Preparing..." : "PDF Receipt"}
+                                {downloadingId === inv.rawId ? tr("Preparing...") : tr("PDF Receipt")}
                               </span>
                             </button>
                           </td>
@@ -457,11 +448,10 @@ export default function SubscriptionBillingPage() {
               <AlertTriangle className="h-6 w-6" />
             </div>
             <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
-              Cancel Subscription Renewal?
+              {tr("Cancel Subscription Renewal?")}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E] leading-relaxed">
-              Your <strong>{currentPlanName}</strong> plan remains active until{" "}
-              <strong>{periodEndFormatted || "the end of the current period"}</strong>. After that date, your workspace reverts to the 1 GB Free Heritage tier without deleting any existing records.
+              <strong>{currentPlanName}</strong> · <strong>{periodEndFormatted}</strong>
             </p>
 
             <div className="mt-6 flex items-center justify-end gap-3">
@@ -470,7 +460,7 @@ export default function SubscriptionBillingPage() {
                 onClick={() => setShowCancelModal(false)}
                 className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
               >
-                Keep My Plan
+                {tr("Keep My Plan")}
               </button>
               <button
                 type="button"
@@ -478,7 +468,7 @@ export default function SubscriptionBillingPage() {
                 disabled={isCancelling}
                 className="rounded-xl bg-[#9A3B3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#802E2E] disabled:opacity-50"
               >
-                {isCancelling ? "Cancelling..." : "Confirm Cancellation"}
+                {isCancelling ? tr("Cancelling...") : tr("Confirm Cancellation")}
               </button>
             </div>
           </div>

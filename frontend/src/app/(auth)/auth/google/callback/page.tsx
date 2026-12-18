@@ -10,11 +10,13 @@ import {
   getStoredGoogleOAuthNext,
   getStoredGoogleOAuthState,
 } from "@/services/googleAuth";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function GoogleCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const processedRef = useRef(false);
+  const { tr } = useLanguage();
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -100,14 +102,14 @@ function GoogleCallbackContent() {
               href="/login"
               className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
-              Return to Login
+              {tr("Return to Login")}
             </Link>
             <div>
               <Link
                 href="/register"
                 className="text-xs font-medium text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
               >
-                Create Account
+                {tr("Create Account")}
               </Link>
             </div>
           </div>
@@ -116,10 +118,10 @@ function GoogleCallbackContent() {
         <div className="space-y-4 py-6">
           <Loader2 className="w-8 h-8 animate-spin text-[#C18B58] mx-auto" />
           <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">
-            Completing Google Sign-In
+            {tr("Completing Google Sign-In")}
           </h2>
           <p className="text-xs text-[#5A5A5A] font-light">
-            Verifying your Google account and preparing your family workspace...
+            {tr("Verifying your Google account and preparing your family workspace...")}
           </p>
         </div>
       )}

@@ -260,3 +260,17 @@ class VerifyPaymentStatusView(APIView):
             {"success": False, "error": {"code": "PAYMENT_NOT_VERIFIED", "message": proc_msg}},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class PaymentGatewayStatusView(APIView):
+    """
+    Reports live gateway readiness (e.g., whether CHAPA_SECRET_KEY is configured
+    for real hosted checkout or running in local test mode).
+    """
+    permission_classes = [IsFamilyBillingAdmin]
+
+    def get(self, request, id=None, slug=None):
+        chapa = get_payment_provider('CHAPA')
+        return success_response(data={
+            "chapa": chapa.get_gateway_status(),
+        })

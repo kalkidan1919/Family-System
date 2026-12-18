@@ -357,3 +357,67 @@ class PaymentAndCheckoutTests(TestCase):
         self.assertEqual(zip_res.status_code, 200)
         self.assertEqual(zip_res['Content-Type'], 'application/zip')
         self.assertTrue(zip_res.content.startswith(b'PK'))
+
+    def test_chapa_real_gateway_omits_localhost_callback_and_status_endpoint(self):
+        """Verifies real CHAPA_SECRET_KEY path calls api.chapa.co, omits localhost callback_url, and reports gateway-status."""
+        import json
+        import os
+        from io import BytesIO
+        from unittest.mock import patch
+
+        plan = Plan.objects.get(slug='family-roots')
+        captured_payloads = []
+
+        class FakeHTTPResponse:
+            def __init__(self, body_dict):
+                self._buf = BytesIO(json.dumps(body_dict).encode('utf-8'))
+
+            def read(self):
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=20):
+            body = json.loads(req.data.decode('utf-8'))
+            captured_payloads.append((req.full_url, body))
+            return FakeHTTPResponse({
+                "status": "success",
+                "message": "Hosted Link",
+                "data": {"checkout_url": "https://checkout.chapa.co/checkout/payment/test-live-session"},
+            })
+
+        with patch.dict(os.environ, {
+            "CHAPA_SECRET_KEY": "CHASECK_TEST-reallivekey123",
+            "PAYMENT_SANDBOX_MODE": "False",
+            "BACKEND_URL": "http://localhost:8000",
+            "FRONTEND_URL": "http://localhost:3000",
+        }):
+            # Check gateway-status endpoint
+            status_res = self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/payments/gateway-status/")
+            self.assertEqual(status_res.status_code, 200)
+            self.assertTrue(status_res.data['data']['chapa']['configured'])
+            self.assertEqual(status_res.data['data']['chapa']['mode'], 'chapa_test_api')
+
+            with patch('urllib.request.urlopen', side_effect=fake_urlopen):
+                res = initiate_subscription_checkout(
+                    family=self.family,
+                    user=self.owner,
+                    plan=plan,
+                    provider_name='CHAPA',
+                    callback_url='http://localhost:8000/api/v1/payments/webhooks/chapa/',
+                    return_url='http://localhost:3000/pay-family/billing/checkout',
+                )
+
+            self.assertEqual(res['checkout_url'], 'https://checkout.chapa.co/checkout/payment/test-live-session')
+            self.assertEqual(res['gateway_mode'], 'chapa_test_api')
+            self.assertEqual(len(captured_payloads), 1)
+            target_url, sent_payload = captured_payloads[0]
+            self.assertEqual(target_url, 'https://api.chapa.co/v1/transaction/initialize')
+            self.assertNotIn('callback_url', sent_payload)
+            self.assertIn('return_url', sent_payload)
+            self.assertEqual(sent_payload['tx_ref'], res['reference'])
+

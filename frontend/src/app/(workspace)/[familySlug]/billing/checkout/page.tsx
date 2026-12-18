@@ -36,6 +36,7 @@ function BillingCheckoutContent() {
     Boolean(returnedTxRef) || searchParams.get("payment_status") === "returned";
 
   const [plan, setPlan] = useState<any>(null);
+  const [gatewayStatus, setGatewayStatus] = useState<any>(null);
   const [loadingPlan, setLoadingPlan] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<"CHAPA" | "TELEBIRR" | "STRIPE" | "BANK_TRANSFER">(
     initialCur === "USD" ? "STRIPE" : "CHAPA"
@@ -90,15 +91,21 @@ function BillingCheckoutContent() {
   useEffect(() => {
     async function loadPlan() {
       setLoadingPlan(true);
-      const res = await apiRequest(`/api/v1/subscriptions/plans/`);
+      const [res, gwRes] = await Promise.all([
+        apiRequest(`/api/v1/subscriptions/plans/`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/payments/gateway-status/`),
+      ]);
       setLoadingPlan(false);
       if (res.success && Array.isArray(res.data)) {
         const match = res.data.find((p: any) => p.slug === selectedPlanSlug) || res.data[0];
         setPlan(match || null);
       }
+      if (gwRes.success && gwRes.data) {
+        setGatewayStatus(gwRes.data);
+      }
     }
     loadPlan();
-  }, [selectedPlanSlug]);
+  }, [selectedPlanSlug, slug]);
 
   // Automatically verify when redirected back from Chapa / hosted gateway
   useEffect(() => {
@@ -416,18 +423,45 @@ function BillingCheckoutContent() {
                         </div>
                       </div>
                     ) : (
-                      <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-5 text-[#736B5E] dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#B9AA95]">
-                        {isFreePlan ? (
-                          <span>
-                            This plan is currently priced at 0.00. Choose a paid subscription tier on the Plans page to run a Chapa checkout.
-                          </span>
-                        ) : (
-                          <span>
-                            Clicking below creates an official server-side transaction record and prepares your{" "}
-                            <strong>{paymentMethod}</strong> checkout session (supports CBEBirr, Telebirr, Awash,
-                            and Cards via Chapa).
-                          </span>
+                      <div className="space-y-3">
+                        {paymentMethod === "CHAPA" && gatewayStatus?.chapa && (
+                          <div
+                            className={`rounded-2xl border p-4 text-xs ${
+                              gatewayStatus.chapa.configured
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-amber-200 bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            {gatewayStatus.chapa.configured ? (
+                              <span>
+                                <strong>Real Chapa Hosted Checkout Active</strong> (
+                                {gatewayStatus.chapa.mode === "chapa_live_api"
+                                  ? "Live Production Key"
+                                  : "Chapa Test API Key"}
+                                ) — You will be redirected directly to checkout.chapa.co to pay with Telebirr, CBEBirr, Awash, or Cards.
+                              </span>
+                            ) : (
+                              <span>
+                                <strong>Chapa API Key Not Set Yet:</strong> To test real hosted Chapa payments on{" "}
+                                <code>checkout.chapa.co</code>, add your Chapa Secret Key (
+                                <code>CHAPA_SECRET_KEY=CHASECK_TEST-...</code>) to <code>.env</code> and restart Django. Until set, initiating runs the local test simulator.
+                              </span>
+                            )}
+                          </div>
                         )}
+                        <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-5 text-[#736B5E] dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#B9AA95]">
+                          {isFreePlan ? (
+                            <span>
+                              This plan is currently priced at 0.00. Choose a paid subscription tier on the Plans page to run a Chapa checkout.
+                            </span>
+                          ) : (
+                            <span>
+                              Clicking below creates an official server-side transaction record and prepares your{" "}
+                              <strong>{paymentMethod}</strong> checkout session (supports CBEBirr, Telebirr, Awash,
+                              and Cards via Chapa).
+                            </span>
+                          )}
+                        </div>
                       </div>
                     )}
 

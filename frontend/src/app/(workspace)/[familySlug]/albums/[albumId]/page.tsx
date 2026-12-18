@@ -16,6 +16,7 @@ import {
   FileText,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AlbumPhoto {
   id: string;
@@ -29,6 +30,7 @@ interface AlbumPhoto {
 
 export default function AlbumDetailPage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
   const albumId = (params?.albumId as string) || "";
 
@@ -90,14 +92,14 @@ export default function AlbumDetailPage() {
     return (
       <div className="rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-sm">
         <AlertCircle className="mx-auto h-10 w-10 text-[#9A3B3B]" />
-        <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">Album Not Found</h2>
-        <p className="mt-1 text-xs text-[#736B5E]">{error || "Unable to load this album."}</p>
+        <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">{tr("Album Not Found")}</h2>
+        <p className="mt-1 text-xs text-[#736B5E]">{error || tr("Unable to load this album.")}</p>
         <Link
           href={`/${slug}/albums`}
           className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Albums</span>
+          <span>{tr("Back to Albums")}</span>
         </Link>
       </div>
     );
@@ -118,7 +120,7 @@ export default function AlbumDetailPage() {
             </Link>
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
-                <span>Family Albums</span>
+                <span>{tr("Family Albums")}</span>
               </div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">{albumData.title}</h1>
             </div>
@@ -134,7 +136,7 @@ export default function AlbumDetailPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
               >
                 <Play className="h-3.5 w-3.5 text-[#C18B58]" />
-                <span>Slideshow</span>
+                <span>{tr("Slideshow")}</span>
               </button>
             )}
             <Link
@@ -142,7 +144,7 @@ export default function AlbumDetailPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
             >
               <Plus className="h-4 w-4" />
-              <span>Add Photos</span>
+              <span>{tr("Add Photos")}</span>
             </Link>
           </div>
         </div>
@@ -160,7 +162,7 @@ export default function AlbumDetailPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
         <div className="absolute bottom-6 left-6 right-6 mx-auto max-w-7xl md:bottom-8 md:left-10 md:right-10">
           <span className="rounded-full bg-[#C18B58] px-3 py-1 text-xs font-semibold text-white">
-            {photos.length} Item{photos.length === 1 ? "" : "s"}
+            {photos.length} {tr("Items")}
           </span>
           <h2 className="mt-2 font-serif text-2xl font-bold text-white md:text-3xl">
             {albumData.title}
@@ -179,17 +181,17 @@ export default function AlbumDetailPage() {
           <div className="rounded-3xl border border-dashed border-[#D5CBB9] bg-white/80 p-12 text-center">
             <Layers className="mx-auto h-10 w-10 text-[#C18B58]/70" />
             <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
-              No Memories in This Album Yet
+              {tr("No Memories in This Album Yet")}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              Upload a memory and assign it to &ldquo;{albumData.title}&rdquo;, or use Batch Select in the Memory Vault.
+              {tr("Upload a memory and assign it to this album, or use Batch Select in the Memory Vault.")}
             </p>
             <Link
               href={`/${slug}/memories/upload`}
               className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white"
             >
               <Plus className="h-4 w-4" />
-              <span>Upload Memory</span>
+              <span>{tr("Upload Memory")}</span>
             </Link>
           </div>
         ) : (

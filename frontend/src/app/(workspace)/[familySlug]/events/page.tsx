@@ -54,7 +54,7 @@ interface FamilyEvent {
 export default function FamilyEventsPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [events, setEvents] = useState<FamilyEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -199,7 +199,7 @@ export default function FamilyEventsPage() {
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
-              All Occasions ({events.length})
+              {tr("All Occasions")} ({events.length})
             </button>
             <button
               onClick={() => setActiveTab("upcoming")}
@@ -209,7 +209,7 @@ export default function FamilyEventsPage() {
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
-              Upcoming ({upcomingCount})
+              {tr("Upcoming")} ({upcomingCount})
             </button>
             <button
               onClick={() => setActiveTab("past")}
@@ -219,7 +219,7 @@ export default function FamilyEventsPage() {
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
-              Past Archive ({pastCount})
+              {tr("Past Archive")} ({pastCount})
             </button>
           </div>
 
@@ -228,7 +228,7 @@ export default function FamilyEventsPage() {
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#A89F91]" />
               <input
                 type="text"
-                placeholder="Search events, venues, hosts..."
+                placeholder={tr("Search events, venues, hosts...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-9 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] transition focus:border-[#C18B58] focus:outline-none"
@@ -260,7 +260,7 @@ export default function FamilyEventsPage() {
 
         {/* Category Pills */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[#736B5E]">Filter by:</span>
+          <span className="text-xs font-medium text-[#736B5E]">{tr("Filter by:")}</span>
           {[
             { id: "all", label: "All Types" },
             { id: "holiday", label: "Holidays (በዓላት)" },
@@ -279,7 +279,7 @@ export default function FamilyEventsPage() {
                   : "border border-[#EAE3D6] bg-white text-[#736B5E] hover:border-[#C18B58]"
               }`}
             >
-              {cat.label}
+              {tr(cat.label)}
             </button>
           ))}
         </div>
@@ -294,18 +294,18 @@ export default function FamilyEventsPage() {
         {loading ? (
           <div className="mt-12 flex flex-col items-center justify-center rounded-2xl border border-[#EAE3D6] bg-white/80 p-12 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-            <p className="mt-3 text-xs text-[#736B5E]">Loading family events...</p>
+            <p className="mt-3 text-xs text-[#736B5E]">{tr("Loading family events...")}</p>
           </div>
         ) : filteredEvents.length === 0 ? (
           <div className="mt-12 rounded-2xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
             <CalendarIcon className="mx-auto h-12 w-12 text-[#C18B58]/60" />
             <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B]">
-              {events.length === 0 ? "No family events created yet" : "No matching events"}
+              {events.length === 0 ? tr("No family events created yet") : tr("No matching events")}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
               {events.length === 0
-                ? "Create your first real family occasion with date conversion, venue map navigation, and a scannable guest QR code."
-                : "Try adjusting your search query or filter tags."}
+                ? tr("Create your first real family occasion with date conversion, venue map navigation, and a scannable guest QR code.")
+                : tr("Try adjusting your search query or filter tags.")}
             </p>
             {events.length === 0 && (
               <Link
@@ -313,7 +313,7 @@ export default function FamilyEventsPage() {
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
               >
                 <Plus className="h-4 w-4" />
-                <span>Create First Event</span>
+                <span>{tr("Create First Event")}</span>
               </Link>
             )}
           </div>
@@ -348,13 +348,13 @@ export default function FamilyEventsPage() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
 
                     <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#2B2B2B] backdrop-blur-sm">
-                      <span className="capitalize">{evt.category}</span>
+                      <span className="capitalize">{tr(evt.category)}</span>
                     </div>
 
                     {evt.qrEnabled && (
                       <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-[#C18B58] px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
                         <QrCode className="h-3.5 w-3.5" />
-                        <span>QR Active</span>
+                        <span>{tr("QR Active")}</span>
                       </div>
                     )}
 
@@ -405,22 +405,22 @@ export default function FamilyEventsPage() {
                             className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FAF5EE] px-2 py-0.5 text-[10px] font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
                           >
                             <Navigation className="h-3 w-3" />
-                            <span>Directions</span>
+                            <span>{tr("Directions")}</span>
                           </a>
                         )}
                       </div>
                       <div className="flex items-center gap-2">
                         <UserCheck className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
-                        <span className="truncate">Hosted by {evt.hostName}</span>
+                        <span className="truncate">{tr("Hosted by")} {evt.hostName}</span>
                       </div>
                       <div className="flex items-center justify-between pt-1">
                         <div className="flex items-center gap-1.5">
                           <Users className="h-3.5 w-3.5 text-[#C18B58]" />
-                          <span>{evt.rsvpdYesCount} Attending ({evt.attendeesCount} listed)</span>
+                          <span>{evt.rsvpdYesCount} {tr("Attending")} ({evt.attendeesCount})</span>
                         </div>
                         <div className="flex items-center gap-1 text-[11px] font-medium text-[#736B5E]">
                           <Camera className="h-3.5 w-3.5 text-[#C18B58]" />
-                          <span>{evt.memoryUploadsCount} uploads</span>
+                          <span>{evt.memoryUploadsCount} {tr("uploads")}</span>
                         </div>
                       </div>
                     </div>
@@ -432,14 +432,14 @@ export default function FamilyEventsPage() {
                         className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-[#2B2B2B] transition hover:bg-[#EAE3D6]"
                       >
                         <QrCode className="h-3.5 w-3.5 text-[#C18B58]" />
-                        <span>Event QR</span>
+                        <span>{tr("Event QR")}</span>
                       </Link>
 
                       <Link
                         href={`/${slug}/events/${evt.slug}`}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-[#C18B58] transition hover:text-[#A97544]"
                       >
-                        <span>Manage Event</span>
+                        <span>{tr("Manage Event")}</span>
                         <ChevronRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>

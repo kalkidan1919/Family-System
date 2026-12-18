@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Loader2, AlertCircle, Image as ImageIcon } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface VaultMemoryOption {
   id: string;
@@ -17,6 +18,7 @@ interface VaultMemoryOption {
 export default function CreateAlbumPage() {
   const router = useRouter();
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
 
   const [title, setTitle] = useState("");
@@ -105,10 +107,10 @@ export default function CreateAlbumPage() {
             </Link>
             <div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Create Family Album
+                {tr("Create Family Album")}
               </h1>
               <p className="text-xs text-[#736B5E]">
-                Organize uploaded memories into a named collection
+                {tr("Organize uploaded memories into a named collection")}
               </p>
             </div>
           </div>
@@ -129,10 +131,10 @@ export default function CreateAlbumPage() {
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B]">
-              Album Created Successfully!
+              {tr("Album Created Successfully!")}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E]">
-              &ldquo;{title}&rdquo; has been saved. Redirecting to your album...
+              &ldquo;{title}&rdquo; {tr("has been saved. Redirecting to your album...")}
             </p>
           </div>
         ) : (
@@ -143,12 +145,12 @@ export default function CreateAlbumPage() {
             <div className="space-y-5">
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Album Title *
+                  {tr("Album Title")} *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Family Reunion 2026"
+                  placeholder={tr("e.g. Family Reunion 2026")}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -157,11 +159,11 @@ export default function CreateAlbumPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Album Description
+                  {tr("Album Description")}
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Describe what belongs in this collection..."
+                  placeholder={tr("Describe what belongs in this collection...")}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -174,10 +176,10 @@ export default function CreateAlbumPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Include Existing Vault Memories ({selectedMemoryIds.length} selected)
+                    {tr("Include Existing Vault Memories")} ({selectedMemoryIds.length} {tr("selected")})
                   </label>
                   <p className="text-[11px] text-[#736B5E]">
-                    Optional — you can also create an empty album first and add memories later
+                    {tr("Optional — you can also create an empty album first and add memories later")}
                   </p>
                 </div>
               </div>
@@ -188,7 +190,7 @@ export default function CreateAlbumPage() {
                 </div>
               ) : vaultMemories.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-dashed border-[#D5CBB9] bg-[#FAF8F5] p-6 text-center text-xs text-[#736B5E]">
-                  No memories in your vault yet. You can create this album now and upload memories into it afterward.
+                  {tr("No memories in your vault yet. You can create this album now and upload memories into it afterward.")}
                 </div>
               ) : (
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
@@ -218,8 +220,8 @@ export default function CreateAlbumPage() {
                             {mem.title}
                           </p>
                           <p className="text-[10px] text-[#C18B58]">
-                            {isSelected ? "✓ Included" : "+ Tap to Add"}
-                            {isCover ? " • Cover" : ""}
+                            {isSelected ? `✓ ${tr("Included")}` : `+ ${tr("Tap to Add")}`}
+                            {isCover ? ` • ${tr("Cover")}` : ""}
                           </p>
                         </div>
                       </div>
@@ -234,7 +236,7 @@ export default function CreateAlbumPage() {
                 href={`/${slug}/albums`}
                 className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
               >
-                Cancel
+                {tr("Cancel")}
               </Link>
 
               <button
@@ -242,7 +244,7 @@ export default function CreateAlbumPage() {
                 disabled={isSubmitting || !title.trim()}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
               >
-                {isSubmitting ? "Creating Album..." : "Create Album"}
+                {isSubmitting ? tr("Creating Album...") : tr("Create Album")}
               </button>
             </div>
           </form>

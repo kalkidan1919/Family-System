@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AlbumOption {
   id: string;
@@ -29,6 +30,7 @@ interface PersonOption {
 export default function EditMemoryMetadataPage() {
   const router = useRouter();
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
   const memoryId = (params?.memoryId as string) || "";
 
@@ -168,7 +170,7 @@ export default function EditMemoryMetadataPage() {
     return (
       <div className="flex min-h-[380px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-        <p className="mt-3 text-xs text-[#736B5E]">Loading memory metadata...</p>
+        <p className="mt-3 text-xs text-[#736B5E]">{tr("Loading memory metadata...")}</p>
       </div>
     );
   }
@@ -187,10 +189,10 @@ export default function EditMemoryMetadataPage() {
             </Link>
             <div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Edit Memory Details
+                {tr("Edit Memory Details")}
               </h1>
               <p className="text-xs text-[#736B5E]">
-                Update dates, locations, tagged relatives, or album assignment
+                {tr("Update dates, locations, tagged relatives, or album assignment")}
               </p>
             </div>
           </div>
@@ -201,7 +203,7 @@ export default function EditMemoryMetadataPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-3.5 py-1.5 text-xs font-semibold text-[#9A3B3B] hover:bg-[#F9E2E2]"
           >
             <Trash2 className="h-4 w-4" />
-            <span>Move to Trash</span>
+            <span>{tr("Move to Trash")}</span>
           </button>
         </div>
       </div>
@@ -220,9 +222,9 @@ export default function EditMemoryMetadataPage() {
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <h2 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
-              Changes Saved!
+              {tr("Changes Saved!")}
             </h2>
-            <p className="text-xs text-[#736B5E]">Redirecting to memory view...</p>
+            <p className="text-xs text-[#736B5E]">{tr("Redirecting to memory view...")}</p>
           </div>
         ) : (
           <form
@@ -232,7 +234,7 @@ export default function EditMemoryMetadataPage() {
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Memory Title *
+                  {tr("Memory Title")} *
                 </label>
                 <input
                   type="text"
@@ -245,7 +247,7 @@ export default function EditMemoryMetadataPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Date Taken (Gregorian)
+                  {tr("Date Taken (Gregorian)")}
                 </label>
                 <input
                   type="date"
@@ -260,13 +262,13 @@ export default function EditMemoryMetadataPage() {
                     onChange={(e) => setIsApproximateDate(e.target.checked)}
                     className="rounded border-[#EAE3D6] text-[#C18B58]"
                   />
-                  <span>Approximate historical date</span>
+                  <span>{tr("Approximate historical date")}</span>
                 </label>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Ethiopian Calendar Equivalent
+                  {tr("Ethiopian Calendar Equivalent")}
                 </label>
                 <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] px-3.5 py-2.5 text-xs text-[#2B2B2B]">
                   <Calendar className="h-4 w-4 text-[#C18B58] shrink-0" />
@@ -276,34 +278,34 @@ export default function EditMemoryMetadataPage() {
                       <span className="text-[#736B5E]">({ethiopianDate.formattedEnglish})</span>
                     </span>
                   ) : (
-                    <span className="text-[#A89F91]">Select a Gregorian date</span>
+                    <span className="text-[#A89F91]">{tr("Select a Gregorian date")}</span>
                   )}
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Location / Landmark
+                  {tr("Location / Landmark")}
                 </label>
                 <input
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="Enter location..."
+                  placeholder={tr("Enter location...")}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Assigned Album
+                  {tr("Assigned Album")}
                 </label>
                 <select
                   value={selectedAlbumId}
                   onChange={(e) => setSelectedAlbumId(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 >
-                  <option value="">No Album (Vault Only)</option>
+                  <option value="">{tr("No Album (Vault Only)")}</option>
                   {albums.map((alb) => (
                     <option key={alb.id} value={alb.id}>
                       {alb.title}
@@ -314,14 +316,14 @@ export default function EditMemoryMetadataPage() {
 
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Linked Family Event
+                  {tr("Linked Family Event")}
                 </label>
                 <select
                   value={selectedEventId}
                   onChange={(e) => setSelectedEventId(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 >
-                  <option value="">No Event Linked</option>
+                  <option value="">{tr("No Event Linked")}</option>
                   {events.map((ev) => (
                     <option key={ev.id} value={ev.id}>
                       {ev.title}
@@ -333,7 +335,7 @@ export default function EditMemoryMetadataPage() {
               {people.length > 0 && (
                 <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Tagged Relatives ({selectedPersonIds.length})
+                    {tr("Tagged Relatives")} ({selectedPersonIds.length})
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {people.map((person) => {
@@ -360,13 +362,13 @@ export default function EditMemoryMetadataPage() {
 
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Story &amp; Historical Notes
+                  {tr("Story & Historical Notes")}
                 </label>
                 <textarea
                   rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe this memory..."
+                  placeholder={tr("Describe this memory...")}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -377,7 +379,7 @@ export default function EditMemoryMetadataPage() {
                 href={`/${slug}/memories/${memoryId}`}
                 className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
               >
-                Cancel
+                {tr("Cancel")}
               </Link>
 
               <button
@@ -386,7 +388,7 @@ export default function EditMemoryMetadataPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
-                <span>{isSaving ? "Saving..." : "Save Changes"}</span>
+                <span>{isSaving ? tr("Saving...") : tr("Save Changes")}</span>
               </button>
             </div>
           </form>
@@ -401,10 +403,10 @@ export default function EditMemoryMetadataPage() {
               <AlertTriangle className="h-6 w-6" />
             </div>
             <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
-              Move Memory to Trash?
+              {tr("Move Memory to Trash?")}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              This memory will be removed from the Memory Vault and kept in Archive Trash for 30 days.
+              {tr("This memory will be removed from the Memory Vault and kept in Archive Trash for 30 days.")}
             </p>
 
             <div className="mt-6 flex items-center justify-end gap-3">
@@ -413,7 +415,7 @@ export default function EditMemoryMetadataPage() {
                 onClick={() => setShowTrashConfirm(false)}
                 className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
               >
-                Keep Memory
+                {tr("Keep Memory")}
               </button>
               <button
                 type="button"
@@ -421,7 +423,7 @@ export default function EditMemoryMetadataPage() {
                 onClick={handleTrash}
                 className="rounded-xl bg-[#9A3B3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#802E2E] disabled:opacity-50"
               >
-                {isTrashing ? "Moving..." : "Confirm Move to Trash"}
+                {isTrashing ? tr("Moving...") : tr("Confirm Move to Trash")}
               </button>
             </div>
           </div>

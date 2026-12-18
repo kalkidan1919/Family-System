@@ -14,7 +14,7 @@ export default function WorkspaceSettingsPage() {
   const router = useRouter();
   const slug = (params?.familySlug as string) || "";
   const access = useWorkspaceAccess();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -263,7 +263,7 @@ export default function WorkspaceSettingsPage() {
 
                   <div>
                     <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                      Country
+                      {tr("Country")}
                     </label>
                     <input
                       type="text"
@@ -276,13 +276,13 @@ export default function WorkspaceSettingsPage() {
 
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    Family Motto / Heritage Statement
+                    {tr("Family Motto / Heritage Statement")}
                   </label>
                   <textarea
                     rows={2}
                     value={motto}
                     onChange={(e) => setMotto(e.target.value)}
-                    placeholder="Share a short description or motto for your family..."
+                    placeholder={tr("Share a short description or motto for your family...")}
                     className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
                   />
                 </div>
@@ -291,27 +291,27 @@ export default function WorkspaceSettingsPage() {
               {/* 2. GENEALOGY & TREE RULES */}
               <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
                 <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
-                  Genealogy Tree Rules &amp; Privacy
+                  {tr("Genealogy Tree Rules & Privacy")}
                 </h2>
 
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    Workspace Privacy Level
+                    {tr("Workspace Privacy Level")}
                   </label>
                   <select
                     value={privacyMode}
                     onChange={(e) => setPrivacyMode(e.target.value)}
                     className="w-full max-w-sm px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
-                    <option value="MEMBERS_ONLY">Members Only (Invited Family)</option>
-                    <option value="PRIVATE">Private (Invited Members Only)</option>
-                    <option value="STRICT_PRIVATE">Strict Private (Admin Approval + Masked Minors)</option>
+                    <option value="MEMBERS_ONLY">{tr("Members Only (Invited Family)")}</option>
+                    <option value="PRIVATE">{tr("Private (Invited Members Only)")}</option>
+                    <option value="STRICT_PRIVATE">{tr("Strict Private (Admin Approval + Masked Minors)")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-2">
-                    Tree Edit Verification Policy
+                    {tr("Tree Edit Verification Policy")}
                   </label>
                   <div className="space-y-2">
                     <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/40">
@@ -324,10 +324,10 @@ export default function WorkspaceSettingsPage() {
                       />
                       <div className="ml-3 text-xs">
                         <span className="font-semibold text-[#2B2B2B]">
-                          Require Admin Review for Tree Changes (Recommended)
+                          {tr("Require Admin Review for Tree Changes (Recommended)")}
                         </span>
                         <p className="text-[11px] text-[#5A5A5A] mt-0.5">
-                          Changes by contributors enter a review proposal queue before merging into the main tree.
+                          {tr("Changes by contributors enter a review proposal queue before merging into the main tree.")}
                         </p>
                       </div>
                     </label>
@@ -342,10 +342,10 @@ export default function WorkspaceSettingsPage() {
                       />
                       <div className="ml-3 text-xs">
                         <span className="font-semibold text-[#2B2B2B]">
-                          Immediate Merge (Collaborative Mode)
+                          {tr("Immediate Merge (Collaborative Mode)")}
                         </span>
                         <p className="text-[11px] text-[#5A5A5A] mt-0.5">
-                          Editors can directly update the family tree without waiting for approval.
+                          {tr("Editors can directly update the family tree without waiting for approval.")}
                         </p>
                       </div>
                     </label>
@@ -361,7 +361,7 @@ export default function WorkspaceSettingsPage() {
                       className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
                     />
                     <span className="text-xs text-[#2B2B2B] font-medium">
-                      Mask exact birth dates and location for living minors from non-admin relatives
+                      {tr("Mask exact birth dates and location for living minors from non-admin relatives")}
                     </span>
                   </label>
 
@@ -374,10 +374,10 @@ export default function WorkspaceSettingsPage() {
                     />
                     <div className="text-xs">
                       <span className="text-[#2B2B2B] font-medium block">
-                        Allow Cross-Space Person Identity Linking
+                        {tr("Allow Cross-Space Person Identity Linking")}
                       </span>
                       <span className="text-[11px] text-[#5A5A5A]">
-                        Permits verified cross-family identity links without sharing private stories, media, or billing.
+                        {tr("Permits verified cross-family identity links without sharing private stories, media, or billing.")}
                       </span>
                     </div>
                   </label>
@@ -391,10 +391,10 @@ export default function WorkspaceSettingsPage() {
                     />
                     <div className="text-xs">
                       <span className="text-[#2B2B2B] font-medium block">
-                        Allow Cross-Space Family Relationship Discovery
+                        {tr("Allow Cross-Space Family Relationship Discovery")}
                       </span>
                       <span className="text-[11px] text-[#5A5A5A]">
-                        Permits verified members across linked workspaces to discover family connection paths.
+                        {tr("Permits verified members across linked workspaces to discover family connection paths.")}
                       </span>
                     </div>
                   </label>
@@ -404,21 +404,21 @@ export default function WorkspaceSettingsPage() {
               {/* 3. CULTURAL HERITAGE PREFERENCES */}
               <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
                 <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
-                  Ethiopian Heritage &amp; Localization
+                  {tr("Ethiopian Heritage & Localization")}
                 </h2>
 
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    Kinship Naming Display
+                    {tr("Kinship Naming Display")}
                   </label>
                   <select
                     value={languageMode}
                     onChange={(e) => setLanguageMode(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
-                    <option value="AMHARIC_ENGLISH">Dual: English &amp; Amharic (e.g. Grandmother / አያት)</option>
-                    <option value="ENGLISH_ONLY">English Only (e.g. Grandmother)</option>
-                    <option value="AMHARIC_ONLY">Amharic Only (አማርኛ)</option>
+                    <option value="AMHARIC_ENGLISH">{tr("Dual: English & Amharic (e.g. Grandmother / አያት)")}</option>
+                    <option value="ENGLISH_ONLY">{tr("English Only (e.g. Grandmother)")}</option>
+                    <option value="AMHARIC_ONLY">{tr("Amharic Only (አማርኛ)")}</option>
                     <option value="OROMO">Afaan Oromoo</option>
                     <option value="TIGRINYA">Tigrinya (ትግርኛ)</option>
                   </select>
@@ -437,7 +437,7 @@ export default function WorkspaceSettingsPage() {
                   ) : (
                     <Save className="w-3.5 h-3.5" />
                   )}
-                  <span>{saving ? "Saving Changes..." : "Save Workspace Settings"}</span>
+                  <span>{saving ? tr("Saving Changes...") : tr("Save Workspace Settings")}</span>
                 </button>
               </div>
 
@@ -447,11 +447,11 @@ export default function WorkspaceSettingsPage() {
                   <div className="flex items-center space-x-2 text-red-800">
                     <AlertTriangle className="w-4 h-4 text-red-600" />
                     <h3 className="font-serif text-sm font-bold uppercase tracking-wider">
-                      Stewardship &amp; Workspace Lifecycle
+                      {tr("Stewardship & Workspace Lifecycle")}
                     </h3>
                   </div>
                   <p className="text-xs text-red-700 font-light">
-                    Only the Family Owner can transfer generational stewardship, archive the workspace, or permanently delete records.
+                    {tr("Only the Family Owner can transfer generational stewardship, archive the workspace, or permanently delete records.")}
                   </p>
 
                   <div className="pt-2 flex flex-wrap gap-3">
@@ -459,21 +459,21 @@ export default function WorkspaceSettingsPage() {
                       href={`/${slug}/legacy`}
                       className="px-3.5 py-2 rounded-md border border-red-300 text-xs font-medium text-red-800 bg-white hover:bg-red-50 transition-colors"
                     >
-                      Manage Ownership Succession &rarr;
+                      {tr("Manage Ownership Succession")} &rarr;
                     </Link>
                     <button
                       type="button"
                       onClick={handleArchiveWorkspace}
                       className="px-3.5 py-2 rounded-md border border-red-400 bg-white hover:bg-red-50 text-red-700 text-xs font-medium transition-colors"
                     >
-                      Archive Family Workspace
+                      {tr("Archive Family Workspace")}
                     </button>
                     <button
                       type="button"
                       onClick={handleDeleteWorkspace}
                       className="px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium transition-colors"
                     >
-                      Delete Permanently
+                      {tr("Delete Permanently")}
                     </button>
                   </div>
                 </div>

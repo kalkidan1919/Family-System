@@ -6,6 +6,7 @@ import json
 import logging
 from decimal import Decimal
 from typing import Dict, Any, Tuple
+from urllib.parse import urlparse
 import urllib.request
 import urllib.error
 from .base import BasePaymentProvider, is_payment_sandbox_mode
@@ -53,6 +54,20 @@ class ChapaPaymentProvider(BasePaymentProvider):
         self.has_live_key = not _is_placeholder_secret(self.secret_key)
         self.has_webhook_secret = not _is_placeholder_secret(self.webhook_secret)
 
+    def get_gateway_status(self) -> Dict[str, Any]:
+        if self.has_live_key:
+            is_test_key = self.secret_key.startswith('CHASECK_TEST-')
+            mode = 'chapa_test_api' if is_test_key else 'chapa_live_api'
+        else:
+            mode = 'local_simulator' if is_payment_sandbox_mode() else 'unconfigured'
+        return {
+            "provider": "CHAPA",
+            "configured": self.has_live_key,
+            "mode": mode,
+            "webhook_secret_configured": self.has_webhook_secret,
+            "sandbox_mode": is_payment_sandbox_mode(),
+        }
+
     def initialize_transaction(
         self,
         reference: str,
@@ -79,13 +94,15 @@ class ChapaPaymentProvider(BasePaymentProvider):
             "first_name": first_name,
             "last_name": last_name,
             "tx_ref": reference,
-            "callback_url": callback_url,
             "return_url": return_url,
             "customization": {
                 "title": "KinKeep Plan",
                 "description": safe_desc[:80],
             },
         }
+        parsed_cb = urlparse(callback_url or "")
+        if callback_url and parsed_cb.hostname not in ("localhost", "127.0.0.1", "::1", None):
+            payload["callback_url"] = callback_url
         if metadata:
             payload["meta"] = metadata
 

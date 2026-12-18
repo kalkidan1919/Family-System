@@ -5,10 +5,12 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Loader2, AlertCircle, CheckCircle, Check, AlertTriangle } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { tr } = useLanguage();
   const token = searchParams.get("token") || "";
 
   const [newPassword, setNewPassword] = useState("");
@@ -29,9 +31,9 @@ function ResetPasswordContent() {
 
   const strengthCount = [hasMinLen, hasUpperLower, hasNumber, hasSymbol].filter(Boolean).length;
   const strengthLabel = 
-    newPassword.length === 0 ? "Not entered" :
-    strengthCount <= 2 ? "Weak" :
-    strengthCount === 3 ? "Good" : "Strong";
+    newPassword.length === 0 ? tr("Not entered") :
+    strengthCount <= 2 ? tr("Weak") :
+    strengthCount === 3 ? tr("Good") : tr("Strong");
 
   const strengthColor =
     newPassword.length === 0 ? "bg-[#EAE3D6]" :
@@ -43,12 +45,12 @@ function ResetPasswordContent() {
     setErrorMsg(null);
 
     if (newPassword !== confirmPassword) {
-      setErrorMsg("Passwords do not match. Please re-enter your password.");
+      setErrorMsg(tr("Passwords do not match. Please re-enter your password."));
       return;
     }
 
     if (strengthCount < 3) {
-      setErrorMsg("Please choose a stronger password meeting the requirements.");
+      setErrorMsg(tr("Please choose a stronger password meeting the requirements."));
       return;
     }
 
@@ -93,27 +95,27 @@ function ResetPasswordContent() {
 
           <div>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-              Password Reset
+              {tr("Password Reset")}
             </h2>
             <p className="text-xs sm:text-sm text-[#5A5A5A] mt-2 max-w-sm mx-auto font-light leading-relaxed">
-              Your KinKeep password has been reset successfully. Sign in with your new password to return to your family’s story.
+              {tr("Your KinKeep password has been reset successfully. Sign in with your new password to return to your family’s story.")}
             </p>
           </div>
 
           <div className="p-3 bg-[#F6F1E9] rounded-md border border-[#EAE3D6] text-xs font-medium text-[#2B2B2B]">
-            Your new password is ready.
+            {tr("Your new password is ready.")}
           </div>
 
           <Link
             href="/login"
             className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
           >
-            Go to Login
+            {tr("Go to Login")}
           </Link>
 
           <div className="pt-6 border-t border-[#EAE3D6] text-left">
             <p className="text-xs text-[#7A7A7A] font-light">
-              Your previous reset link can no longer be used.
+              {tr("Your previous reset link can no longer be used.")}
             </p>
           </div>
         </div>
@@ -126,16 +128,16 @@ function ResetPasswordContent() {
 
           <div>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-              Reset Link Unavailable
+              {tr("Reset Link Unavailable")}
             </h2>
             <p className="text-xs sm:text-sm text-[#5A5A5A] mt-2 max-w-sm mx-auto font-light leading-relaxed">
-              This reset link is invalid, expired, or has already been used. Request a fresh link to create your new password.
+              {tr("This reset link is invalid, expired, or has already been used. Request a fresh link to create your new password.")}
             </p>
           </div>
 
           <div className="p-3.5 bg-[#F6F1E9]/70 rounded-md border border-[#EAE3D6] text-left">
             <p className="text-xs text-[#5A5A5A]">
-              Your current password has not been changed.
+              {tr("Your current password has not been changed.")}
             </p>
           </div>
 
@@ -144,24 +146,24 @@ function ResetPasswordContent() {
               href="/forgot-password"
               className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
-              Request a New Reset Link
+              {tr("Request a New Reset Link")}
             </Link>
             <div>
               <Link
                 href="/login"
                 className="text-xs text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
               >
-                Back to Login
+                {tr("Back to Login")}
               </Link>
             </div>
           </div>
 
           <div className="pt-6 border-t border-[#EAE3D6] text-left">
             <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold mb-1">
-              HELPFUL TIP
+              {tr("HELPFUL TIP")}
             </p>
             <p className="text-xs text-[#5A5A5A] font-light">
-              Use the reset link in your most recent KinKeep email.
+              {tr("Use the reset link in your most recent KinKeep email.")}
             </p>
           </div>
         </div>
@@ -174,10 +176,10 @@ function ResetPasswordContent() {
 
           <div>
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-              Create a New Password
+              {tr("Create a New Password")}
             </h2>
             <p className="text-xs sm:text-sm text-[#5A5A5A] mt-2 max-w-sm mx-auto font-light leading-relaxed">
-              Choose a strong password you haven’t used before. This will replace your current KinKeep password.
+              {tr("Choose a strong password you haven’t used before. This will replace your current KinKeep password.")}
             </p>
           </div>
 
@@ -193,14 +195,14 @@ function ResetPasswordContent() {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <label className="text-xs font-medium text-[#2B2B2B]">
-                  New Password
+                  {tr("New Password")}
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] font-medium"
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? tr("Hide") : tr("Show")}
                 </button>
               </div>
               <input
@@ -208,7 +210,7 @@ function ResetPasswordContent() {
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Enter a new password"
+                placeholder={tr("Enter a new password")}
                 className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
               />
 
@@ -216,7 +218,7 @@ function ResetPasswordContent() {
               {newPassword.length > 0 && (
                 <div className="mt-3 p-3 bg-[#F6F1E9]/80 rounded-md border border-[#EAE3D6] space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#5A5A5A]">Password strength:</span>
+                    <span className="text-[#5A5A5A]">{tr("Password strength:")}</span>
                     <span className="font-medium text-[#2B2B2B]">{strengthLabel}</span>
                   </div>
                   <div className="w-full h-1.5 bg-[#EAE3D6] rounded-full overflow-hidden">
@@ -226,24 +228,24 @@ function ResetPasswordContent() {
                     />
                   </div>
                   <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold pt-1">
-                    YOUR PASSWORD MUST INCLUDE
+                    {tr("YOUR PASSWORD MUST INCLUDE")}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] text-[#5A5A5A]">
                     <div className="flex items-center space-x-1.5">
                       {hasMinLen ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                      <span>At least 12 characters</span>
+                      <span>{tr("At least 12 characters")}</span>
                     </div>
                     <div className="flex items-center space-x-1.5">
                       {hasUpperLower ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                      <span>Upper & lowercase</span>
+                      <span>{tr("Upper & lowercase")}</span>
                     </div>
                     <div className="flex items-center space-x-1.5">
                       {hasNumber ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                      <span>At least one number</span>
+                      <span>{tr("At least one number")}</span>
                     </div>
                     <div className="flex items-center space-x-1.5">
                       {hasSymbol ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                      <span>At least one symbol</span>
+                      <span>{tr("At least one symbol")}</span>
                     </div>
                   </div>
                 </div>
@@ -254,14 +256,14 @@ function ResetPasswordContent() {
             <div>
               <div className="flex justify-between items-center mb-1">
                 <label className="text-xs font-medium text-[#2B2B2B]">
-                  Confirm Password
+                  {tr("Confirm Password")}
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowConfirm(!showConfirm)}
                   className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] font-medium"
                 >
-                  {showConfirm ? "Hide" : "Show"}
+                  {showConfirm ? tr("Hide") : tr("Show")}
                 </button>
               </div>
               <input
@@ -269,7 +271,7 @@ function ResetPasswordContent() {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter your new password"
+                placeholder={tr("Re-enter your new password")}
                 className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
               />
             </div>
@@ -280,14 +282,14 @@ function ResetPasswordContent() {
               className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70 mt-2"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>Reset Password</span>
+              <span>{tr("Reset Password")}</span>
             </button>
           </form>
 
           {/* Bottom Security Note */}
           <div className="pt-6 border-t border-[#EAE3D6] text-left">
             <p className="text-xs text-[#7A7A7A] font-light">
-              For your security, each reset link can only be used once.
+              {tr("For your security, each reset link can only be used once.")}
             </p>
           </div>
         </div>

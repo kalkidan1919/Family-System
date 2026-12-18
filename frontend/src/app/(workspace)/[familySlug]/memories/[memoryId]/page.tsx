@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface MemoryDetail {
   id: string;
@@ -47,6 +48,7 @@ interface MemoryDetail {
 
 export default function MemoryDetailPage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
   const memoryId = (params?.memoryId as string) || "";
 
@@ -156,7 +158,7 @@ export default function MemoryDetailPage() {
             </Link>
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
-                <span>Memory Vault</span>
+                <span>{tr("Memory Vault")}</span>
                 {memory.albums[0] && (
                   <>
                     <span>/</span>
@@ -180,7 +182,7 @@ export default function MemoryDetailPage() {
               ) : (
                 <Share2 className="h-4 w-4 text-[#C18B58]" />
               )}
-              <span>{copiedShare ? "Link Copied" : "Share"}</span>
+              <span>{copiedShare ? tr("Link Copied") : tr("Share")}</span>
             </button>
 
             <Link
@@ -188,7 +190,7 @@ export default function MemoryDetailPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
             >
               <Edit3 className="h-4 w-4 text-[#C18B58]" />
-              <span>Edit Details</span>
+              <span>{tr("Edit Details")}</span>
             </Link>
           </div>
         </div>
@@ -262,14 +264,14 @@ export default function MemoryDetailPage() {
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E] hover:text-[#2B2B2B]"
                 >
                   <Download className="h-4 w-4 text-[#C18B58]" />
-                  <span>Download Original File</span>
+                  <span>{tr("Download Original File")}</span>
                 </a>
               ) : (
-                <span className="text-xs text-[#A89F91]">No downloadable file attached</span>
+                <span className="text-xs text-[#A89F91]">{tr("No downloadable file attached")}</span>
               )}
 
               <div className="text-[11px] text-[#736B5E]">
-                Uploaded by {memory.uploader_name} on{" "}
+                {tr("Uploaded by")} {memory.uploader_name} ·{" "}
                 {new Date(memory.created_at).toLocaleDateString()}
               </div>
             </div>
@@ -279,7 +281,7 @@ export default function MemoryDetailPage() {
           <div className="space-y-6">
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
               <span className="rounded-full bg-[#FAF5EE] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
-                {memory.media_type}
+                {tr(memory.media_type)}
               </span>
               <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">
                 {memory.title}
@@ -291,7 +293,7 @@ export default function MemoryDetailPage() {
                   <div>
                     <p className="font-semibold text-[#2B2B2B]">
                       {gregorianText}
-                      {memory.taken_at_is_approximate ? " (Approximate)" : ""}
+                      {memory.taken_at_is_approximate ? ` (${tr("Approximate")})` : ""}
                     </p>
                     {ethAmharic && (
                       <p className="text-[11px] text-[#A89F91]">
@@ -314,13 +316,13 @@ export default function MemoryDetailPage() {
                     <Layers className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
                     <div>
                       <p className="font-semibold text-[#2B2B2B]">
-                        Album: {memory.albums[0].title}
+                        {tr("Album")}: {memory.albums[0].title}
                       </p>
                       <Link
                         href={`/${slug}/albums/${memory.albums[0].id}`}
                         className="text-[11px] text-[#C18B58] hover:underline"
                       >
-                        Open Album &rarr;
+                        {tr("Open Album")} &rarr;
                       </Link>
                     </div>
                   </div>
@@ -330,12 +332,12 @@ export default function MemoryDetailPage() {
                   <div className="flex items-start gap-2.5">
                     <Calendar className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
                     <div>
-                      <p className="font-semibold text-[#2B2B2B]">Event: {memory.event_title}</p>
+                      <p className="font-semibold text-[#2B2B2B]">{tr("Event")}: {memory.event_title}</p>
                       <Link
                         href={`/${slug}/events/${memory.event_id}`}
                         className="text-[11px] text-[#C18B58] hover:underline"
                       >
-                        View Event &rarr;
+                        {tr("View Event")} &rarr;
                       </Link>
                     </div>
                   </div>
@@ -354,13 +356,13 @@ export default function MemoryDetailPage() {
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-[#C18B58]" />
                 <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
-                  Tagged Family Members ({memory.linked_persons.length})
+                  {tr("Tagged Family Members")} ({memory.linked_persons.length})
                 </h3>
               </div>
 
               {memory.linked_persons.length === 0 ? (
                 <p className="mt-2 text-xs text-[#736B5E]">
-                  No relatives tagged yet. Click &ldquo;Edit Details&rdquo; to tag family members.
+                  {tr("No relatives tagged yet. Click Edit Details to tag family members.")}
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">
@@ -375,10 +377,10 @@ export default function MemoryDetailPage() {
                           {`${person.first_name || ""} ${person.father_name || ""}`.trim()}
                         </p>
                         {person.birth_year && (
-                          <p className="text-[11px] text-[#C18B58]">Born {person.birth_year}</p>
+                          <p className="text-[11px] text-[#C18B58]">{tr("Born")} {person.birth_year}</p>
                         )}
                       </div>
-                      <span className="text-xs text-[#C18B58] font-semibold">View Profile &rarr;</span>
+                      <span className="text-xs text-[#C18B58] font-semibold">{tr("View Profile")} &rarr;</span>
                     </Link>
                   ))}
                 </div>
