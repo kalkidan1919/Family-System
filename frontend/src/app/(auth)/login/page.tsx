@@ -232,6 +232,16 @@ export default function LoginPage() {
               {t("auth.createAccount", "Create Account")}
             </Link>
           </p>
+          <p className="mt-3 text-[11px] text-[#7A7A7A] dark:text-[#B9AA95]">
+            {tr("By signing in, you agree to our")}{" "}
+            <Link href="/terms" className="underline hover:text-[#C18B58]">
+              {t("pub.terms", "Terms of Service")}
+            </Link>{" "}
+            {tr("and")}{" "}
+            <Link href="/privacy" className="underline hover:text-[#C18B58]">
+              {t("pub.privacy", "Privacy Policy")}
+            </Link>.
+          </p>
         </div>
       </form>
     </div>

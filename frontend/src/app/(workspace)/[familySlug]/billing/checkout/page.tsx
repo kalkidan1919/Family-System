@@ -23,7 +23,7 @@ function BillingCheckoutContent() {
   const params = useParams();
   const searchParams = useSearchParams();
   const slug = (params?.familySlug as string) || "family";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const selectedPlanSlug = searchParams.get("plan") || "family-roots";
   const initialCur = (searchParams.get("cur") || "ETB").toUpperCase() === "USD" ? "USD" : "ETB";
@@ -481,6 +481,17 @@ function BillingCheckoutContent() {
                         <span>Initiate {paymentMethod} Checkout</span>
                       )}
                     </button>
+
+                    <p className="text-center text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+                      {tr("By completing checkout, you agree to our")}{" "}
+                      <Link href="/terms" className="font-semibold text-[#C18B58] hover:underline">
+                        {t("pub.terms", "Terms of Service")}
+                      </Link>{" "}
+                      {tr("and")}{" "}
+                      <Link href="/privacy" className="font-semibold text-[#C18B58] hover:underline">
+                        {t("pub.privacy", "Privacy Policy")}
+                      </Link>.
+                    </p>
                   </form>
                 )}
               </div>

@@ -30,25 +30,25 @@ export function Navbar() {
               {t("pub.home", "Home")}
             </Link>
             <Link
-              href="#features"
+              href="/#features"
               className="text-sm font-medium text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#C18B58] transition-colors"
             >
               {t("pub.features", "Features")}
             </Link>
             <Link
-              href="#how-it-works"
+              href="/#how-it-works"
               className="text-sm font-medium text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#C18B58] transition-colors"
             >
               {t("pub.howItWorks", "How It Works")}
             </Link>
             <Link
-              href="#pricing"
+              href="/#pricing"
               className="text-sm font-medium text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#C18B58] transition-colors"
             >
               {t("pub.pricing", "Pricing")}
             </Link>
             <Link
-              href="#heritage"
+              href="/#heritage"
               className="text-sm font-medium text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#C18B58] transition-colors"
             >
               {t("pub.about", "About")}
@@ -92,28 +92,28 @@ export function Navbar() {
             {t("pub.home", "Home")}
           </Link>
           <Link
-            href="#features"
+            href="/#features"
             onClick={() => setMobileMenuOpen(false)}
             className="block py-2 text-base font-medium text-[#5A5A5A] dark:text-[#B9AA95]"
           >
             {t("pub.features", "Features")}
           </Link>
           <Link
-            href="#how-it-works"
+            href="/#how-it-works"
             onClick={() => setMobileMenuOpen(false)}
             className="block py-2 text-base font-medium text-[#5A5A5A] dark:text-[#B9AA95]"
           >
             {t("pub.howItWorks", "How It Works")}
           </Link>
           <Link
-            href="#pricing"
+            href="/#pricing"
             onClick={() => setMobileMenuOpen(false)}
             className="block py-2 text-base font-medium text-[#5A5A5A] dark:text-[#B9AA95]"
           >
             {t("pub.pricing", "Pricing")}
           </Link>
           <Link
-            href="#heritage"
+            href="/#heritage"
             onClick={() => setMobileMenuOpen(false)}
             className="block py-2 text-base font-medium text-[#5A5A5A] dark:text-[#B9AA95]"
           >

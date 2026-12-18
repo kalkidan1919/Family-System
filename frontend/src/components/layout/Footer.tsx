@@ -37,17 +37,17 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="#features" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/#features" className="hover:text-[#C18B58] transition-colors">
                   {t("pub.features", "Features")}
                 </Link>
               </li>
               <li>
-                <Link href="#how-it-works" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/#how-it-works" className="hover:text-[#C18B58] transition-colors">
                   {t("pub.howItWorks", "How It Works")}
                 </Link>
               </li>
               <li>
-                <Link href="#pricing" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/#pricing" className="hover:text-[#C18B58] transition-colors">
                   {t("pub.pricing", "Pricing")}
                 </Link>
               </li>
@@ -61,12 +61,12 @@ export function Footer() {
             </h4>
             <ul className="space-y-3 text-sm text-[#5A5A5A] dark:text-[#B9AA95]">
               <li>
-                <Link href="#heritage" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/#heritage" className="hover:text-[#C18B58] transition-colors">
                   {t("pub.about", "About")}
                 </Link>
               </li>
               <li>
-                <Link href="/help" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/support" className="hover:text-[#C18B58] transition-colors">
                   {t("nav.support", "Help & Support")}
                 </Link>
               </li>

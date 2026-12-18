@@ -1289,6 +1289,8 @@ export const PHRASES_AM: Record<string, string> = {
   "Existing membership · Active": "ነባር አባልነት · ንቁ",
   "Your role:": "የእርስዎ ሚና፡",
   "Your Role:": "የእርስዎ ሚና፡",
+  "By signing in, you agree to our": "ሲገቡ እነዚህን ይቀበላሉ፡",
+  "By completing checkout, you agree to our": "ክፍያውን ሲያጠናቅቁ እነዚህን ይቀበላሉ፡",
   "Private space · Membership authorized": "ግላዊ ስፍራ · አባልነት ተፈቅዷል",
   "Open Family Space": "የቤተሰብ ስፍራውን ክፈት",
   "Back to Family Selection": "ወደ ቤተሰብ ምርጫ ተመለስ",
