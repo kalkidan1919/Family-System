@@ -5,6 +5,7 @@ import logging
 import smtplib
 import time
 from datetime import timedelta
+from email.utils import parseaddr
 from urllib.parse import urlencode, quote, urlparse
 import jwt
 import requests as http_requests
@@ -141,10 +142,67 @@ def create_email_verification_token(user: User) -> tuple[str, str]:
     return raw_token, otp_code
 
 
+def _resolve_brevo_sender() -> tuple[str, str]:
+    """Resolves sender (name, email) for Brevo transactional emails."""
+    explicit_sender = (getattr(settings, 'BREVO_SENDER_EMAIL', '') or '').strip()
+    raw_from = explicit_sender or (getattr(settings, 'DEFAULT_FROM_EMAIL', '') or '').strip()
+    sender_name, sender_email = parseaddr(raw_from)
+
+    # Avoid placeholder/Resend-only sender addresses when sending through Brevo
+    if not sender_email or sender_email.endswith('resend.dev') or sender_email in ('your-email@gmail.com', 'no-reply@kinkeep.com'):
+        fallback_email = (getattr(settings, 'EMAIL_HOST_USER', '') or '').strip()
+        if fallback_email:
+            sender_email = fallback_email
+
+    if not sender_email or '@' not in sender_email:
+        raise EmailDeliveryError(
+            "Brevo sender email is not configured. Set BREVO_SENDER_EMAIL or DEFAULT_FROM_EMAIL to your verified Brevo sender address."
+        )
+
+    return (sender_name or 'KinKeep'), sender_email
+
+
+def _send_via_brevo(api_key: str, to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    """Delivers an email over HTTPS using Brevo's transactional SMTP API."""
+    sender_name, sender_email = _resolve_brevo_sender()
+    try:
+        resp = http_requests.post(
+            'https://api.brevo.com/v3/smtp/email',
+            headers={
+                'api-key': api_key,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+            },
+            json={
+                'sender': {'name': sender_name, 'email': sender_email},
+                'to': [{'email': to_email}],
+                'subject': subject,
+                'htmlContent': html_body,
+                'textContent': text_body,
+            },
+            timeout=15,
+        )
+        if resp.status_code >= 400:
+            detail = ''
+            try:
+                err_json = resp.json()
+                detail = err_json.get('message') or str(err_json)
+            except Exception:
+                detail = resp.text[:250]
+            logger.error("Brevo email delivery failed (%s) for %s: %s", resp.status_code, to_email, detail)
+            raise EmailDeliveryError(f"Unable to deliver email via Brevo: {detail or resp.status_code}")
+    except EmailDeliveryError:
+        raise
+    except Exception as exc:
+        logger.error("Brevo email delivery failed for %s: %s", to_email, exc)
+        raise EmailDeliveryError(f"Unable to deliver email via Brevo: {exc}") from exc
+
+
 def _deliver_email(to_email: str, subject: str, text_body: str, html_body: str) -> None:
     """
-    Validates email configuration and delivers a multipart email via Django's configured backend,
-    retrying once on transient network timeouts. Raises EmailDeliveryError on failure.
+    Validates email configuration and delivers a multipart email via Brevo/Resend HTTPS API
+    or Django's configured SMTP backend, retrying once on transient network timeouts.
+    Raises EmailDeliveryError on failure.
     """
     backend = getattr(settings, 'EMAIL_BACKEND', '')
     if backend in (
@@ -158,6 +216,11 @@ def _deliver_email(to_email: str, subject: str, text_body: str, html_body: str) 
         )
 
     if backend == 'django.core.mail.backends.smtp.EmailBackend':
+        brevo_api_key = getattr(settings, 'BREVO_API_KEY', '').strip()
+        if brevo_api_key:
+            _send_via_brevo(brevo_api_key, to_email, subject, text_body, html_body)
+            return
+
         resend_api_key = getattr(settings, 'RESEND_API_KEY', '').strip()
         if resend_api_key:
             try:

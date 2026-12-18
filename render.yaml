@@ -64,6 +64,10 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
 
   - type: web
     name: kinkeep-api-production
@@ -125,4 +129,8 @@ services:
       - key: CHAPA_WEBHOOK_SECRET
         sync: false
       - key: RESEND_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
         sync: false

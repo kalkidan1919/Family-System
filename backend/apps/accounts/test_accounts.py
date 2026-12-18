@@ -93,6 +93,38 @@ class AuthenticationTests(TestCase):
         self.assertEqual(mock_send.call_count, 2)
         self.assertTrue(User.objects.filter(email="solomon.bekele@example.com").exists())
 
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        BREVO_API_KEY='xkeysib-test-key',
+        BREVO_SENDER_EMAIL='sender@example.com',
+        DEFAULT_FROM_EMAIL='KinKeep <onboarding@resend.dev>',
+    )
+    @patch('apps.accounts.services.http_requests.post')
+    def test_registration_uses_brevo_https_api_when_configured(self, mock_post):
+        mock_post.return_value.status_code = 201
+        response = self.client.post(self.register_url, self.user_data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.data['success'])
+        mock_post.assert_called_once()
+        _, kwargs = mock_post.call_args
+        self.assertEqual(kwargs['headers']['api-key'], 'xkeysib-test-key')
+        self.assertEqual(kwargs['json']['sender']['email'], 'sender@example.com')
+        self.assertEqual(kwargs['json']['to'][0]['email'], 'solomon.bekele@example.com')
+
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        BREVO_API_KEY='xkeysib-test-key',
+        BREVO_SENDER_EMAIL='sender@example.com',
+    )
+    @patch('apps.accounts.services.http_requests.post')
+    def test_registration_rolls_back_when_brevo_returns_error(self, mock_post):
+        mock_post.return_value.status_code = 400
+        mock_post.return_value.json.return_value = {'message': 'Invalid sender'}
+        response = self.client.post(self.register_url, self.user_data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(response.data['error']['code'], 'EMAIL_DELIVERY_FAILED')
+        self.assertFalse(User.objects.filter(email="solomon.bekele@example.com").exists())
+
     def test_duplicate_email_registration_fails(self):
         self.client.post(self.register_url, self.user_data, format='json')
         response = self.client.post(self.register_url, self.user_data, format='json')
