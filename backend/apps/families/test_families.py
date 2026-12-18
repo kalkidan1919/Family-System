@@ -385,4 +385,40 @@ class MultiTenantWorkspaceTests(TestCase):
         self.family_a.refresh_from_db()
         self.assertEqual(self.family_a.status, Family.FamilyStatus.ARCHIVED)
 
+    def test_platform_superadmin_cannot_access_or_create_family_spaces(self):
+        """Platform Super Admin accounts stay isolated from Family Spaces and must use a regular user account."""
+        superadmin = User.objects.create_superuser(
+            email="platform-only@example.com",
+            password="Password123!",
+            full_name="Platform Super Admin",
+        )
+        self.client.force_authenticate(user=superadmin)
+
+        list_res = self.client.get("/api/v1/families/")
+        self.assertEqual(list_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        create_res = self.client.post(
+            "/api/v1/families/",
+            {"name": "Restricted Space", "origin_city": "Addis Ababa"},
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        detail_res = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}")
+        self.assertEqual(detail_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Even if invited, a Super Admin cannot accept a Family Space invitation
+        self.client.force_authenticate(user=self.user_a)
+        inv_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/invitations",
+            {"email": "platform-only@example.com", "role": "FAMILY_EDITOR"},
+            format="json",
+        )
+        self.assertEqual(inv_res.status_code, status.HTTP_200_OK)
+        token = inv_res.data['data']['invitation_token']
+
+        self.client.force_authenticate(user=superadmin)
+        accept_res = self.client.post(f"/api/v1/invitations/{token}/accept", {}, format="json")
+        self.assertEqual(accept_res.status_code, status.HTTP_403_FORBIDDEN)
+
 

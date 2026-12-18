@@ -79,6 +79,26 @@ def has_family_permission(membership: FamilyMembership, permission_code: str) ->
     return permission_code in get_membership_permission_codes(membership)
 
 
+def is_platform_admin(user) -> bool:
+    """Returns True for platform-wide Super Admin / staff accounts."""
+    return bool(
+        user
+        and user.is_authenticated
+        and (getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False))
+    )
+
+
+class IsNonPlatformAdminUser(permissions.BasePermission):
+    """Prevents Platform Super Admins from creating, joining, or using Family Spaces directly."""
+    message = (
+        "Platform Super Admin accounts cannot create, join, or access Family Spaces. "
+        "Please register or sign in with a regular user account."
+    )
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and not is_platform_admin(request.user))
+
+
 class IsFamilyMember(permissions.BasePermission):
     """Verifies the authenticated user is an active member of the family."""
     def has_permission(self, request, view):
@@ -86,6 +106,12 @@ class IsFamilyMember(permissions.BasePermission):
         slug = view.kwargs.get('slug')
         if not (family_id or slug) or not request.user or not request.user.is_authenticated:
             return False
+
+        if is_platform_admin(request.user):
+            raise PermissionDenied(
+                "Platform Super Admin accounts cannot access Family Spaces. "
+                "Please register or sign in with a regular user account."
+            )
 
         filter_kwargs = {
             'user': request.user,

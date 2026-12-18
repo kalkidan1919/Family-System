@@ -9,7 +9,7 @@ from apps.common.responses import success_response
 from apps.accounts.services import EmailDeliveryError
 from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInvitation
 from apps.families.permissions import (
-    IsFamilyMember, IsFamilyAdmin, IsFamilyOwner,
+    IsFamilyMember, IsFamilyAdmin, IsFamilyOwner, IsNonPlatformAdminUser,
     IsFamilyMemberDirectoryAllowed, get_membership_permission_codes,
     is_steward_equivalent,
 )
@@ -25,7 +25,7 @@ from apps.families.services import (
 )
 
 class FamilyListCreateView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsNonPlatformAdminUser]
 
     @extend_schema(responses={200: FamilySerializer(many=True)})
     def get(self, request):
@@ -388,7 +388,7 @@ class InvitationInspectView(APIView):
         return success_response(data=InvitationDetailSerializer(invitation).data)
 
 class InvitationAcceptView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsNonPlatformAdminUser]
 
     def post(self, request, token):
         """Authenticated acceptance of an invitation token."""

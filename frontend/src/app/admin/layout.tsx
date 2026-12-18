@@ -508,12 +508,22 @@ export default function SuperAdminLayout({
                       Reconcile Pending Payments
                     </Link>
                     <Link
-                      href="/workspaces"
+                      href="/admin/audit-logs"
                       onClick={() => setMobileMenuOpen(false)}
                       className="block rounded-lg px-2 py-1 text-[11px] text-[#736B5E] hover:bg-white hover:text-[#2B2B2B]"
                     >
-                      Back to Family App &rarr;
+                      Review Audit Logs
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        handleSignOut();
+                      }}
+                      className="w-full text-left rounded-lg px-2 py-1 text-[11px] font-medium text-[#9A3B3B] hover:bg-white"
+                    >
+                      Sign Out (Use Family Account) &rarr;
+                    </button>
                   </div>
                 </div>
               )}
