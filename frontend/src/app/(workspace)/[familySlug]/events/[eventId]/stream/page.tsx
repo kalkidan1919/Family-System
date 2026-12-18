@@ -21,11 +21,13 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function EventMemoryStreamPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
   const eventId = (params?.eventId as string) || "";
+  const { t, tr } = useLanguage();
 
   const [eventData, setEventData] = useState<any>(null);
   const [memories, setMemories] = useState<any[]>([]);
@@ -107,10 +109,10 @@ export default function EventMemoryStreamPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Event Memory Stream</span>
+                <span>{tr("Event Memory Stream")}</span>
               </div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                {eventData?.title || "Event Memory Stream"}
+                {eventData?.title || tr("Event Memory Stream")}
               </h1>
               {eventData && (
                 <p className="text-[11px] text-[#736B5E] flex items-center gap-1.5 mt-0.5">
@@ -133,7 +135,7 @@ export default function EventMemoryStreamPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
             >
               <RefreshCw className={`h-3.5 w-3.5 text-[#C18B58] ${refreshing ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
+              <span>{tr("Refresh")}</span>
             </button>
             {eventData?.id && (
               <Link
@@ -141,7 +143,7 @@ export default function EventMemoryStreamPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3.5 py-2 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
               >
                 <Plus className="h-4 w-4" />
-                <span>Upload Memory</span>
+                <span>{tr("Upload Memory")}</span>
               </Link>
             )}
             <Link
@@ -149,7 +151,7 @@ export default function EventMemoryStreamPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
             >
               <QrCode className="h-4 w-4" />
-              <span>Open Guest Upload QR</span>
+              <span>{tr("Open Guest Upload QR")}</span>
             </Link>
           </div>
         </div>
@@ -163,10 +165,10 @@ export default function EventMemoryStreamPage() {
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800">
                   <ShieldCheck className="h-4 w-4" />
-                  <span>{pendingUploads.length} Guest QR Upload{pendingUploads.length === 1 ? "" : "s"} Waiting Approval</span>
+                  <span>{pendingUploads.length} · {tr("Guest QR Uploads Waiting Approval")}</span>
                 </div>
                 <p className="text-xs text-amber-900 mt-0.5">
-                  Photos uploaded via this event&apos;s QR code stay here until you approve them into the gallery.
+                  {tr("Photos uploaded via this event's QR code stay here until you approve them into the gallery.")}
                 </p>
               </div>
               <button
@@ -175,7 +177,7 @@ export default function EventMemoryStreamPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#4A7C59] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#3B6448]"
               >
                 <Check className="h-4 w-4" />
-                <span>Approve All ({pendingUploads.length})</span>
+                <span>{tr("Approve All")} ({pendingUploads.length})</span>
               </button>
             </div>
 
@@ -190,7 +192,7 @@ export default function EventMemoryStreamPage() {
                     )}
                   </div>
                   <div className="p-4 text-xs space-y-2">
-                    <p className="font-serif text-sm font-bold text-[#2B2B2B]">{m.uploader_name || "Guest Contributor"}</p>
+                    <p className="font-serif text-sm font-bold text-[#2B2B2B]">{m.uploader_name || tr("Family Member")}</p>
                     <p className="text-[#736B5E] line-clamp-2">{m.description || m.title}</p>
                     <div className="flex items-center gap-2 pt-1">
                       <button
@@ -200,7 +202,7 @@ export default function EventMemoryStreamPage() {
                         className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#4A7C59] py-2 font-semibold text-white hover:bg-[#3B6448] disabled:opacity-50"
                       >
                         <Check className="h-3.5 w-3.5" />
-                        <span>Approve &amp; Publish</span>
+                        <span>{tr("Approve & Publish")}</span>
                       </button>
                       <button
                         type="button"
@@ -209,7 +211,7 @@ export default function EventMemoryStreamPage() {
                         className="inline-flex items-center justify-center gap-1 rounded-xl border border-red-200 px-3 py-2 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                       >
                         <X className="h-3.5 w-3.5" />
-                        <span>Reject</span>
+                        <span>{tr("Reject")}</span>
                       </button>
                     </div>
                   </div>
@@ -228,14 +230,9 @@ export default function EventMemoryStreamPage() {
             <Camera className="mx-auto h-10 w-10 text-[#C18B58]/60" />
             <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B]">
               {pendingUploads.length > 0
-                ? "Guest photos are waiting approval above"
-                : "No event memories uploaded yet"}
+                ? tr("Guest photos are waiting approval above")
+                : tr("No event memories uploaded yet")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E]">
-              {pendingUploads.length > 0
-                ? "Click 'Approve All' above to publish the guest QR photos directly into this Event Memory Stream."
-                : "Upload a memory directly or share the Event QR Card so guests can contribute photos to this stream."}
-            </p>
             {eventData?.id && (
               <div className="mt-5 flex justify-center gap-3">
                 <Link
@@ -243,7 +240,7 @@ export default function EventMemoryStreamPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>Add Memory to Event</span>
+                  <span>{tr("Add Memory to Event")}</span>
                 </Link>
               </div>
             )}

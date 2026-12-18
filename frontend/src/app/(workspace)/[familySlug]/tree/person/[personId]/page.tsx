@@ -16,9 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function PersonProfilePage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "family";
   const personId = (params?.personId as string) || "";
 
@@ -223,10 +225,10 @@ export default function PersonProfilePage() {
                   : "bg-gray-100 border border-gray-200 text-gray-700"
               }`}
             >
-              {person.is_living ? "Living" : "Deceased"}
+              {person.is_living ? tr("Living") : tr("Deceased")}
             </span>
             <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#F6F1E9] border border-[#EAE3D6] font-medium text-[#C18B58]">
-              Generation {person.generation_level}
+              {tr("Generation")} {person.generation_level}
             </span>
           </div>
 

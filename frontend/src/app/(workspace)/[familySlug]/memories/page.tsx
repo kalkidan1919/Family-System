@@ -103,7 +103,7 @@ function mapBackendMemory(m: any): VaultMemory {
 export default function FamilyMemoriesVaultPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [memories, setMemories] = useState<VaultMemory[]>([]);
   const [albums, setAlbums] = useState<AlbumOption[]>([]);
@@ -317,22 +317,22 @@ export default function FamilyMemoriesVaultPage() {
           {/* Media Type Tabs */}
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#EFE9DF] p-1">
             {[
-              { id: "all", label: `All Media (${typeCounts.all})` },
-              { id: "photo", label: `Photos (${typeCounts.photo})` },
-              { id: "document", label: `Documents (${typeCounts.document})` },
-              { id: "audio", label: `Audio (${typeCounts.audio})` },
-              { id: "video", label: `Videos (${typeCounts.video})` },
-            ].map((t) => (
+              { id: "all", label: `${tr("All Media")} (${typeCounts.all})` },
+              { id: "photo", label: `${tr("Photos")} (${typeCounts.photo})` },
+              { id: "document", label: `${tr("Documents")} (${typeCounts.document})` },
+              { id: "audio", label: `${tr("Audio")} (${typeCounts.audio})` },
+              { id: "video", label: `${tr("Videos")} (${typeCounts.video})` },
+            ].map((item) => (
               <button
-                key={t.id}
-                onClick={() => setActiveType(t.id)}
+                key={item.id}
+                onClick={() => setActiveType(item.id)}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                  activeType === t.id
+                  activeType === item.id
                     ? "bg-white text-[#2B2B2B] shadow-sm"
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
-                {t.label}
+                {item.label}
               </button>
             ))}
           </div>
@@ -343,7 +343,7 @@ export default function FamilyMemoriesVaultPage() {
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#A89F91]" />
               <input
                 type="text"
-                placeholder="Search captions, places, or people..."
+                placeholder={tr("Search captions, places, or people...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-9 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
@@ -355,7 +355,7 @@ export default function FamilyMemoriesVaultPage() {
               onChange={(e) => setSelectedPerson(e.target.value)}
               className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
             >
-              <option value="all">Tagged: All Relatives</option>
+              <option value="all">{tr("Tagged: All Relatives")}</option>
               {peopleOptions.map((personName) => (
                 <option key={personName} value={personName}>
                   {personName}
@@ -374,17 +374,17 @@ export default function FamilyMemoriesVaultPage() {
                   : "border-[#EAE3D6] bg-white text-[#736B5E] hover:bg-[#FAF8F5]"
               }`}
             >
-              {isSelectMode ? "Cancel Select" : "Batch Select"}
+              {isSelectMode ? tr("Cancel Select") : tr("Batch Select")}
             </button>
           </div>
         </div>
 
         {/* Era Filter Pills */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[#736B5E]">Historical Era:</span>
+          <span className="text-xs font-medium text-[#736B5E]">{tr("Historical Era:")}</span>
           {[
-            { id: "all", label: "All Eras" },
-            { id: "pre-1970", label: "Pre-1970 (ቀደምት ዘመን)" },
+            { id: "all", label: tr("All Eras") },
+            { id: "pre-1970", label: tr("Pre-1970 (ቀደምት ዘመን)") },
             { id: "1970s-1990s", label: "1970s–1990s" },
             { id: "2000s-2010s", label: "2000s–2010s" },
             { id: "2020s-Present", label: "2020s–Present" },
@@ -408,7 +408,7 @@ export default function FamilyMemoriesVaultPage() {
               className="inline-flex items-center gap-1 text-xs text-[#736B5E] hover:text-[#9A3B3B]"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>Archive Trash</span>
+              <span>{tr("Archive Trash")}</span>
             </Link>
           </div>
         </div>
@@ -469,7 +469,7 @@ export default function FamilyMemoriesVaultPage() {
           <div className="mt-10 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white/80 p-14 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
             <p className="mt-3 text-xs font-medium text-[#736B5E]">
-              Loading your family Memory Vault...
+              {tr("Loading your family Memory Vault...")}
             </p>
           </div>
         ) : filteredMemories.length === 0 ? (
@@ -477,13 +477,13 @@ export default function FamilyMemoriesVaultPage() {
             <Grid className="mx-auto h-12 w-12 text-[#C18B58]/70" />
             <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
               {memories.length === 0
-                ? "Your Family Memory Vault Is Empty"
-                : "No Memories Match Your Current Filters"}
+                ? tr("Your Family Memory Vault Is Empty")
+                : tr("No Memories Match Your Current Filters")}
             </h3>
             <p className="mx-auto mt-1 max-w-md text-xs text-[#736B5E]">
               {memories.length === 0
-                ? "Upload real family photographs, certificates, audio memoirs, or videos to start building your living archive."
-                : "Try clearing the search query, era pill, or media type filter to view other vault items."}
+                ? tr("Upload real family photographs, certificates, audio memoirs, or videos to start building your living archive.")
+                : tr("Try clearing the search query, era pill, or media type filter to view other vault items.")}
             </p>
             <div className="mt-6 flex items-center justify-center gap-3">
               {memories.length > 0 && (
@@ -497,7 +497,7 @@ export default function FamilyMemoriesVaultPage() {
                   }}
                   className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
                 >
-                  Reset Filters
+                  {tr("Reset Filters")}
                 </button>
               )}
               <Link
@@ -505,7 +505,7 @@ export default function FamilyMemoriesVaultPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
               >
                 <Plus className="h-4 w-4" />
-                <span>Upload First Memory</span>
+                <span>{tr("Upload First Memory")}</span>
               </Link>
             </div>
           </div>
@@ -548,10 +548,10 @@ export default function FamilyMemoriesVaultPage() {
 
                     {/* Badge top left */}
                     <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#2B2B2B] backdrop-blur-sm">
-                      {mem.type === "photo" && <span>Photo</span>}
-                      {mem.type === "document" && <span>Document</span>}
-                      {mem.type === "audio" && <span>Audio Memo</span>}
-                      {mem.type === "video" && <span>Video</span>}
+                      {mem.type === "photo" && <span>{tr("Photo")}</span>}
+                      {mem.type === "document" && <span>{tr("Document")}</span>}
+                      {mem.type === "audio" && <span>{tr("Audio Memo")}</span>}
+                      {mem.type === "video" && <span>{tr("Video")}</span>}
                     </div>
 
                     {/* Selection Checkbox */}

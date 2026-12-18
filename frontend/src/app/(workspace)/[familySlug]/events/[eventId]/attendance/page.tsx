@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface GuestRsvp {
   id: string;
@@ -30,6 +31,7 @@ interface GuestRsvp {
 
 export default function EventAttendancePage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
   const eventId = (params?.eventId as string) || "";
 
@@ -170,10 +172,10 @@ export default function EventAttendancePage() {
             </Link>
             <div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                RSVP &amp; Attendance Tracking
+                {tr("RSVP & Attendance Tracking")}
               </h1>
               <p className="text-xs text-[#736B5E]">
-                {eventTitle} · Total Attending Headcount: {totalHeadcount}
+                {eventTitle} · {tr("Total Attending Headcount:")} {totalHeadcount}
               </p>
             </div>
           </div>
@@ -184,7 +186,7 @@ export default function EventAttendancePage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
           >
             {copiedLink ? <Check className="h-4 w-4 text-[#4A7C59]" /> : <Copy className="h-4 w-4 text-[#C18B58]" />}
-            <span>{copiedLink ? "Event Link Copied" : "Copy Event Link"}</span>
+            <span>{copiedLink ? tr("Event Link Copied") : tr("Copy Event Link")}</span>
           </button>
         </div>
       </div>
@@ -193,29 +195,29 @@ export default function EventAttendancePage() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#736B5E]">Confirmed</span>
+              <span className="text-xs font-medium text-[#736B5E]">{tr("Confirmed")}</span>
               <CheckCircle2 className="h-4 w-4 text-[#4A7C59]" />
             </div>
             <p className="mt-2 font-serif text-2xl font-bold text-[#4A7C59]">{attendingCount}</p>
-            <p className="mt-0.5 text-[11px] text-[#736B5E]">{totalHeadcount} total headcount</p>
+            <p className="mt-0.5 text-[11px] text-[#736B5E]">{totalHeadcount} {tr("total headcount")}</p>
           </div>
           <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#736B5E]">Maybe</span>
+              <span className="text-xs font-medium text-[#736B5E]">{tr("Maybe")}</span>
               <HelpCircle className="h-4 w-4 text-[#C18B58]" />
             </div>
             <p className="mt-2 font-serif text-2xl font-bold text-[#C18B58]">{maybeCount}</p>
           </div>
           <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#736B5E]">Awaiting</span>
+              <span className="text-xs font-medium text-[#736B5E]">{tr("Awaiting")}</span>
               <Clock className="h-4 w-4 text-[#736B5E]" />
             </div>
             <p className="mt-2 font-serif text-2xl font-bold text-[#2B2B2B]">{pendingCount}</p>
           </div>
           <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#736B5E]">Declined</span>
+              <span className="text-xs font-medium text-[#736B5E]">{tr("Declined")}</span>
               <Users className="h-4 w-4 text-[#9A3B3B]" />
             </div>
             <p className="mt-2 font-serif text-2xl font-bold text-[#9A3B3B]">{declinedCount}</p>
@@ -230,14 +232,14 @@ export default function EventAttendancePage() {
           <input
             type="text"
             required
-            placeholder="Guest full name *"
+            placeholder={tr("Guest full name *")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none"
           />
           <input
             type="email"
-            placeholder="Email (optional)"
+            placeholder={tr("Email (optional)")}
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
             className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none"
@@ -247,10 +249,10 @@ export default function EventAttendancePage() {
             onChange={(e) => setNewStatus(e.target.value as any)}
             className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none"
           >
-            <option value="ATTENDING">Attending</option>
-            <option value="TENTATIVE">Maybe</option>
-            <option value="PENDING">Pending</option>
-            <option value="DECLINED">Declined</option>
+            <option value="ATTENDING">{tr("Attending")}</option>
+            <option value="TENTATIVE">{tr("Maybe")}</option>
+            <option value="PENDING">{tr("Pending")}</option>
+            <option value="DECLINED">{tr("Declined")}</option>
           </select>
           <input
             type="number"
@@ -266,7 +268,7 @@ export default function EventAttendancePage() {
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
           >
             <UserPlus className="h-3.5 w-3.5" />
-            <span>{adding ? "Adding..." : "Add Guest"}</span>
+            <span>{adding ? tr("Adding...") : tr("Add Guest")}</span>
           </button>
         </form>
 
@@ -284,7 +286,7 @@ export default function EventAttendancePage() {
                     : "border border-[#EAE3D6] bg-white text-[#736B5E]"
                 }`}
               >
-                {st}
+                {tr(st.toUpperCase())}
               </button>
             ))}
           </div>
@@ -293,7 +295,7 @@ export default function EventAttendancePage() {
             <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
             <input
               type="text"
-              placeholder="Search guest..."
+              placeholder={tr("Search guest...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-9 pr-3 text-xs focus:border-[#C18B58] focus:outline-none"
@@ -309,17 +311,17 @@ export default function EventAttendancePage() {
             </div>
           ) : filteredGuests.length === 0 ? (
             <div className="p-10 text-center text-xs text-[#736B5E]">
-              No guests in this event roster yet. Add a guest above or update your RSVP on the event page.
+              {tr("No guests in this event roster yet. Add a guest above or update your RSVP on the event page.")}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] text-[#736B5E]">
                   <tr>
-                    <th className="py-3 pl-5 pr-3">Guest</th>
-                    <th className="px-3 py-3">Party Size</th>
-                    <th className="px-3 py-3">Status</th>
-                    <th className="py-3 pl-3 pr-5 text-right">Update RSVP</th>
+                    <th className="py-3 pl-5 pr-3">{tr("Guest")}</th>
+                    <th className="px-3 py-3">{tr("Party Size")}</th>
+                    <th className="px-3 py-3">{tr("Status")}</th>
+                    <th className="py-3 pl-3 pr-5 text-right">{tr("Update RSVP")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EAE3D6]">
@@ -330,7 +332,7 @@ export default function EventAttendancePage() {
                         {g.email && <p className="text-[11px] text-[#736B5E]">{g.email}</p>}
                       </td>
                       <td className="px-3 py-3.5">{g.partySize}</td>
-                      <td className="px-3 py-3.5 capitalize font-semibold">{g.status}</td>
+                      <td className="px-3 py-3.5 capitalize font-semibold">{tr(g.status.toUpperCase())}</td>
                       <td className="py-3.5 pl-3 pr-5 text-right space-x-1">
                         {(["ATTENDING", "TENTATIVE", "DECLINED"] as const).map((s) => (
                           <button
@@ -339,7 +341,7 @@ export default function EventAttendancePage() {
                             onClick={() => handleUpdateRsvp(g.id, s)}
                             className="rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-medium hover:border-[#C18B58]"
                           >
-                            {s === "ATTENDING" ? "Attending" : s === "TENTATIVE" ? "Maybe" : "Declined"}
+                            {s === "ATTENDING" ? tr("Attending") : s === "TENTATIVE" ? tr("Maybe") : tr("Declined")}
                           </button>
                         ))}
                       </td>

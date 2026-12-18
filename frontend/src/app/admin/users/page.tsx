@@ -15,6 +15,7 @@ import {
   Download,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AdminUser {
   id: string;
@@ -31,6 +32,7 @@ interface AdminUser {
 }
 
 export default function AdminUsersPage() {
+  const { tr } = useLanguage();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -153,10 +155,10 @@ export default function AdminUsersPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-            Platform Users
+            {tr("Platform Users")}
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Search registered KinKeep accounts ({pagination.count} matching), filter by status/role/date, or export CSV.
+            {tr("Search registered KinKeep accounts")} ({pagination.count} {tr("matching records")}).
           </p>
         </div>
         <button
@@ -166,7 +168,7 @@ export default function AdminUsersPage() {
           className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
         >
           <Download className="h-4 w-4 text-[#C18B58]" />
-          <span>{exporting ? "Exporting..." : "Export CSV"}</span>
+          <span>{exporting ? tr("Exporting...") : tr("Export CSV")}</span>
         </button>
       </div>
 

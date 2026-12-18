@@ -15,10 +15,12 @@ import {
   Loader2,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function CreateStoryPage() {
   const params = useParams();
   const router = useRouter();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "bekele-family";
 
   const [title, setTitle] = useState("");
@@ -89,19 +91,19 @@ export default function CreateStoryPage() {
           className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center"
         >
           <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-          Back to Stories Directory
+          {tr("Back to Stories Directory")}
         </Link>
       </div>
 
       <div className="space-y-1">
         <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#C18B58]">
-          PRESERVE LIVING MEMORY
+          {tr("PRESERVE LIVING MEMORY")}
         </span>
         <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">
-          Record or Write a Family Story
+          {tr("Record or Write a Family Story")}
         </h1>
         <p className="text-xs text-[#5A5A5A] font-light">
-          Capture the voices, recipes, and traditions that make your family unmistakably yours.
+          {tr("Capture the voices, recipes, and traditions that make your family unmistakably yours.")}
         </p>
       </div>
 
@@ -110,7 +112,7 @@ export default function CreateStoryPage() {
         <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
           <div>
             <label className="block font-medium text-[#2B2B2B] mb-1">
-              Story Title (English) *
+              {tr("Story Title (English)")} *
             </label>
             <input
               type="text"
@@ -124,7 +126,7 @@ export default function CreateStoryPage() {
 
           <div>
             <label className="block font-medium text-[#2B2B2B] mb-1">
-              Amharic Title (Optional)
+              {tr("Amharic Title (Optional)")}
             </label>
             <input
               type="text"
@@ -225,14 +227,14 @@ export default function CreateStoryPage() {
         {/* Written Story Text */}
         <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
           <label className="block font-medium text-[#2B2B2B]">
-            Story Narrative & Transcribed Notes
+            {tr("Story Narrative & Transcribed Notes")}
           </label>
           <textarea
             rows={8}
             required
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Type or paste the story here. Mention key elders, sayings, and details..."
+            placeholder={tr("Type or paste the story here. Mention key elders, sayings, and details...")}
             className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] leading-relaxed placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
           />
         </div>
@@ -243,7 +245,7 @@ export default function CreateStoryPage() {
             href={`/${slug}/stories`}
             className="px-4 py-2.5 rounded-md border border-[#D5C9B8] text-[#5A5A5A] hover:bg-[#F6F1E9] transition-colors"
           >
-            Cancel
+            {tr("Cancel")}
           </Link>
           <button
             type="submit"
@@ -251,7 +253,7 @@ export default function CreateStoryPage() {
             className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5"
           >
             {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>Publish Story to Heritage</span>
+            <span>{tr("Publish Story to Heritage")}</span>
           </button>
         </div>
       </form>

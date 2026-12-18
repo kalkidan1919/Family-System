@@ -121,7 +121,7 @@ interface DuplicateCandidate {
 export default function FamilyTreePage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "family";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"DUAL_SIDE" | "NETWORK">("DUAL_SIDE");
@@ -899,7 +899,7 @@ export default function FamilyTreePage() {
           </div>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">{t("tree.title")}</h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            Explore paternal and maternal ancestry together across generations. Click any relative to inspect relationships or re-center the tree.
+            {tr("Explore paternal and maternal ancestry together across generations. Click any relative to inspect relationships or re-center the tree.")}
           </p>
         </div>
 
@@ -926,7 +926,7 @@ export default function FamilyTreePage() {
             className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{canDirectEdit ? t("tree.addMember") : "Propose Relative"}</span>
+            <span>{canDirectEdit ? t("tree.addMember") : tr("Propose Relative")}</span>
           </button>
         </div>
       </div>

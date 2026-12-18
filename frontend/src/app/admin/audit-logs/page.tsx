@@ -3,8 +3,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Search, Download, AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AdminAuditLogsPage() {
+  const { tr } = useLanguage();
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -75,10 +77,10 @@ export default function AdminAuditLogsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-            Platform Security Audit Logs
+            {tr("Platform Security Audit Logs")}
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Immutable accountability trail ({pagination.count} matching records).
+            {tr("Immutable accountability trail")} ({pagination.count} {tr("matching records")}).
           </p>
         </div>
         <button
@@ -88,7 +90,7 @@ export default function AdminAuditLogsPage() {
           className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
         >
           <Download className="h-4 w-4 text-[#C18B58]" />
-          <span>{exporting ? "Exporting..." : "Export CSV"}</span>
+          <span>{exporting ? tr("Exporting...") : tr("Export CSV")}</span>
         </button>
       </div>
 

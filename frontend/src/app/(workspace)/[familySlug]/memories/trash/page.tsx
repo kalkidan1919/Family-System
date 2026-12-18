@@ -14,6 +14,7 @@ import {
   FileText,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TrashedItem {
   id: string;
@@ -34,6 +35,7 @@ function computeDaysRemaining(trashedAt?: string | null): number {
 
 export default function ArchiveTrashPage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
 
   const [trashItems, setTrashItems] = useState<TrashedItem[]>([]);
@@ -129,10 +131,10 @@ export default function ArchiveTrashPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#9A3B3B]">
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Archive Trash &amp; Retention</span>
+                <span>{tr("Archive Trash & Retention")}</span>
               </div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Archive Trash ({trashItems.length})
+                {tr("Archive Trash")} ({trashItems.length})
               </h1>
             </div>
           </div>
@@ -142,7 +144,7 @@ export default function ArchiveTrashPage() {
               onClick={() => setShowEmptyConfirm(true)}
               className="rounded-xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-2 text-xs font-semibold text-[#9A3B3B] hover:bg-[#F9E2E2]"
             >
-              Empty Trash Now
+              {tr("Empty Trash Now")}
             </button>
           )}
         </div>
@@ -160,9 +162,9 @@ export default function ArchiveTrashPage() {
         <div className="flex items-start gap-3 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
           <Info className="mt-0.5 h-5 w-5 text-[#C18B58] flex-shrink-0" />
           <div className="text-xs text-[#736B5E] leading-relaxed">
-            <p className="font-semibold text-[#2B2B2B]">30-Day Recovery Guarantee</p>
+            <p className="font-semibold text-[#2B2B2B]">{tr("30-Day Recovery Guarantee")}</p>
             <p className="mt-1">
-              Items moved to the trash remain recoverable for 30 days before permanent purge. Restoring an item returns it directly to your Memory Vault.
+              {tr("Items moved to the trash remain recoverable for 30 days before permanent purge. Restoring an item returns it directly to your Memory Vault.")}
             </p>
           </div>
         </div>
@@ -171,22 +173,22 @@ export default function ArchiveTrashPage() {
         {loading ? (
           <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white/80 p-12 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-            <p className="mt-3 text-xs text-[#736B5E]">Loading Archive Trash...</p>
+            <p className="mt-3 text-xs text-[#736B5E]">{tr("Loading Archive Trash...")}</p>
           </div>
         ) : trashItems.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
             <Trash2 className="mx-auto h-12 w-12 text-[#A89F91]" />
             <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
-              Trash is Empty
+              {tr("Trash is Empty")}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              No deleted memories are currently in the trash.
+              {tr("No deleted memories are currently in the trash.")}
             </p>
             <Link
               href={`/${slug}/memories`}
               className="mt-5 inline-block rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
             >
-              Return to Memory Vault
+              {tr("Return to Memory Vault")}
             </Link>
           </div>
         ) : (
@@ -213,9 +215,9 @@ export default function ArchiveTrashPage() {
                       {item.title}
                     </h3>
                     <p className="text-xs text-[#736B5E]">
-                      Deleted {item.deletedAt} &bull;{" "}
+                      {tr("Deleted")} {item.deletedAt} &bull;{" "}
                       <span className="font-semibold text-[#9A3B3B]">
-                        {item.daysRemaining} days left before purge
+                        {item.daysRemaining} {tr("days left before purge")}
                       </span>
                     </p>
                   </div>
@@ -229,7 +231,7 @@ export default function ArchiveTrashPage() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] px-4 py-2 text-xs font-semibold text-[#4A7C59] hover:bg-[#DCEDE0] disabled:opacity-50"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Restore to Vault</span>
+                    <span>{tr("Restore to Vault")}</span>
                   </button>
 
                   <button
@@ -237,7 +239,7 @@ export default function ArchiveTrashPage() {
                     disabled={busyId === item.id}
                     onClick={() => handlePermanentDelete(item.id)}
                     className="rounded-xl p-2 text-[#736B5E] hover:bg-[#FDF2F2] hover:text-[#9A3B3B] disabled:opacity-50"
-                    title="Delete permanently"
+                    title={tr("Delete permanently")}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -256,10 +258,10 @@ export default function ArchiveTrashPage() {
               <AlertTriangle className="h-6 w-6" />
             </div>
             <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
-              Permanently Empty Trash?
+              {tr("Permanently Empty Trash?")}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              This will permanently delete all {trashItems.length} items from your family storage. This action cannot be undone.
+              {tr("This will permanently delete all items from your family storage. This action cannot be undone.")}
             </p>
 
             <div className="mt-6 flex items-center justify-end gap-3">
@@ -268,14 +270,14 @@ export default function ArchiveTrashPage() {
                 onClick={() => setShowEmptyConfirm(false)}
                 className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleEmptyTrash}
                 className="rounded-xl bg-[#9A3B3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#802E2E]"
               >
-                Yes, Empty Trash
+                {tr("Yes, Empty Trash")}
               </button>
             </div>
           </div>

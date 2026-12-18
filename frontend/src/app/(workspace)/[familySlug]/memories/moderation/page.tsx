@@ -15,6 +15,7 @@ import {
   FileText,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PendingSubmission {
   id: string;
@@ -30,6 +31,7 @@ interface PendingSubmission {
 
 export default function GuestPhotoModerationPage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
 
   const [submissions, setSubmissions] = useState<PendingSubmission[]>([]);
@@ -133,10 +135,10 @@ export default function GuestPhotoModerationPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                <span>Memory Quality Safeguards</span>
+                <span>{tr("Memory Quality Safeguards")}</span>
               </div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                Guest Upload Moderation Queue
+                {tr("Guest Upload Moderation Queue")}
               </h1>
             </div>
           </div>
@@ -147,7 +149,7 @@ export default function GuestPhotoModerationPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#4A7C59] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#3D6649]"
             >
               <Check className="h-4 w-4" />
-              <span>Approve All ({pendingCount})</span>
+              <span>{tr("Approve All")} ({pendingCount})</span>
             </button>
           )}
         </div>
@@ -164,10 +166,10 @@ export default function GuestPhotoModerationPage() {
         {/* Intro Banner */}
         <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
           <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-            Review Submissions from Event QR Portals
+            {tr("Review Submissions from Event QR Portals")}
           </h2>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Guest uploads submitted through Event QR codes wait here until a family moderator approves them for the Memory Vault.
+            {tr("Guest uploads submitted through Event QR codes wait here until a family moderator approves them for the Memory Vault.")}
           </p>
         </div>
 
@@ -175,22 +177,22 @@ export default function GuestPhotoModerationPage() {
         {loading ? (
           <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white/80 p-12 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-            <p className="mt-3 text-xs text-[#736B5E]">Checking moderation queue...</p>
+            <p className="mt-3 text-xs text-[#736B5E]">{tr("Checking moderation queue...")}</p>
           </div>
         ) : submissions.length === 0 || pendingCount === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-[#4A7C59]" />
             <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
-              Moderation Queue Is Clear
+              {tr("Moderation Queue Is Clear")}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              There are no pending guest uploads waiting for review right now.
+              {tr("There are no pending guest uploads waiting for review right now.")}
             </p>
             <Link
               href={`/${slug}/memories`}
               className="mt-5 inline-block rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
             >
-              Return to Memory Vault
+              {tr("Return to Memory Vault")}
             </Link>
           </div>
         ) : (
@@ -245,12 +247,12 @@ export default function GuestPhotoModerationPage() {
                   {sub.status === "approved" ? (
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#4A7C59]">
                       <CheckCircle2 className="h-4 w-4" />
-                      Approved &amp; Live
+                      {tr("Approved & Live")}
                     </span>
                   ) : sub.status === "rejected" ? (
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#9A3B3B]">
                       <XCircle className="h-4 w-4" />
-                      Discarded
+                      {tr("Discarded")}
                     </span>
                   ) : (
                     <>
@@ -259,7 +261,7 @@ export default function GuestPhotoModerationPage() {
                         onClick={() => handleReject(sub.id)}
                         className="rounded-xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-2 text-xs font-semibold text-[#9A3B3B] hover:bg-[#F9E2E2]"
                       >
-                        Reject
+                        {tr("Reject")}
                       </button>
                       <button
                         type="button"
@@ -267,7 +269,7 @@ export default function GuestPhotoModerationPage() {
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#4A7C59] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#3D6649]"
                       >
                         <Check className="h-4 w-4" />
-                        <span>Approve to Vault</span>
+                        <span>{tr("Approve to Vault")}</span>
                       </button>
                     </>
                   )}

@@ -16,10 +16,12 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type BillingTab = "payments" | "subscriptions" | "plans" | "storage";
 
 export default function AdminBillingPage() {
+  const { tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<BillingTab>("payments");
 
   // Payments state
@@ -410,10 +412,10 @@ export default function AdminBillingPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-            Subscriptions, Plans, Payments &amp; Storage
+            {tr("Subscriptions, Plans, Payments & Storage")}
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Monitor Family Space subscriptions, manage pricing tiers, reconcile payments, and verify storage usage.
+            {tr("Monitor Family Space subscriptions, manage pricing tiers, reconcile payments, and verify storage usage.")}
           </p>
         </div>
 
@@ -423,24 +425,24 @@ export default function AdminBillingPage() {
             { id: "subscriptions", label: "Subscriptions", icon: CheckCircle2 },
             { id: "plans", label: "Plans", icon: Layers },
             { id: "storage", label: "Storage Ledger", icon: HardDrive },
-          ].map((t) => {
-            const Icon = t.icon;
+          ].map((tabItem) => {
+            const Icon = tabItem.icon;
             return (
               <button
-                key={t.id}
+                key={tabItem.id}
                 type="button"
                 onClick={() => {
                   setErrorMsg(null);
-                  setActiveTab(t.id as BillingTab);
+                  setActiveTab(tabItem.id as BillingTab);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                  activeTab === t.id
+                  activeTab === tabItem.id
                     ? "bg-[#C18B58] text-white"
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
-                <span>{t.label}</span>
+                <span>{tr(tabItem.label)}</span>
               </button>
             );
           })}

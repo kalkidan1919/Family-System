@@ -27,7 +27,7 @@ interface CurrentUser {
 
 export default function FamilySelectionPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const [filterSort, setFilterSort] = useState<"recently_opened" | "name_az">("recently_opened");
   const [viewState, setViewState] = useState<"active" | "empty" | "loading">("loading");
   const [familySpaces, setFamilySpaces] = useState<FamilySpace[]>([]);
@@ -190,7 +190,7 @@ export default function FamilySelectionPage() {
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase tracking-wider text-[#7A7A7A] font-medium">
-                Your Family Spaces · Loading…
+                {tr("Your Family Spaces · Loading…")}
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
@@ -242,10 +242,10 @@ export default function FamilySelectionPage() {
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center space-x-2">
                 <span className="text-sm font-serif font-bold text-[#2B2B2B]">
-                  Your Family Spaces
+                  {tr("Your Family Spaces")}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-white border border-[#EAE3D6] text-[11px] font-medium text-[#7A7A7A]">
-                  {displayedSpaces.length} {displayedSpaces.length === 1 ? "space" : "spaces"}
+                  {displayedSpaces.length}
                 </span>
               </div>
 
@@ -259,7 +259,7 @@ export default function FamilySelectionPage() {
                   }
                   className="inline-flex items-center text-xs text-[#5A5A5A] bg-white px-3 py-1.5 rounded-md border border-[#EAE3D6] hover:text-[#2B2B2B]"
                 >
-                  {filterSort === "recently_opened" ? "Recently opened" : "Name (A–Z)"}
+                  {filterSort === "recently_opened" ? tr("Recently opened") : tr("Name (A–Z)")}
                   <ChevronDown className="w-3.5 h-3.5 ml-1 text-[#7A7A7A]" />
                 </button>
               </div>
@@ -297,19 +297,19 @@ export default function FamilySelectionPage() {
                       <div className="flex items-center justify-between">
                         <span className="flex items-center text-[#7A7A7A]">
                           <Users className="w-3.5 h-3.5 mr-1.5" />
-                          Members
+                          {tr("Members")}
                         </span>
                         <span className="font-medium text-[#2B2B2B]">
-                          {fam.memberCount} {fam.memberCount === 1 ? "relative" : "relatives"}
+                          {fam.memberCount} {tr("Members")}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="flex items-center text-[#7A7A7A]">
                           <Clock className="w-3.5 h-3.5 mr-1.5" />
-                          Activity
+                          {tr("Activity")}
                         </span>
                         <span className="text-[#5A5A5A] text-[11px] truncate max-w-[140px]">
-                          {fam.recentActivity}
+                          {tr(fam.recentActivity)}
                         </span>
                       </div>
                     </div>
@@ -334,14 +334,14 @@ export default function FamilySelectionPage() {
               <div className="flex items-center space-x-3 text-xs text-[#5A5A5A]">
                 <Shield className="w-4 h-4 text-[#C18B58]" />
                 <span>
-                  All family spaces are isolated and private by default. Only invited members can view tree records.
+                  {tr("All family spaces are isolated and private by default. Only invited members can view tree records.")}
                 </span>
               </div>
               <Link
                 href="/families/join"
                 className="text-xs font-semibold text-[#C18B58] hover:underline shrink-0"
               >
-                Have an invitation code? Join here &rarr;
+                {tr("Have an invitation code? Join here")} &rarr;
               </Link>
             </div>
           </div>
@@ -350,7 +350,7 @@ export default function FamilySelectionPage() {
 
       {/* Footer */}
       <footer className="py-6 border-t border-[#EAE3D6] bg-white text-center text-xs text-[#7A7A7A]">
-        <p>© 2026 KinKeep. Rooted in family. All stories belong.</p>
+        <p>{tr("© 2026 KinKeep. Rooted in family. All stories belong.")}</p>
       </footer>
     </div>
   );

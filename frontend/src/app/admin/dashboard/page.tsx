@@ -15,6 +15,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const RANGE_OPTIONS = [
   { id: "7d", label: "Last 7d" },
@@ -25,6 +26,7 @@ const RANGE_OPTIONS = [
 ] as const;
 
 export default function AdminDashboardPage() {
+  const { tr } = useLanguage();
   const [range, setRange] = useState<string>("30d");
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -122,10 +124,10 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-            Platform Dashboard
+            {tr("Platform Dashboard")}
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Live operational analytics (UTC) across KinKeep users, Family Workspaces, subscriptions, storage, and verified payments.
+            {tr("Live operational analytics (UTC) across KinKeep users, Family Workspaces, subscriptions, storage, and verified payments.")}
           </p>
         </div>
 
@@ -142,7 +144,7 @@ export default function AdminDashboardPage() {
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
-                {opt.label}
+                {tr(opt.label)}
               </button>
             ))}
           </div>
@@ -152,7 +154,7 @@ export default function AdminDashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
+            <span>{tr("Refresh")}</span>
           </button>
           <button
             type="button"
@@ -161,7 +163,7 @@ export default function AdminDashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
           >
             <Download className="h-4 w-4 text-[#C18B58]" />
-            <span>{exporting ? "Exporting..." : "Export Audit CSV"}</span>
+            <span>{exporting ? tr("Exporting...") : tr("Export Audit CSV")}</span>
           </button>
         </div>
       </div>
@@ -176,21 +178,21 @@ export default function AdminDashboardPage() {
       <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between text-xs text-[#736B5E]">
-            <span>Total Registered Users</span>
+            <span>{tr("Total Registered Users")}</span>
             <Users className="h-4 w-4 text-[#C18B58]" />
           </div>
           <p className="mt-3 font-serif text-3xl font-bold text-[#2B2B2B]">
             {(metrics.total_users ?? 0).toLocaleString()}
           </p>
           <p className="mt-2 text-xs text-[#736B5E]">
-            <span className="font-semibold text-[#4A7C59]">+{metrics.new_users_period ?? 0}</span> in period ·{" "}
-            {metrics.active_users ?? 0} active · {metrics.suspended_users ?? 0} suspended
+            <span className="font-semibold text-[#4A7C59]">+{metrics.new_users_period ?? 0}</span> {tr("in period")} ·{" "}
+            {metrics.active_users ?? 0} {tr("active")} · {metrics.suspended_users ?? 0} {tr("suspended")}
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between text-xs text-[#736B5E]">
-            <span>Family Workspaces</span>
+            <span>{tr("Family Workspaces")}</span>
             <Building2 className="h-4 w-4 text-[#C18B58]" />
           </div>
           <p className="mt-3 font-serif text-3xl font-bold text-[#2B2B2B]">

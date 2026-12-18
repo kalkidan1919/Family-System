@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PersonRef {
   id: string;
@@ -126,6 +127,7 @@ export default function FamilyLegacyPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "family";
   const access = useWorkspaceAccess();
+  const { tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<LegacyOverviewData | null>(null);
@@ -269,7 +271,7 @@ export default function FamilyLegacyPage() {
     return (
       <div className="min-h-[45vh] flex flex-col items-center justify-center p-8 text-center">
         <Loader2 className="w-7 h-7 animate-spin text-[#C18B58] mb-3" />
-        <p className="text-xs text-[#5A5A5A]">Loading generational family legacy...</p>
+        <p className="text-xs text-[#5A5A5A]">{tr("Loading generational family legacy...")}</p>
       </div>
     );
   }
@@ -277,7 +279,7 @@ export default function FamilyLegacyPage() {
   if (!data) {
     return (
       <div className="bg-white rounded-xl border border-[#EAE3D6] p-8 text-center text-xs text-[#5A5A5A]">
-        Unable to load Family Legacy information.
+        {tr("Unable to load Family Legacy information.")}
       </div>
     );
   }
@@ -298,17 +300,17 @@ export default function FamilyLegacyPage() {
       <div className="pb-4 border-b border-[#EAE3D6] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="text-[10px] uppercase tracking-widest text-[#C18B58] font-bold">
-            GENERATIONAL CONTINUITY
+            {tr("GENERATIONAL CONTINUITY")}
           </span>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] mt-1">
-            Family Legacy & Succession
+            {tr("Family Legacy & Succession")}
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            Preserve {data.family_name} stewardship across generations without losing family records or subscriptions.
+            {tr("Preserve family stewardship across generations without losing family records or subscriptions.")}
           </p>
         </div>
         <span className="text-xs px-3 py-1.5 rounded-full bg-[#F6F1E9] border border-[#EAE3D6] text-[#2B2B2B] font-medium w-fit">
-          Your Role: <strong className="text-[#C18B58]">{data.caller.role_name}</strong>
+          {tr("Your Role:")} <strong className="text-[#C18B58]">{tr(data.caller.role_name)}</strong>
         </span>
       </div>
 

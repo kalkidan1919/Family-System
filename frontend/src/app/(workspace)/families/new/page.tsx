@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Users, Shield, MapPin, Sparkles, Plus, Trash2, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { PreferenceControls } from "@/components/common/PreferenceControls";
 
 interface RelativeInvite {
   email: string;
@@ -15,6 +17,7 @@ interface RelativeInvite {
 
 export default function CreateFamilyPage() {
   const router = useRouter();
+  const { tr } = useLanguage();
 
   const [step, setStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(false);
@@ -161,13 +164,16 @@ export default function CreateFamilyPage() {
         <Link href="/" className="flex items-center">
           <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
         </Link>
-        <Link
-          href="/families"
-          className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-          Back to Family Spaces
-        </Link>
+        <div className="flex items-center gap-3">
+          <PreferenceControls compact />
+          <Link
+            href="/families"
+            className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+            {tr("Back to Family Spaces")}
+          </Link>
+        </div>
       </header>
 
       {/* Main Container */}
@@ -185,7 +191,7 @@ export default function CreateFamilyPage() {
                 {step > 1 ? <Check className="w-4 h-4" /> : "1"}
               </div>
               <span className={`font-medium ${step === 1 ? "text-[#2B2B2B]" : "text-[#7A7A7A]"}`}>
-                Create your family space
+                {tr("Create your family space")}
               </span>
             </div>
 
@@ -202,7 +208,7 @@ export default function CreateFamilyPage() {
                 2
               </div>
               <span className={`font-medium ${step === 2 ? "text-[#2B2B2B]" : "text-[#7A7A7A]"}`}>
-                Invite relatives
+                {tr("Invite relatives")}
               </span>
             </div>
           </div>
@@ -213,10 +219,10 @@ export default function CreateFamilyPage() {
           <div className="bg-white rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] shadow-[0_4px_24px_rgba(0,0,0,0.04)]">
             <div className="mb-8">
               <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-                Tell us about your family
+                {tr("Tell us about your family")}
               </h1>
               <p className="text-xs sm:text-sm text-[#5A5A5A] mt-1 font-light">
-                Fields marked <span className="text-[#C18B58]">*</span> are required. You can update these details later.
+                {tr("Fields marked * are required. You can update these details later.")}
               </p>
             </div>
 
@@ -230,7 +236,7 @@ export default function CreateFamilyPage() {
               {/* Family Name */}
               <div>
                 <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                  Family name <span className="text-[#C18B58]">*</span>
+                  {tr("Family name")} <span className="text-[#C18B58]">*</span>
                 </label>
                 <input
                   type="text"
@@ -246,7 +252,7 @@ export default function CreateFamilyPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    Ancestral City / Town
+                    {tr("Ancestral City / Town")}
                   </label>
                   <input
                     type="text"
@@ -258,7 +264,7 @@ export default function CreateFamilyPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    Country of Origin
+                    {tr("Country of Origin")}
                   </label>
                   <input
                     type="text"
@@ -272,13 +278,13 @@ export default function CreateFamilyPage() {
               {/* Motto / Description */}
               <div>
                 <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                  Family Motto or Heritage Note
+                  {tr("Family Motto or Heritage Note")}
                 </label>
                 <textarea
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Preserving our elders' stories, coffee ceremonies, and photos for generations to come."
+                  placeholder={tr("Preserving our elders' stories, coffee ceremonies, and photos for generations to come.")}
                   className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white transition-all resize-none"
                 />
               </div>
@@ -286,7 +292,7 @@ export default function CreateFamilyPage() {
               {/* Privacy Level */}
               <div>
                 <label className="block text-xs font-medium text-[#2B2B2B] mb-2">
-                  Privacy Setting
+                  {tr("Privacy Setting")}
                 </label>
                 <div className="space-y-3">
                   <label className="flex items-start p-3.5 rounded-lg border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/50 transition-colors">
@@ -299,10 +305,10 @@ export default function CreateFamilyPage() {
                     />
                     <div className="ml-3">
                       <span className="block text-xs font-semibold text-[#2B2B2B]">
-                        Private Family Circle (Recommended)
+                        {tr("Private Family Circle (Recommended)")}
                       </span>
                       <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light">
-                        Only members explicitly invited by you can view or contribute to the tree and memory vault.
+                        {tr("Only members explicitly invited by you can view or contribute to the tree and memory vault.")}
                       </span>
                     </div>
                   </label>
@@ -317,10 +323,10 @@ export default function CreateFamilyPage() {
                     />
                     <div className="ml-3">
                       <span className="block text-xs font-semibold text-[#2B2B2B]">
-                        Extended Kinship Discoverable
+                        {tr("Extended Kinship Discoverable")}
                       </span>
                       <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light">
-                        Relatives can search for this family space by ancestral surname and request an invitation.
+                        {tr("Relatives can search for this family space by ancestral surname and request an invitation.")}
                       </span>
                     </div>
                   </label>
@@ -333,13 +339,13 @@ export default function CreateFamilyPage() {
                   href="/families"
                   className="text-xs text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </Link>
                 <button
                   type="submit"
                   className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-2"
                 >
-                  <span>Continue to Invite Relatives</span>
+                  <span>{tr("Continue to Invite Relatives")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -352,10 +358,10 @@ export default function CreateFamilyPage() {
           <div className="bg-white rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] shadow-[0_4px_24px_rgba(0,0,0,0.04)]">
             <div className="mb-8">
               <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-                Invite Relatives to {familyName}
+                {tr("Invite Relatives")} — {familyName}
               </h1>
               <p className="text-xs sm:text-sm text-[#5A5A5A] mt-1 font-light">
-                Bring your family together across cities and generations. You can also do this anytime later.
+                {tr("Bring your family together across cities and generations. You can also do this anytime later.")}
               </p>
             </div>
 
@@ -370,7 +376,7 @@ export default function CreateFamilyPage() {
                 <div key={idx} className="p-4 rounded-xl border border-[#EAE3D6] bg-[#F6F1E9]/40 space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-xs font-semibold text-[#2B2B2B]">
-                      Relative #{idx + 1}
+                      {tr("Relative")} #{idx + 1}
                     </span>
                     {invites.length > 1 && (
                       <button
@@ -386,7 +392,7 @@ export default function CreateFamilyPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-medium text-[#5A5A5A] mb-1">
-                        Full Name
+                        {tr("Full Name")}
                       </label>
                       <input
                         type="text"
@@ -398,7 +404,7 @@ export default function CreateFamilyPage() {
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-[#5A5A5A] mb-1">
-                        Email Address
+                        {tr("Email Address")}
                       </label>
                       <input
                         type="email"
@@ -413,36 +419,36 @@ export default function CreateFamilyPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-medium text-[#5A5A5A] mb-1">
-                        Kinship Relation
+                        {tr("Kinship Relation")}
                       </label>
                       <select
                         value={inv.kinshipRelation}
                         onChange={(e) => updateInvite(idx, "kinshipRelation", e.target.value)}
                         className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                       >
-                        <option value="Parent">Parent</option>
-                        <option value="Grandparent">Grandparent</option>
-                        <option value="Sibling">Sibling</option>
-                        <option value="Child">Child</option>
-                        <option value="Aunt">Aunt</option>
-                        <option value="Uncle">Uncle</option>
-                        <option value="Cousin">Cousin</option>
-                        <option value="Spouse">Spouse / Partner</option>
+                        <option value="Parent">{tr("Parent")}</option>
+                        <option value="Grandparent">{tr("Grandparent")}</option>
+                        <option value="Sibling">{tr("Sibling")}</option>
+                        <option value="Child">{tr("Child")}</option>
+                        <option value="Aunt">{tr("Aunt")}</option>
+                        <option value="Uncle">{tr("Uncle")}</option>
+                        <option value="Cousin">{tr("Cousin")}</option>
+                        <option value="Spouse">{tr("Spouse / Partner")}</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-[#5A5A5A] mb-1">
-                        Workspace Role
+                        {tr("Workspace Role")}
                       </label>
                       <select
                         value={inv.role}
                         onChange={(e) => updateInvite(idx, "role", e.target.value)}
                         className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                       >
-                        <option value="ADMIN">Admin (Can manage tree & invites)</option>
-                        <option value="EDITOR">Editor (Can add persons & stories)</option>
-                        <option value="CONTRIBUTOR">Contributor (Can upload memories)</option>
-                        <option value="MEMBER">Member (Can view archive)</option>
+                        <option value="ADMIN">{tr("Admin (Can manage tree & invites)")}</option>
+                        <option value="EDITOR">{tr("Editor (Can add persons & stories)")}</option>
+                        <option value="CONTRIBUTOR">{tr("Contributor (Can upload memories)")}</option>
+                        <option value="MEMBER">{tr("Member (Can view archive)")}</option>
                       </select>
                     </div>
                   </div>
@@ -455,7 +461,7 @@ export default function CreateFamilyPage() {
                 className="w-full py-2.5 rounded-lg border border-dashed border-[#D5C9B8] text-xs font-semibold text-[#5A5A5A] hover:bg-[#F6F1E9] transition-colors flex items-center justify-center space-x-1.5"
               >
                 <Plus className="w-3.5 h-3.5 text-[#C18B58]" />
-                <span>Add Another Relative</span>
+                <span>{tr("Add Another Relative")}</span>
               </button>
             </div>
 
@@ -466,7 +472,7 @@ export default function CreateFamilyPage() {
                 onClick={() => setStep(1)}
                 className="text-xs text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
               >
-                &larr; Back to Details
+                &larr; {tr("Back to Details")}
               </button>
               <div className="flex items-center space-x-3">
                 <button
@@ -474,7 +480,7 @@ export default function CreateFamilyPage() {
                   onClick={() => handleFinalSubmit(true)}
                   className="px-4 py-2.5 text-xs text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
                 >
-                  Skip for Now
+                  {tr("Skip for Now")}
                 </button>
                 <button
                   type="button"
@@ -483,7 +489,7 @@ export default function CreateFamilyPage() {
                   className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-2"
                 >
                   {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Finish & Open Workspace</span>
+                  <span>{tr("Finish & Open Workspace")}</span>
                 </button>
               </div>
             </div>

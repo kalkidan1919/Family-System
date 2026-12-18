@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Check, X, Shield, Save } from "lucide-react";
 import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PermissionRow {
   key: string;
@@ -19,6 +20,7 @@ interface PermissionRow {
 
 export default function RolesPermissionsPage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "bekele-family";
 
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -128,13 +130,13 @@ export default function RolesPermissionsPage() {
             className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center mb-2"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-            Back to Family Members
+            {tr("Back to Family Members")}
           </Link>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">
-            Roles & Permissions Matrix
+            {tr("Roles & Permissions Matrix")}
           </h1>
           <p className="text-xs text-[#5A5A5A] font-light mt-1">
-            Configure access controls and editing capabilities across your workspace.
+            {tr("Configure access controls and editing capabilities across your workspace.")}
           </p>
         </div>
 
@@ -143,14 +145,14 @@ export default function RolesPermissionsPage() {
           className="inline-flex items-center px-5 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
         >
           <Save className="w-3.5 h-3.5" />
-          <span>Save Changes</span>
+          <span>{tr("Save Changes")}</span>
         </button>
       </div>
 
       {savedSuccess && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-800 flex items-center space-x-2">
           <Check className="w-4 h-4 text-emerald-600" />
-          <span>Permissions matrix updated successfully.</span>
+          <span>{tr("Permissions matrix updated successfully.")}</span>
         </div>
       )}
 
@@ -160,20 +162,20 @@ export default function RolesPermissionsPage() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-[#EAE3D6] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A]">
-                <th className="py-4 px-6 font-semibold w-1/3">Capability</th>
-                <th className="py-4 px-4 font-semibold text-center">Owner</th>
-                <th className="py-4 px-4 font-semibold text-center">Admin</th>
-                <th className="py-4 px-4 font-semibold text-center">Editor</th>
-                <th className="py-4 px-4 font-semibold text-center">Contributor</th>
-                <th className="py-4 px-4 font-semibold text-center">Member</th>
+                <th className="py-4 px-6 font-semibold w-1/3">{tr("Capability")}</th>
+                <th className="py-4 px-4 font-semibold text-center">{tr("Owner")}</th>
+                <th className="py-4 px-4 font-semibold text-center">{tr("Admin")}</th>
+                <th className="py-4 px-4 font-semibold text-center">{tr("Editor")}</th>
+                <th className="py-4 px-4 font-semibold text-center">{tr("Contributor")}</th>
+                <th className="py-4 px-4 font-semibold text-center">{tr("Member")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F6F1E9]">
               {permissions.map((p, idx) => (
                 <tr key={p.key} className="hover:bg-[#F6F1E9]/30 transition-colors">
                   <td className="py-3.5 px-6">
-                    <p className="font-semibold text-[#2B2B2B]">{p.label}</p>
-                    <p className="text-[11px] text-[#7A7A7A] font-light mt-0.5">{p.description}</p>
+                    <p className="font-semibold text-[#2B2B2B]">{tr(p.label)}</p>
+                    <p className="text-[11px] text-[#7A7A7A] font-light mt-0.5">{tr(p.description)}</p>
                   </td>
 
                   {/* Owner (Always True) */}

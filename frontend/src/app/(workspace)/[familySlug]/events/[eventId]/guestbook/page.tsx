@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, BookOpen, Plus, X, Send, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface GuestbookEntry {
   id: string;
@@ -15,6 +16,7 @@ interface GuestbookEntry {
 
 export default function EventGuestbookPage() {
   const params = useParams();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
   const eventId = (params?.eventId as string) || "";
 
@@ -84,10 +86,10 @@ export default function EventGuestbookPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
                 <BookOpen className="h-3.5 w-3.5" />
-                <span>Event Guestbook</span>
+                <span>{tr("Event Guestbook")}</span>
               </div>
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                {eventTitle} — Blessings &amp; Wishes
+                {eventTitle} — {tr("Blessings & Wishes")}
               </h1>
             </div>
           </div>
@@ -98,7 +100,7 @@ export default function EventGuestbookPage() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
           >
             <Plus className="h-4 w-4" />
-            <span>Sign Guestbook</span>
+            <span>{tr("Sign Guestbook")}</span>
           </button>
         </div>
       </div>
@@ -112,10 +114,10 @@ export default function EventGuestbookPage() {
           <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white p-12 text-center">
             <BookOpen className="mx-auto h-10 w-10 text-[#C18B58]/60" />
             <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B]">
-              No guestbook messages yet
+              {tr("No guestbook messages yet")}
             </h3>
             <p className="mt-1 text-xs text-[#736B5E]">
-              Be the first to leave a blessing or message for this event.
+              {tr("Be the first to leave a blessing or message for this event.")}
             </p>
           </div>
         ) : (
@@ -150,14 +152,14 @@ export default function EventGuestbookPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">Sign Event Guestbook</h3>
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">{tr("Sign Event Guestbook")}</h3>
               <button type="button" onClick={() => setIsModalOpen(false)}>
                 <X className="h-4 w-4 text-[#736B5E]" />
               </button>
             </div>
             <form onSubmit={handleAddEntry} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B]">Your Name *</label>
+                <label className="block text-xs font-medium text-[#2B2B2B]">{tr("Your Name")} *</label>
                 <input
                   type="text"
                   required
@@ -167,13 +169,13 @@ export default function EventGuestbookPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B]">Message / Blessing *</label>
+                <label className="block text-xs font-medium text-[#2B2B2B]">{tr("Message / Blessing")} *</label>
                 <textarea
                   rows={4}
                   required
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Write your congratulations or blessing..."
+                  placeholder={tr("Write your congratulations or blessing...")}
                   className="mt-1 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs"
                 />
               </div>
@@ -183,7 +185,7 @@ export default function EventGuestbookPage() {
                   onClick={() => setIsModalOpen(false)}
                   className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -191,7 +193,7 @@ export default function EventGuestbookPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  <span>{submitting ? "Posting..." : "Post Wish"}</span>
+                  <span>{submitting ? tr("Posting...") : tr("Post Wish")}</span>
                 </button>
               </div>
             </form>

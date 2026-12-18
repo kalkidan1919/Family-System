@@ -12,6 +12,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AdminWorkspace {
   id: string;
@@ -32,6 +33,7 @@ interface AdminWorkspace {
 }
 
 export default function AdminWorkspacesPage() {
+  const { tr } = useLanguage();
   const [workspaces, setWorkspaces] = useState<AdminWorkspace[]>([]);
   const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -119,14 +121,14 @@ export default function AdminWorkspacesPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
-            Family Workspaces
+            {tr("Family Workspaces")}
           </h1>
           <p className="mt-1 text-xs text-[#736B5E]">
-            Monitor registered Family Spaces, active plans, member counts, and storage utilization.
+            {tr("Monitor registered Family Spaces, active plans, member counts, and storage utilization.")}
           </p>
         </div>
         <div className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs text-[#736B5E]">
-          Total workspaces: <strong className="text-[#2B2B2B]">{pagination.count}</strong>
+          {tr("Total workspaces:")} <strong className="text-[#2B2B2B]">{pagination.count}</strong>
         </div>
       </div>
 
@@ -147,7 +149,7 @@ export default function AdminWorkspacesPage() {
                   : "border border-[#EAE3D6] bg-white text-[#736B5E] hover:border-[#C18B58]"
               }`}
             >
-              {st === "ALL" ? "All Statuses" : st.replace(/_/g, " ")}
+              {st === "ALL" ? tr("All Statuses") : tr(st)}
             </button>
           ))}
 
@@ -159,7 +161,7 @@ export default function AdminWorkspacesPage() {
             }}
             className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E] focus:border-[#C18B58] focus:outline-none"
           >
-            <option value="all">All Subscription Plans</option>
+            <option value="all">{tr("All Subscription Plans")}</option>
             {plans.map((p) => (
               <option key={p.id} value={p.slug}>
                 {p.name}

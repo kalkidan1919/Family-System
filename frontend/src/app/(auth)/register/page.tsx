@@ -10,7 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -41,7 +41,7 @@ export default function RegisterPage() {
       if (res.success && res.data && res.data.allow_registrations === false) {
         setRegistrationsDisabled(true);
         setErrorMsg(
-          "New user registration is currently disabled by platform administration. Existing members can still sign in."
+          tr("New user registration is currently disabled by platform administration. Existing members can still sign in.")
         );
       }
     });
@@ -55,9 +55,9 @@ export default function RegisterPage() {
 
   const strengthCount = [hasMinLen, hasUpperLower, hasNumber, hasSymbol].filter(Boolean).length;
   const strengthLabel = 
-    password.length === 0 ? "Not entered" :
-    strengthCount <= 2 ? "Weak" :
-    strengthCount === 3 ? "Good" : "Strong";
+    password.length === 0 ? tr("Not entered") :
+    strengthCount <= 2 ? tr("Weak") :
+    strengthCount === 3 ? tr("Good") : tr("Strong");
 
   const strengthColor =
     password.length === 0 ? "bg-[#EAE3D6]" :
@@ -73,7 +73,7 @@ export default function RegisterPage() {
       return;
     }
     if (!agreeTerms) {
-      setErrorMsg("Please accept the Terms of Service and Privacy Policy to continue.");
+      setErrorMsg(tr("Please accept the Terms of Service and Privacy Policy to continue."));
       return;
     }
 
@@ -137,7 +137,7 @@ export default function RegisterPage() {
       </div>
 
       <p className="text-[11px] text-[#7A7A7A] dark:text-[#B9AA95] mb-4">
-        All fields marked <span className="text-[#C18B58]">*</span> are required.
+        {tr("All fields marked * are required.")}
       </p>
 
       {errorMsg && (
@@ -201,14 +201,14 @@ export default function RegisterPage() {
             className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-sm text-[#2B2B2B] dark:text-[#F4EDE2] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white dark:bg-[#221C17] transition-all"
           />
           <p className="text-[11px] text-[#7A7A7A] mt-1">
-            Use 12+ characters, including a number and symbol.
+            {tr("Use 12+ characters, including a number and symbol.")}
           </p>
 
           {/* Password Strength Checklist (Figma Style) */}
           {password.length > 0 && (
             <div className="mt-3 p-3 bg-[#F6F1E9]/80 rounded-md border border-[#EAE3D6] space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-[#5A5A5A]">Password strength:</span>
+                <span className="text-[#5A5A5A]">{tr("Password strength:")}</span>
                 <span className="font-medium text-[#2B2B2B]">{strengthLabel}</span>
               </div>
               <div className="w-full h-1.5 bg-[#EAE3D6] rounded-full overflow-hidden">
@@ -218,24 +218,24 @@ export default function RegisterPage() {
                 />
               </div>
               <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold pt-1">
-                YOUR PASSWORD MUST INCLUDE
+                {tr("YOUR PASSWORD MUST INCLUDE")}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] text-[#5A5A5A]">
                 <div className="flex items-center space-x-1.5">
                   {hasMinLen ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                  <span>At least 12 characters</span>
+                  <span>{tr("At least 12 characters")}</span>
                 </div>
                 <div className="flex items-center space-x-1.5">
                   {hasUpperLower ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                  <span>Upper & lowercase</span>
+                  <span>{tr("Upper & lowercase")}</span>
                 </div>
                 <div className="flex items-center space-x-1.5">
                   {hasNumber ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                  <span>At least one number</span>
+                  <span>{tr("At least one number")}</span>
                 </div>
                 <div className="flex items-center space-x-1.5">
                   {hasSymbol ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                  <span>At least one symbol</span>
+                  <span>{tr("At least one symbol")}</span>
                 </div>
               </div>
             </div>
@@ -253,7 +253,7 @@ export default function RegisterPage() {
               onClick={() => setShowConfirm(!showConfirm)}
               className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] font-medium"
             >
-              {showConfirm ? "Hide" : "Show"}
+              {showConfirm ? t("auth.hide", "Hide") : t("auth.show", "Show")}
             </button>
           </div>
           <input
@@ -276,11 +276,11 @@ export default function RegisterPage() {
             className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
           />
           <label htmlFor="terms" className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] leading-normal font-light">
-            I agree to the{" "}
+            {tr("I agree to the")}{" "}
             <Link href="/terms" className="text-[#2B2B2B] dark:text-[#F4EDE2] underline hover:text-[#C18B58]">
               {t("pub.terms", "Terms of Service")}
             </Link>{" "}
-            and{" "}
+            {tr("and")}{" "}
             <Link href="/privacy" className="text-[#2B2B2B] dark:text-[#F4EDE2] underline hover:text-[#C18B58]">
               {t("pub.privacy", "Privacy Policy")}
             </Link>.

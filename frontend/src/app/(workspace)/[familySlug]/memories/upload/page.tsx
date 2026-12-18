@@ -55,7 +55,7 @@ function UploadMemoryContent() {
   const slug = (params?.familySlug as string) || "";
   const preselectedEventId = searchParams.get("event") || "";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
@@ -356,21 +356,21 @@ function UploadMemoryContent() {
             {/* 2. Metadata & Calendar */}
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                2. Memory Details & Timeline Context
+                {tr("2. Memory Details & Timeline Context")}
               </h2>
               <p className="text-xs text-[#736B5E]">
-                Anchor this moment in your family history with real dates, locations, and notes
+                {tr("Anchor this moment in your family history with real dates, locations, and notes")}
               </p>
 
               <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Memory Title *
+                    {tr("Memory Title *")}
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="Enter a descriptive title for this memory..."
+                    placeholder={tr("Enter a descriptive title for this memory...")}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -379,7 +379,7 @@ function UploadMemoryContent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Memory Type
+                    {tr("Memory Type")}
                   </label>
                   <select
                     value={mediaType}
@@ -388,20 +388,20 @@ function UploadMemoryContent() {
                     }
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
-                    <option value="IMAGE">Photograph (ፎቶ)</option>
-                    <option value="DOCUMENT">Historical Document / Certificate (ሰነድ)</option>
-                    <option value="AUDIO">Voice Recording / Audio Memo (ድምፅ)</option>
-                    <option value="VIDEO">Video Clip (ቪዲዮ)</option>
+                    <option value="IMAGE">{tr("Photograph (ፎቶ)")}</option>
+                    <option value="DOCUMENT">{tr("Historical Document / Certificate (ሰነድ)")}</option>
+                    <option value="AUDIO">{tr("Voice Recording / Audio Memo (ድምፅ)")}</option>
+                    <option value="VIDEO">{tr("Video Clip (ቪዲዮ)")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Location / Place Taken
+                    {tr("Location / Place Taken")}
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Addis Ababa, Gondar, or family home"
+                    placeholder="Addis Ababa, Gondar..."
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -410,7 +410,7 @@ function UploadMemoryContent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Date Taken (Gregorian)
+                    {tr("Date Taken (Gregorian)")}
                   </label>
                   <input
                     type="date"
@@ -425,13 +425,13 @@ function UploadMemoryContent() {
                       onChange={(e) => setIsApproximateDate(e.target.checked)}
                       className="rounded border-[#EAE3D6] text-[#C18B58]"
                     />
-                    <span>Approximate historical date</span>
+                    <span>{tr("Approximate historical date")}</span>
                   </label>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Ethiopian Calendar Equivalent (Auto-Calculated)
+                    {tr("Ethiopian Calendar Equivalent (Auto-Calculated)")}
                   </label>
                   <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] px-3.5 py-2.5 text-xs text-[#2B2B2B]">
                     <Calendar className="h-4 w-4 text-[#C18B58] shrink-0" />
@@ -442,7 +442,7 @@ function UploadMemoryContent() {
                       </span>
                     ) : (
                       <span className="text-[#A89F91]">
-                        Select a Gregorian date to calculate automatically
+                        {tr("Select a Gregorian date to calculate automatically")}
                       </span>
                     )}
                   </div>
@@ -450,11 +450,10 @@ function UploadMemoryContent() {
 
                 <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Story Behind This Memory
+                    {tr("Story Behind This Memory")}
                   </label>
                   <textarea
                     rows={3}
-                    placeholder="Describe what happened, who was there, and why this moment matters..."
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -466,57 +465,20 @@ function UploadMemoryContent() {
             {/* 3. Tag Relatives, Album, and Event */}
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                3. Tag Relatives, Album &amp; Event
+                {tr("3. Tag Relatives, Album & Event")}
               </h2>
-              <p className="text-xs text-[#736B5E]">
-                Optionally link relatives from your family tree, an album, or a family event
-              </p>
 
-              {/* People Tagging */}
-              <div className="mt-5">
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Tag Family Members ({selectedPersonIds.length} tagged)
-                </label>
-                {peopleOptions.length === 0 ? (
-                  <p className="mt-2 text-xs text-[#736B5E]">
-                    No relatives found in your Family Tree yet. You can add relatives later and tag them by editing this memory.
-                  </p>
-                ) : (
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {peopleOptions.map((person) => {
-                      const isSelected = selectedPersonIds.includes(person.id);
-                      return (
-                        <button
-                          key={person.id}
-                          type="button"
-                          onClick={() => togglePerson(person.id)}
-                          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                            isSelected
-                              ? "bg-[#C18B58] text-white"
-                              : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:border-[#C18B58]"
-                          }`}
-                        >
-                          {isSelected && "✓ "}
-                          {person.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Album & Event Selectors */}
               <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[#EAE3D6] pt-5 md:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Assign to Album (Optional)
+                    {tr("Assign to Album (Optional)")}
                   </label>
                   <select
                     value={selectedAlbumId}
                     onChange={(e) => setSelectedAlbumId(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
-                    <option value="">No Album (Vault Only)</option>
+                    <option value="">{tr("No Album (Vault Only)")}</option>
                     {albumOptions.map((alb) => (
                       <option key={alb.id} value={alb.id}>
                         {alb.title}
@@ -527,14 +489,14 @@ function UploadMemoryContent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Link to Family Event (Optional)
+                    {tr("Link to Family Event (Optional)")}
                   </label>
                   <select
                     value={selectedEventId}
                     onChange={(e) => setSelectedEventId(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
-                    <option value="">No Event Linked</option>
+                    <option value="">{tr("No Event Linked")}</option>
                     {eventOptions.map((ev) => (
                       <option key={ev.id} value={ev.id}>
                         {ev.title}
@@ -551,7 +513,7 @@ function UploadMemoryContent() {
                 href={`/${slug}/memories`}
                 className="rounded-xl border border-[#EAE3D6] bg-white px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
               >
-                Cancel
+                {tr("Cancel")}
               </Link>
 
               <button
@@ -562,10 +524,10 @@ function UploadMemoryContent() {
                 {isSubmitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Uploading &amp; Saving...</span>
+                    <span>{tr("Uploading & Saving...")}</span>
                   </>
                 ) : (
-                  <span>Preserve in Memory Vault</span>
+                  <span>{tr("Preserve in Memory Vault")}</span>
                 )}
               </button>
             </div>

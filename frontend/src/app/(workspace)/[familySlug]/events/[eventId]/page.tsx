@@ -24,10 +24,12 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { buildVenueNavigationUrl, gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function EventDetailsPage() {
   const params = useParams();
   const router = useRouter();
+  const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
   const eventId = (params?.eventId as string) || "";
 
@@ -313,28 +315,28 @@ export default function EventDetailsPage() {
       <div className="sticky top-0 z-20 border-b border-[#EAE3D6] bg-white/95 px-6 backdrop-blur-sm md:px-10">
         <div className="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto text-xs font-semibold">
           <span className="border-b-2 border-[#C18B58] py-3.5 text-[#C18B58]">
-            Overview &amp; Venue
+            {tr("Overview & Venue")}
           </span>
           <Link
             href={`/${slug}/events/${eventData.slug || eventId}/attendance`}
             className="py-3.5 text-[#736B5E] hover:text-[#2B2B2B]"
           >
-            RSVP Attendance ({attendingCount})
+            {tr("RSVP Attendance")} ({attendingCount})
           </Link>
           <Link
             href={`/${slug}/events/${eventData.slug || eventId}/qr`}
             className="py-3.5 text-[#736B5E] hover:text-[#2B2B2B]"
           >
-            Event QR Code
+            {tr("Event QR Code")}
           </Link>
           <Link
             href={`/${slug}/events/${eventData.slug || eventId}/stream`}
             className="inline-flex items-center gap-1.5 py-3.5 text-[#736B5E] hover:text-[#2B2B2B]"
           >
-            <span>Memory Stream ({eventMemories.length})</span>
+            <span>{tr("Memory Stream")} ({eventMemories.length})</span>
             {(pendingGuestUploads.length > 0 || (eventData.pending_memories_count || 0) > 0) && (
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                {pendingGuestUploads.length || eventData.pending_memories_count} pending
+                {pendingGuestUploads.length || eventData.pending_memories_count} {tr("pending")}
               </span>
             )}
           </Link>
@@ -342,7 +344,7 @@ export default function EventDetailsPage() {
             href={`/${slug}/events/${eventData.slug || eventId}/guestbook`}
             className="py-3.5 text-[#736B5E] hover:text-[#2B2B2B]"
           >
-            Guestbook ({guestbook.length})
+            {tr("Guestbook")} ({guestbook.length})
           </Link>
         </div>
       </div>
@@ -355,24 +357,24 @@ export default function EventDetailsPage() {
             {/* Overview & Dates */}
             <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                About This Event
+                {tr("About This Event")}
               </h2>
               <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-[#736B5E]">
-                {eventData.description || "No additional description provided for this occasion."}
+                {eventData.description || tr("No additional description provided for this occasion.")}
               </p>
 
               <div className="mt-5 grid grid-cols-1 gap-4 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 sm:grid-cols-2 text-xs">
                 <div className="flex items-start gap-2.5">
                   <CalendarIcon className="mt-0.5 h-4 w-4 text-[#C18B58]" />
                   <div>
-                    <p className="font-semibold text-[#2B2B2B]">Gregorian Date</p>
+                    <p className="font-semibold text-[#2B2B2B]">{tr("Gregorian Date")}</p>
                     <p className="text-[#736B5E]">{gregorianDate}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <CalendarIcon className="mt-0.5 h-4 w-4 text-[#C18B58]" />
                   <div>
-                    <p className="font-semibold text-[#2B2B2B]">Ethiopian Calendar</p>
+                    <p className="font-semibold text-[#2B2B2B]">{tr("Ethiopian Calendar")}</p>
                     <p className="text-[#C18B58] font-medium">
                       {ethiopianDate} {eventData.ethiopian_date_english ? `(${eventData.ethiopian_date_english})` : ""}
                     </p>
@@ -386,7 +388,7 @@ export default function EventDetailsPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                    Venue &amp; Navigation
+                    {tr("Venue & Navigation")}
                   </h2>
                   <p className="mt-0.5 text-xs text-[#736B5E]">
                     {eventData.location_name || "Venue TBA"}
@@ -401,7 +403,7 @@ export default function EventDetailsPage() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
                   >
                     <Navigation className="h-3.5 w-3.5" />
-                    <span>Navigate to Venue</span>
+                    <span>{tr("Navigate to Venue")}</span>
                   </a>
                 )}
               </div>
@@ -418,7 +420,7 @@ export default function EventDetailsPage() {
                 <div className="mt-4 rounded-xl border border-dashed border-[#EAE3D6] bg-[#FAF8F5] p-6 text-center text-xs text-[#736B5E]">
                   <MapPin className="mx-auto h-6 w-6 text-[#C18B58]/70" />
                   <p className="mt-2">
-                    {eventData.location_name || eventData.location_city || "Location details saved."}
+                    {eventData.location_name || eventData.location_city || tr("Location details saved.")}
                   </p>
                 </div>
               )}
@@ -429,10 +431,10 @@ export default function EventDetailsPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                    Event Photos &amp; Guest Uploads ({eventMemories.length})
+                    {tr("Event Photos & Guest Uploads")} ({eventMemories.length})
                   </h2>
                   <p className="text-xs text-[#736B5E]">
-                    Photos uploaded by family members or scanned via the Event QR Portal
+                    {tr("Photos uploaded by family members or scanned via the Event QR Portal")}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -441,13 +443,13 @@ export default function EventDetailsPage() {
                     className="inline-flex items-center gap-1 rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] px-3 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Add Photo</span>
+                    <span>{tr("Add Photo")}</span>
                   </Link>
                   <Link
                     href={`/${slug}/events/${eventData.slug || eventId}/stream`}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#C18B58] hover:text-[#A97544]"
                   >
-                    <span>Full Stream</span>
+                    <span>{tr("Full Stream")}</span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
@@ -458,7 +460,7 @@ export default function EventDetailsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
                       <ShieldCheck className="h-4 w-4 text-amber-700" />
-                      <span>{pendingGuestUploads.length} Guest QR Upload{pendingGuestUploads.length === 1 ? "" : "s"} Awaiting Approval</span>
+                      <span>{pendingGuestUploads.length} {tr("Guest QR Uploads Awaiting Approval")}</span>
                     </div>
                     <button
                       type="button"
@@ -466,7 +468,7 @@ export default function EventDetailsPage() {
                       className="inline-flex items-center gap-1 rounded-xl bg-[#4A7C59] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#3B6448]"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      <span>Approve All</span>
+                      <span>{tr("Approve All")}</span>
                     </button>
                   </div>
 
@@ -481,7 +483,7 @@ export default function EventDetailsPage() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-[#2B2B2B] truncate">{m.uploader_name || "Event Guest"}</p>
+                          <p className="font-semibold text-[#2B2B2B] truncate">{m.uploader_name || tr("Event Guest")}</p>
                           <p className="text-[11px] text-[#736B5E] truncate">{m.description || m.title}</p>
                           <div className="mt-2 flex items-center gap-1.5">
                             <button
@@ -491,7 +493,7 @@ export default function EventDetailsPage() {
                               className="inline-flex items-center gap-1 rounded-lg bg-[#4A7C59] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#3B6448] disabled:opacity-50"
                             >
                               <Check className="h-3 w-3" />
-                              <span>Approve</span>
+                              <span>{tr("Approve")}</span>
                             </button>
                             <button
                               type="button"
@@ -500,7 +502,7 @@ export default function EventDetailsPage() {
                               className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                             >
                               <XIcon className="h-3 w-3" />
-                              <span>Reject</span>
+                              <span>{tr("Reject")}</span>
                             </button>
                           </div>
                         </div>
@@ -515,8 +517,8 @@ export default function EventDetailsPage() {
                   <Camera className="mx-auto h-6 w-6 text-[#C18B58]/70" />
                   <p className="mt-2">
                     {pendingGuestUploads.length > 0
-                      ? "Approve the pending guest uploads above to publish them to the event gallery."
-                      : "No published event photos yet. Share the Event QR Card or upload a photo directly."}
+                      ? tr("Approve the pending guest uploads above to publish them to the event gallery.")
+                      : tr("No published event photos yet. Share the Event QR Card or upload a photo directly.")}
                   </p>
                 </div>
               ) : (
@@ -539,8 +541,8 @@ export default function EventDetailsPage() {
                         )}
                       </div>
                       <div className="p-2 text-[11px]">
-                        <p className="font-semibold text-[#2B2B2B] truncate">{m.title || "Shared Photo"}</p>
-                        <p className="text-[10px] text-[#736B5E] truncate">{m.uploader_name || "Family"}</p>
+                        <p className="font-semibold text-[#2B2B2B] truncate">{m.title || tr("Shared Photo")}</p>
+                        <p className="text-[10px] text-[#736B5E] truncate">{m.uploader_name || tr("Family")}</p>
                       </div>
                     </Link>
                   ))}
@@ -553,24 +555,24 @@ export default function EventDetailsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                    Guestbook &amp; Wishes ({guestbook.length})
+                    {tr("Guestbook & Wishes")} ({guestbook.length})
                   </h2>
                   <p className="text-xs text-[#736B5E]">
-                    Messages and blessings shared by family members
+                    {tr("Messages and blessings shared by family members")}
                   </p>
                 </div>
                 <Link
                   href={`/${slug}/events/${eventData.slug || eventId}/guestbook`}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#C18B58] hover:text-[#A97544]"
                 >
-                  <span>Open Guestbook</span>
+                  <span>{tr("Open Guestbook")}</span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
               {guestbook.length === 0 ? (
                 <p className="mt-4 rounded-xl bg-[#FAF8F5] p-4 text-xs text-[#736B5E]">
-                  No guestbook entries yet. Be the first to leave a wish!
+                  {tr("No guestbook entries yet. Be the first to leave a wish!")}
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">
@@ -590,10 +592,10 @@ export default function EventDetailsPage() {
             {/* User RSVP Action Card */}
             <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
               <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
-                Your RSVP Status
+                {tr("Your RSVP Status")}
               </h3>
               <p className="mt-1 text-xs text-[#736B5E]">
-                Let the host know if you will attend.
+                {tr("Let the host know if you will attend.")}
               </p>
 
               <div className="mt-4 grid grid-cols-3 gap-2">
@@ -607,7 +609,7 @@ export default function EventDetailsPage() {
                       : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:bg-white"
                   }`}
                 >
-                  ✓ Attending
+                  ✓ {tr("Attending")}
                 </button>
                 <button
                   type="button"
@@ -619,7 +621,7 @@ export default function EventDetailsPage() {
                       : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:bg-white"
                   }`}
                 >
-                  Maybe
+                  {tr("Maybe")}
                 </button>
                 <button
                   type="button"
@@ -631,28 +633,28 @@ export default function EventDetailsPage() {
                       : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:bg-white"
                   }`}
                 >
-                  Declined
+                  {tr("Declined")}
                 </button>
               </div>
 
               {showRsvpFeedback && (
                 <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#EAF3EC] p-2.5 text-xs text-[#4A7C59]">
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>RSVP saved!</span>
+                  <span>{tr("RSVP saved!")}</span>
                 </div>
               )}
 
               <div className="mt-5 border-t border-[#F2ECE1] pt-4 text-xs text-[#736B5E]">
                 <div className="flex justify-between py-1">
-                  <span>Confirmed Attending:</span>
+                  <span>{tr("Confirmed Attending:")}</span>
                   <span className="font-bold text-[#2B2B2B]">{attendingCount}</span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span>Maybe / Pending:</span>
+                  <span>{tr("Maybe / Pending:")}</span>
                   <span className="font-bold text-[#2B2B2B]">{pendingCount}</span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span>Declined:</span>
+                  <span>{tr("Declined:")}</span>
                   <span className="font-bold text-[#2B2B2B]">{declinedCount}</span>
                 </div>
               </div>
@@ -661,7 +663,7 @@ export default function EventDetailsPage() {
                 href={`/${slug}/events/${eventData.slug || eventId}/attendance`}
                 className="mt-4 block w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] py-2 text-center text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
               >
-                Manage Attendance Roster
+                {tr("Manage Attendance Roster")}
               </Link>
             </div>
 
@@ -673,16 +675,16 @@ export default function EventDetailsPage() {
                 </div>
                 <div>
                   <h3 className="font-serif text-sm font-bold text-[#2B2B2B]">
-                    Event QR Code
+                    {tr("Event QR Code")}
                   </h3>
                   <p className="text-[11px] text-[#736B5E]">
-                    Downloadable &amp; printable table card
+                    {tr("Downloadable & printable table card")}
                   </p>
                 </div>
               </div>
 
               <p className="mt-3 text-xs leading-relaxed text-[#736B5E]">
-                Open the scannable QR code to download as PNG, print table cards, or share the event link.
+                {tr("Open the scannable QR code to download as PNG, print table cards, or share the event link.")}
               </p>
 
               <div className="mt-4 flex flex-wrap gap-2">
@@ -690,19 +692,19 @@ export default function EventDetailsPage() {
                   href={`/${slug}/events/${eventData.slug || eventId}/qr`}
                   className="flex-1 rounded-xl bg-[#C18B58] py-2 text-center text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
                 >
-                  Open QR Card
+                  {tr("Open QR Card")}
                 </Link>
                 <Link
                   href={`/${slug}/events/${eventData.slug || eventId}/stream`}
                   className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-center text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
                 >
-                  Stream
+                  {tr("Stream")}
                 </Link>
                 <Link
                   href={`/${slug}/memories/upload?event=${encodeURIComponent(eventData.id)}`}
                   className="w-full rounded-xl border border-[#C18B58]/40 bg-white py-2 text-center text-xs font-semibold text-[#C18B58] hover:bg-[#FAF5EE]"
                 >
-                  + Upload Memory to This Event
+                  + {tr("Upload Memory to This Event")}
                 </Link>
               </div>
             </div>
@@ -710,14 +712,14 @@ export default function EventDetailsPage() {
             {/* Schedule & Location Quick Info */}
             <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
               <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
-                Schedule &amp; Venue Summary
+                {tr("Schedule & Venue Summary")}
               </h3>
               <div className="mt-4 space-y-3 text-xs text-[#736B5E]">
                 <div className="flex items-start gap-2.5">
                   <MapPin className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
                   <div>
                     <p className="font-semibold text-[#2B2B2B]">
-                      {eventData.location_name || "Venue TBA"}
+                      {eventData.location_name || tr("Venue TBA")}
                     </p>
                     {eventData.location_address && <p className="mt-0.5">{eventData.location_address}</p>}
                     <p className="text-[11px] text-[#A89F91]">
@@ -735,7 +737,7 @@ export default function EventDetailsPage() {
             {/* Event Host (Automatic from Creator Account) */}
             <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
               <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
-                Event Host
+                {tr("Event Host")}
               </h3>
               <div className="mt-3 flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF5EE] text-[#C18B58]">
