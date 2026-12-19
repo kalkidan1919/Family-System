@@ -12,7 +12,9 @@ from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
 from apps.families.models import Family
-from apps.families.permissions import IsFamilyMember
+from apps.families.permissions import (
+    IsFamilyMember, has_family_permission, is_family_manager,
+)
 from apps.common.responses import success_response
 from apps.events.models import Event, EventGuest, EventGuestbookEntry
 from apps.events.serializers import (
@@ -21,7 +23,7 @@ from apps.events.serializers import (
 )
 
 
-SAFE_EVENT_COVER_RE = re.compile(r'^[a-f0-9-]+\.(png|jpe?g|webp)$', re.IGNORECASE)
+SAFE_EVENT_COVER_RE = re.compile(r'^[a-f0-9-]+\.(png|jpe?g|jfif|webp|gif|heic|avif)$', re.IGNORECASE)
 
 
 def _resolve_family_event(family, event_id):
@@ -68,6 +70,11 @@ class EventListView(APIView):
     @extend_schema(request=CreateEventSerializer, responses={201: EventSerializer})
     def post(self, request, id=None, slug=None):
         """Creates a new family event with the authenticated creator automatically set as host."""
+        if not has_family_permission(request.family_membership, 'events.manage'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot create family events."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         serializer = CreateEventSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -113,6 +120,12 @@ class EventDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        if not (is_family_manager(request.family_membership) or event.created_by_id == request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the host or a family manager can update this event."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = CreateEventSerializer(event, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()
@@ -126,6 +139,12 @@ class EventDetailView(APIView):
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}},
                 status=status.HTTP_404_NOT_FOUND
+            )
+
+        if not (is_family_manager(request.family_membership) or event.created_by_id == request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the host or a family manager can delete this event."}},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         event.delete()
@@ -231,6 +250,11 @@ class EventCoverUploadView(APIView):
 
     def post(self, request, id=None, slug=None):
         """Uploads a cover/profile image for a family event and returns its API URL."""
+        if not has_family_permission(request.family_membership, 'events.manage'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot upload event covers."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         file_obj = request.FILES.get('file')
         if not file_obj:
@@ -246,9 +270,29 @@ class EventCoverUploadView(APIView):
             )
 
         ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
-        if ext not in ('png', 'jpg', 'jpeg', 'webp'):
+        if ext not in ('png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'heic', 'avif'):
+            mime = (getattr(file_obj, 'content_type', '') or '').split(';')[0].strip().lower()
+            ext = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/jpg': 'jpg',
+                'image/webp': 'webp',
+                'image/gif': 'gif',
+                'image/heic': 'heic',
+                'image/heif': 'heic',
+                'image/avif': 'avif',
+            }.get(mime, '')
+        if not ext:
             return Response(
-                {"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, and WebP images are supported."}},
+                {"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, WebP, GIF, HEIC, and AVIF images are supported."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        from apps.media_storage.services import check_family_storage_quota
+        quota_ok, quota_err = check_family_storage_quota(family, file_obj.size)
+        if not quota_ok:
+            return Response(
+                {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": quota_err}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

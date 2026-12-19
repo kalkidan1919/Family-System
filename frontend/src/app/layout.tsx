@@ -13,9 +13,7 @@ const THEME_INIT_SCRIPT = `
 (function() {
   try {
     var pref = (localStorage.getItem('kinkeep_theme') || 'light').toLowerCase();
-    var resolved = pref === 'system'
-      ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-      : (pref === 'dark' ? 'dark' : 'light');
+    var resolved = pref === 'dark' ? 'dark' : 'light';
     var root = document.documentElement;
     if (resolved === 'dark') {
       root.classList.add('dark');

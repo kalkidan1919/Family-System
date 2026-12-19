@@ -50,9 +50,20 @@ export default function EventQrManagementPage() {
         const evUuid = evRes.data.id;
         const cached = typeof window !== "undefined" ? localStorage.getItem(`kinkeep_event_qr_${evUuid}`) : null;
         if (cached) {
-          setGuestToken(cached);
-          setLoading(false);
-          return;
+          // Verify the cached token is still active (not revoked, expired, or maxed out)
+          const inspectRes = await apiRequest(`/api/v1/guest-uploads/public/qr/inspect/`, {
+            method: "POST",
+            body: JSON.stringify({ qr_token: cached }),
+          });
+          if (!mounted) return;
+          if (inspectRes.success && inspectRes.data?.is_valid) {
+            setGuestToken(cached);
+            setLoading(false);
+            return;
+          }
+          if (typeof window !== "undefined") {
+            localStorage.removeItem(`kinkeep_event_qr_${evUuid}`);
+          }
         }
         // Generate a fresh scannable QR token for this event if none cached yet
         const qrRes = await apiRequest(

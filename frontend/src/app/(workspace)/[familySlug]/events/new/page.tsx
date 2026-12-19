@@ -151,22 +151,18 @@ export default function CreateEventPage() {
 
     const formData = new FormData();
     formData.append("file", file);
-    const token = typeof window !== "undefined" ? localStorage.getItem("kinkeep_access_token") : null;
 
     try {
-      const resp = await fetch(`/api/v1/families/by-slug/${slug}/events/cover/upload/`, {
+      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/events/cover/upload/`, {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
-        credentials: "include",
       });
-      const data = await resp.json();
       setUploadingCover(false);
-      if (!resp.ok || !data?.success || !data?.data?.url) {
-        setErrorMsg(data?.error?.message || "Failed to upload event picture.");
+      if (!res.success || !res.data?.url) {
+        setErrorMsg(res.error?.message || "Failed to upload event picture.");
         return;
       }
-      setCoverUrl(data.data.url);
+      setCoverUrl(res.data.url);
     } catch {
       setUploadingCover(false);
       setErrorMsg("Network error while uploading event picture.");

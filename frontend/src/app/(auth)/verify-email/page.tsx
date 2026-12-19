@@ -8,8 +8,9 @@ import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function maskEmail(email: string): string {
+  if (!email) return "your email";
   const parts = email.split("@");
-  if (parts.length !== 2) return "s••••.b•••••@gmail.com";
+  if (parts.length !== 2) return email;
   const name = parts[0];
   const domain = parts[1];
   const maskedName = name.length <= 2 ? name + "•••" : name[0] + "••••" + name[name.length - 1];
@@ -27,7 +28,7 @@ function VerifyEmailContent() {
       ? rawNextParam
       : null;
   const tokenParam = searchParams.get("token");
-  const emailParam = rawEmailParam || "selam.bekele@gmail.com";
+  const emailParam = rawEmailParam || "";
 
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
@@ -109,6 +110,7 @@ function VerifyEmailContent() {
       localStorage.setItem("kinkeep_access_token", res.data.access_token);
       localStorage.setItem("kinkeep_refresh_token", res.data.refresh_token);
       localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
+      window.dispatchEvent(new Event("kinkeep-auth-changed"));
     }
 
     setVerifiedSuccess(true);

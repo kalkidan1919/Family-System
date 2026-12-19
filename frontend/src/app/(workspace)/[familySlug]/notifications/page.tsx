@@ -30,11 +30,11 @@ interface NotificationItem {
   link: string;
 }
 
-type NotifFilter = "ALL" | "SUPPORT" | "PLATFORM_NOTICE" | "PAYMENT" | "LEGACY" | "TREE" | "EVENT" | "INVITE" | "STORY";
+type NotifFilter = "ALL" | "SUPPORT" | "PLATFORM_NOTICE" | "PAYMENT" | "LEGACY" | "TREE" | "EVENT" | "INVITE" | "STORY" | "MEMORY";
 
 export default function WorkspaceNotificationsPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
   const { t } = useLanguage();
 
   const [filter, setFilter] = useState<NotifFilter>("ALL");
@@ -55,7 +55,7 @@ export default function WorkspaceNotificationsPage() {
               ? new Date(item.created_at).toLocaleString()
               : "Recent",
             read: Boolean(item.is_read),
-            link: item.action_url || `/${slug}/legacy`,
+            link: item.action_url || `/${slug}/dashboard`,
           }))
         );
       }
@@ -99,6 +99,7 @@ export default function WorkspaceNotificationsPage() {
     { id: "EVENT", label: t("notif.filterEvents") },
     { id: "LEGACY", label: t("notif.filterLegacy") },
     { id: "STORY", label: t("notif.filterStory") },
+    { id: "MEMORY", label: t("notif.filterMemory", "Memories") },
   ];
 
   const renderIcon = (type: string) => {

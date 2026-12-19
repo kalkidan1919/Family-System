@@ -1,7 +1,7 @@
 from django.urls import path
 from apps.heritage.views import (
     StoryListView, StoryDetailView, StoryPublishView,
-    TimelineMilestoneListView, HeritageOverviewView
+    TimelineMilestoneListView, TimelineMilestoneDetailView, HeritageOverviewView
 )
 
 urlpatterns = [
@@ -11,6 +11,7 @@ urlpatterns = [
     path('by-slug/<str:slug>/stories/<str:story_id>/', StoryDetailView.as_view(), name='slug-heritage-story-detail'),
     path('by-slug/<str:slug>/stories/<str:story_id>/publish/', StoryPublishView.as_view(), name='slug-heritage-story-publish'),
     path('by-slug/<str:slug>/timeline/', TimelineMilestoneListView.as_view(), name='slug-heritage-timeline-list'),
+    path('by-slug/<str:slug>/timeline/<uuid:milestone_id>/', TimelineMilestoneDetailView.as_view(), name='slug-heritage-timeline-detail'),
 
     # UUID-based routes
     path('<uuid:id>/heritage/overview/', HeritageOverviewView.as_view(), name='heritage-overview'),
@@ -18,4 +19,5 @@ urlpatterns = [
     path('<uuid:id>/stories/<str:story_id>/', StoryDetailView.as_view(), name='heritage-story-detail'),
     path('<uuid:id>/stories/<str:story_id>/publish/', StoryPublishView.as_view(), name='heritage-story-publish'),
     path('<uuid:id>/timeline/', TimelineMilestoneListView.as_view(), name='heritage-timeline-list'),
+    path('<uuid:id>/timeline/<uuid:milestone_id>/', TimelineMilestoneDetailView.as_view(), name='heritage-timeline-detail'),
 ]

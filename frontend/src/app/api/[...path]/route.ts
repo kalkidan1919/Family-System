@@ -20,19 +20,28 @@ async function proxyRequest(request: NextRequest) {
   });
 
   const hasBody = !["GET", "HEAD"].includes(request.method.toUpperCase());
-  const body = hasBody ? await request.arrayBuffer() : undefined;
+  const contentType = (request.headers.get("content-type") || "").toLowerCase();
+  const isMultipart = contentType.includes("multipart/form-data");
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const timeout = setTimeout(() => controller.abort(), 90000);
   let backendRes: Response;
   try {
-    backendRes = await fetch(targetUrl, {
+    const fetchInit: RequestInit & { duplex?: "half" } = {
       method: request.method,
       headers,
-      body,
       redirect: "manual",
       signal: controller.signal,
-    });
+    };
+    if (hasBody) {
+      if (isMultipart && request.body) {
+        fetchInit.body = request.body;
+        fetchInit.duplex = "half";
+      } else {
+        fetchInit.body = await request.arrayBuffer();
+      }
+    }
+    backendRes = await fetch(targetUrl, fetchInit);
   } catch (err: any) {
     clearTimeout(timeout);
     return Response.json(
@@ -60,8 +69,7 @@ async function proxyRequest(request: NextRequest) {
     }
   });
 
-  const resBody = await backendRes.arrayBuffer();
-  return new Response(resBody, {
+  return new Response(backendRes.body, {
     status: backendRes.status,
     statusText: backendRes.statusText,
     headers: resHeaders,

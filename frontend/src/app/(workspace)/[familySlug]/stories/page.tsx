@@ -36,7 +36,7 @@ interface StoryItem {
 
 export default function FamilyStoriesPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
   const { tr } = useLanguage();
 
   const [activeCategory, setActiveCategory] = useState<"ALL" | "AUDIO" | "RECIPE" | "MIGRATION" | "MEMOIR">("ALL");

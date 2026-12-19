@@ -11,7 +11,9 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
-from apps.families.permissions import IsFamilyMember, IsFamilyAdmin
+from apps.families.permissions import (
+    IsFamilyMember, IsFamilyAdmin, has_family_permission, is_family_manager,
+)
 from apps.families.models import Family, FamilyRole
 from apps.common.responses import success_response
 from apps.memories.models import Memory, Album, AlbumMemoryLink
@@ -63,6 +65,11 @@ class MemoryListView(APIView):
     @extend_schema(request=CreateMemorySerializer, responses={201: MemorySerializer})
     def post(self, request, id=None, slug=None):
         """Creates a memory item in the family vault."""
+        if not has_family_permission(request.family_membership, 'memories.upload'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot add memories to the vault."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         serializer = CreateMemorySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -100,6 +107,12 @@ class MemoryDetailView(APIView):
         if not memory:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Memory not found."}}, status=status.HTTP_404_NOT_FOUND)
 
+        if not (is_family_manager(request.family_membership) or memory.created_by_id == request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the uploader or a family manager can update this memory."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = CreateMemorySerializer(memory, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()
@@ -112,6 +125,12 @@ class MemoryDetailView(APIView):
         memory = Memory.objects.filter(id=memory_id, family=family).first()
         if not memory:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Memory not found."}}, status=status.HTTP_404_NOT_FOUND)
+
+        if not (is_family_manager(request.family_membership) or memory.created_by_id == request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the uploader or a family manager can delete this memory."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         memory.status = Memory.MemoryStatus.TRASHED
         memory.trashed_at = timezone.now()
@@ -135,11 +154,7 @@ class MemoryTrashView(APIView):
         req_action = (action or request.data.get('action') or '').lower()
 
         if memory_id is None and req_action == 'purge_all':
-            is_admin = request.family_membership.role.code in [
-                FamilyRole.SystemRole.OWNER,
-                FamilyRole.SystemRole.ADMIN,
-            ]
-            if not is_admin:
+            if not is_family_manager(request.family_membership):
                 return Response(
                     {"success": False, "error": {"code": "FORBIDDEN", "message": "Admin authorization required to permanently purge."}},
                     status=status.HTTP_403_FORBIDDEN,
@@ -152,14 +167,18 @@ class MemoryTrashView(APIView):
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Item not in trash."}}, status=status.HTTP_404_NOT_FOUND)
 
         if req_action == 'restore':
+            if not (is_family_manager(request.family_membership) or memory.created_by_id == request.user.id):
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the uploader or a family manager can restore this memory."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             memory.status = Memory.MemoryStatus.PUBLISHED
             memory.trashed_at = None
             memory.save(update_fields=['status', 'trashed_at'])
             return success_response(message="Memory restored to vault.")
 
         elif req_action == 'purge':
-            is_admin = request.family_membership.role.code in [FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN]
-            if not is_admin:
+            if not is_family_manager(request.family_membership):
                 return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Admin authorization required to permanently purge."}}, status=status.HTTP_403_FORBIDDEN)
 
             asset = memory.media_asset
@@ -173,7 +192,7 @@ class MemoryTrashView(APIView):
 
 
 SAFE_MEMORY_MEDIA_RE = re.compile(
-    r'^[0-9a-f-]{36}\.(png|jpe?g|webp|gif|pdf|mp3|wav|ogg|m4a|aac|mp4|mov|webm)$',
+    r'^[0-9a-f-]{36}\.(png|jpe?g|jfif|webp|gif|heic|heif|avif|pdf|mp3|wav|ogg|m4a|aac|mp4|mov|webm)$',
     re.IGNORECASE,
 )
 
@@ -181,8 +200,12 @@ MEMORY_EXT_MEDIA_TYPE = {
     'png': Memory.MediaType.IMAGE,
     'jpg': Memory.MediaType.IMAGE,
     'jpeg': Memory.MediaType.IMAGE,
+    'jfif': Memory.MediaType.IMAGE,
     'webp': Memory.MediaType.IMAGE,
     'gif': Memory.MediaType.IMAGE,
+    'heic': Memory.MediaType.IMAGE,
+    'heif': Memory.MediaType.IMAGE,
+    'avif': Memory.MediaType.IMAGE,
     'pdf': Memory.MediaType.DOCUMENT,
     'mp3': Memory.MediaType.AUDIO,
     'wav': Memory.MediaType.AUDIO,
@@ -193,6 +216,64 @@ MEMORY_EXT_MEDIA_TYPE = {
     'mov': Memory.MediaType.VIDEO,
     'webm': Memory.MediaType.VIDEO,
 }
+
+MEMORY_MIME_TO_EXT = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/pjpeg': 'jpg',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/heic': 'heic',
+    'image/heif': 'heif',
+    'image/avif': 'avif',
+    'application/pdf': 'pdf',
+    'audio/mpeg': 'mp3',
+    'audio/mp3': 'mp3',
+    'audio/wav': 'wav',
+    'audio/x-wav': 'wav',
+    'audio/ogg': 'ogg',
+    'audio/mp4': 'm4a',
+    'audio/x-m4a': 'm4a',
+    'audio/aac': 'aac',
+    'video/mp4': 'mp4',
+    'video/quicktime': 'mov',
+    'video/webm': 'webm',
+}
+
+
+def _infer_memory_ext(file_obj) -> str:
+    ext = os.path.splitext(getattr(file_obj, 'name', '') or '')[1].lower().lstrip('.')
+    if ext in MEMORY_EXT_MEDIA_TYPE:
+        return ext
+    mime = (getattr(file_obj, 'content_type', '') or '').split(';')[0].strip().lower()
+    if mime in MEMORY_MIME_TO_EXT:
+        return MEMORY_MIME_TO_EXT[mime]
+    # Fallback magic-byte inspection for extensionless mobile camera blobs
+    try:
+        header = file_obj.read(16)
+        if hasattr(file_obj, 'seek'):
+            file_obj.seek(0)
+        if header.startswith(b'\x89PNG\r\n\x1a\n'):
+            return 'png'
+        if header.startswith(b'\xff\xd8\xff'):
+            return 'jpg'
+        if len(header) >= 12 and header[:4] == b'RIFF' and header[8:12] == b'WEBP':
+            return 'webp'
+        if header.startswith((b'GIF87a', b'GIF89a')):
+            return 'gif'
+        if header.startswith(b'%PDF-'):
+            return 'pdf'
+        if len(header) >= 12 and header[4:8] == b'ftyp':
+            brand = header[8:12].lower()
+            if brand in (b'heic', b'heix', b'mif1', b'msf1'):
+                return 'heic'
+            if brand in (b'avif', b'avis'):
+                return 'avif'
+    except Exception:
+        if hasattr(file_obj, 'seek'):
+            file_obj.seek(0)
+    return ''
 
 
 def store_memory_media_file(
@@ -209,23 +290,24 @@ def store_memory_media_file(
     import hashlib
     from django.db import transaction
     from apps.media_storage.models import MediaAsset
-    from apps.media_storage.services import check_family_storage_quota
+    from apps.media_storage.services import check_family_storage_quota, MAX_FILE_SIZES
 
     if not file_obj:
         raise ValueError("Media file is required.")
 
-    if file_obj.size > 50 * 1024 * 1024:
-        raise ValueError("Media file must be under 50 MB.")
-
-    ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
+    ext = _infer_memory_ext(file_obj)
     inferred_type = MEMORY_EXT_MEDIA_TYPE.get(ext)
     if not inferred_type:
         raise ValueError(
-            "Unsupported file type. Upload PNG, JPG, WebP, GIF, PDF, MP3, WAV, OGG, M4A, AAC, MP4, MOV, or WebM."
+            "Unsupported file type. Upload PNG, JPG, WebP, GIF, HEIC, AVIF, PDF, MP3, WAV, OGG, M4A, AAC, MP4, MOV, or WebM."
         )
 
     req_upper = (requested_type or '').upper()
     media_type = req_upper if req_upper in dict(Memory.MediaType.choices) else inferred_type
+    max_allowed = MAX_FILE_SIZES.get(media_type, 50 * 1024 * 1024)
+    if file_obj.size > max_allowed:
+        max_mb = max_allowed // (1024 * 1024)
+        raise ValueError(f"{media_type.title()} file must be under {max_mb} MB.")
 
     filename = f"{uuid.uuid4()}.{ext}"
     storage_key = f"memories/{family.id}/{filename}"
@@ -284,6 +366,11 @@ class MemoryMediaUploadView(APIView):
 
     def post(self, request, id=None, slug=None):
         """Uploads a real memory file (photo, PDF document, audio, or video) to family media storage with quota tracking."""
+        if not has_family_permission(request.family_membership, 'memories.upload'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot upload files to the memory vault."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         file_obj = request.FILES.get('file')
         if not file_obj:
             return Response(
@@ -327,14 +414,22 @@ class MemoryMediaServeView(APIView):
             raise Http404("Family not found.")
 
         from apps.media_storage.object_store import open_storage_response
-        return open_storage_response(f"memories/{family.id}/{filename}")
+        return open_storage_response(
+            f"memories/{family.id}/{filename}",
+            range_header=request.headers.get('Range'),
+        )
 
 
 class ModerationQueueView(APIView):
-    permission_classes = [IsFamilyAdmin]
+    permission_classes = [IsFamilyMember]
 
     def get(self, request, id=None, slug=None):
         """Lists unapproved guest uploads waiting for family review, optionally filtered by event_id/slug."""
+        if not (is_family_manager(request.family_membership) or has_family_permission(request.family_membership, 'memories.moderate')):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Reviewer or admin authorization required for moderation queue."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         pending_memories = Memory.objects.filter(
             family=family, moderation_status=Memory.ModerationStatus.PENDING
@@ -353,6 +448,11 @@ class ModerationQueueView(APIView):
     @extend_schema(request=ModerationActionSerializer)
     def post(self, request, memory_id, id=None, slug=None):
         """Approves, flags, or rejects a pending guest upload."""
+        if not (is_family_manager(request.family_membership) or has_family_permission(request.family_membership, 'memories.moderate')):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Reviewer or admin authorization required to moderate uploads."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         memory = Memory.objects.filter(id=memory_id, family=family).first()
         if not memory:
@@ -398,6 +498,11 @@ class AlbumListView(APIView):
     @extend_schema(request=CreateAlbumSerializer, responses={201: AlbumSerializer})
     def post(self, request, id=None, slug=None):
         """Creates a new album without duplicating memory files."""
+        if not has_family_permission(request.family_membership, 'memories.upload'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot create albums."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         serializer = CreateAlbumSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -441,6 +546,12 @@ class AlbumDetailView(APIView):
         if not album:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Album not found."}}, status=status.HTTP_404_NOT_FOUND)
 
+        if not (is_family_manager(request.family_membership) or album.created_by_id == request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the creator or a family manager can update this album."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = CreateAlbumSerializer(album, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()
@@ -456,6 +567,12 @@ class AlbumDetailView(APIView):
         if not album:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Album not found."}}, status=status.HTTP_404_NOT_FOUND)
 
+        if not (is_family_manager(request.family_membership) or album.created_by_id == request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the creator or a family manager can delete this album."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         album.delete()
         return success_response(message="Album deleted (memories preserved in vault).")
 
@@ -466,6 +583,11 @@ class AlbumAddMemoriesView(APIView):
     @extend_schema(request=AddMemoryToAlbumSerializer)
     def post(self, request, album_id, id=None, slug=None):
         """Adds existing memories to an album without duplicating media files."""
+        if not has_family_permission(request.family_membership, 'memories.upload'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot organize album memories."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         album = Album.objects.filter(
             Q(id=album_id) | Q(slug=album_id), family=family

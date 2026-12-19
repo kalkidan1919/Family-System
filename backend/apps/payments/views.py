@@ -271,6 +271,10 @@ class PaymentGatewayStatusView(APIView):
 
     def get(self, request, id=None, slug=None):
         chapa = get_payment_provider('CHAPA')
+        telebirr = get_payment_provider('TELEBIRR')
+        stripe = get_payment_provider('STRIPE')
         return success_response(data={
             "chapa": chapa.get_gateway_status(),
+            "telebirr": {"configured": bool(getattr(telebirr, 'has_live_config', False))},
+            "stripe": {"configured": bool(getattr(stripe, 'has_live_config', False))},
         })

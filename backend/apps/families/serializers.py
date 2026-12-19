@@ -58,9 +58,9 @@ class InviteMemberSerializer(serializers.Serializer):
         'ADMIN': FamilyRole.SystemRole.ADMIN,
         'FAMILY_ADMIN': FamilyRole.SystemRole.ADMIN,
         'EDITOR': FamilyRole.SystemRole.EDITOR,
+        'CONTRIBUTOR': FamilyRole.SystemRole.EDITOR,
         'FAMILY_EDITOR': FamilyRole.SystemRole.EDITOR,
         'REVIEWER': FamilyRole.SystemRole.REVIEWER,
-        'CONTRIBUTOR': FamilyRole.SystemRole.REVIEWER,
         'FAMILY_REVIEWER': FamilyRole.SystemRole.REVIEWER,
         'VIEWER': FamilyRole.SystemRole.VIEWER,
         'MEMBER': FamilyRole.SystemRole.VIEWER,
@@ -70,7 +70,8 @@ class InviteMemberSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=320)
     role = serializers.CharField(default=FamilyRole.SystemRole.VIEWER)
     full_name = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
-    kinship = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
+    kinship = serializers.CharField(max_length=120, required=False, allow_blank=True, default='')
+    kinship_focal_person_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     personal_message = serializers.CharField(max_length=1000, required=False, allow_blank=True, default='')
     nominate_as_steward = serializers.BooleanField(required=False, default=False)
 
@@ -91,14 +92,19 @@ class FamilyInvitationListSerializer(serializers.ModelSerializer):
     role_name = serializers.CharField(source='role.name', read_only=True)
     role_code = serializers.CharField(source='role.code', read_only=True)
     invited_by_name = serializers.CharField(source='invited_by.full_name', read_only=True)
+    kinship_focal_person_name = serializers.SerializerMethodField()
     is_steward_nomination = serializers.SerializerMethodField()
 
     class Meta:
         model = FamilyInvitation
         fields = [
-            'id', 'email', 'role_name', 'role_code', 'invited_by_name',
-            'status', 'expires_at', 'created_at', 'is_steward_nomination',
+            'id', 'email', 'invitee_name', 'kinship_relation', 'kinship_focal_person',
+            'kinship_focal_person_name', 'role_name', 'role_code', 'invited_by_name',
+            'status', 'expires_at', 'email_delivered_at', 'created_at', 'is_steward_nomination',
         ]
+
+    def get_kinship_focal_person_name(self, obj):
+        return obj.kinship_focal_person.full_name if obj.kinship_focal_person_id else ''
 
     def get_is_steward_nomination(self, obj):
         return obj.stewardship_nominations.filter(status='PENDING').exists()
@@ -109,11 +115,19 @@ class InvitationDetailSerializer(serializers.ModelSerializer):
     origin_country = serializers.CharField(source='family.origin_country', read_only=True)
     role_name = serializers.CharField(source='role.name', read_only=True)
     inviter_name = serializers.CharField(source='invited_by.full_name', read_only=True)
+    kinship_focal_person_name = serializers.SerializerMethodField()
     has_account = serializers.SerializerMethodField()
 
     class Meta:
         model = FamilyInvitation
-        fields = ['id', 'email', 'family_name', 'origin_city', 'origin_country', 'role_name', 'inviter_name', 'status', 'expires_at', 'has_account']
+        fields = [
+            'id', 'email', 'invitee_name', 'kinship_relation', 'kinship_focal_person_name',
+            'personal_message', 'family_name', 'origin_city', 'origin_country',
+            'role_name', 'inviter_name', 'status', 'expires_at', 'has_account',
+        ]
+
+    def get_kinship_focal_person_name(self, obj):
+        return obj.kinship_focal_person.full_name if obj.kinship_focal_person_id else ''
 
     def get_has_account(self, obj):
         return User.objects.filter(

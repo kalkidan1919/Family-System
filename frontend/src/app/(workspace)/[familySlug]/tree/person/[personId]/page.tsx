@@ -13,9 +13,12 @@ import {
   Image as ImageIcon,
   AlertCircle,
   Pencil,
+  Trash2,
+  Upload,
+  Plus,
   X,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function PersonProfilePage() {
@@ -35,16 +38,28 @@ export default function PersonProfilePage() {
   const [editGrandfatherName, setEditGrandfatherName] = useState("");
   const [editAmharicName, setEditAmharicName] = useState("");
   const [editAliases, setEditAliases] = useState("");
+  const [editNickname, setEditNickname] = useState("");
+  const [editMaidenName, setEditMaidenName] = useState("");
   const [editGender, setEditGender] = useState("UNKNOWN");
   const [editIsLiving, setEditIsLiving] = useState(true);
+  const [editBirthDate, setEditBirthDate] = useState("");
   const [editBirthYear, setEditBirthYear] = useState("");
+  const [editDeathDate, setEditDeathDate] = useState("");
   const [editDeathYear, setEditDeathYear] = useState("");
   const [editBirthPlace, setEditBirthPlace] = useState("");
   const [editDeathPlace, setEditDeathPlace] = useState("");
   const [editTitles, setEditTitles] = useState("");
   const [editBio, setEditBio] = useState("");
+  const [editAvatarUrl, setEditAvatarUrl] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editFeedback, setEditFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const [allPersons, setAllPersons] = useState<any[]>([]);
+  const [newRelKind, setNewRelKind] = useState<"PARENT_OF" | "CHILD_OF" | "PARTNER">("CHILD_OF");
+  const [newRelTargetId, setNewRelTargetId] = useState("");
+  const [newRelType, setNewRelType] = useState("BIOLOGICAL");
+  const [relBusy, setRelBusy] = useState(false);
 
   async function loadPerson() {
     if (!personId) {
@@ -52,11 +67,17 @@ export default function PersonProfilePage() {
       return;
     }
     setLoading(true);
-    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/${personId}/`);
+    const [res, listRes] = await Promise.all([
+      apiRequest(`/api/v1/families/by-slug/${slug}/persons/${personId}/`),
+      apiRequest<any[]>(`/api/v1/families/by-slug/${slug}/persons/`),
+    ]);
     if (res.success && res.data) {
       setPerson(res.data);
     } else {
       setError(res.error?.message || "Person profile not found in this Family Space.");
+    }
+    if (listRes.success && Array.isArray(listRes.data)) {
+      setAllPersons(listRes.data.filter((p: any) => p.id !== personId));
     }
     setLoading(false);
   }
@@ -72,15 +93,36 @@ export default function PersonProfilePage() {
     setEditGrandfatherName(person.grandfather_name || "");
     setEditAmharicName(person.amharic_name || "");
     setEditAliases(person.aliases || "");
+    setEditNickname(person.nickname || "");
+    setEditMaidenName(person.maiden_name || "");
     setEditGender(person.gender || "UNKNOWN");
     setEditIsLiving(person.is_living !== false);
+    setEditBirthDate(person.birth_date || "");
     setEditBirthYear(person.birth_year ? String(person.birth_year) : "");
+    setEditDeathDate(person.death_date || "");
     setEditDeathYear(person.death_year ? String(person.death_year) : "");
     setEditBirthPlace(person.birth_place || "");
     setEditDeathPlace(person.death_place || "");
     setEditTitles(person.cultural_titles || "");
     setEditBio(person.biography || "");
+    setEditAvatarUrl(person.avatar_url || "");
     setShowEditModal(true);
+  };
+
+  const handlePhotoUpload = async (file: File) => {
+    setUploadingPhoto(true);
+    const fd = new FormData();
+    fd.append("file", file);
+    const upRes = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/upload-photo/`, {
+      method: "POST",
+      body: fd,
+    });
+    setUploadingPhoto(false);
+    if (upRes.success && upRes.data?.url) {
+      setEditAvatarUrl(upRes.data.url);
+    } else {
+      setEditFeedback({ type: "error", text: upRes.error?.message || "Failed to upload person photo." });
+    }
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -96,14 +138,19 @@ export default function PersonProfilePage() {
         grandfather_name: editGrandfatherName.trim(),
         amharic_name: editAmharicName.trim(),
         aliases: editAliases.trim(),
+        nickname: editNickname.trim(),
+        maiden_name: editMaidenName.trim(),
         gender: editGender,
         is_living: editIsLiving,
+        birth_date: editBirthDate || null,
         birth_year: editBirthYear ? parseInt(editBirthYear, 10) : null,
+        death_date: !editIsLiving && editDeathDate ? editDeathDate : null,
         death_year: !editIsLiving && editDeathYear ? parseInt(editDeathYear, 10) : null,
         birth_place: editBirthPlace.trim(),
         death_place: !editIsLiving ? editDeathPlace.trim() : "",
         cultural_titles: editTitles.trim(),
         biography: editBio.trim(),
+        avatar_url: editAvatarUrl.trim(),
       }),
     });
     setSavingEdit(false);
@@ -119,6 +166,79 @@ export default function PersonProfilePage() {
         type: "error",
         text: res.error?.message || "Could not update profile.",
       });
+    }
+  };
+
+  const handleAddRelationship = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRelTargetId || !person) return;
+    setRelBusy(true);
+    setEditFeedback(null);
+    let res: any;
+    if (newRelKind === "PARTNER") {
+      res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/partner/`, {
+        method: "POST",
+        body: JSON.stringify({
+          person1_id: person.id,
+          person2_id: newRelTargetId,
+          relationship_type: newRelType === "BIOLOGICAL" ? "MARRIED" : newRelType,
+        }),
+      });
+    } else {
+      const parentId = newRelKind === "CHILD_OF" ? newRelTargetId : person.id;
+      const childId = newRelKind === "CHILD_OF" ? person.id : newRelTargetId;
+      res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/parent-child/`, {
+        method: "POST",
+        body: JSON.stringify({
+          parent_id: parentId,
+          child_id: childId,
+          relationship_type: newRelType,
+        }),
+      });
+    }
+    setRelBusy(false);
+    if (res.success) {
+      setNewRelTargetId("");
+      setEditFeedback({ type: "success", text: res.message || "Relationship updated or queued for approval." });
+      await loadPerson();
+    } else {
+      setEditFeedback({ type: "error", text: res.error?.message || "Could not save relationship." });
+    }
+  };
+
+  const handleChangeRelType = async (
+    kind: "parent-child" | "partner",
+    relationshipId: string,
+    newType: string
+  ) => {
+    setRelBusy(true);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/${kind}/${relationshipId}/`, {
+      method: "PATCH",
+      body: JSON.stringify({ relationship_type: newType }),
+    });
+    setRelBusy(false);
+    if (res.success) {
+      setEditFeedback({ type: "success", text: res.message || "Relationship type updated." });
+      await loadPerson();
+    } else {
+      setEditFeedback({ type: "error", text: res.error?.message || "Failed to update relationship." });
+    }
+  };
+
+  const handleRemoveRel = async (kind: "parent-child" | "partner", relationshipId: string, label: string) => {
+    if (!confirm(`Remove relationship with ${label}? Managers remove immediately; ordinary members submit a removal proposal.`)) {
+      return;
+    }
+    setRelBusy(true);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/${kind}/${relationshipId}/`, {
+      method: "DELETE",
+    });
+    setRelBusy(false);
+    if (res.success) {
+      setEditFeedback({ type: "success", text: res.message || "Relationship removed or queued for approval." });
+      await loadPerson();
+    } else {
+      setEditFeedback({ type: "error", text: res.error?.message || "Failed to remove relationship." });
     }
   };
 
@@ -203,7 +323,7 @@ export default function PersonProfilePage() {
       <div className="bg-white rounded-2xl p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row items-center sm:items-start gap-6">
         {person.avatar_url ? (
           <img
-            src={person.avatar_url}
+            src={resolveMediaUrl(person.avatar_url)}
             alt={person.full_name}
             className="w-24 h-24 rounded-full object-cover border border-[#EAE3D6] shadow-md shrink-0"
           />
@@ -439,6 +559,75 @@ export default function PersonProfilePage() {
             Recorded Genealogical Relationships
           </h3>
 
+          {/* Connect / Propose Relationship Form */}
+          <form onSubmit={handleAddRelationship} className="rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] p-4 space-y-3 text-xs">
+            <p className="font-semibold text-[#2B2B2B] flex items-center gap-1.5">
+              <Plus className="w-3.5 h-3.5 text-[#C18B58]" />
+              <span>Add or Propose Connection for {person.full_name}</span>
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <select
+                value={newRelKind}
+                onChange={(e) => {
+                  const val = e.target.value as "PARENT_OF" | "CHILD_OF" | "PARTNER";
+                  setNewRelKind(val);
+                  setNewRelType(val === "PARTNER" ? "MARRIED" : "BIOLOGICAL");
+                }}
+                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] bg-white"
+              >
+                <option value="CHILD_OF">Selected person is PARENT of {person.first_name}</option>
+                <option value="PARENT_OF">Selected person is CHILD of {person.first_name}</option>
+                <option value="PARTNER">Selected person is SPOUSE/PARTNER of {person.first_name}</option>
+              </select>
+              <select
+                value={newRelTargetId}
+                onChange={(e) => setNewRelTargetId(e.target.value)}
+                required
+                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] bg-white sm:col-span-2"
+              >
+                <option value="">-- Choose relative in tree --</option>
+                {allPersons.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.full_name} {p.birth_year ? `(b. ${p.birth_year})` : ""}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={newRelType}
+                onChange={(e) => setNewRelType(e.target.value)}
+                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] bg-white"
+              >
+                {newRelKind === "PARTNER" ? (
+                  <>
+                    <option value="MARRIED">Married</option>
+                    <option value="PARTNER">Partner</option>
+                    <option value="ENGAGED">Engaged</option>
+                    <option value="DIVORCED">Divorced</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="BIOLOGICAL">Biological</option>
+                    <option value="ADOPTIVE">Adoptive</option>
+                    <option value="STEP">Step</option>
+                    <option value="FOSTER">Foster</option>
+                  </>
+                )}
+              </select>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[#736B5E]">
+                Direction &amp; permissions are validated on the server; ordinary members create a pending proposal.
+              </span>
+              <button
+                type="submit"
+                disabled={relBusy || !newRelTargetId}
+                className="px-4 py-1.5 rounded-lg bg-[#C18B58] text-white font-semibold hover:bg-[#A97544] disabled:opacity-50"
+              >
+                {relBusy ? "Saving..." : "Connect"}
+              </button>
+            </div>
+          </form>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             {/* Parents */}
             <div className="p-4 rounded-xl bg-[#F6F1E9]/40 border border-[#EAE3D6] space-y-2">
@@ -447,16 +636,39 @@ export default function PersonProfilePage() {
                 <p className="text-[#7A7A7A]">No parents recorded yet.</p>
               ) : (
                 parents.map((p: any) => (
-                  <Link
-                    key={p.id}
-                    href={`/${slug}/tree/person/${p.id}`}
-                    className="block p-2 rounded-lg bg-white border border-[#EAE3D6] hover:border-[#C18B58]"
-                  >
-                    <p className="font-serif font-bold text-xs text-[#2B2B2B]">{p.full_name}</p>
-                    <p className="text-[10px] text-[#7A7A7A]">
-                      {p.relationship_type_display || p.relationship_type} Parent
-                    </p>
-                  </Link>
+                  <div key={p.id} className="p-2 rounded-lg bg-white border border-[#EAE3D6] flex items-center justify-between gap-2">
+                    <Link href={`/${slug}/tree/person/${p.id}`} className="min-w-0 flex-1 hover:text-[#C18B58]">
+                      <p className="font-serif font-bold text-xs text-[#2B2B2B] truncate">{p.full_name}</p>
+                      <p className="text-[10px] text-[#7A7A7A]">
+                        {p.relationship_type_display || p.relationship_type} Parent
+                      </p>
+                    </Link>
+                    {p.relationship_id && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <select
+                          aria-label={`Parent type for ${p.full_name}`}
+                          value={p.relationship_type}
+                          disabled={relBusy}
+                          onChange={(e) => handleChangeRelType("parent-child", p.relationship_id, e.target.value)}
+                          className="rounded border border-[#D5C9B8] bg-[#FAF8F5] px-1.5 py-0.5 text-[10px]"
+                        >
+                          <option value="BIOLOGICAL">Biological</option>
+                          <option value="ADOPTIVE">Adoptive</option>
+                          <option value="STEP">Step</option>
+                          <option value="FOSTER">Foster</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={relBusy}
+                          onClick={() => handleRemoveRel("parent-child", p.relationship_id, p.full_name)}
+                          className="p-1 rounded text-red-700 hover:bg-red-50"
+                          title="Remove parent relationship"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ))
               )}
             </div>
@@ -468,17 +680,40 @@ export default function PersonProfilePage() {
                 <p className="text-[#7A7A7A]">No spouse or partner recorded.</p>
               ) : (
                 partners.map((pt: any) => (
-                  <Link
-                    key={pt.id}
-                    href={`/${slug}/tree/person/${pt.id}`}
-                    className="block p-2 rounded-lg bg-white border border-[#EAE3D6] hover:border-[#C18B58]"
-                  >
-                    <p className="font-serif font-bold text-xs text-[#2B2B2B]">{pt.full_name}</p>
-                    <p className="text-[10px] text-[#7A7A7A]">
-                      {pt.relationship_type_display || pt.relationship_type}
-                      {pt.marriage_date ? ` (${pt.marriage_date})` : ""}
-                    </p>
-                  </Link>
+                  <div key={pt.id} className="p-2 rounded-lg bg-white border border-[#EAE3D6] flex items-center justify-between gap-2">
+                    <Link href={`/${slug}/tree/person/${pt.id}`} className="min-w-0 flex-1 hover:text-[#C18B58]">
+                      <p className="font-serif font-bold text-xs text-[#2B2B2B] truncate">{pt.full_name}</p>
+                      <p className="text-[10px] text-[#7A7A7A]">
+                        {pt.relationship_type_display || pt.relationship_type}
+                        {pt.marriage_date ? ` (${pt.marriage_date})` : ""}
+                      </p>
+                    </Link>
+                    {pt.relationship_id && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <select
+                          aria-label={`Partner type for ${pt.full_name}`}
+                          value={pt.relationship_type}
+                          disabled={relBusy}
+                          onChange={(e) => handleChangeRelType("partner", pt.relationship_id, e.target.value)}
+                          className="rounded border border-[#D5C9B8] bg-[#FAF8F5] px-1.5 py-0.5 text-[10px]"
+                        >
+                          <option value="MARRIED">Married</option>
+                          <option value="PARTNER">Partner</option>
+                          <option value="ENGAGED">Engaged</option>
+                          <option value="DIVORCED">Divorced</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={relBusy}
+                          onClick={() => handleRemoveRel("partner", pt.relationship_id, pt.full_name)}
+                          className="p-1 rounded text-red-700 hover:bg-red-50"
+                          title="Remove partner relationship"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ))
               )}
             </div>
@@ -511,16 +746,39 @@ export default function PersonProfilePage() {
                 <p className="text-[#7A7A7A]">No children recorded.</p>
               ) : (
                 children.map((c: any) => (
-                  <Link
-                    key={c.id}
-                    href={`/${slug}/tree/person/${c.id}`}
-                    className="block p-2 rounded-lg bg-white border border-[#EAE3D6] hover:border-[#C18B58]"
-                  >
-                    <p className="font-serif font-bold text-xs text-[#2B2B2B]">{c.full_name}</p>
-                    <p className="text-[10px] text-[#7A7A7A]">
-                      {c.relationship_type_display || c.relationship_type} Child
-                    </p>
-                  </Link>
+                  <div key={c.id} className="p-2 rounded-lg bg-white border border-[#EAE3D6] flex items-center justify-between gap-2">
+                    <Link href={`/${slug}/tree/person/${c.id}`} className="min-w-0 flex-1 hover:text-[#C18B58]">
+                      <p className="font-serif font-bold text-xs text-[#2B2B2B] truncate">{c.full_name}</p>
+                      <p className="text-[10px] text-[#7A7A7A]">
+                        {c.relationship_type_display || c.relationship_type} Child
+                      </p>
+                    </Link>
+                    {c.relationship_id && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <select
+                          aria-label={`Child type for ${c.full_name}`}
+                          value={c.relationship_type}
+                          disabled={relBusy}
+                          onChange={(e) => handleChangeRelType("parent-child", c.relationship_id, e.target.value)}
+                          className="rounded border border-[#D5C9B8] bg-[#FAF8F5] px-1.5 py-0.5 text-[10px]"
+                        >
+                          <option value="BIOLOGICAL">Biological</option>
+                          <option value="ADOPTIVE">Adoptive</option>
+                          <option value="STEP">Step</option>
+                          <option value="FOSTER">Foster</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={relBusy}
+                          onClick={() => handleRemoveRel("parent-child", c.relationship_id, c.full_name)}
+                          className="p-1 rounded text-red-700 hover:bg-red-50"
+                          title="Remove child relationship"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ))
               )}
             </div>
@@ -599,6 +857,34 @@ export default function PersonProfilePage() {
                   <label className="block font-medium text-[#2B2B2B] mb-1">Aliases / Alternate Spellings</label>
                   <input type="text" value={editAliases} onChange={(e) => setEditAliases(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
                 </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Nickname</label>
+                  <input type="text" value={editNickname} onChange={(e) => setEditNickname(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">Maiden / Birth Surname</label>
+                  <input type="text" value={editMaidenName} onChange={(e) => setEditMaidenName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8]" />
+                </div>
+              </div>
+              <div className="flex items-center gap-3 p-2.5 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5]">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D5C9B8] bg-white cursor-pointer hover:bg-[#FAF5EE] font-semibold">
+                  <Upload className="w-3.5 h-3.5 text-[#C18B58]" />
+                  <span>{uploadingPhoto ? "Uploading..." : "Upload Profile Photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handlePhotoUpload(f);
+                    }}
+                  />
+                </label>
+                {editAvatarUrl && (
+                  <span className="text-[11px] text-emerald-700 truncate flex-1">Photo attached</span>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>

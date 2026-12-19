@@ -562,6 +562,34 @@ def _find_partner_bridge_relationship(
         side = _side_from_first_parent()
         side_prefix = "Paternal " if side == 'PATERNAL' else "Maternal " if side == 'MATERNAL' else ""
         detailed = f"{side_prefix}{en}"
+    elif sig == ('PARENT', 'CHILD', 'CHILD', 'SPOUSE'):
+        code = "IN_LAW"
+        en = "Niece's Husband" if is_m else "Nephew's Wife" if is_f else "Niece/Nephew's Spouse"
+        am = "የወንድም/እህት ልጅ ትዳር አጋር"
+        side = _side_from_first_parent()
+        detailed = en
+    elif sig == ('PARENT', 'PARENT', 'CHILD', 'CHILD', 'SPOUSE'):
+        code = "IN_LAW"
+        en = "Cousin's Husband" if is_m else "Cousin's Wife" if is_f else "Cousin's Spouse"
+        am = "የአጎት/አክስት ልጅ ትዳር አጋር"
+        side = _side_from_first_parent()
+        detailed = en
+    elif sig == ('SPOUSE', 'PARENT', 'CHILD', 'SPOUSE'):
+        code = "IN_LAW"
+        en = "Spouse's Sibling's Spouse"
+        am = "የትዳር አጋር ወንድም/እህት ትዳር አጋር"
+        detailed = en
+    elif sig == ('CHILD', 'SPOUSE', 'PARENT'):
+        code = "IN_LAW"
+        en = "Co-Parent-in-Law"
+        am = "አማች"
+        detailed = en
+    elif sig == ('PARENT', 'CHILD', 'SPOUSE', 'PARENT'):
+        code = "IN_LAW"
+        en = "Sibling's Parent-in-Law"
+        am = "የወንድም/እህት አማት"
+        side = _side_from_first_parent()
+        detailed = en
     elif sig[0] == 'PARENT':
         side = _side_from_first_parent()
 
@@ -1332,16 +1360,60 @@ def calculate_kinship(person_a: Person, person_b: Person) -> Dict:
 
 def _normalize_ethiopian_token(value: str) -> str:
     """
-    Normalizes common Ethiopian Latin transliteration variations for candidate comparison only.
-    Never used to auto-merge or infer confirmed relationships.
+    Normalizes common Ethiopian Latin transliteration variations (and basic Ethiopic script folding)
+    for candidate comparison and search only. Never used to auto-merge or infer confirmed relationships.
     """
-    s = re.sub(r'[^a-z0-9\u1200-\u137f]+', '', (value or '').strip().lower())
+    raw = (value or '').strip().lower()
+    if not raw:
+        return ''
+    # Lightweight Ge'ez-to-Latin consonant/order folding for cross-script matching
+    geez_map = {
+        'ሀ': 'ha', 'ሁ': 'hu', 'ሂ': 'hi', 'ሃ': 'ha', 'ሄ': 'he', 'ህ': 'h', 'ሆ': 'ho',
+        'ለ': 'le', 'ሉ': 'lu', 'ሊ': 'li', 'ላ': 'la', 'ሌ': 'le', 'ል': 'l', 'ሎ': 'lo',
+        'ሐ': 'ha', 'ሑ': 'hu', 'ሒ': 'hi', 'ሓ': 'ha', 'ሔ': 'he', 'ሕ': 'h', 'ሖ': 'ho',
+        'መ': 'me', 'ሙ': 'mu', 'ሚ': 'mi', 'ማ': 'ma', 'ሜ': 'me', 'ም': 'm', 'ሞ': 'mo',
+        'ሠ': 'se', 'ሡ': 'su', 'ሢ': 'si', 'ሣ': 'sa', 'ሤ': 'se', 'ሥ': 's', 'ሦ': 'so',
+        'ረ': 're', 'ሩ': 'ru', 'ሪ': 'ri', 'ራ': 'ra', 'ሬ': 're', 'ር': 'r', 'ሮ': 'ro',
+        'ሰ': 'se', 'ሱ': 'su', 'ሲ': 'si', 'ሳ': 'sa', 'ሴ': 'se', 'ስ': 's', 'ሶ': 'so',
+        'ሸ': 'she', 'ሹ': 'shu', 'ሺ': 'shi', 'ሻ': 'sha', 'ሼ': 'she', 'ሽ': 'sh', 'ሾ': 'sho',
+        'ቀ': 'ke', 'ቁ': 'ku', 'ቂ': 'ki', 'ቃ': 'ka', 'ቄ': 'ke', 'ቅ': 'k', 'ቆ': 'ko',
+        'በ': 'be', 'ቡ': 'bu', 'ቢ': 'bi', 'ባ': 'ba', 'ቤ': 'be', 'ብ': 'b', 'ቦ': 'bo',
+        'ተ': 'te', 'ቱ': 'tu', 'ቲ': 'ti', 'ታ': 'ta', 'ቴ': 'te', 'ት': 't', 'ቶ': 'to',
+        'ቸ': 'che', 'ቹ': 'chu', 'ቺ': 'chi', 'ቻ': 'cha', 'ቼ': 'che', 'ች': 'ch', 'ቾ': 'cho',
+        'ኀ': 'ha', 'ኁ': 'hu', 'ኂ': 'hi', 'ኃ': 'ha', 'ኄ': 'he', 'ኅ': 'h', 'ኆ': 'ho',
+        'ነ': 'ne', 'ኑ': 'nu', 'ኒ': 'ni', 'ና': 'na', 'ኔ': 'ne', 'ን': 'n', 'ኖ': 'no',
+        'ኘ': 'nye', 'ኙ': 'nyu', 'ኚ': 'nyi', 'ኛ': 'nya', 'ኜ': 'nye', 'ኝ': 'ny', 'ኞ': 'nyo',
+        'አ': 'a', 'ኡ': 'u', 'ኢ': 'i', 'ኣ': 'a', 'ኤ': 'e', 'እ': 'e', 'ኦ': 'o',
+        'ከ': 'ke', 'ኩ': 'ku', 'ኪ': 'ki', 'ካ': 'ka', 'ኬ': 'ke', 'ክ': 'k', 'ኮ': 'ko',
+        'ኸ': 'he', 'ኹ': 'hu', 'ኺ': 'hi', 'ኻ': 'ha', 'ኼ': 'he', 'ኽ': 'h', 'ኾ': 'ho',
+        'ወ': 'we', 'ዉ': 'wu', 'ዊ': 'wi', 'ዋ': 'wa', 'ዌ': 'we', 'ው': 'w', 'ዎ': 'wo',
+        'ዐ': 'a', 'ዑ': 'u', 'ዒ': 'i', 'ዓ': 'a', 'ዔ': 'e', 'ዕ': 'e', 'ዖ': 'o',
+        'ዘ': 'ze', 'ዙ': 'zu', 'ዚ': 'zi', 'ዛ': 'za', 'ዜ': 'ze', 'ዝ': 'z', 'ዞ': 'zo',
+        'የ': 'ye', 'ዩ': 'yu', 'ዪ': 'yi', 'ያ': 'ya', 'ዬ': 'ye', 'ይ': 'y', 'ዮ': 'yo',
+        'ደ': 'de', 'ዱ': 'du', 'ዲ': 'di', 'ዳ': 'da', 'ዴ': 'de', 'ድ': 'd', 'ዶ': 'do',
+        'ጀ': 'je', 'ጁ': 'ju', 'ጂ': 'ji', 'ጃ': 'ja', 'ጄ': 'je', 'ጅ': 'j', 'ጆ': 'jo',
+        'ገ': 'ge', 'ጉ': 'gu', 'ጊ': 'gi', 'ጋ': 'ga', 'ጌ': 'ge', 'ግ': 'g', 'ጎ': 'go',
+        'ጠ': 'te', 'ጡ': 'tu', 'ጢ': 'ti', 'ጣ': 'ta', 'ጤ': 'te', 'ጥ': 't', 'ጦ': 'to',
+        'ጨ': 'che', 'ጩ': 'chu', 'ጪ': 'chi', 'ጫ': 'cha', 'ጬ': 'che', 'ጭ': 'ch', 'ጮ': 'cho',
+        'ጸ': 'tse', 'ጹ': 'tsu', 'ጺ': 'tsi', 'ጻ': 'tsa', 'ጼ': 'tse', 'ጽ': 'ts', 'ጾ': 'tso',
+        'ፀ': 'tse', 'ፁ': 'tsu', 'ፂ': 'tsi', 'ፃ': 'tsa', 'ፄ': 'tse', 'ፅ': 'ts', 'ፆ': 'tso',
+        'ፈ': 'fe', 'ፉ': 'fu', 'ፊ': 'fi', 'ፋ': 'fa', 'ፌ': 'fe', 'ፍ': 'f', 'ፎ': 'fo',
+        'ፐ': 'pe', 'ፑ': 'pu', 'ፒ': 'pi', 'ፓ': 'pa', 'ፔ': 'pe', 'ፕ': 'p', 'ፖ': 'po',
+    }
+    folded = ''.join(geez_map.get(ch, ch) for ch in raw)
+    s = re.sub(r'[^a-z0-9]+', '', folded)
     if not s:
         return ''
     s = re.sub(r'(.)\1+', r'\1', s)
     replacements = (
         ('kirstos', 'kristos'),
         ('kiristos', 'kristos'),
+        ('ghebre', 'gebre'),
+        ('gebru', 'gebre'),
+        ('tsehaye', 'sehaye'),
+        ('wolde', 'wold'),
+        ('hayle', 'haile'),
+        ('johannes', 'yohannes'),
         ('tz', 'ts'),
         ('ph', 'f'),
         ('yai', 'yi'),
@@ -1352,6 +1424,49 @@ def _normalize_ethiopian_token(value: str) -> str:
     for src, dst in replacements:
         s = s.replace(src, dst)
     return s
+
+
+def search_family_persons(family_id, query: str) -> List[Person]:
+    """
+    Searches confirmed Person records within a single Family Space across full names,
+    multi-word patronymic strings, Amharic/Ge'ez script, aliases, nicknames, and Ethiopian transliterations.
+    """
+    cleaned = (query or '').strip()
+    persons = list(Person.objects.filter(family_id=family_id).order_by('generation_level', 'first_name', 'created_at'))
+    if not cleaned:
+        return persons
+
+    q_lower = cleaned.lower()
+    q_tokens = [tok for tok in re.split(r'\s+', cleaned) if tok]
+    matches: List[Person] = []
+    for p in persons:
+        searchable_fields = [
+            p.full_name,
+            p.first_name,
+            p.father_name,
+            p.grandfather_name,
+            p.amharic_name,
+            p.aliases,
+            p.nickname,
+            p.maiden_name,
+        ]
+        joined = " ".join(str(v or '') for v in searchable_fields).lower()
+        if q_lower in joined:
+            matches.append(p)
+            continue
+
+        person_tokens = [
+            tok
+            for field in searchable_fields
+            for tok in re.split(r'[\s,;/]+', str(field or ''))
+            if tok
+        ]
+        if q_tokens and all(
+            any(qt.lower() in pt.lower() or _tokens_similar(qt, pt) for pt in person_tokens)
+            for qt in q_tokens
+        ):
+            matches.append(p)
+    return matches
 
 
 def _tokens_similar(a: str, b: str) -> bool:
@@ -1437,9 +1552,13 @@ def detect_potential_duplicates(data: dict, family_id, exclude_person_id=None) -
         score = 0
         reasons: List[str] = []
 
-        cand_names = [candidate.first_name] + candidate.alias_list + (
-            [candidate.amharic_name] if candidate.amharic_name else []
-        )
+        cand_names = [
+            n for n in (
+                [candidate.first_name]
+                + candidate.alias_list
+                + [candidate.amharic_name, candidate.nickname, candidate.maiden_name]
+            ) if n
+        ]
         first_exact = bool(first_name and candidate.first_name.strip().lower() == first_name.lower())
         first_fuzzy = bool(first_name and any(_tokens_similar(first_name, cn) for cn in cand_names))
         amh_match = bool(

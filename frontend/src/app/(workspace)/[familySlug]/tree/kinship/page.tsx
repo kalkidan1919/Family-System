@@ -15,11 +15,15 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
 interface PersonOption {
   id: string;
   full_name: string;
   first_name: string;
+  amharic_name?: string;
+  aliases?: string;
+  nickname?: string;
   gender: string;
   is_living: boolean;
   birth_year?: number | null;
@@ -73,6 +77,7 @@ interface KinshipApiResult {
 export default function FindMyRelationshipPage() {
   const params = useParams();
   const { tr } = useLanguage();
+  const access = useWorkspaceAccess();
   const slug = (params?.familySlug as string) || "family";
 
   const [loading, setLoading] = useState(true);
@@ -167,7 +172,11 @@ export default function FindMyRelationshipPage() {
   const filteredTargets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return relatives;
-    return relatives.filter((r) => r.full_name.toLowerCase().includes(q));
+    return relatives.filter((r) =>
+      [r.full_name, r.amharic_name, r.aliases, r.nickname]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
   }, [relatives, searchQuery]);
 
   const targetPerson = useMemo(
@@ -283,10 +292,14 @@ export default function FindMyRelationshipPage() {
                   onChange={(e) => {
                     const q = e.target.value;
                     setSearchQuery(q);
-                    const match = relatives.find((r) =>
-                      r.full_name.toLowerCase().includes(q.toLowerCase())
-                    );
-                    if (match && q.trim()) setPersonB(match.id);
+                    if (q.trim()) {
+                      const matches = relatives.filter((r) =>
+                        [r.full_name, r.amharic_name, r.aliases, r.nickname]
+                          .filter(Boolean)
+                          .some((v) => String(v).toLowerCase().includes(q.toLowerCase()))
+                      );
+                      if (matches.length === 1) setPersonB(matches[0].id);
+                    }
                   }}
                   placeholder={tr("Type a relative's name...")}
                   className="w-full pl-9 pr-4 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
@@ -476,13 +489,22 @@ export default function FindMyRelationshipPage() {
                           </span>
                         </div>
                         <p className="font-serif text-2xl font-bold text-[#2B2B2B]">
-                          {personA === myVerifiedPersonId
+                          {access.languageMode === "AMHARIC_ONLY"
+                            ? result.relationship_am || result.detailed_title || result.relationship_en
+                            : personA === myVerifiedPersonId
                             ? `Your ${(result.detailed_title || result.relationship_en).toLowerCase()}`
                             : result.detailed_title || result.relationship_en}
                         </p>
-                        <p className="font-serif text-sm text-[#C18B58] font-medium">
-                          {result.relationship_am}
-                        </p>
+                        {access.languageMode === "AMHARIC_ENGLISH" && result.relationship_am && (
+                          <p className="font-serif text-sm text-[#C18B58] font-medium">
+                            {result.relationship_am}
+                          </p>
+                        )}
+                        {access.languageMode === "AMHARIC_ONLY" && (
+                          <p className="text-[11px] text-[#7A7A7A]">
+                            {result.detailed_title || result.relationship_en}
+                          </p>
+                        )}
                         <p className="text-xs text-[#5A5A5A] pt-0.5">
                           {result.summary || result.description}
                         </p>
@@ -550,7 +572,11 @@ export default function FindMyRelationshipPage() {
                                 <div key={aIdx} className="p-3 rounded-lg bg-white border border-amber-200/80 space-y-1.5">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-serif font-bold text-[#2B2B2B]">
-                                      {alt.detailed_title || alt.relationship_en}
+                                      {access.languageMode === "AMHARIC_ONLY"
+                                        ? alt.relationship_am || alt.detailed_title || alt.relationship_en
+                                        : access.languageMode === "AMHARIC_ENGLISH" && alt.relationship_am
+                                        ? `${alt.detailed_title || alt.relationship_en} (${alt.relationship_am})`
+                                        : alt.detailed_title || alt.relationship_en}
                                     </span>
                                     {alt.side_label && (
                                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF5EE] border border-[#EAE3D6] text-[#9C6635] font-medium">

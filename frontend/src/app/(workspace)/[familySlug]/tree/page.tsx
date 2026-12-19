@@ -743,6 +743,16 @@ export default function FamilyTreePage() {
             relationship_type: rel.relationship_type || "BIOLOGICAL",
           }),
         });
+      } else if (rel.relation_kind === "SIBLING_OF") {
+        lastRes = await apiRequest(`/api/v1/families/by-slug/${slug}/relationship-claims/`, {
+          method: "POST",
+          body: JSON.stringify({
+            person_a_id: existingId,
+            person_b_id: rel.relative_id,
+            claim_kind: "SIBLING_CLAIM",
+            relationship_label: "SIBLING",
+          }),
+        });
       }
       if (!lastRes.success) break;
     }

@@ -982,3 +982,33 @@ class PlatformProfileSupportThemeNotificationTests(TestCase):
                 delete_storage_object('memories/test/photo.png')
                 mock_client.delete_object.assert_called_once()
 
+    def test_admin_actions_trigger_notifications_and_profile_validation(self):
+        """Tests real notification triggers on workspace/support admin actions and profile timezone/theme validation."""
+        from apps.accounts.serializers import UserUpdateSerializer
+        from apps.notifications.models import Notification
+
+        # Invalid IANA timezone rejected; theme 'system' normalized cleanly to 'LIGHT'
+        bad_ser = UserUpdateSerializer(data={'timezone': 'Not/A_Real_Zone'}, partial=True)
+        self.assertFalse(bad_ser.is_valid())
+        ok_ser = UserUpdateSerializer(
+            data={'timezone': 'Africa/Addis_Ababa', 'theme_preference': 'system'},
+            partial=True,
+        )
+        self.assertTrue(ok_ser.is_valid(), ok_ser.errors)
+        self.assertEqual(ok_ser.validated_data['theme_preference'], 'LIGHT')
+
+        # Workspace suspend dispatches real notification to family owner
+        from apps.families.services import create_family_workspace
+        real_family = create_family_workspace(creator=self.owner_user, name='Real Notify Family')
+        self.client.force_authenticate(user=self.superadmin)
+        ws_res = self.client.post(
+            f'/api/v1/platform-admin/workspaces/{real_family.id}/status/',
+            {'status': 'SUSPENDED', 'reason': 'Policy check'},
+            format='json',
+        )
+        self.assertEqual(ws_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            Notification.objects.filter(recipient=self.owner_user, title__icontains='Suspended').exists()
+        )
+
+

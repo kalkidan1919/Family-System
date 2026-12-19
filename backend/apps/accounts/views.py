@@ -566,6 +566,14 @@ def _detect_avatar_ext(header: bytes):
         return 'jpg', 'image/jpeg'
     if len(header) >= 12 and header[:4] == b'RIFF' and header[8:12] == b'WEBP':
         return 'webp', 'image/webp'
+    if header.startswith((b'GIF87a', b'GIF89a')):
+        return 'gif', 'image/gif'
+    if len(header) >= 12 and header[4:8] == b'ftyp':
+        brand = header[8:12].lower()
+        if brand in (b'heic', b'heix', b'mif1', b'msf1'):
+            return 'heic', 'image/heic'
+        if brand in (b'avif', b'avis'):
+            return 'avif', 'image/avif'
     return None, None
 
 
@@ -647,9 +655,16 @@ class UserAvatarServeView(APIView):
         profile = UserProfile.objects.filter(user_id=user_id).first()
         if not profile or not profile.avatar_filename:
             raise Http404("Avatar not found.")
-        if not re.match(r'^[a-f0-9-]+\.(png|jpg|webp)$', profile.avatar_filename, re.IGNORECASE):
+        if not re.match(r'^[a-f0-9-]+\.(png|jpg|webp|gif|heic|avif)$', profile.avatar_filename, re.IGNORECASE):
             raise Http404("Invalid avatar reference.")
 
         ext = profile.avatar_filename.rsplit('.', 1)[-1].lower()
-        content_type = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp'}.get(ext, 'application/octet-stream')
+        content_type = {
+            'png': 'image/png',
+            'jpg': 'image/jpeg',
+            'webp': 'image/webp',
+            'gif': 'image/gif',
+            'heic': 'image/heic',
+            'avif': 'image/avif',
+        }.get(ext, 'application/octet-stream')
         return open_storage_response(f"user_avatars/{profile.avatar_filename}", content_type=content_type, cache_seconds=3600)

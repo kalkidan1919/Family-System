@@ -3,7 +3,7 @@ from apps.families.views import (
     FamilyListCreateView, FamilyDetailView, FamilyMemberListView,
     FamilyMemberDetailView, FamilyInvitationListCreateView,
     FamilyInvitationActionView, InvitationInspectView, InvitationAcceptView,
-    InvitationDeclineView, FamilyDashboardSummaryView
+    InvitationDeclineView, FamilyDashboardSummaryView, FamilyGlobalSearchView
 )
 from apps.families.legacy_views import (
     FamilyLegacyOverviewView,
@@ -26,6 +26,8 @@ urlpatterns = [
     path('by-slug/<str:slug>', FamilyDetailView.as_view(), name='family-detail-by-slug'),
     path('by-slug/<str:slug>/dashboard-summary', FamilyDashboardSummaryView.as_view(), name='family-dashboard-summary-by-slug'),
     path('by-slug/<str:slug>/members', FamilyMemberListView.as_view(), name='family-members-by-slug'),
+    path('by-slug/<str:slug>/members/<uuid:member_id>', FamilyMemberDetailView.as_view(), name='family-member-detail-by-slug'),
+    path('by-slug/<str:slug>/search/', FamilyGlobalSearchView.as_view(), name='family-global-search-by-slug'),
     path('by-slug/<str:slug>/invitations', FamilyInvitationListCreateView.as_view(), name='family-invitations-by-slug'),
     path('by-slug/<str:slug>/invitations/<uuid:invitation_id>', FamilyInvitationActionView.as_view(), name='family-invitation-detail-by-slug'),
     path('by-slug/<str:slug>/invitations/<uuid:invitation_id>/resend', FamilyInvitationActionView.as_view(), name='family-invitation-resend-by-slug'),

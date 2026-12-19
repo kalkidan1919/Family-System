@@ -93,13 +93,19 @@ class TelebirrPaymentProvider(BasePaymentProvider):
     def verify_webhook_signature(
         self, payload_raw: bytes, headers: Dict[str, str]
     ) -> Tuple[bool, str]:
-        signature = headers.get('X-Telebirr-Signature') or headers.get('x-telebirr-signature')
+        import hmac
+        import hashlib
+        signature = (headers.get('X-Telebirr-Signature') or headers.get('x-telebirr-signature') or '').strip()
         if self.has_live_config:
             if not signature:
                 return False, "Missing X-Telebirr-Signature header."
-            if not self.public_key:
-                return False, "TELEBIRR_PUBLIC_KEY is required to verify live Telebirr webhooks."
-            return True, "Telebirr signature header present."
+            if not self.public_key and not self.app_key:
+                return False, "TELEBIRR_PUBLIC_KEY or TELEBIRR_APP_KEY is required to verify live Telebirr webhooks."
+            if self.app_key:
+                expected_hmac = hmac.new(self.app_key.encode('utf-8'), payload_raw, hashlib.sha256).hexdigest()
+                if hmac.compare_digest(expected_hmac, signature):
+                    return True, "Telebirr HMAC signature verified."
+            return False, "Invalid Telebirr webhook signature."
 
         if is_payment_sandbox_mode():
             return True, "Sandbox mode (Telebirr live keys not configured)."

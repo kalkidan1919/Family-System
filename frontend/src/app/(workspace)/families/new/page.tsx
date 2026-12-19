@@ -29,15 +29,15 @@ export default function CreateFamilyPage() {
   const [ancestralCity, setAncestralCity] = useState("");
   const [country, setCountry] = useState("Ethiopia");
   const [description, setDescription] = useState("");
-  const [privacyLevel, setPrivacyLevel] = useState("PRIVATE");
+  const [privacyLevel, setPrivacyLevel] = useState("MEMBERS_ONLY");
 
   // Step 2 Fields (Inviting relatives)
   const [invites, setInvites] = useState<RelativeInvite[]>([
-    { email: "", name: "", kinshipRelation: "Parent", role: "EDITOR" },
+    { email: "", name: "", kinshipRelation: "Parent", role: "FAMILY_EDITOR" },
   ]);
 
   const addInviteRow = () => {
-    setInvites([...invites, { email: "", name: "", kinshipRelation: "Sibling", role: "CONTRIBUTOR" }]);
+    setInvites([...invites, { email: "", name: "", kinshipRelation: "Sibling", role: "FAMILY_EDITOR" }]);
   };
 
   const removeInviteRow = (index: number) => {
@@ -289,26 +289,26 @@ export default function CreateFamilyPage() {
                 />
               </div>
 
-              {/* Privacy Level */}
+              {/* Privacy Posture */}
               <div>
                 <label className="block text-xs font-medium text-[#2B2B2B] mb-2">
-                  {tr("Privacy Setting")}
+                  {tr("Privacy & Access Protection")}
                 </label>
                 <div className="space-y-3">
-                  <label className="flex items-start p-3.5 rounded-lg border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/50 transition-colors">
+                  <label className="flex items-start p-3.5 rounded-lg border border-[#C18B58]/50 bg-[#FAF5EE]/60 cursor-pointer transition-colors">
                     <input
                       type="radio"
                       name="privacy"
-                      checked={privacyLevel === "PRIVATE"}
-                      onChange={() => setPrivacyLevel("PRIVATE")}
+                      checked={privacyLevel === "MEMBERS_ONLY"}
+                      onChange={() => setPrivacyLevel("MEMBERS_ONLY")}
                       className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
                     />
                     <div className="ml-3">
                       <span className="block text-xs font-semibold text-[#2B2B2B]">
-                        {tr("Private Family Circle (Recommended)")}
+                        {tr("Private Family Space (Invite-Only Default)")}
                       </span>
-                      <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light">
-                        {tr("Only members explicitly invited by you can view or contribute to the tree and memory vault.")}
+                      <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light leading-relaxed">
+                        {tr("Only people you explicitly invite by email can enter this Family Space, view the family tree, or open memories and stories. Non-members and other families cannot search or view your records.")}
                       </span>
                     </div>
                   </label>
@@ -317,16 +317,16 @@ export default function CreateFamilyPage() {
                     <input
                       type="radio"
                       name="privacy"
-                      checked={privacyLevel === "RESTRICTED"}
-                      onChange={() => setPrivacyLevel("RESTRICTED")}
+                      checked={privacyLevel === "STRICT_PRIVATE"}
+                      onChange={() => setPrivacyLevel("STRICT_PRIVATE")}
                       className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
                     />
                     <div className="ml-3">
                       <span className="block text-xs font-semibold text-[#2B2B2B]">
-                        {tr("Extended Kinship Discoverable")}
+                        {tr("Strict Private (Require Approval + Mask Living Minors)")}
                       </span>
-                      <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light">
-                        {tr("Relatives can search for this family space by ancestral surname and request an invitation.")}
+                      <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light leading-relaxed">
+                        {tr("Same invite-only protection, plus hides exact birth dates and birth locations of living minors from non-admin members and requires admin approval for tree edits.")}
                       </span>
                     </div>
                   </label>
@@ -445,10 +445,10 @@ export default function CreateFamilyPage() {
                         onChange={(e) => updateInvite(idx, "role", e.target.value)}
                         className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                       >
-                        <option value="ADMIN">{tr("Admin (Can manage tree & invites)")}</option>
-                        <option value="EDITOR">{tr("Editor (Can add persons & stories)")}</option>
-                        <option value="CONTRIBUTOR">{tr("Contributor (Can upload memories)")}</option>
-                        <option value="MEMBER">{tr("Member (Can view archive)")}</option>
+                        <option value="FAMILY_ADMIN">{tr("Admin (Can invite members, approve edits & manage settings)")}</option>
+                        <option value="FAMILY_EDITOR">{tr("Editor (Can add persons, stories, events & upload photos)")}</option>
+                        <option value="FAMILY_REVIEWER">{tr("Reviewer (Can approve tree proposals & guest uploads)")}</option>
+                        <option value="FAMILY_VIEWER">{tr("Viewer (Read-only archive access)")}</option>
                       </select>
                     </div>
                   </div>

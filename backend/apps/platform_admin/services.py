@@ -255,17 +255,13 @@ def reconcile_payment_transaction(
             if not tx.provider_tx_id and cleaned_evidence:
                 tx.provider_tx_id = cleaned_evidence
                 update_fields.append('provider_tx_id')
-            if tx.subscription_id and tx.subscription.status != FamilySubscription.SubscriptionStatus.ACTIVE:
-                tx.subscription.status = FamilySubscription.SubscriptionStatus.ACTIVE
-                tx.subscription.save(update_fields=['status', 'updated_at'])
-            elif (
+            if (
                 tx.provider == PaymentTransaction.PaymentProvider.BANK_TRANSFER
-                and not tx.subscription_id
                 and tx.plan_id
                 and tx.family_id
             ):
                 # Manual Bank Transfer claims do not receive gateway webhooks; Super Admin
-                # verification activates the selected plan and records the PAID invoice.
+                # verification activates or upgrades/renews the selected plan and records the PAID invoice.
                 period_days = 365 if tx.plan.billing_interval == Plan.BillingInterval.ANNUAL else 30
                 period_end = now + timedelta(days=period_days)
                 sub, _ = FamilySubscription.objects.update_or_create(
@@ -303,6 +299,9 @@ def reconcile_payment_transaction(
                     )
                     tx.invoice = inv
                     update_fields.append('invoice')
+            elif tx.subscription_id and tx.subscription.status != FamilySubscription.SubscriptionStatus.ACTIVE:
+                tx.subscription.status = FamilySubscription.SubscriptionStatus.ACTIVE
+                tx.subscription.save(update_fields=['status', 'updated_at'])
             if tx.family_id and tx.family.status == Family.FamilyStatus.LOCKED_STORAGE_FULL:
                 tx.family.status = Family.FamilyStatus.ACTIVE
                 tx.family.save(update_fields=['status'])
@@ -440,5 +439,17 @@ def admin_manage_subscription(
             details={'action': action_upper, 'before': before, 'after': after, 'reason': cleaned_reason},
             request=request,
         )
+
+        if sub.family_id:
+            from apps.notifications.services import notify_family_members
+            notify_family_members(
+                family=sub.family,
+                title=f"Subscription Updated: {sub.plan.name}",
+                description=f"Platform administration updated your subscription ({action_upper.replace('_', ' ').title()}) to {sub.status}. Reason: {cleaned_reason}",
+                category=Notification.Category.PAYMENT,
+                actor=actor,
+                action_url=f"/{sub.family.slug}/billing",
+                role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.LEGACY_STEWARD],
+            )
 
     return sub

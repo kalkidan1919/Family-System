@@ -1,20 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
-  Clock,
   Plus,
-  Calendar,
   MapPin,
-  Sparkles,
-  Users,
-  Heart,
-  Compass,
-  ArrowLeft,
   X,
+  Trash2,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -27,13 +22,12 @@ interface Milestone {
   location: string;
   category: "BIRTH" | "WEDDING" | "MIGRATION" | "REUNION" | "ACHIEVEMENT";
   description: string;
-  relatives: string[];
 }
 
 export default function FamilyTimelinePage() {
   const params = useParams();
   const { tr } = useLanguage();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
 
   const [selectedEra, setSelectedEra] = useState<string>("ALL");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -44,58 +38,83 @@ export default function FamilyTimelinePage() {
   const [newLocation, setNewLocation] = useState("Addis Ababa");
   const [newCategory, setNewCategory] = useState<Milestone["category"]>("BIRTH");
   const [newDesc, setNewDesc] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [milestones, setMilestones] = useState<Milestone[]>([]);
 
-  useEffect(() => {
-    async function loadMilestones() {
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/timeline/`);
-      if (res.success && Array.isArray(res.data)) {
-        const liveMilestones: Milestone[] = res.data.map((m: any) => ({
-          id: m.id,
-          year: String(m.year),
-          exactDate: m.is_approximate_date ? `Circa ${m.year}` : (m.date || String(m.year)),
-          title: m.title,
-          location: m.location || "Ethiopia",
-          category: (m.category === "FOUNDATION" ? "ACHIEVEMENT" : m.category === "MARRIAGE" ? "WEDDING" : m.category) as any,
-          description: m.description,
-          relatives: ["Family Member"],
-        }));
-        setMilestones(liveMilestones);
-      }
+  const loadMilestones = useCallback(async () => {
+    if (!slug) return;
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/timeline/`);
+    if (res.success && Array.isArray(res.data)) {
+      const liveMilestones: Milestone[] = res.data.map((m: any) => ({
+        id: m.id,
+        year: String(m.year),
+        exactDate: m.is_approximate_date ? `Circa ${m.year}` : m.date || String(m.year),
+        title: m.title,
+        location: m.location || "",
+        category: (
+          m.category === "FOUNDATION"
+            ? "ACHIEVEMENT"
+            : m.category === "MARRIAGE"
+            ? "WEDDING"
+            : m.category
+        ) as Milestone["category"],
+        description: m.description || "",
+      }));
+      setMilestones(liveMilestones);
     }
-    loadMilestones();
   }, [slug]);
+
+  useEffect(() => {
+    loadMilestones();
+  }, [loadMilestones]);
 
   const handleAddMilestone = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle || !newYear) return;
+    setSaving(true);
+    setErrorMsg(null);
 
-    await apiRequest(`/api/v1/families/by-slug/${slug}/timeline/`, {
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/timeline/`, {
       method: "POST",
       body: JSON.stringify({
-        title: newTitle,
-        year: parseInt(newYear),
-        location: newLocation,
-        category: newCategory === "WEDDING" ? "MARRIAGE" : newCategory === "ACHIEVEMENT" ? "FOUNDATION" : newCategory,
-        description: newDesc,
+        title: newTitle.trim(),
+        year: parseInt(newYear, 10),
+        location: newLocation.trim(),
+        category:
+          newCategory === "WEDDING"
+            ? "MARRIAGE"
+            : newCategory === "ACHIEVEMENT"
+            ? "FOUNDATION"
+            : newCategory,
+        description: newDesc.trim(),
         is_approximate_date: true,
       }),
     });
 
-    const newItem: Milestone = {
-      id: `m-${Date.now()}`,
-      year: newYear,
-      exactDate: newYear,
-      title: newTitle,
-      location: newLocation,
-      category: newCategory,
-      description: newDesc,
-      relatives: ["Family"],
-    };
-
-    setMilestones([newItem, ...milestones].sort((a, b) => Number(a.year) - Number(b.year)));
+    setSaving(false);
+    if (!res.success) {
+      setErrorMsg(res.error?.message || "Could not save milestone.");
+      return;
+    }
+    setNewTitle("");
+    setNewYear("");
+    setNewDesc("");
     setShowAddModal(false);
+    await loadMilestones();
+  };
+
+  const handleDeleteMilestone = async (id: string) => {
+    if (!confirm(tr("Remove this milestone from the family timeline?"))) return;
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/timeline/${id}/`, {
+      method: "DELETE",
+    });
+    if (res.success) {
+      setMilestones((prev) => prev.filter((m) => m.id !== id));
+    } else {
+      setErrorMsg(res.error?.message || "You do not have permission to delete this milestone.");
+    }
   };
 
   const filtered = milestones.filter((m) => {
@@ -131,6 +150,14 @@ export default function FamilyTimelinePage() {
           <span>{tr("Add Milestone")}</span>
         </button>
       </div>
+
+      {/* Error Feedback */}
+      {errorMsg && (
+        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {/* Era Filter Bar */}
       <div className="flex border-b border-[#EAE3D6] space-x-6 text-xs font-medium overflow-x-auto pb-2">
@@ -235,10 +262,15 @@ export default function FamilyTimelinePage() {
                 {item.description}
               </p>
 
-              {/* Relatives Involved */}
-              <div className="pt-2 border-t border-[#F6F1E9] flex items-center space-x-2 text-[11px] text-[#7A7A7A]">
-                <Users className="w-3.5 h-3.5 text-[#C18B58]" />
-                <span>Relatives: {item.relatives.join(", ")}</span>
+              <div className="pt-2 border-t border-[#F6F1E9] flex items-center justify-end text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteMilestone(item.id)}
+                  className="inline-flex items-center gap-1 text-[#7A7A7A] hover:text-red-600 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{tr("Remove")}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -348,9 +380,11 @@ export default function FamilyTimelinePage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-semibold"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-70"
                 >
-                  {tr("Save Milestone")}
+                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{tr("Save Milestone")}</span>
                 </button>
               </div>
             </form>

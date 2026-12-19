@@ -1683,6 +1683,21 @@ export const PHRASES_AM: Record<string, string> = {
   "Platform Administrator Sign In": "የመድረክ አስተዳዳሪ መግቢያ",
   "All family trees, media vaults, and subscriptions remain preserved.": "ሁሉም የዘር ዛፎች፣ የሚዲያ ማህደሮች እና ምዝገባዎች እንደተጠበቁ ናቸው።",
   "Explore paternal and maternal ancestry together across generations. Click any relative to inspect relationships or re-center the tree.": "የአባትና የእናት የዘር ሐረግን በትውልዶች መካከል አብረው ይመልከቱ። ዝምድናዎችን ለመመርመር ማንኛውንም ዘመድ ጠቅ ያድርጉ።",
+  "Private Family Space (Invite-Only Default)": "ግላዊ የቤተሰብ ስፍራ (በግብዣ ብቻ)",
+  "Strict Private (Require Approval + Mask Minors)": "ጥብቅ ግላዊ (ማጽደቅ + የሕፃናት መረጃ መደበቅ)",
+  "Compare all Workspace Roles": "ሁሉንም የስፍራ ሚናዎች ያወዳድሩ",
+  "Hide Role Guide": "የሚና መመሪያን ደብቅ",
+  "Auto-Detect Timezone": "የሰዓት ሰቅን በራስ-ሰር አግኝ",
+  "Theme Preference": "የገጽታ ምርጫ",
+  "Light Mode": "ብርሃን ሁነታ",
+  "Dark Mode": "ጨለማ ሁነታ",
+  "Verify & Open Invitation": "ግብዣውን አረጋግጥ እና ክፈት",
+  "Remove": "አስወግድ",
+  "Change role": "ሚና ቀይር",
+  "Save Role Changes": "የሚና ለውጦችን አስቀምጥ",
+  "Published Stories": "የታተሙ ታሪኮች",
+  "Audio Oral Histories": "የድምፅ የቃል ታሪኮች",
+  "Timeline Milestones": "የጊዜ መስመር ክስተቶች",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {

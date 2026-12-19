@@ -10,20 +10,21 @@ import {
   Globe,
   Lock,
   Check,
-  Monitor,
   Loader2,
   Camera,
   Trash2,
   LogOut,
   Building2,
   AlertTriangle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { SupportedLanguage, useLanguage } from "@/contexts/LanguageContext";
 import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
 import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
-import { Sun, Moon } from "lucide-react";
+import { Sun, Moon, Monitor } from "lucide-react";
 
 export default function UserProfilePage() {
   const router = useRouter();
@@ -33,6 +34,11 @@ export default function UserProfilePage() {
 
   const [userMeta, setUserMeta] = useState<any>(null);
   const [fullName, setFullName] = useState("");
+  const [detectedTimezone, setDetectedTimezone] = useState<string | null>(null);
+  const [dismissTimezonePrompt, setDismissTimezonePrompt] = useState(false);
+  const [showCurPw, setShowCurPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfPw, setShowConfPw] = useState(false);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [bio, setBio] = useState("");
@@ -62,7 +68,15 @@ export default function UserProfilePage() {
     setBio(u.profile?.bio || "");
     setCountry(u.profile?.location_country || "");
     setCity(u.profile?.location_city || "");
-    setTimezone(u.profile?.timezone || "Africa/Addis_Ababa");
+    const savedTz = u.profile?.timezone || "";
+    const browserTz =
+      typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
+    if ((!savedTz || savedTz === "UTC") && browserTz) {
+      setDetectedTimezone(browserTz);
+      setTimezone(savedTz || browserTz);
+    } else {
+      setTimezone(savedTz || browserTz || "Africa/Addis_Ababa");
+    }
     setAvatarUrl(u.profile?.avatar_url || null);
     setSelectedLang(u.preferred_language === "am" ? "am" : "en");
   };
@@ -136,6 +150,10 @@ export default function UserProfilePage() {
     setAvatarBusy(false);
     if (res.success && res.data?.user) {
       hydrateUser(res.data.user);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
+        window.dispatchEvent(new Event("kinkeep-auth-changed"));
+      }
       setSavedMsg(res.message || "Profile photo uploaded.");
     } else {
       setErrorMsg(res.error?.message || "Failed to upload photo.");
@@ -149,6 +167,10 @@ export default function UserProfilePage() {
     setAvatarBusy(false);
     if (res.success && res.data?.user) {
       hydrateUser(res.data.user);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
+        window.dispatchEvent(new Event("kinkeep-auth-changed"));
+      }
       setSavedMsg("Profile photo removed.");
     } else {
       setErrorMsg(res.error?.message || "Failed to remove photo.");
@@ -309,7 +331,7 @@ export default function UserProfilePage() {
                 <div className="flex flex-wrap items-center gap-4 pb-6 border-b border-[#F6F1E9]">
                   {avatarUrl ? (
                     <img
-                      src={avatarUrl}
+                      src={resolveMediaUrl(avatarUrl)}
                       alt={fullName || "Avatar"}
                       className="w-18 h-18 w-[72px] h-[72px] rounded-full object-cover border-2 border-[#C18B58]"
                     />
@@ -324,7 +346,7 @@ export default function UserProfilePage() {
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/png,image/jpeg,image/webp"
+                        accept="image/*"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -388,34 +410,90 @@ export default function UserProfilePage() {
                     />
                   </div>
                   <div>
-                    <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.timezone")}</label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block font-medium text-[#2B2B2B]">{t("profile.timezone")}</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
+                          if (tz) setTimezone(tz);
+                        }}
+                        className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                      >
+                        Detect
+                      </button>
+                    </div>
                     <input
                       type="text"
+                      list="kinkeep-timezones"
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
                       placeholder="Africa/Addis_Ababa"
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
                     />
+                    <datalist id="kinkeep-timezones">
+                      <option value="Africa/Addis_Ababa" />
+                      <option value="Africa/Nairobi" />
+                      <option value="Europe/London" />
+                      <option value="Europe/Berlin" />
+                      <option value="America/New_York" />
+                      <option value="America/Chicago" />
+                      <option value="America/Los_Angeles" />
+                      <option value="Asia/Dubai" />
+                      <option value="UTC" />
+                    </datalist>
+                    {detectedTimezone && detectedTimezone !== timezone && !dismissTimezonePrompt && (
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#736B5E] bg-[#FAF5EE] px-2.5 py-1.5 rounded border border-[#EAE3D6]">
+                        <span>Detected: <strong>{detectedTimezone}</strong></span>
+                        <div className="flex items-center gap-2">
+                          <button type="button" onClick={() => { setTimezone(detectedTimezone); setDismissTimezonePrompt(true); }} className="font-semibold text-[#C18B58] hover:underline">Use</button>
+                          <button type="button" onClick={() => setDismissTimezonePrompt(true)} className="text-[#736B5E] hover:underline">Dismiss</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.country")}</label>
                     <input
                       type="text"
+                      list="kinkeep-countries"
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
                       placeholder="Ethiopia"
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
                     />
+                    <datalist id="kinkeep-countries">
+                      <option value="Ethiopia" />
+                      <option value="United States" />
+                      <option value="United Kingdom" />
+                      <option value="Canada" />
+                      <option value="Germany" />
+                      <option value="Sweden" />
+                      <option value="United Arab Emirates" />
+                      <option value="Kenya" />
+                    </datalist>
                   </div>
                   <div>
                     <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.city")}</label>
                     <input
                       type="text"
+                      list="kinkeep-cities"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="Addis Ababa"
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
                     />
+                    <datalist id="kinkeep-cities">
+                      <option value="Addis Ababa" />
+                      <option value="Debre Birhan" />
+                      <option value="Gondar" />
+                      <option value="Bahir Dar" />
+                      <option value="Hawassa" />
+                      <option value="Mekelle" />
+                      <option value="Dire Dawa" />
+                      <option value="Adama" />
+                      <option value="Jimma" />
+                    </datalist>
                   </div>
                 </div>
 
@@ -460,12 +538,11 @@ export default function UserProfilePage() {
                       <Sun className="w-4 h-4 text-[#C18B58]" />
                       <span>{t("theme.label", "Appearance Theme")}</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="grid grid-cols-2 gap-2 text-xs">
                       {(
                         [
                           { id: "light", label: t("theme.light", "Light"), icon: Sun },
                           { id: "dark", label: t("theme.dark", "Dark"), icon: Moon },
-                          { id: "system", label: t("theme.system", "System"), icon: Monitor },
                         ] as const
                       ).map((opt) => {
                         const Icon = opt.icon;
@@ -511,32 +588,65 @@ export default function UserProfilePage() {
                   <span>{t("profile.security")}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    type="password"
-                    required
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder={t("profile.currentPassword")}
-                    className="px-3 py-2 rounded-lg border border-[#D5C9B8]"
-                  />
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={t("profile.newPassword")}
-                    className="px-3 py-2 rounded-lg border border-[#D5C9B8]"
-                  />
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder={t("profile.confirmPassword")}
-                    className="px-3 py-2 rounded-lg border border-[#D5C9B8]"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showCurPw ? "text" : "password"}
+                      required
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder={t("profile.currentPassword")}
+                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurPw(!showCurPw)}
+                      aria-label={showCurPw ? "Hide current password" : "Show current password"}
+                      aria-pressed={showCurPw}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] hover:text-[#2B2B2B]"
+                    >
+                      {showCurPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showNewPw ? "text" : "password"}
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder={t("profile.newPassword")}
+                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPw(!showNewPw)}
+                      aria-label={showNewPw ? "Hide new password" : "Show new password"}
+                      aria-pressed={showNewPw}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] hover:text-[#2B2B2B]"
+                    >
+                      {showNewPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showConfPw ? "text" : "password"}
+                      required
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder={t("profile.confirmPassword")}
+                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfPw(!showConfPw)}
+                      aria-label={showConfPw ? "Hide confirm password" : "Show confirm password"}
+                      aria-pressed={showConfPw}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] hover:text-[#2B2B2B]"
+                    >
+                      {showConfPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 <div className="flex justify-end">
                   <button

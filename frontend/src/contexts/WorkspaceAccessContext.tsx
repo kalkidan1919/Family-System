@@ -23,6 +23,7 @@ export interface WorkspaceAccessState {
   canManageMembers: boolean;
   canManageSettings: boolean;
   canManageLegacy: boolean;
+  languageMode: "AMHARIC_ENGLISH" | "ENGLISH_ONLY" | "AMHARIC_ONLY";
   permissions: string[];
   subscriptionStatus: SubscriptionStatusSummary | null;
   refreshAccess: () => void;
@@ -41,6 +42,7 @@ const DEFAULT_ACCESS: WorkspaceAccessState = {
   canManageMembers: false,
   canManageSettings: false,
   canManageLegacy: false,
+  languageMode: "AMHARIC_ENGLISH",
   permissions: [],
   subscriptionStatus: null,
   refreshAccess: () => {},
@@ -91,6 +93,10 @@ export function WorkspaceAccessProvider({
           canManageMembers: Boolean(access.can_manage_members),
           canManageSettings: Boolean(access.can_manage_settings),
           canManageLegacy: Boolean(access.can_manage_legacy),
+          languageMode:
+            access.language_mode === "ENGLISH_ONLY" || access.language_mode === "AMHARIC_ONLY"
+              ? access.language_mode
+              : "AMHARIC_ENGLISH",
           permissions: Array.isArray(access.permissions) ? access.permissions : [],
           subscriptionStatus: res.data.subscription_status || null,
         });

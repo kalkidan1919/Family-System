@@ -1,6 +1,19 @@
-const BACKEND_URL =
+export const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL ||
   (typeof window !== "undefined" ? "" : "http://127.0.0.1:8000");
+
+/** Resolves a backend-relative media URL (e.g. /api/v1/...) to the configured backend host. */
+export function resolveMediaUrl(url?: string | null): string {
+  const raw = (url || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw) || raw.startsWith("data:") || raw.startsWith("blob:")) {
+    return raw;
+  }
+  if (raw.startsWith("/") && BACKEND_URL) {
+    return `${BACKEND_URL.replace(/\/$/, "")}${raw}`;
+  }
+  return raw;
+}
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -47,6 +60,8 @@ async function refreshAccessToken(): Promise<string | null> {
     }
     localStorage.removeItem("kinkeep_access_token");
     localStorage.removeItem("kinkeep_refresh_token");
+    localStorage.removeItem("kinkeep_user");
+    window.dispatchEvent(new Event("kinkeep-auth-changed"));
     return null;
   })();
 

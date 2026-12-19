@@ -161,11 +161,20 @@ def initiate_bank_transfer_payment(
 
 
 def _validate_amount_and_currency(payment_tx: PaymentTransaction, details: Dict[str, Any], payload_dict: Dict[str, Any]) -> Tuple[bool, str]:
+    from apps.payments.providers.base import is_payment_sandbox_mode
+
     reported_currency = details.get('currency') or payload_dict.get('currency')
+    reported_amount = details.get('amount') if details.get('amount') is not None else payload_dict.get('amount')
+
+    if not is_payment_sandbox_mode():
+        if not reported_currency:
+            return False, "Missing verified payment currency from gateway response."
+        if reported_amount is None or str(reported_amount).strip() == '':
+            return False, "Missing verified payment amount from gateway response."
+
     if reported_currency and str(reported_currency).strip().upper() != payment_tx.currency.upper():
         return False, f"Currency mismatch: expected {payment_tx.currency}, got {reported_currency}."
 
-    reported_amount = details.get('amount') if details.get('amount') is not None else payload_dict.get('amount')
     if reported_amount is not None and str(reported_amount).strip() != '':
         try:
             amt_dec = Decimal(str(reported_amount))

@@ -619,6 +619,18 @@ class AdminWorkspaceStatusView(APIView):
                 request=request
             )
 
+            from apps.notifications.services import notify_family_members
+            from apps.families.models import FamilyRole
+            notify_family_members(
+                family=family,
+                title=f"Workspace Status Updated: {new_status}",
+                description=f"Platform administration set {family.name} status to {new_status}. Reason: {reason}",
+                category=Notification.Category.PLATFORM_NOTICE,
+                actor=request.user,
+                action_url=f"/{family.slug}/dashboard",
+                role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.LEGACY_STEWARD],
+            )
+
         return success_response(
             data={'id': str(family.id), 'status': family.status},
             message=f"Workspace {family.name} status updated to {new_status}.",
@@ -1142,6 +1154,7 @@ class AdminSupportTicketDetailView(APIView):
             return _error_response("EMPTY_MESSAGE", "Message text or status update is required.", status.HTTP_400_BAD_REQUEST)
 
         msg = None
+        old_status = ticket.status
         with transaction.atomic():
             if assign_self and ticket.assigned_to_id != request.user.id:
                 ticket.assigned_to = request.user
@@ -1174,8 +1187,10 @@ class AdminSupportTicketDetailView(APIView):
                     request=request,
                 )
 
-            # Notify submitting user (and workspace owners if family-scoped) when a public reply is sent
-            if message_text and not is_internal:
+            # Notify submitting user (and workspace owners if family-scoped) when a public reply
+            # OR a ticket status update occurs (never emit notifications for internal notes alone)
+            status_changed = old_status != ticket.status
+            if (message_text and not is_internal) or status_changed:
                 action_url = (
                     f"/support?ticket={ticket.id}&family={ticket.family.slug}"
                     if ticket.family_id
@@ -1200,20 +1215,37 @@ class AdminSupportTicketDetailView(APIView):
                         if owner_user.id != getattr(ticket.user, 'id', None):
                             recipients.append(owner_user)
 
+                is_public_reply = bool(message_text and not is_internal)
+                notif_title = (
+                    f"Support Reply on {ticket.ticket_number}"
+                    if is_public_reply
+                    else f"Support Ticket {ticket.ticket_number}: {ticket.status}"
+                )
+                notif_desc = (
+                    message_text[:200]
+                    if is_public_reply
+                    else f"Ticket status updated from {old_status} to {ticket.status}."
+                )
+                email_body = (
+                    f"A KinKeep Support Administrator replied to ticket {ticket.ticket_number}:\n\n{message_text}\n\nView full conversation in KinKeep Support."
+                    if is_public_reply
+                    else f"Your KinKeep Support ticket {ticket.ticket_number} ({ticket.subject}) status changed to {ticket.status}."
+                )
+
                 for recipient in recipients:
                     Notification.objects.create(
                         family=ticket.family,
                         recipient=recipient,
                         actor=request.user,
                         category=Notification.Category.SUPPORT,
-                        title=f"Support Reply on {ticket.ticket_number}",
-                        description=message_text[:200],
+                        title=notif_title,
+                        description=notif_desc,
                         action_url=action_url,
                     )
                     dispatch_notice_email(
                         recipient.email,
                         f"[KinKeep Support] Update on {ticket.ticket_number}: {ticket.subject}",
-                        f"A KinKeep Support Administrator replied to ticket {ticket.ticket_number}:\n\n{message_text}\n\nView full conversation in KinKeep Support.",
+                        email_body,
                     )
 
         return success_response(

@@ -22,7 +22,7 @@ import {
   ShieldCheck,
   Plus,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { buildVenueNavigationUrl, gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -476,8 +476,10 @@ export default function EventDetailsPage() {
                     {pendingGuestUploads.map((m: any) => (
                       <div key={m.id} className="flex items-center gap-3 rounded-xl border border-amber-200 bg-white p-2.5 text-xs">
                         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-[#EAE3D6] flex items-center justify-center">
-                          {m.thumbnail_url || m.media_url ? (
-                            <img src={m.thumbnail_url || m.media_url} alt={m.title} className="h-full w-full object-cover" />
+                          {m.media_type === "VIDEO" && m.media_url ? (
+                            <video src={resolveMediaUrl(m.media_url)} className="h-full w-full object-cover" muted />
+                          ) : m.thumbnail_url || (m.media_type === "IMAGE" && m.media_url) ? (
+                            <img src={resolveMediaUrl(m.thumbnail_url || m.media_url)} alt={m.title} className="h-full w-full object-cover" />
                           ) : (
                             <Camera className="h-5 w-5 text-[#C18B58]" />
                           )}
@@ -530,9 +532,11 @@ export default function EventDetailsPage() {
                       className="group overflow-hidden rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] hover:border-[#C18B58] transition"
                     >
                       <div className="h-32 w-full bg-[#EAE3D6] overflow-hidden flex items-center justify-center">
-                        {m.thumbnail_url || m.media_url ? (
+                        {m.media_type === "VIDEO" && m.media_url ? (
+                          <video src={resolveMediaUrl(m.media_url)} className="h-full w-full object-cover" muted />
+                        ) : m.thumbnail_url || (m.media_type === "IMAGE" && m.media_url) ? (
                           <img
-                            src={m.thumbnail_url || m.media_url}
+                            src={resolveMediaUrl(m.thumbnail_url || m.media_url)}
                             alt={m.title || "Event photo"}
                             className="h-full w-full object-cover group-hover:scale-105 transition"
                           />
@@ -665,48 +669,6 @@ export default function EventDetailsPage() {
               >
                 {tr("Manage Attendance Roster")}
               </Link>
-            </div>
-
-            {/* Quick QR Card */}
-            <div className="rounded-2xl border border-[#C18B58]/30 bg-gradient-to-br from-[#FAF5EE] to-[#F6F1E9] p-6 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#C18B58] text-white">
-                  <QrCode className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-serif text-sm font-bold text-[#2B2B2B]">
-                    {tr("Event QR Code")}
-                  </h3>
-                  <p className="text-[11px] text-[#736B5E]">
-                    {tr("Downloadable & printable table card")}
-                  </p>
-                </div>
-              </div>
-
-              <p className="mt-3 text-xs leading-relaxed text-[#736B5E]">
-                {tr("Open the scannable QR code to download as PNG, print table cards, or share the event link.")}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Link
-                  href={`/${slug}/events/${eventData.slug || eventId}/qr`}
-                  className="flex-1 rounded-xl bg-[#C18B58] py-2 text-center text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
-                >
-                  {tr("Open QR Card")}
-                </Link>
-                <Link
-                  href={`/${slug}/events/${eventData.slug || eventId}/stream`}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-center text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
-                >
-                  {tr("Stream")}
-                </Link>
-                <Link
-                  href={`/${slug}/memories/upload?event=${encodeURIComponent(eventData.id)}`}
-                  className="w-full rounded-xl border border-[#C18B58]/40 bg-white py-2 text-center text-xs font-semibold text-[#C18B58] hover:bg-[#FAF5EE]"
-                >
-                  + {tr("Upload Memory to This Event")}
-                </Link>
-              </div>
             </div>
 
             {/* Schedule & Location Quick Info */}

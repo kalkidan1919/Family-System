@@ -303,7 +303,7 @@ export default function PublicGuestUploadPage() {
           fd.append("caption", blessingMessage.trim());
         }
 
-        const upRes = await fetch(`/api/v1/guest-uploads/public/upload/`, {
+        const upJson = await apiRequest(`/api/v1/guest-uploads/public/upload/`, {
           method: "POST",
           headers: {
             "X-Guest-Session": sessionToken,
@@ -311,14 +311,7 @@ export default function PublicGuestUploadPage() {
           body: fd,
         });
 
-        let upJson: any = {};
-        try {
-          upJson = await upRes.json();
-        } catch {
-          upJson = {};
-        }
-
-        if (!upRes.ok || !upJson.success) {
+        if (!upJson.success) {
           setSubmitError(
             upJson?.error?.message || `Failed to upload ${item.name}. Please try again.`
           );
@@ -645,9 +638,8 @@ export default function PublicGuestUploadPage() {
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
                     <option value="Relative">Family Member / Relative</option>
-                    <option value="Friend">Close Family Friend</option>
-                    <option value="In-Law">In-Law (አማች)</option>
-                    <option value="Elder">Family Elder (ሽማግሌ)</option>
+                    <option value="Friend">Family Friend</option>
+                    <option value="Guest">Other Guest</option>
                   </select>
                 </div>
 

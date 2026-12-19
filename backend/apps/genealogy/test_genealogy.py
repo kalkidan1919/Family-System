@@ -1009,3 +1009,226 @@ class GenealogyTests(TestCase):
         })
         self.assertNotEqual(clone_kida_id, kida_id)
         self.assertEqual(Person.objects.filter(family=self.family, first_name='Kidanemariam').count(), 2)
+
+
+class AuditGenealogyExtensionsTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.owner_role, _ = FamilyRole.objects.get_or_create(
+            code=FamilyRole.SystemRole.OWNER, defaults={'name': 'Family Owner'}
+        )
+        self.viewer_role, _ = FamilyRole.objects.get_or_create(
+            code=FamilyRole.SystemRole.VIEWER, defaults={'name': 'Family Viewer'}
+        )
+        self.owner = User.objects.create_user(
+            email='audit.owner@kinkeep.com', password='Password123!', full_name='Owner User'
+        )
+        self.viewer = User.objects.create_user(
+            email='audit.viewer@kinkeep.com', password='Password123!', full_name='Viewer User'
+        )
+        self.family = Family.objects.create(
+            name='Audit Family',
+            slug='audit-family',
+            created_by=self.owner,
+            settings={
+                'approval_mode': 'ADMIN_APPROVAL',
+                'mask_minors': True,
+                'language_mode': 'ENGLISH_ONLY',
+            },
+        )
+        FamilyMembership.objects.create(
+            family=self.family, user=self.owner, role=self.owner_role, status=FamilyMembership.MembershipStatus.ACTIVE
+        )
+        FamilyMembership.objects.create(
+            family=self.family, user=self.viewer, role=self.viewer_role, status=FamilyMembership.MembershipStatus.ACTIVE
+        )
+        self.client.force_authenticate(user=self.owner)
+
+    def test_search_transliteration_amharic_multiword_and_minor_masking(self):
+        p_gebre = Person.objects.create(
+            family=self.family,
+            first_name='Gebre',
+            father_name='Haile',
+            amharic_name='ገብረ ኃይሌ',
+            nickname='Gabi',
+            gender='MALE',
+            is_living=True,
+            birth_year=1975,
+        )
+        minor = Person.objects.create(
+            family=self.family,
+            first_name='Selam',
+            father_name='Gebre',
+            gender='FEMALE',
+            is_living=True,
+            birth_year=2020,
+            birth_date='2020-05-10',
+            birth_place='Addis Ababa, Bole',
+        )
+
+        # Transliteration + multi-word + Amharic + nickname search
+        for query in ('Ghebre Hayle', 'ገብረ', 'Gabi'):
+            res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/persons/?search={query}')
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            ids = [row['id'] for row in res.data['data']]
+            self.assertIn(str(p_gebre.id), ids)
+
+        # Owner sees unmasked minor details
+        owner_res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/persons/{minor.id}/')
+        self.assertEqual(owner_res.data['data']['birth_place'], 'Addis Ababa, Bole')
+        self.assertFalse(owner_res.data['data']['is_minor_masked'])
+
+        # Viewer sees masked minor birth_date & birth_place when mask_minors=True
+        self.client.force_authenticate(user=self.viewer)
+        viewer_res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/persons/{minor.id}/')
+        self.assertEqual(viewer_res.status_code, status.HTTP_200_OK)
+        self.assertIsNone(viewer_res.data['data']['birth_date'])
+        self.assertEqual(viewer_res.data['data']['birth_place'], '')
+        self.assertTrue(viewer_res.data['data']['is_minor_masked'])
+
+    def test_relationship_edit_delete_proposals_conflict_guards_and_kinship_types(self):
+        base = f'/api/v1/families/by-slug/{self.family.slug}'
+        gp = Person.objects.create(family=self.family, first_name='Tekle', gender='MALE')
+        gm = Person.objects.create(family=self.family, first_name='Abebech', gender='FEMALE')
+        dad = Person.objects.create(family=self.family, first_name='Yohannes', father_name='Tekle', gender='MALE')
+        uncle = Person.objects.create(family=self.family, first_name='Berhanu', father_name='Tekle', gender='MALE')
+        aunt_spouse = Person.objects.create(family=self.family, first_name='Martha', gender='FEMALE')
+        mom = Person.objects.create(family=self.family, first_name='Tigist', gender='FEMALE')
+        other_mom = Person.objects.create(family=self.family, first_name='Almaz', gender='FEMALE')
+        me = Person.objects.create(family=self.family, first_name='Dawit', father_name='Yohannes', gender='MALE')
+        half_sib = Person.objects.create(family=self.family, first_name='Binyam', father_name='Yohannes', gender='MALE')
+        cousin = Person.objects.create(family=self.family, first_name='Ruth', father_name='Berhanu', gender='FEMALE')
+        adoptee = Person.objects.create(family=self.family, first_name='Nahom', gender='MALE')
+        orphan = Person.objects.create(family=self.family, first_name='Solo', gender='MALE')
+
+        ParentChildRelationship.objects.create(family=self.family, parent=gp, child=dad)
+        ParentChildRelationship.objects.create(family=self.family, parent=gm, child=dad)
+        ParentChildRelationship.objects.create(family=self.family, parent=gp, child=uncle)
+        ParentChildRelationship.objects.create(family=self.family, parent=gm, child=uncle)
+        PartnerRelationship.objects.create(family=self.family, person1=uncle, person2=aunt_spouse)
+        pc_dad = ParentChildRelationship.objects.create(family=self.family, parent=dad, child=me)
+        ParentChildRelationship.objects.create(family=self.family, parent=mom, child=me)
+        ParentChildRelationship.objects.create(family=self.family, parent=dad, child=half_sib)
+        ParentChildRelationship.objects.create(family=self.family, parent=other_mom, child=half_sib)
+        ParentChildRelationship.objects.create(family=self.family, parent=uncle, child=cousin)
+        ParentChildRelationship.objects.create(
+            family=self.family, parent=dad, child=adoptee, relationship_type=ParentChildRelationship.RelationshipType.ADOPTIVE
+        )
+
+        # Verify rich kinship categories & language_mode in KinshipCalculateView
+        self.assertEqual(calculate_kinship(me, gp)['detailed_title'], 'Paternal Grandfather')
+        self.assertEqual(calculate_kinship(gp, me)['detailed_title'], 'Grandson')
+        self.assertEqual(calculate_kinship(me, uncle)['detailed_title'], 'Paternal Uncle')
+        self.assertEqual(calculate_kinship(uncle, me)['detailed_title'], 'Nephew')
+        self.assertEqual(calculate_kinship(me, cousin)['detailed_title'], 'Paternal First Cousin')
+        half_res = calculate_kinship(me, half_sib)
+        self.assertEqual(half_res['relationship_code'], 'HALF_SIBLING')
+        self.assertEqual(half_res['detailed_title'], 'Half-Brother')
+        self.assertEqual(half_res['side'], 'PATERNAL')
+        self.assertEqual(calculate_kinship(me, aunt_spouse)['detailed_title'], 'Paternal Aunt by Marriage')
+        self.assertEqual(calculate_kinship(me, orphan)['relationship_code'], 'UNLINKED')
+        self.assertEqual(calculate_kinship(dad, adoptee)['detailed_title'], 'Adopted Son')
+
+        k_res = self.client.post(
+            f'{base}/kinship/calculate/',
+            {'person_a_id': str(me.id), 'person_b_id': str(cousin.id)},
+            format='json',
+        )
+        self.assertEqual(k_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(k_res.data['data']['language_mode'], 'ENGLISH_ONLY')
+
+        # Owner edits relationship type directly via PATCH
+        patch_rel = self.client.patch(
+            f'{base}/relationships/parent-child/{pc_dad.id}/',
+            {'relationship_type': 'STEP'},
+            format='json',
+        )
+        self.assertEqual(patch_rel.status_code, status.HTTP_200_OK)
+        pc_dad.refresh_from_db()
+        self.assertEqual(pc_dad.relationship_type, 'STEP')
+        # Revert back to BIOLOGICAL for biological conflict check
+        self.client.patch(
+            f'{base}/relationships/parent-child/{pc_dad.id}/',
+            {'relationship_type': 'BIOLOGICAL'},
+            format='json',
+        )
+
+        # SIBLING_OF propagation rejects creating a 3rd biological parent on me
+        third_dad = Person.objects.create(family=self.family, first_name='ThirdDad', gender='MALE')
+        half_sib2 = Person.objects.create(family=self.family, first_name='HalfTwo', gender='MALE')
+        ParentChildRelationship.objects.create(family=self.family, parent=third_dad, child=half_sib2)
+        sib_conflict = self.client.post(
+            f'{base}/persons/',
+            {
+                'first_name': 'ExtraSib',
+                'gender': 'MALE',
+                'relationships': [{'relative_id': str(me.id), 'relation_kind': 'SIBLING_OF'}],
+            },
+            format='json',
+        )
+        # Adding ExtraSib as sibling of me propagates dad+mom, which works; now test relative with 2 bio parents receiving 3rd
+        other_mom2 = Person.objects.create(family=self.family, first_name='OtherMom2', gender='FEMALE')
+        extra_parent = Person.objects.create(family=self.family, first_name='ExtraParent', gender='MALE')
+        rel_with_2_parents = Person.objects.create(family=self.family, first_name='TwoParents', gender='MALE')
+        ParentChildRelationship.objects.create(family=self.family, parent=extra_parent, child=rel_with_2_parents)
+        ParentChildRelationship.objects.create(family=self.family, parent=other_mom2, child=rel_with_2_parents)
+        # Propose ExtraParent's child as sibling of `me` when `me` already has dad+mom -> blocked as PARENT_CONFLICT claim (never 3 bio parents!)
+        bad_sib = self.client.post(
+            f'{base}/persons/',
+            {
+                'first_name': 'BlockedSib',
+                'gender': 'MALE',
+                'relationships': [
+                    {'relative_id': str(me.id), 'relation_kind': 'SIBLING_OF'},
+                    {'relative_id': str(extra_parent.id), 'relation_kind': 'CHILD_OF', 'relationship_type': 'BIOLOGICAL'},
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(bad_sib.status_code, status.HTTP_201_CREATED)
+        bad_sib_id = bad_sib.data['data']['id']
+        from apps.genealogy.models import RelationshipClaim
+        self.assertTrue(
+            RelationshipClaim.objects.filter(
+                family=self.family,
+                person_b_id=bad_sib_id,
+                claim_kind=RelationshipClaim.ClaimKind.PARENT_CONFLICT,
+                status=RelationshipClaim.Status.CONFLICT,
+            ).exists()
+        )
+        self.assertLessEqual(
+            ParentChildRelationship.objects.filter(
+                family=self.family,
+                child_id=bad_sib_id,
+                relationship_type=ParentChildRelationship.RelationshipType.BIOLOGICAL,
+            ).count(),
+            2,
+        )
+
+        # Viewer submits DELETE_PERSON proposal -> 202, cannot self-approve PARENT_CONFLICT claim
+        self.client.force_authenticate(user=self.viewer)
+        del_prop = self.client.delete(f'{base}/persons/{orphan.id}/')
+        self.assertEqual(del_prop.status_code, status.HTTP_202_ACCEPTED)
+        self.assertTrue(Person.objects.filter(id=orphan.id).exists())
+
+        conflict_claim = self.client.post(
+            f'{base}/relationships/parent-child/',
+            {'parent_id': str(third_dad.id), 'child_id': str(me.id), 'relationship_type': 'BIOLOGICAL'},
+            format='json',
+        )
+        self.assertEqual(conflict_claim.status_code, status.HTTP_202_ACCEPTED)
+        claim_id = conflict_claim.data['data']['id']
+
+        # Even if Viewer somehow tried to approve own claim -> 403
+        self.assertEqual(
+            self.client.post(f'{base}/relationship-claims/{claim_id}/approve/', {}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Owner approves DELETE_PERSON proposal -> orphan removed
+        self.client.force_authenticate(user=self.owner)
+        prop_id = del_prop.data['data']['id']
+        approve_del = self.client.post(f'{base}/tree/proposals/{prop_id}/approve/', {}, format='json')
+        self.assertEqual(approve_del.status_code, status.HTTP_200_OK)
+        self.assertFalse(Person.objects.filter(id=orphan.id).exists())
+

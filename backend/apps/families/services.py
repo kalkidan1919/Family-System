@@ -47,9 +47,18 @@ def create_family_workspace(
     if clean_slug and Family.objects.filter(slug=clean_slug).exists():
         clean_slug = ""
 
-    settings_data = {}
-    if privacy_level:
-        settings_data["privacy"] = privacy_level
+    settings_data = {
+        "privacy": "MEMBERS_ONLY",
+        "approval_mode": "REQUIRE_APPROVAL",
+        "mask_minors": True,
+        "allow_guest_uploads": True,
+        "require_reviewer_approval": True,
+        "allow_cross_space_linking": False,
+        "allow_cross_space_discovery": False,
+        "language_mode": "AMHARIC_ENGLISH",
+    }
+    if privacy_level and privacy_level.upper() in ("MEMBERS_ONLY", "PRIVATE", "STRICT_PRIVATE"):
+        settings_data["privacy"] = privacy_level.upper()
 
     family = Family.objects.create(
         name=name,
@@ -75,7 +84,16 @@ def create_family_workspace(
 
     return family
 
-def create_family_invitation(family: Family, inviter: User, email: str, role_code: str) -> tuple[FamilyInvitation, str]:
+def create_family_invitation(
+    family: Family,
+    inviter: User,
+    email: str,
+    role_code: str,
+    invitee_name: str = '',
+    kinship_relation: str = '',
+    kinship_focal_person_id=None,
+    personal_message: str = '',
+) -> tuple[FamilyInvitation, str]:
     """Generates an invitation with an expiring SHA-256 hashed token."""
     ensure_system_roles_exist()
     normalized_email = email.strip().lower()
@@ -86,6 +104,13 @@ def create_family_invitation(family: Family, inviter: User, email: str, role_cod
         status=FamilyMembership.MembershipStatus.ACTIVE,
     ).exists():
         raise ValueError("This person is already an active member of this family workspace.")
+
+    focal_person = None
+    if kinship_focal_person_id:
+        from apps.genealogy.models import Person
+        focal_person = Person.objects.filter(id=kinship_focal_person_id, family=family).first()
+        if not focal_person:
+            raise ValueError("Selected relationship reference person does not belong to this family space.")
 
     role = FamilyRole.objects.get(code=role_code)
 
@@ -109,6 +134,10 @@ def create_family_invitation(family: Family, inviter: User, email: str, role_cod
     invitation = FamilyInvitation.objects.create(
         family=family,
         email=normalized_email,
+        invitee_name=(invitee_name or '').strip(),
+        kinship_relation=(kinship_relation or '').strip(),
+        kinship_focal_person=focal_person,
+        personal_message=(personal_message or '').strip(),
         role=role,
         token_hash=token_hash,
         invited_by=inviter,
@@ -168,15 +197,31 @@ def send_family_invitation_email(
     inviter_name = invitation.invited_by.full_name if invitation.invited_by else "A family member"
     family_name = invitation.family.name
     role_name = invitation.role.name
-    greeting_name = invitee_name.strip() or "there"
+    effective_name = (invitee_name or invitation.invitee_name or '').strip()
+    effective_kinship = (kinship or invitation.kinship_relation or '').strip()
+    effective_msg = (personal_message or invitation.personal_message or '').strip()
+    focal_name = (
+        invitation.kinship_focal_person.full_name
+        if getattr(invitation, 'kinship_focal_person_id', None)
+        else ''
+    )
 
+    greeting_name = effective_name or "there"
     subject = f"{inviter_name} invited you to join {family_name} on KinKeep"
 
+    kinship_display = ''
+    if effective_kinship:
+        kinship_display = (
+            f"{effective_kinship} (relative to {focal_name})"
+            if focal_name
+            else effective_kinship
+        )
+
     extra_lines = []
-    if kinship:
-        extra_lines.append(f"Kinship Relation: {kinship}")
-    if personal_message:
-        extra_lines.append(f"Personal Note: \"{personal_message.strip()}\"")
+    if kinship_display:
+        extra_lines.append(f"Kinship Relation: {kinship_display}")
+    if effective_msg:
+        extra_lines.append(f"Personal Note: \"{effective_msg}\"")
     extra_text = ("\n".join(extra_lines) + "\n\n") if extra_lines else ""
 
     text_body = (
@@ -194,13 +239,13 @@ def send_family_invitation_email(
     safe_role = escape(role_name)
     safe_link = escape(invitation_link)
     note_html = ""
-    if personal_message:
+    if effective_msg:
         note_html = (
             f"<blockquote style=\"margin: 16px 0; padding: 12px 16px; background: #F6F1E9; "
             f"border-left: 3px solid #C18B58; font-style: italic; color: #343434;\">"
-            f"{escape(personal_message.strip())}</blockquote>"
+            f"{escape(effective_msg)}</blockquote>"
         )
-    kinship_html = f"<p><strong>Kinship Relation:</strong> {escape(kinship)}</p>" if kinship else ""
+    kinship_html = f"<p><strong>Kinship Relation:</strong> {escape(kinship_display)}</p>" if kinship_display else ""
 
     html_body = (
         f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 540px; margin: 0 auto; padding: 24px;\">"

@@ -21,6 +21,36 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [me, setMe] = useState<{ full_name?: string; profile?: { avatar_url?: string | null } } | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<{
+    persons: any[];
+    stories: any[];
+    memories: any[];
+    events: any[];
+  } | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults(null);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      const res = await apiRequest(`/api/v1/families/by-slug/${familySlug}/search/?q=${encodeURIComponent(q)}`);
+      if (!active) return;
+      setSearching(false);
+      if (res.success && res.data) {
+        setSearchResults(res.data);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, familySlug]);
 
   useEffect(() => {
     let active = true;
@@ -83,9 +113,106 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
           <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setSearchQuery("");
+                setSearchResults(null);
+              }
+            }}
             placeholder={t("nav.searchPlaceholder")}
             className="w-full pl-9 pr-4 py-2 rounded-lg border border-border text-xs text-charcoal-900 bg-ivory-50/50 focus:outline-none focus:ring-2 focus:ring-gold-500"
           />
+          {searchQuery.trim().length >= 2 && (
+            <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#EAE3D6] rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto p-2 text-xs">
+              {searching ? (
+                <p className="p-3 text-center text-[#736B5E]">Searching...</p>
+              ) : !searchResults ||
+                (searchResults.persons.length === 0 &&
+                  searchResults.stories.length === 0 &&
+                  searchResults.memories.length === 0 &&
+                  searchResults.events.length === 0) ? (
+                <p className="p-3 text-center text-[#736B5E]">No matching records found in this family space.</p>
+              ) : (
+                <div className="space-y-2">
+                  {searchResults.persons.length > 0 && (
+                    <div>
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">Family Members</p>
+                      {searchResults.persons.map((p) => (
+                        <Link
+                          key={p.id}
+                          href={p.url}
+                          onClick={() => {
+                            setSearchQuery("");
+                            setSearchResults(null);
+                          }}
+                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5]"
+                        >
+                          <span className="font-semibold text-[#2B2B2B]">{p.full_name}</span>
+                          {p.amharic_name && <span className="ml-1.5 text-[#736B5E]">({p.amharic_name})</span>}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                  {searchResults.stories.length > 0 && (
+                    <div>
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">Stories</p>
+                      {searchResults.stories.map((s) => (
+                        <Link
+                          key={s.id}
+                          href={s.url}
+                          onClick={() => {
+                            setSearchQuery("");
+                            setSearchResults(null);
+                          }}
+                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] font-medium text-[#2B2B2B]"
+                        >
+                          {s.title}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                  {searchResults.memories.length > 0 && (
+                    <div>
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">Memories</p>
+                      {searchResults.memories.map((m) => (
+                        <Link
+                          key={m.id}
+                          href={m.url}
+                          onClick={() => {
+                            setSearchQuery("");
+                            setSearchResults(null);
+                          }}
+                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] font-medium text-[#2B2B2B]"
+                        >
+                          {m.title}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                  {searchResults.events.length > 0 && (
+                    <div>
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">Events</p>
+                      {searchResults.events.map((ev) => (
+                        <Link
+                          key={ev.id}
+                          href={ev.url}
+                          onClick={() => {
+                            setSearchQuery("");
+                            setSearchResults(null);
+                          }}
+                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] font-medium text-[#2B2B2B]"
+                        >
+                          {ev.title}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
