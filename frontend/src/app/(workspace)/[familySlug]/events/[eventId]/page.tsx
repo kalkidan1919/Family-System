@@ -63,7 +63,7 @@ export default function EventDetailsPage() {
       setLoading(false);
 
       if (!evRes.success || !evRes.data) {
-        setErrorMsg(evRes.error?.message || "Event not found.");
+        setErrorMsg(tr(evRes.error?.message || "Event not found."));
         return;
       }
       setEventData(evRes.data);
@@ -154,7 +154,7 @@ export default function EventDetailsPage() {
   };
 
   const handleDeleteEvent = async () => {
-    if (!confirm("Delete this event? This cannot be undone.")) return;
+    if (!confirm(tr("Delete this event? This cannot be undone."))) return;
     setDeleting(true);
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}/events/${eventId}/`, {
       method: "DELETE",
@@ -163,7 +163,7 @@ export default function EventDetailsPage() {
     if (res.success) {
       router.push(`/${slug}/events`);
     } else {
-      setErrorMsg(res.error?.message || "Failed to delete event.");
+      setErrorMsg(tr(res.error?.message || "Failed to delete event."));
     }
   };
 
@@ -411,7 +411,7 @@ export default function EventDetailsPage() {
               {mapEmbedUrl ? (
                 <div className="mt-4 overflow-hidden rounded-xl border border-[#EAE3D6]">
                   <iframe
-                    title="Event venue map"
+                    title={tr("Event venue map")}
                     src={mapEmbedUrl}
                     className="h-64 w-full border-0"
                   />

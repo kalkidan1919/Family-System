@@ -27,7 +27,7 @@ export default function EventQrManagementPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
   const eventId = (params?.eventId as string) || "";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [eventData, setEventData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -95,7 +95,7 @@ export default function EventQrManagementPage() {
 
   const handleRegenerate = async () => {
     if (!eventData?.id) return;
-    if (!confirm("Generate a new QR upload token? Previously printed upload QR cards will stop working.")) {
+    if (!confirm(tr("Generate a new QR upload token? Previously printed upload QR cards will stop working."))) {
       return;
     }
     setIsRegenerating(true);

@@ -46,12 +46,22 @@ class CreatePersonSerializer(serializers.ModelSerializer):
 
 
 class BundledRelationshipSerializer(serializers.Serializer):
-    RELATIVE_KINDS = ('CHILD_OF', 'PARENT_OF', 'PARTNER', 'SIBLING_OF')
+    RELATIVE_KINDS = (
+        'CHILD_OF', 'PARENT_OF', 'PARTNER', 'WIFE', 'HUSBAND', 'SIBLING_OF',
+        'GRANDPARENT', 'GRANDCHILD', 'UNCLE', 'AUNT', 'NIECE', 'NEPHEW', 'COUSIN',
+    )
     relative_id = serializers.UUIDField()
     relation_kind = serializers.ChoiceField(choices=RELATIVE_KINDS)
-    relationship_type = serializers.CharField(max_length=25, required=False, default='')
+    relationship_type = serializers.CharField(max_length=25, required=False, allow_blank=True, default='')
     shared_parent_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, default=list
+    )
+    intermediate_person_id = serializers.UUIDField(required=False, allow_null=True)
+    lineage_side = serializers.ChoiceField(
+        choices=(('PATERNAL', 'Paternal'), ('MATERNAL', 'Maternal'), ('', 'Unspecified')),
+        required=False,
+        default='',
+        allow_blank=True,
     )
     explanation = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
     marriage_date = serializers.DateField(required=False, allow_null=True)

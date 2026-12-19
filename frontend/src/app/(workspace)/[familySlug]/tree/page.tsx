@@ -31,6 +31,7 @@ import {
 import { apiRequest } from "@/services/api";
 import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { AddRelativeModal, type RelativeOptionKey } from "@/components/genealogy/AddRelativeModal";
 
 interface ParentEdgeMeta {
   id: string;
@@ -135,6 +136,10 @@ export default function FamilyTreePage() {
   const [focusedPersonId, setFocusedPersonId] = useState<string>("");
   const [selectedPerson, setSelectedPerson] = useState<PersonNode | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [expandedRelModal, setExpandedRelModal] = useState<{
+    person: PersonNode;
+    option: RelativeOptionKey;
+  } | null>(null);
 
   const [persons, setPersons] = useState<PersonNode[]>([]);
   const [edges, setEdges] = useState<TreeEdge[]>([]);
@@ -828,18 +833,18 @@ export default function FamilyTreePage() {
       setConnectTargetId("");
       setConnectConfirmed(false);
       setConnectConflictInfo(null);
-      setBanner({ type: "success", text: res.message || "Relationship updated." });
+      setBanner({ type: "success", text: tr(res.message || "Relationship updated.") });
       await loadTree();
     } else if (res.error?.code === "BIOLOGICAL_PARENT_CONFLICT") {
-      setConnectConflictInfo(res.error?.message || "Conflicting biological parent recorded.");
+      setConnectConflictInfo(tr(res.error?.message || "Conflicting biological parent recorded."));
     } else {
-      setBanner({ type: "error", text: res.error?.message || "Failed to connect relationship." });
+      setBanner({ type: "error", text: tr(res.error?.message || "Failed to connect relationship.") });
     }
   };
 
   const handleRemoveEdge = async (edgeId: string, isPartner: boolean) => {
     const rawId = edgeId.replace(/^(pc-|partner-)/, "");
-    if (!confirm("Remove this relationship connection from the family tree?")) return;
+    if (!confirm(tr("Remove this relationship connection from the family tree?"))) return;
     setSubmitting(true);
     const res = await apiRequest(
       `/api/v1/families/by-slug/${slug}/relationships/${isPartner ? "partner" : "parent-child"}/${rawId}/`,
@@ -847,10 +852,10 @@ export default function FamilyTreePage() {
     );
     setSubmitting(false);
     if (res.success) {
-      setBanner({ type: "success", text: res.message || "Relationship removed." });
+      setBanner({ type: "success", text: tr(res.message || "Relationship removed.") });
       await loadTree();
     } else {
-      setBanner({ type: "error", text: res.error?.message || "Could not remove relationship." });
+      setBanner({ type: "error", text: tr(res.error?.message || "Could not remove relationship.") });
     }
   };
 
@@ -1002,12 +1007,12 @@ export default function FamilyTreePage() {
                 setFocusedPersonId(e.target.value);
               }}
               className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-              aria-label="Center tree on relative"
+              aria-label={tr("Center tree on relative")}
             >
               {persons.map((p) => (
                 <option key={p.id} value={p.id}>
-                  Focus: {p.fullName}
-                  {p.isCurrentUser ? " (You)" : ""}
+                  {tr("Focus:")} {p.fullName}
+                  {p.isCurrentUser ? ` (${tr("You")})` : ""}
                 </option>
               ))}
             </select>
@@ -1020,7 +1025,7 @@ export default function FamilyTreePage() {
                 className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] text-[#2B2B2B] hover:bg-[#F6F1E9] text-xs font-medium flex items-center space-x-1"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#C18B58]" />
-                <span>Focus on me</span>
+                <span>{tr("Focus on me")}</span>
               </button>
             )}
           </div>
@@ -1034,13 +1039,13 @@ export default function FamilyTreePage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search family by name…"
+                placeholder={tr("Search family by name...")}
                 className="w-full pl-8 pr-4 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58] bg-white"
               />
             </div>
 
             <div className="flex items-center space-x-2 text-xs">
-              <span className="text-[#7A7A7A] text-[11px]">Filter:</span>
+              <span className="text-[#7A7A7A] text-[11px]">{tr("Filter:")}</span>
               <select
                 value={selectedGeneration}
                 onChange={(e) =>
@@ -1048,10 +1053,10 @@ export default function FamilyTreePage() {
                 }
                 className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
               >
-                <option value="ALL">All Generations ({generationNumbers.length || 0})</option>
+                <option value="ALL">{tr("All Generations")} ({generationNumbers.length || 0})</option>
                 {generationNumbers.map((g) => (
                   <option key={g} value={g}>
-                    Generation {g}
+                    {tr("Generation")} {g}
                   </option>
                 ))}
               </select>
@@ -1061,7 +1066,7 @@ export default function FamilyTreePage() {
               <button
                 onClick={() => setZoomLevel(Math.max(50, zoomLevel - 15))}
                 className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A]"
-                title="Zoom out"
+                title={tr("Zoom out")}
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
@@ -1071,14 +1076,14 @@ export default function FamilyTreePage() {
               <button
                 onClick={() => setZoomLevel(Math.min(150, zoomLevel + 15))}
                 className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A]"
-                title="Zoom in"
+                title={tr("Zoom in")}
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
               <button
                 onClick={() => setZoomLevel(100)}
                 className="p-1.5 hover:bg-[#F6F1E9] text-[#5A5A5A] border-l border-[#D5C9B8]"
-                title="Reset Zoom"
+                title={tr("Reset Zoom")}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -1468,7 +1473,33 @@ export default function FamilyTreePage() {
                       className="text-xs font-semibold text-[#6D4C7D] hover:underline flex items-center space-x-1"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Add Sibling for {selectedPerson.firstName}</span>
+                      <span>{tr("Add Sibling for")} {selectedPerson.firstName}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpandedRelModal({
+                          person: selectedPerson,
+                          option: selectedPerson.gender === "MALE" ? "WIFE" : selectedPerson.gender === "FEMALE" ? "HUSBAND" : "PARTNER",
+                        });
+                      }}
+                      className="text-xs font-semibold text-[#9C6635] hover:underline flex items-center space-x-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{tr("Add Spouse (Wife / Husband)")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpandedRelModal({
+                          person: selectedPerson,
+                          option: "UNCLE",
+                        });
+                      }}
+                      className="text-xs font-semibold text-[#2E6F64] hover:underline flex items-center space-x-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{tr("Add Extended Relative (Uncle, Aunt, Grandparent...)")}</span>
                     </button>
                   </div>
                 </div>
@@ -1760,7 +1791,7 @@ export default function FamilyTreePage() {
               {/* Name */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1">First Name *</label>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">{tr("First Name *")}</label>
                   <input
                     type="text"
                     required
@@ -1770,12 +1801,12 @@ export default function FamilyTreePage() {
                       setDuplicates([]);
                       setSkipDuplicateWarning(false);
                     }}
-                    placeholder="e.g. Kidanemariam"
+                    placeholder={tr("e.g. Kidanemariam")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1">Father&apos;s Name</label>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">{tr("Father's Name")}</label>
                   <input
                     type="text"
                     value={newPatronymic}
@@ -1784,17 +1815,17 @@ export default function FamilyTreePage() {
                       setDuplicates([]);
                       setSkipDuplicateWarning(false);
                     }}
-                    placeholder="e.g. Mikre"
+                    placeholder={tr("e.g. Mikre")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1">Grandfather&apos;s Name</label>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">{tr("Grandfather's Name")}</label>
                   <input
                     type="text"
                     value={newFamilyName}
                     onChange={(e) => setNewFamilyName(e.target.value)}
-                    placeholder="Optional"
+                    placeholder={tr("Optional")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
@@ -1808,11 +1839,12 @@ export default function FamilyTreePage() {
                   </label>
                   <input
                     type="text"
+                    data-keyboard-mode="amharic"
                     lang="am"
                     dir="ltr"
                     value={newAmharicName}
                     onChange={(e) => setNewAmharicName(e.target.value)}
-                    placeholder="e.g. ኪዳነማርያም ሚክሬ"
+                    placeholder={tr("e.g. ኪዳነማርያም ሚክሬ")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
@@ -1824,7 +1856,7 @@ export default function FamilyTreePage() {
                     type="text"
                     value={newAliases}
                     onChange={(e) => setNewAliases(e.target.value)}
-                    placeholder="Comma-separated e.g. Kal, Kalkidan M."
+                    placeholder={tr("Comma-separated e.g. Kal, Kalkidan M.")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
@@ -1834,28 +1866,28 @@ export default function FamilyTreePage() {
               {/* Gender & Living Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1">Gender</label>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">{tr("Gender")}</label>
                   <select
                     value={newGender}
                     onChange={(e) => setNewGender(e.target.value as any)}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
-                    <option value="MALE">Male</option>
-                    <option value="FEMALE">Female</option>
-                    <option value="OTHER">Other</option>
-                    <option value="UNKNOWN">Prefer not to specify / Unknown</option>
+                    <option value="MALE">{tr("Male")}</option>
+                    <option value="FEMALE">{tr("Female")}</option>
+                    <option value="OTHER">{tr("Other")}</option>
+                    <option value="UNKNOWN">{tr("Unknown")}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1">Status</label>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">{tr("Status")}</label>
                   <select
                     value={newIsLiving ? "LIVING" : "DECEASED"}
                     onChange={(e) => setNewIsLiving(e.target.value === "LIVING")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
-                    <option value="LIVING">Living</option>
-                    <option value="DECEASED">Deceased</option>
+                    <option value="LIVING">{tr("Living")}</option>
+                    <option value="DECEASED">{tr("Deceased")}</option>
                   </select>
                 </div>
               </div>
@@ -1863,17 +1895,17 @@ export default function FamilyTreePage() {
               {/* Birth & Death Details */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1">Birth Year</label>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">{tr("Birth Year")}</label>
                   <input
                     type="number"
                     value={newBirthYear}
                     onChange={(e) => setNewBirthYear(e.target.value)}
-                    placeholder="e.g. 1968"
+                    placeholder={tr("e.g. 1968")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1">Birth Date</label>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">{tr("Birth Date")}</label>
                   <input
                     type="date"
                     value={newBirthDate}
@@ -1882,36 +1914,36 @@ export default function FamilyTreePage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1">Place of Birth</label>
+                  <label className="block font-medium text-[#2B2B2B] mb-1">{tr("Place of Birth")}</label>
                   <input
                     type="text"
                     value={newBirthPlace}
                     onChange={(e) => setNewBirthPlace(e.target.value)}
-                    placeholder="e.g. North Shewa"
+                    placeholder={tr("e.g. North Shewa")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
               </div>
 
               {!newIsLiving && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-[#F6F1E9]/50 border border-[#EAE3D6]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-[#F6F1E9]/50 dark:bg-[#221C17] border border-[#EAE3D6] dark:border-[#342B22]">
                   <div>
-                    <label className="block font-medium text-[#2B2B2B] mb-1">Death Year</label>
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">{tr("Death Year")}</label>
                     <input
                       type="number"
                       value={newDeathYear}
                       onChange={(e) => setNewDeathYear(e.target.value)}
-                      placeholder="e.g. 2019"
-                      className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                      placeholder={tr("e.g. 2019")}
+                      className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] bg-white dark:bg-[#1D1814] text-[#2B2B2B] dark:text-[#F4EDE2] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                     />
                   </div>
                   <div>
-                    <label className="block font-medium text-[#2B2B2B] mb-1">Death Date</label>
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">{tr("Death Date")}</label>
                     <input
                       type="date"
                       value={newDeathDate}
                       onChange={(e) => setNewDeathDate(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                      className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] bg-white dark:bg-[#1D1814] text-[#2B2B2B] dark:text-[#F4EDE2] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                     />
                   </div>
                 </div>
@@ -2104,40 +2136,40 @@ export default function FamilyTreePage() {
 
                 {/* Inline Quick Parent Creator */}
                 {quickParentSlot && canDirectEdit && (
-                  <div className="p-3 rounded-lg bg-white border border-[#C18B58]/50 space-y-2.5">
-                    <p className="font-semibold text-[#2B2B2B]">
-                      Quick Create Missing {quickParentSlot === "FATHER" ? "Father" : "Mother"}
+                  <div className="p-3 rounded-lg bg-white dark:bg-[#1D1814] border border-[#C18B58]/50 space-y-2.5">
+                    <p className="font-semibold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                      {quickParentSlot === "FATHER" ? tr("Quick Create Missing Father") : tr("Quick Create Missing Mother")}
                     </p>
-                    {qpError && <p className="text-[11px] text-red-700">{qpError}</p>}
+                    {qpError && <p className="text-[11px] text-red-700 dark:text-red-300">{qpError}</p>}
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                       <input
                         type="text"
-                        placeholder="First name *"
+                        placeholder={tr("First name *")}
                         value={qpFirstName}
                         onChange={(e) => setQpFirstName(e.target.value)}
-                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8]"
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#3B3025] bg-white dark:bg-[#221C17] text-[#2B2B2B] dark:text-[#F4EDE2]"
                       />
                       <input
                         type="text"
-                        placeholder="Father's name"
+                        placeholder={tr("Father's name")}
                         value={qpFatherName}
                         onChange={(e) => setQpFatherName(e.target.value)}
-                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8]"
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#3B3025] bg-white dark:bg-[#221C17] text-[#2B2B2B] dark:text-[#F4EDE2]"
                       />
                       <input
                         type="number"
-                        placeholder="Birth year"
+                        placeholder={tr("Birth year")}
                         value={qpBirthYear}
                         onChange={(e) => setQpBirthYear(e.target.value)}
-                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8]"
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#3B3025] bg-white dark:bg-[#221C17] text-[#2B2B2B] dark:text-[#F4EDE2]"
                       />
                       <select
                         value={qpIsLiving ? "LIVING" : "DECEASED"}
                         onChange={(e) => setQpIsLiving(e.target.value === "LIVING")}
-                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white"
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#3B3025] bg-white dark:bg-[#221C17] text-[#2B2B2B] dark:text-[#F4EDE2]"
                       >
-                        <option value="LIVING">Living</option>
-                        <option value="DECEASED">Deceased</option>
+                        <option value="LIVING">{tr("Living")}</option>
+                        <option value="DECEASED">{tr("Deceased")}</option>
                       </select>
                     </div>
                     <div className="flex justify-end space-x-2">
@@ -2309,7 +2341,7 @@ export default function FamilyTreePage() {
                       type="text"
                       value={relExplanation}
                       onChange={(e) => setRelExplanation(e.target.value)}
-                      placeholder="Source / family note for these connections (optional, e.g. Oral history from aunt)"
+                      placeholder={tr("Source / family note for these connections (optional, e.g. Oral history from aunt)")}
                       className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-[11px]"
                     />
                     <label className="flex items-center space-x-2 pt-1 text-[11px] font-medium text-[#2B2B2B] cursor-pointer">
@@ -2319,7 +2351,7 @@ export default function FamilyTreePage() {
                         onChange={(e) => setConfirmParentLinks(e.target.checked)}
                         className="rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
                       />
-                      <span>I confirm the selected parent and relationship connections above are accurate.</span>
+                      <span>{tr("I confirm the selected parent and relationship connections above are accurate.")}</span>
                     </label>
                   </div>
                 )}
@@ -2346,23 +2378,23 @@ export default function FamilyTreePage() {
                     type="text"
                     value={newAvatarUrl}
                     onChange={(e) => setNewAvatarUrl(e.target.value)}
-                    placeholder="Or paste photo URL (https://...)"
-                    className="flex-1 px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white text-xs"
+                    placeholder={tr("Or paste photo URL (https://...)")}
+                    className="flex-1 px-3 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] bg-white dark:bg-[#1D1814] text-[#2B2B2B] dark:text-[#F4EDE2] text-xs"
                   />
                 </div>
               </div>
 
               {/* Biography */}
               <div>
-                <label className="block font-medium text-[#2B2B2B] mb-1">
-                  Biography &amp; Additional Notes
+                <label className="block font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
+                  {tr("Biography & Additional Notes")}
                 </label>
                 <textarea
                   rows={2}
                   value={newBio}
                   onChange={(e) => setNewBio(e.target.value)}
-                  placeholder="Share background, hometown, stories, or titles..."
-                  className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
+                  placeholder={tr("Share background, hometown, stories, or titles...")}
+                  className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] bg-white dark:bg-[#1D1814] text-[#2B2B2B] dark:text-[#F4EDE2] focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
                 />
               </div>
 
@@ -2401,6 +2433,46 @@ export default function FamilyTreePage() {
             </form>
           </div>
         </div>
+      )}
+      {expandedRelModal && (
+        <AddRelativeModal
+          familySlug={slug}
+          anchorPerson={{
+            id: expandedRelModal.person.id,
+            first_name: expandedRelModal.person.firstName,
+            full_name: expandedRelModal.person.fullName,
+            parents: expandedRelModal.person.parentIds
+              .map((pid) => personById[pid])
+              .filter(Boolean)
+              .map((p) => ({ id: p.id, first_name: p.firstName, full_name: p.fullName, gender: p.gender })),
+            children: expandedRelModal.person.childIds
+              .map((cid) => personById[cid])
+              .filter(Boolean)
+              .map((p) => ({ id: p.id, first_name: p.firstName, full_name: p.fullName, gender: p.gender })),
+            siblings: persons
+              .filter(
+                (other) =>
+                  other.id !== expandedRelModal.person.id &&
+                  (other.parentIds.some((pid) => expandedRelModal.person.parentIds.includes(pid)) ||
+                    expandedRelModal.person.siblingClaimIds.includes(other.id))
+              )
+              .map((p) => ({ id: p.id, first_name: p.firstName, full_name: p.fullName, gender: p.gender })),
+          }}
+          allPersons={persons.map((p) => ({
+            id: p.id,
+            first_name: p.firstName,
+            full_name: p.fullName,
+            gender: p.gender,
+          }))}
+          initialOption={expandedRelModal.option}
+          onClose={() => setExpandedRelModal(null)}
+          onSuccess={async (msg) => {
+            setExpandedRelModal(null);
+            setSelectedPerson(null);
+            setBanner({ type: "success", text: msg });
+            await loadTree(focusedPersonId);
+          }}
+        />
       )}
     </div>
   );

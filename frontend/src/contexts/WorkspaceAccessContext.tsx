@@ -13,6 +13,7 @@ export interface SubscriptionStatusSummary {
 export interface WorkspaceAccessState {
   loading: boolean;
   familyName: string;
+  coverImageUrl: string;
   roleCode: string;
   roleName: string;
   isOwner: boolean;
@@ -31,6 +32,7 @@ export interface WorkspaceAccessState {
 const DEFAULT_ACCESS: WorkspaceAccessState = {
   loading: true,
   familyName: "",
+  coverImageUrl: "",
   roleCode: "",
   roleName: "",
   isOwner: false,
@@ -81,6 +83,7 @@ export function WorkspaceAccessProvider({
         setState({
           loading: false,
           familyName: res.data.name || fallbackName,
+          coverImageUrl: res.data.cover_image_url || "",
           roleCode: access.role_code || "",
           roleName: access.role_name || "",
           isOwner: Boolean(access.is_owner),

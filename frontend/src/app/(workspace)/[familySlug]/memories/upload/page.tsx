@@ -148,11 +148,11 @@ function UploadMemoryContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile) {
-      setError("Please select a file from your computer to upload.");
+      setError(tr("Please select a file from your computer to upload."));
       return;
     }
     if (!title.trim()) {
-      setError("Please enter a title for this memory.");
+      setError(tr("Please enter a title for this memory."));
       return;
     }
 
@@ -203,14 +203,14 @@ function UploadMemoryContent() {
       });
 
       if (!createRes.success || !createRes.data?.id) {
-        setError(createRes.error?.message || "File uploaded, but failed to save memory details.");
+        setError(tr(createRes.error?.message || "File uploaded, but failed to save memory details."));
         setIsSubmitting(false);
         return;
       }
 
       setCreatedMemoryId(createRes.data.id);
     } catch {
-      setError("Network error while saving memory to your family vault.");
+      setError(tr("Network error while saving memory to your family vault."));
     } finally {
       setIsSubmitting(false);
     }
@@ -401,7 +401,7 @@ function UploadMemoryContent() {
                   </label>
                   <input
                     type="text"
-                    placeholder="Addis Ababa, Gondar..."
+                    placeholder={tr("Addis Ababa, Gondar...")}
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"

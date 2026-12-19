@@ -19,7 +19,7 @@ function maskEmail(email: string): string {
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const rawEmailParam = searchParams.get("email");
   const rawNextParam = searchParams.get("next");
   const safeNext =
@@ -80,7 +80,7 @@ function VerifyEmailContent() {
   const handleVerify = async (codeToVerify?: string) => {
     const code = codeToVerify || otp.join("");
     if (!codeToVerify && code.length < 6) {
-      setErrorMsg("Please enter the complete 6-digit verification code.");
+      setErrorMsg(tr("Please enter the complete 6-digit verification code."));
       return;
     }
 
@@ -101,7 +101,7 @@ function VerifyEmailContent() {
     setLoading(false);
 
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Invalid or expired verification code.");
+      setErrorMsg(tr(res.error?.message || "Invalid or expired verification code."));
       return;
     }
 
@@ -123,7 +123,7 @@ function VerifyEmailContent() {
 
   const handleResendCode = async () => {
     if (!rawEmailParam) {
-      setErrorMsg("Email address is missing. Please return to registration and try again.");
+      setErrorMsg(tr("Email address is missing. Please return to registration and try again."));
       return;
     }
 
@@ -139,39 +139,39 @@ function VerifyEmailContent() {
     setResendLoading(false);
 
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to resend verification email. Please try again.");
+      setErrorMsg(tr(res.error?.message || "Failed to resend verification email. Please try again."));
       return;
     }
 
     setCountdown(45);
     setOtp(["", "", "", "", "", ""]);
-    setResendSuccessMsg(res.message || "A new verification code has been sent to your email.");
+    setResendSuccessMsg(tr(res.message || "A new verification code has been sent to your email."));
   };
 
   return (
-    <div className="bg-white py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] text-center">
+    <div className="bg-white dark:bg-[#1D1814] py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] text-center">
       {/* Brand Header */}
       <Link href="/" className="inline-block mb-4">
-        <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
+        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#F4EDE2]">KinKeep</span>
       </Link>
 
       {/* STATE 2: SUCCESS STATE (Figma Page 17) */}
       {verifiedSuccess ? (
         <div className="space-y-6">
-          <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 border border-emerald-200 shadow-sm">
+          <div className="w-14 h-14 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mx-auto mb-4 border border-emerald-200 dark:border-emerald-800/50 shadow-sm">
             <CheckCircle className="w-7 h-7" />
           </div>
 
           <div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-              Email Verified
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+              {tr("Email Verified")}
             </h2>
-            <p className="text-xs sm:text-sm text-[#5A5A5A] mt-2 max-w-sm mx-auto font-light leading-relaxed">
-              One more connection, safely kept. Your email is verified and your family’s story can begin.
+            <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#A1A1AA] mt-2 max-w-sm mx-auto font-light leading-relaxed">
+              {tr("One more connection, safely kept. Your email is verified and your family's story can begin.")}
             </p>
           </div>
 
-          <div className="inline-block py-1.5 px-4 rounded-full bg-[#F6F1E9] border border-[#EAE3D6] text-xs font-mono text-[#5A5A5A]">
+          <div className="inline-block py-1.5 px-4 rounded-full bg-[#F6F1E9] dark:bg-[#1C1C22] border border-[#EAE3D6] dark:border-[#34343C] text-xs font-mono text-[#5A5A5A] dark:text-[#D4D4D8]">
             {maskEmail(emailParam)}
           </div>
 
@@ -180,25 +180,25 @@ function VerifyEmailContent() {
               href={safeNext || "/workspaces"}
               className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
-              {safeNext ? "Continue to Your Invitation" : "Continue to KinKeep"}
+              {safeNext ? tr("Continue to Your Invitation") : tr("Continue to KinKeep")}
             </Link>
             <div>
               <Link
                 href="/login"
-                className="text-xs font-medium text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
+                className="text-xs font-medium text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white transition-colors"
               >
-                Return to Login
+                {tr("Return to Login")}
               </Link>
             </div>
           </div>
 
           {/* Security Note */}
-          <div className="pt-6 border-t border-[#EAE3D6] text-left">
-            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold mb-1">
-              A LITTLE SECURITY FOR WHAT MATTERS MOST
+          <div className="pt-6 border-t border-[#EAE3D6] dark:border-[#242429] text-left">
+            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold mb-1">
+              {tr("A LITTLE SECURITY FOR WHAT MATTERS MOST")}
             </p>
-            <p className="text-xs text-[#5A5A5A] font-light">
-              Never share your password or credentials with anyone. KinKeep will never ask for them.
+            <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
+              {tr("Never share your password or credentials with anyone. KinKeep will never ask for them.")}
             </p>
           </div>
         </div>
@@ -252,6 +252,7 @@ function VerifyEmailContent() {
                     }}
                     type="text"
                     inputMode="numeric"
+                    data-keyboard-mode="latin"
                     maxLength={1}
                     value={digit}
                     onChange={(e) => handleChange(idx, e.target.value)}

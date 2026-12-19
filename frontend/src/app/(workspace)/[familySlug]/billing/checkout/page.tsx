@@ -400,24 +400,25 @@ function BillingCheckoutContent() {
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block font-semibold">Bank Transfer Reference Number *</label>
+                          <label className="mb-1 block font-semibold">{tr("Bank Transfer Reference Number")} *</label>
                           <input
                             type="text"
+                            data-keyboard-mode="latin"
                             required
                             minLength={4}
                             value={bankRef}
                             onChange={(e) => setBankRef(e.target.value)}
-                            placeholder="e.g. FT2634890123"
+                            placeholder={tr("e.g. FT2634890123")}
                             className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5 dark:border-[#342B22] dark:bg-[#1D1814]"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block font-semibold">Transfer Date / Note (Optional)</label>
+                          <label className="mb-1 block font-semibold">{tr("Transfer Date / Note (Optional)")}</label>
                           <input
                             type="text"
                             value={bankNote}
                             onChange={(e) => setBankNote(e.target.value)}
-                            placeholder="Sender name or branch"
+                            placeholder={tr("Sender name or branch")}
                             className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5 dark:border-[#342B22] dark:bg-[#1D1814]"
                           />
                         </div>

@@ -75,7 +75,7 @@ export default function FamilyEventsPage() {
       setLoading(false);
 
       if (!res.success) {
-        setErrorMsg(res.error?.message || "Could not load family events.");
+        setErrorMsg(tr(res.error?.message || "Could not load family events."));
         setEvents([]);
         return;
       }
@@ -238,7 +238,7 @@ export default function FamilyEventsPage() {
             <div className="flex items-center rounded-xl border border-[#EAE3D6] bg-white p-1">
               <button
                 onClick={() => setViewMode("cards")}
-                title="Grid Cards"
+                title={tr("Grid Cards")}
                 className={`rounded-lg p-1.5 transition ${
                   viewMode === "cards" ? "bg-[#F6F1E9] text-[#C18B58]" : "text-[#736B5E]"
                 }`}
@@ -247,7 +247,7 @@ export default function FamilyEventsPage() {
               </button>
               <button
                 onClick={() => setViewMode("list")}
-                title="List View"
+                title={tr("List View")}
                 className={`rounded-lg p-1.5 transition ${
                   viewMode === "list" ? "bg-[#F6F1E9] text-[#C18B58]" : "text-[#736B5E]"
                 }`}

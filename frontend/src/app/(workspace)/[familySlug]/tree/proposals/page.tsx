@@ -238,10 +238,10 @@ export default function TreeProposalsPage() {
     setCsSubmitting(false);
     if (res.success) {
       setCsNote("");
-      setFeedback({ type: "success", text: res.message || "Cross-space identity link requested." });
+      setFeedback({ type: "success", text: tr(res.message || "Cross-space identity link requested.") });
       await fetchProposalsAndLinks();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || "Could not submit cross-space link request." });
+      setFeedback({ type: "error", text: tr(res.error?.message || "Could not submit cross-space link request.") });
     }
   };
 
@@ -254,10 +254,10 @@ export default function TreeProposalsPage() {
     });
     setBusyId(null);
     if (res.success) {
-      setFeedback({ type: "success", text: res.message || `Cross-space link ${action}d.` });
+      setFeedback({ type: "success", text: tr(res.message || `Cross-space link ${action}d.`) });
       await fetchProposalsAndLinks();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || `Failed to ${action} cross-space link.` });
+      setFeedback({ type: "error", text: tr(res.error?.message || `Failed to ${action} cross-space link.`) });
     }
   };
 
@@ -270,10 +270,10 @@ export default function TreeProposalsPage() {
     });
     setBusyId(null);
     if (res.success) {
-      setFeedback({ type: "success", text: res.message || `Proposal ${action}d.` });
+      setFeedback({ type: "success", text: tr(res.message || `Proposal ${action}d.`) });
       await fetchProposalsAndLinks();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || `Failed to ${action} proposal.` });
+      setFeedback({ type: "error", text: tr(res.error?.message || `Failed to ${action} proposal.`) });
     }
   };
 
@@ -285,10 +285,10 @@ export default function TreeProposalsPage() {
     });
     setBusyId(null);
     if (res.success) {
-      setFeedback({ type: "success", text: res.message || `Profile link ${action}d.` });
+      setFeedback({ type: "success", text: tr(res.message || `Profile link ${action}d.`) });
       await fetchProposalsAndLinks();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || `Failed to ${action} profile link.` });
+      setFeedback({ type: "error", text: tr(res.error?.message || `Failed to ${action} profile link.`) });
     }
   };
 
@@ -308,10 +308,10 @@ export default function TreeProposalsPage() {
     });
     setBusyId(null);
     if (res.success) {
-      setFeedback({ type: "success", text: res.message || `Claim ${action}d.` });
+      setFeedback({ type: "success", text: tr(res.message || `Claim ${action}d.`) });
       await fetchProposalsAndLinks();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || `Failed to ${action} claim.` });
+      setFeedback({ type: "error", text: tr(res.error?.message || `Failed to ${action} claim.`) });
     }
   };
 
@@ -476,7 +476,7 @@ export default function TreeProposalsPage() {
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <input
                         type="text"
-                        placeholder="Verification note (optional)"
+                        placeholder={tr("Verification note (optional)")}
                         value={reviewNoteById[cl.id] || ""}
                         onChange={(e) =>
                           setReviewNoteById((prev) => ({ ...prev, [cl.id]: e.target.value }))
@@ -578,7 +578,7 @@ export default function TreeProposalsPage() {
                       onChange={(e) =>
                         setReviewNoteById({ ...reviewNoteById, [prop.id]: e.target.value })
                       }
-                      placeholder="Optional review note (shown to proposer and saved in audit log)"
+                      placeholder={tr("Optional review note (shown to proposer and saved in audit log)")}
                       className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] text-xs bg-white"
                     />
                     <div className="flex justify-end space-x-3">
@@ -745,7 +745,7 @@ export default function TreeProposalsPage() {
                     type="text"
                     value={csNote}
                     onChange={(e) => setCsNote(e.target.value)}
-                    placeholder="e.g. Same Kidanemariam linking paternal (Mikres) and maternal (Atnafework Dagne) spaces"
+                    placeholder={tr("e.g. Same person linking paternal and maternal spaces")}
                     className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                   />
                 </div>

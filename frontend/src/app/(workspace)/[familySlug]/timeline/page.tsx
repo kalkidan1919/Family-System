@@ -277,7 +277,7 @@ export default function FamilyTimelinePage() {
                     required
                     value={newYear}
                     onChange={(e) => setNewYear(e.target.value)}
-                    placeholder="1974"
+                    placeholder={tr("1974")}
                     className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   />
                 </div>
@@ -308,7 +308,7 @@ export default function FamilyTimelinePage() {
                   required
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Enkutatash Celebration in Gondar"
+                  placeholder={tr("e.g. Enkutatash Celebration in Gondar")}
                   className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>

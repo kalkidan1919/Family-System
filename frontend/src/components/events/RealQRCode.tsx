@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import QRCode from "qrcode";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface RealQRCodeProps {
   value: string;
@@ -16,6 +17,7 @@ export default function RealQRCode({
   className = "",
   onDataUrlReady,
 }: RealQRCodeProps) {
+  const { tr } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export default function RealQRCode({
       width={size}
       height={size}
       className={className}
-      aria-label="Event QR code"
+      aria-label={tr("Event QR code")}
     />
   );
 }

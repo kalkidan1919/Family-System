@@ -83,7 +83,7 @@ export default function GuestPhotoModerationPage() {
       }),
     });
     if (!res.success) {
-      setError(res.error?.message || "Failed to approve submission.");
+      setError(tr(res.error?.message || "Failed to approve submission."));
       return;
     }
     setSubmissions((prev) =>
@@ -101,7 +101,7 @@ export default function GuestPhotoModerationPage() {
       }),
     });
     if (!res.success) {
-      setError(res.error?.message || "Failed to reject submission.");
+      setError(tr(res.error?.message || "Failed to reject submission."));
       return;
     }
     setSubmissions((prev) =>

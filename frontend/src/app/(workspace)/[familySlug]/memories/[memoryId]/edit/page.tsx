@@ -69,7 +69,7 @@ export default function EditMemoryMetadataPage() {
       ]);
 
       if (!memRes.success || !memRes.data) {
-        setError(memRes.error?.message || "Unable to load memory for editing.");
+        setError(tr(memRes.error?.message || "Unable to load memory for editing."));
         setLoading(false);
         return;
       }
@@ -117,7 +117,7 @@ export default function EditMemoryMetadataPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError("Title is required.");
+      setError(tr("Title is required."));
       return;
     }
 
@@ -142,7 +142,7 @@ export default function EditMemoryMetadataPage() {
 
     setIsSaving(false);
     if (!res.success) {
-      setError(res.error?.message || "Failed to save memory changes.");
+      setError(tr(res.error?.message || "Failed to save memory changes."));
       return;
     }
 
@@ -160,7 +160,7 @@ export default function EditMemoryMetadataPage() {
     setIsTrashing(false);
     if (!res.success) {
       setShowTrashConfirm(false);
-      setError(res.error?.message || "Failed to move memory to trash.");
+      setError(tr(res.error?.message || "Failed to move memory to trash."));
       return;
     }
     router.push(`/${slug}/memories/trash`);

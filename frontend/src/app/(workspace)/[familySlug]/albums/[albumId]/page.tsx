@@ -70,7 +70,7 @@ export default function AlbumDetailPage() {
           }))
         );
       } else {
-        setError(res.error?.message || "Album not found.");
+        setError(tr(res.error?.message || "Album not found."));
       }
       setLoading(false);
     }

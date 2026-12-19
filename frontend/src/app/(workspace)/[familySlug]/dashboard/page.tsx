@@ -17,7 +17,7 @@ import {
   Loader2,
   MapPin,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -27,6 +27,8 @@ interface DashboardSummary {
   family_slug: string;
   origin_city?: string;
   origin_country?: string;
+  cover_image_url?: string;
+  privacy?: string;
   member_count: number;
   generations_count: number;
   memories_count: number;
@@ -90,50 +92,68 @@ export default function FamilyDashboardPage() {
   const originCity = summary?.origin_city || "";
   const originCountry = summary?.origin_country || "";
   const locationBanner = [originCity, originCountry].filter(Boolean).join(", ");
+  const heroBgUrl =
+    resolveMediaUrl(summary?.cover_image_url || access.coverImageUrl) ||
+    "/assets/images/hero-family.jpeg";
+  const workspaceThumbUrl = resolveMediaUrl(summary?.cover_image_url || access.coverImageUrl);
 
   return (
     <div className="space-y-8 pb-12">
       {/* 1. WELCOME HERO BANNER */}
-      <div className="relative rounded-2xl overflow-hidden bg-[#2B2B2B] text-white p-8 sm:p-10 shadow-sm border border-[#EAE3D6]">
-        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-transparent z-0" />
+      <div className="relative rounded-2xl overflow-hidden bg-[#2B2B2B] text-white p-8 sm:p-10 shadow-sm border border-[#EAE3D6] dark:border-[#2D2D34]">
+        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/25 z-0" />
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-30 mix-blend-overlay z-0"
-          style={{ backgroundImage: "url('/assets/images/hero-family.jpeg')" }}
+          className="absolute inset-0 bg-cover bg-center opacity-40 mix-blend-overlay z-0"
+          style={{ backgroundImage: `url('${heroBgUrl}')` }}
         />
 
-        <div className="relative z-10 max-w-2xl space-y-4">
-          {locationBanner && (
-            <div className="inline-flex items-center space-x-2 text-[10px] uppercase tracking-widest px-2.5 py-1 rounded bg-white/10 text-[#EAE3D6] font-semibold border border-white/20">
-              <Sparkles className="w-3.5 h-3.5 text-[#C18B58]" />
-              <span>ROOTED IN {locationBanner.toUpperCase()}</span>
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-6">
+          {workspaceThumbUrl && (
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-white/30 shadow-lg shrink-0 bg-black/30">
+              <img
+                src={workspaceThumbUrl}
+                alt={familyName}
+                className="w-full h-full object-cover"
+              />
             </div>
           )}
 
-          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal leading-tight text-white">
-            {familyName} Archive
-          </h1>
-
-          <p className="text-sm text-[#EAE3D6] font-light leading-relaxed">
-            One shared home for stories, photographs, family events, and the living branches of your family tree.
-          </p>
-
-          <div className="pt-2 flex flex-wrap gap-3">
-            <Link
-              href={`/${slug}/tree`}
-              className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
-            >
-              <GitFork className="w-3.5 h-3.5" />
-              <span>{t("nav.familyTree", "Family Tree")}</span>
-            </Link>
-            {!access.loading && access.canManageMembers && (
-              <Link
-                href={`/${slug}/members/invite`}
-                className="inline-flex items-center px-4 py-2 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium border border-white/20 transition-colors space-x-1.5"
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>{t("members.invite", "Invite Relative")}</span>
-              </Link>
+          <div className="max-w-2xl space-y-4">
+            {locationBanner && (
+              <div className="inline-flex items-center space-x-2 text-[10px] uppercase tracking-widest px-2.5 py-1 rounded bg-white/10 text-[#EAE3D6] font-semibold border border-white/20">
+                <Sparkles className="w-3.5 h-3.5 text-[#C18B58]" />
+                <span>
+                  {tr("ROOTED IN")} {locationBanner.toUpperCase()}
+                </span>
+              </div>
             )}
+
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal leading-tight text-white">
+              {familyName} {tr("Archive")}
+            </h1>
+
+            <p className="text-sm text-[#EAE3D6] font-light leading-relaxed">
+              {tr("One shared home for stories, photographs, family events, and the living branches of your family tree.")}
+            </p>
+
+            <div className="pt-2 flex flex-wrap gap-3">
+              <Link
+                href={`/${slug}/tree`}
+                className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
+              >
+                <GitFork className="w-3.5 h-3.5" />
+                <span>{t("nav.familyTree", "Family Tree")}</span>
+              </Link>
+              {!access.loading && access.canManageMembers && (
+                <Link
+                  href={`/${slug}/members/invite`}
+                  className="inline-flex items-center px-4 py-2 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium border border-white/20 transition-colors space-x-1.5"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>{t("members.invite", "Invite Relative")}</span>
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </div>

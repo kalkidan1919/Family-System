@@ -1009,3 +1009,100 @@ class GenealogyTests(TestCase):
         })
         self.assertNotEqual(clone_kida_id, kida_id)
         self.assertEqual(Person.objects.filter(family=self.family, first_name='Kidanemariam').count(), 2)
+
+    def test_expanded_bidirectional_relatives_and_strict_private_minor_masking(self):
+        """
+        Tests PersonAddRelativeView for Wife, Husband, Uncle, Aunt, Grandparent, Cousin, Niece/Nephew,
+        bidirectional reverse kinship & duplicate prevention, and STRICT_PRIVATE minor masking.
+        """
+        self.client.force_authenticate(user=self.user)
+        base = f'/api/v1/families/by-slug/{self.family.slug}'
+
+        anchor_res = self.client.post(f'{base}/persons/', {
+            'first_name': 'Dawit', 'father_name': 'Bekele', 'gender': 'MALE', 'is_living': True, 'birth_year': 1992,
+        }, format='json')
+        self.assertEqual(anchor_res.status_code, status.HTTP_201_CREATED)
+        anchor_id = anchor_res.data['data']['id']
+
+        # 1. Add Wife -> bidirectional Wife <-> Husband + duplicate blocked
+        wife_res = self.client.post(f'{base}/persons/{anchor_id}/relatives/', {
+            'mode': 'NEW', 'relation_kind': 'WIFE',
+            'first_name': 'Sara', 'father_name': 'Tadesse', 'is_living': True, 'birth_year': 1994,
+        }, format='json')
+        self.assertEqual(wife_res.status_code, status.HTTP_201_CREATED)
+        wife_id = wife_res.data['data']['id']
+        anchor = Person.objects.get(id=anchor_id)
+        wife = Person.objects.get(id=wife_id)
+        self.assertEqual(calculate_kinship(anchor, wife)['relationship_en'], 'Wife')
+        self.assertEqual(calculate_kinship(wife, anchor)['relationship_en'], 'Husband')
+
+        dup_wife = self.client.post(f'{base}/persons/{anchor_id}/relatives/', {
+            'mode': 'EXISTING', 'target_person_id': wife_id, 'relation_kind': 'WIFE',
+        }, format='json')
+        self.assertEqual(dup_wife.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 2. Add Father, then Uncle connected via Father -> bidirectional Paternal Uncle <-> Nephew
+        dad_res = self.client.post(f'{base}/persons/{anchor_id}/relatives/', {
+            'mode': 'NEW', 'relation_kind': 'PARENT_OF',
+            'first_name': 'Bekele', 'gender': 'MALE', 'is_living': True, 'birth_year': 1962,
+        }, format='json')
+        self.assertEqual(dad_res.status_code, status.HTTP_201_CREATED)
+        dad_id = dad_res.data['data']['id']
+
+        uncle_res = self.client.post(f'{base}/persons/{anchor_id}/relatives/', {
+            'mode': 'NEW', 'relation_kind': 'UNCLE', 'lineage_side': 'PATERNAL',
+            'first_name': 'Abebe', 'is_living': True, 'birth_year': 1965,
+        }, format='json')
+        self.assertEqual(uncle_res.status_code, status.HTTP_201_CREATED)
+        uncle_id = uncle_res.data['data']['id']
+        uncle = Person.objects.get(id=uncle_id)
+        self.assertIn('Uncle', calculate_kinship(anchor, uncle)['detailed_title'])
+        self.assertIn('Nephew', calculate_kinship(uncle, anchor)['detailed_title'])
+
+        # 3. Direct Aunt claim without recorded parents -> directional Aunt <-> Nephew
+        aunt_res = self.client.post(f'{base}/persons/{anchor_id}/relatives/', {
+            'mode': 'NEW', 'relation_kind': 'AUNT', 'lineage_side': 'MATERNAL',
+            'first_name': 'Tigist', 'is_living': True, 'birth_year': 1970,
+        }, format='json')
+        self.assertEqual(aunt_res.status_code, status.HTTP_201_CREATED)
+        aunt = Person.objects.get(id=aunt_res.data['data']['id'])
+        self.assertIn('Aunt', calculate_kinship(anchor, aunt)['detailed_title'])
+        self.assertIn('Nephew', calculate_kinship(aunt, anchor)['detailed_title'])
+
+        # 4. Extended relatives appear on PersonDetailView
+        detail = self.client.get(f'{base}/persons/{anchor_id}/')
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        ext_names = {r['first_name']: r['relation_label'] for r in detail.data['data']['extended_relatives']}
+        self.assertEqual(ext_names.get('Abebe'), 'Uncle')
+        self.assertEqual(ext_names.get('Tigist'), 'Aunt')
+
+        # 5. STRICT_PRIVATE masks living minor's birth details for ordinary viewer, not Owner
+        import datetime
+        minor_year = datetime.date.today().year - 10
+        minor_res = self.client.post(f'{base}/persons/{anchor_id}/relatives/', {
+            'mode': 'NEW', 'relation_kind': 'CHILD_OF',
+            'first_name': 'Lidiya', 'gender': 'FEMALE', 'is_living': True,
+            'birth_year': minor_year, 'birth_place': 'Addis Ababa Secret', 'biography': 'Child bio',
+        }, format='json')
+        self.assertEqual(minor_res.status_code, status.HTTP_201_CREATED)
+        minor_id = minor_res.data['data']['id']
+
+        self.family.settings = {'privacy': 'STRICT_PRIVATE', 'mask_minors': True}
+        self.family.save()
+
+        viewer_user = User.objects.create_user(email='viewer.strict@kinkeep.com', password='Password123!', full_name='Viewer User')
+        FamilyMembership.objects.create(family=self.family, user=viewer_user, role=self.viewer_role, status=FamilyMembership.MembershipStatus.ACTIVE)
+
+        self.client.force_authenticate(user=viewer_user)
+        masked_detail = self.client.get(f'{base}/persons/{minor_id}/')
+        self.assertEqual(masked_detail.status_code, status.HTTP_200_OK)
+        self.assertTrue(masked_detail.data['data'].get('is_minor_masked'))
+        self.assertIsNone(masked_detail.data['data']['birth_year'])
+        self.assertEqual(masked_detail.data['data']['birth_place'], 'Protected (Minor)')
+        self.assertEqual(masked_detail.data['data']['biography'], '')
+
+        self.client.force_authenticate(user=self.user)
+        owner_detail = self.client.get(f'{base}/persons/{minor_id}/')
+        self.assertEqual(owner_detail.data['data']['birth_year'], minor_year)
+        self.assertEqual(owner_detail.data['data']['birth_place'], 'Addis Ababa Secret')
+

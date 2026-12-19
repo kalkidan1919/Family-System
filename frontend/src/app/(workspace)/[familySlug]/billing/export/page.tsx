@@ -10,7 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 export default function HeritageExportPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [counts, setCounts] = useState<any>(null);
@@ -28,7 +28,7 @@ export default function HeritageExportPage() {
       if (res.success && res.data) {
         setCounts(res.data);
       } else {
-        setErrorMsg(res.error?.message || "Only billing administrators can export the family archive.");
+        setErrorMsg(tr(res.error?.message || "Only billing administrators can export the family archive."));
       }
       setLoading(false);
     }
@@ -49,7 +49,7 @@ export default function HeritageExportPage() {
         credentials: "include",
       });
       if (!res.ok) {
-        setErrorMsg("Failed to generate offline archive ZIP.");
+        setErrorMsg(tr("Failed to generate offline archive ZIP."));
         return;
       }
       const blob = await res.blob();
@@ -63,7 +63,7 @@ export default function HeritageExportPage() {
       URL.revokeObjectURL(url);
       setLastExportedAt(new Date().toLocaleTimeString());
     } catch {
-      setErrorMsg("Network error while downloading archive ZIP.");
+      setErrorMsg(tr("Network error while downloading archive ZIP."));
     } finally {
       setIsDownloading(false);
     }
@@ -100,24 +100,24 @@ export default function HeritageExportPage() {
         )}
 
         {lastExportedAt && (
-          <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+          <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 text-xs text-emerald-800 dark:text-emerald-200">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <span>Live archive ZIP downloaded at {lastExportedAt}.</span>
+            <span>{tr("Live archive ZIP downloaded at")} {lastExportedAt}.</span>
           </div>
         )}
 
-        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
+        <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] p-6 shadow-sm md:p-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="space-y-2 max-w-xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] px-3 py-1 text-[11px] font-semibold text-[#C18B58]">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] dark:bg-[#221C17] px-3 py-1 text-[11px] font-semibold text-[#C18B58]">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                <span>You Own Your Family Data</span>
+                <span>{tr("You Own Your Family Data")}</span>
               </div>
-              <h2 className="font-serif text-2xl font-bold text-[#2B2B2B]">
-                Export Live Workspace Backup (ZIP)
+              <h2 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+                {tr("Export Live Workspace Backup (ZIP)")}
               </h2>
-              <p className="text-xs leading-relaxed text-[#736B5E]">
-                Downloads a structured ZIP bundle directly from your database containing your family profile, genealogy records, stories, events, memory metadata, and albums.
+              <p className="text-xs leading-relaxed text-[#736B5E] dark:text-[#B9AA95]">
+                {tr("Downloads a structured ZIP bundle directly from your database containing your family profile, genealogy records, stories, events, memory metadata, and albums.")}
               </p>
             </div>
 
@@ -130,12 +130,12 @@ export default function HeritageExportPage() {
               {isDownloading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Packaging Archive...</span>
+                  <span>{tr("Packaging Archive...")}</span>
                 </>
               ) : (
                 <>
                   <Download className="h-4 w-4" />
-                  <span>Download Archive ZIP</span>
+                  <span>{tr("Download Archive ZIP")}</span>
                 </>
               )}
             </button>
@@ -146,21 +146,21 @@ export default function HeritageExportPage() {
               <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
             </div>
           ) : counts ? (
-            <div className="mt-8 grid grid-cols-2 gap-4 border-t border-[#EAE3D6] pt-6 sm:grid-cols-5">
+            <div className="mt-8 grid grid-cols-2 gap-4 border-t border-[#EAE3D6] dark:border-[#342B22] pt-6 sm:grid-cols-5">
               {[
-                { label: "Tree Persons", value: counts.persons_count ?? 0 },
-                { label: "Family Stories", value: counts.stories_count ?? 0 },
-                { label: "Events", value: counts.events_count ?? 0 },
-                { label: "Vault Memories", value: counts.memories_count ?? 0 },
-                { label: "Albums", value: counts.albums_count ?? 0 },
+                { label: tr("Tree Persons"), value: counts.persons_count ?? 0 },
+                { label: tr("Family Stories"), value: counts.stories_count ?? 0 },
+                { label: tr("Events"), value: counts.events_count ?? 0 },
+                { label: tr("Vault Memories"), value: counts.memories_count ?? 0 },
+                { label: tr("Albums"), value: counts.albums_count ?? 0 },
               ].map((stat) => (
                 <div
                   key={stat.label}
-                  className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 text-center"
+                  className="rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] p-4 text-center"
                 >
                   <Archive className="mx-auto h-4 w-4 text-[#C18B58]" />
-                  <p className="mt-2 font-serif text-xl font-bold text-[#2B2B2B]">{stat.value}</p>
-                  <p className="text-[11px] text-[#736B5E]">{stat.label}</p>
+                  <p className="mt-2 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">{stat.value}</p>
+                  <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">{stat.label}</p>
                 </div>
               ))}
             </div>

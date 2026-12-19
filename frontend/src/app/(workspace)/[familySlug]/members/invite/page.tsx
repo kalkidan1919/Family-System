@@ -78,7 +78,7 @@ export default function InviteMemberPage() {
           detailMessage = firstVal;
         }
       }
-      setErrorMessage(detailMessage || res.error?.message || "Failed to dispatch invitation.");
+      setErrorMessage(tr(detailMessage || res.error?.message || "Failed to dispatch invitation."));
     }
   };
 
@@ -173,7 +173,7 @@ export default function InviteMemberPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Hana Mekonnen"
+                  placeholder={tr("e.g. Hana Mekonnen")}
                   className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>
@@ -187,7 +187,7 @@ export default function InviteMemberPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="hana@example.com"
+                  placeholder={tr("hana@example.com")}
                   className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>

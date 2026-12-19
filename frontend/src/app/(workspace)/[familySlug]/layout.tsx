@@ -21,7 +21,7 @@ export default function FamilyWorkspaceLayout({
 
   return (
     <WorkspaceAccessProvider familySlug={familySlug} fallbackName={title}>
-      <div className="h-screen overflow-hidden flex bg-ivory-100">
+      <div className="h-screen overflow-hidden flex bg-ivory-100 dark:bg-[#0B0B0D]">
         {/* Persistent Fixed / Collapsible Left Sidebar */}
         <WorkspaceSidebar familySlug={familySlug} familyName={title} />
 

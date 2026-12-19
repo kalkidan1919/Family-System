@@ -57,7 +57,7 @@ export default function AcceptInvitationPage() {
       if (res.success && res.data) {
         setInvitation(res.data);
       } else {
-        setErrorMessage(res.error?.message || "This invitation link is invalid or has expired.");
+        setErrorMessage(tr(res.error?.message || "This invitation link is invalid or has expired."));
       }
       setInspectLoading(false);
     }
@@ -122,11 +122,13 @@ export default function AcceptInvitationPage() {
       } else if (res.error?.code === "INVITATION_EMAIL_MISMATCH") {
         setEmailMismatch(true);
         setErrorMessage(
-          res.error?.message ||
-            "You are signed in with a different email than the invited recipient."
+          tr(
+            res.error?.message ||
+              "You are signed in with a different email than the invited recipient."
+          )
         );
       } else {
-        setErrorMessage(res.error?.message || "Failed to accept invitation.");
+        setErrorMessage(tr(res.error?.message || "Failed to accept invitation."));
       }
     }
   };

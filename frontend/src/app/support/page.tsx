@@ -17,7 +17,7 @@ import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function UserSupportCenterPage() {
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const [tickets, setTickets] = useState<any[]>([]);
   const [families, setFamilies] = useState<any[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
@@ -65,9 +65,9 @@ export default function UserSupportCenterPage() {
         return tRes.data.find((x: any) => x.id === targetId) || tRes.data[0] || null;
       });
     } else {
-      setErrorMsg(tRes.error?.message || "Please sign in to view or submit support tickets.");
+      setErrorMsg(tr(tRes.error?.message || "Please sign in to view or submit support tickets."));
     }
-  }, []);
+  }, [tr]);
 
   useEffect(() => {
     loadData();
@@ -98,12 +98,12 @@ export default function UserSupportCenterPage() {
     });
     setSubmitting(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to submit support ticket.");
+      setErrorMsg(tr(res.error?.message || "Failed to submit support ticket."));
       return;
     }
     setSubject("");
     setDescription("");
-    setSuccessMsg(res.message || "Support ticket submitted.");
+    setSuccessMsg(tr(res.message || "Support ticket submitted."));
     setSelectedTicket(res.data);
     loadData();
   };
@@ -119,7 +119,7 @@ export default function UserSupportCenterPage() {
     });
     setSendingReply(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to send reply.");
+      setErrorMsg(tr(res.error?.message || "Failed to send reply."));
       return;
     }
     setReplyText("");

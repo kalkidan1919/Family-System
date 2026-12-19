@@ -22,6 +22,7 @@ class Family(UUIDModel, TimestampedModel):
     origin_city = models.CharField(max_length=120, blank=True, null=True)
     origin_country = models.CharField(max_length=100, default='Ethiopia')
     cover_media_id = models.UUIDField(null=True, blank=True)
+    cover_image_url = models.CharField(max_length=500, blank=True, default='')
     created_by = models.ForeignKey(User, on_delete=models.RESTRICT, related_name='created_families')
     current_steward = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name='stewarded_families'
@@ -54,15 +55,34 @@ class Family(UUIDModel, TimestampedModel):
         
         if not self.settings:
             self.settings = {
-                "privacy": "MEMBERS_ONLY",
+                "privacy": "PRIVATE",
+                "approval_mode": "ADMIN_APPROVAL",
+                "mask_minors": True,
                 "allow_guest_uploads": True,
                 "require_reviewer_approval": True,
                 "allow_cross_space_linking": False,
                 "allow_cross_space_discovery": False,
             }
         else:
-            self.settings.setdefault("allow_cross_space_linking", False)
-            self.settings.setdefault("allow_cross_space_discovery", False)
+            merged = dict(self.settings)
+            privacy_val = str(merged.get("privacy") or "PRIVATE").upper()
+            if privacy_val not in ("PRIVATE", "RESTRICTED", "STRICT_PRIVATE", "MEMBERS_ONLY"):
+                privacy_val = "PRIVATE"
+            merged["privacy"] = privacy_val
+            merged.setdefault("approval_mode", "ADMIN_APPROVAL")
+            merged.setdefault("mask_minors", True)
+            merged.setdefault("allow_guest_uploads", True)
+            merged.setdefault("require_reviewer_approval", True)
+            merged.setdefault("allow_cross_space_linking", False)
+            merged.setdefault("allow_cross_space_discovery", privacy_val == "RESTRICTED")
+            if privacy_val == "STRICT_PRIVATE":
+                merged["approval_mode"] = "ADMIN_APPROVAL"
+                merged["mask_minors"] = True
+                merged["allow_cross_space_linking"] = False
+                merged["allow_cross_space_discovery"] = False
+            elif privacy_val in ("PRIVATE", "MEMBERS_ONLY"):
+                merged["allow_cross_space_discovery"] = False
+            self.settings = merged
         super().save(*args, **kwargs)
 
 class FamilyRole(UUIDModel):
@@ -299,3 +319,37 @@ class SuccessionActivationRequest(UUIDModel, TimestampedModel):
     class Meta:
         db_table = 'family_succession_requests'
         ordering = ['-created_at']
+
+
+class FamilyJoinRequest(UUIDModel, TimestampedModel):
+    """
+    Membership request submitted by a signed-in user for an Extended Kinship Discoverable
+    (RESTRICTED) family workspace. Rejected for strictly private spaces.
+    """
+    class RequestStatus(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        APPROVED = 'APPROVED', 'Approved'
+        DECLINED = 'DECLINED', 'Declined'
+
+    family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='join_requests')
+    requester = models.ForeignKey(User, on_delete=models.CASCADE, related_name='family_join_requests')
+    kinship_note = models.CharField(max_length=150, blank=True, default='')
+    message = models.TextField(blank=True, default='')
+    status = models.CharField(
+        max_length=20,
+        choices=RequestStatus.choices,
+        default=RequestStatus.PENDING,
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_join_requests'
+    )
+    review_notes = models.TextField(blank=True, default='')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'family_join_requests'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.requester.email} -> {self.family.slug} ({self.status})"

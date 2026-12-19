@@ -80,6 +80,40 @@ def _requires_approval(family, membership: FamilyMembership) -> bool:
     return True
 
 
+def _should_mask_minors_for_viewer(family, membership: FamilyMembership) -> bool:
+    if _is_tree_manager(membership):
+        return False
+    st = family.settings or {}
+    return str(st.get('privacy') or '').upper() == 'STRICT_PRIVATE' or bool(st.get('mask_minors', False))
+
+
+def _is_person_living_minor(person: Person) -> bool:
+    if not person or not person.is_living:
+        return False
+    if person.privacy_level == Person.PrivacyLevel.RESTRICTED_MINORS:
+        return True
+    byear = person.birth_year or (person.birth_date.year if person.birth_date else None)
+    if byear is not None:
+        return (datetime.date.today().year - int(byear)) < 18
+    return False
+
+
+def _apply_minor_privacy_to_person_dict(data: dict, family, person: Person, membership: FamilyMembership) -> dict:
+    if not _should_mask_minors_for_viewer(family, membership):
+        return data
+    if not _is_person_living_minor(person):
+        return data
+    masked = dict(data)
+    masked['birth_date'] = None
+    masked['birth_year'] = None
+    masked['birth_place'] = 'Protected (Minor)'
+    masked['aliases'] = ''
+    masked['alias_list'] = []
+    masked['biography'] = ''
+    masked['is_minor_masked'] = True
+    return masked
+
+
 def _notify_tree_managers(family, actor, title: str, description: str, action_url: str):
     managers = FamilyMembership.objects.filter(
         family=family,
@@ -204,17 +238,97 @@ def _validate_bundled_relationships(family, raw_relationships):
 
         rel_type = (v.get('relationship_type') or '').strip().upper()
         shared_parent_ids = [str(pid) for pid in (v.get('shared_parent_ids') or [])]
+        inter_id = str(v['intermediate_person_id']) if v.get('intermediate_person_id') else None
         normalized.append({
             'relative_id': str(relative.id),
             'relative_name': relative.full_name,
             'relation_kind': kind,
             'relationship_type': rel_type,
             'shared_parent_ids': shared_parent_ids,
+            'intermediate_person_id': inter_id,
+            'lineage_side': (v.get('lineage_side') or '').strip().upper(),
             'explanation': (v.get('explanation') or '').strip(),
             'marriage_date': v.get('marriage_date').isoformat() if v.get('marriage_date') else None,
             'marriage_place': v.get('marriage_place', ''),
         })
     return normalized
+
+
+def _ensure_partner_link(family, person_a: Person, person_b: Person, pt_type: str, marriage_date=None, marriage_place: str = ''):
+    ser = CreatePartnerSerializer(
+        data={
+            'person1_id': str(person_a.id),
+            'person2_id': str(person_b.id),
+            'relationship_type': pt_type,
+            'marriage_date': marriage_date,
+            'marriage_place': marriage_place or '',
+        },
+        context={'family': family},
+    )
+    ser.is_valid(raise_exception=True)
+    return PartnerRelationship.objects.create(
+        family=family,
+        person1=ser.validated_data['person1'],
+        person2=ser.validated_data['person2'],
+        relationship_type=pt_type,
+        marriage_date=ser.validated_data.get('marriage_date'),
+        marriage_place=ser.validated_data.get('marriage_place', ''),
+    )
+
+
+def _create_unique_claim(
+    family,
+    person_a: Person,
+    person_b: Person,
+    claim_kind: str,
+    relationship_label: str,
+    explanation: str,
+    actor,
+    metadata: dict = None,
+):
+    existing = RelationshipClaim.objects.filter(
+        family=family,
+        claim_kind=claim_kind,
+        status__in=[RelationshipClaim.Status.PENDING, RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS],
+    ).filter(
+        Q(person_a=person_a, person_b=person_b) | Q(person_a=person_b, person_b=person_a)
+    ).first()
+    if existing:
+        raise ValueError(f"A {claim_kind.replace('_', ' ').lower()} between {person_a.full_name} and {person_b.full_name} already exists.")
+    return RelationshipClaim.objects.create(
+        family=family,
+        person_a=person_a,
+        person_b=person_b,
+        claim_kind=claim_kind,
+        relationship_label=relationship_label,
+        status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+        explanation=explanation,
+        metadata=metadata or {},
+        proposed_by=actor,
+    )
+
+
+def _ensure_parent_child_link(family, parent: Person, child: Person, pc_type: str, actor, conflicts_created, explanation: str):
+    if ParentChildRelationship.objects.filter(family=family, parent=parent, child=child).exists():
+        raise ValueError(f"{parent.full_name} is already recorded as a parent of {child.full_name}.")
+    ser = CreateParentChildSerializer(
+        data={'parent_id': str(parent.id), 'child_id': str(child.id), 'relationship_type': pc_type},
+        context={'family': family},
+    )
+    ser.is_valid(raise_exception=True)
+    conflicts = _detect_biological_parent_conflict(family, parent, child, pc_type)
+    if conflicts and actor:
+        conflicts_created.append(
+            _create_parent_conflict_claim(family, parent, child, actor, conflicts, explanation)
+        )
+    else:
+        ParentChildRelationship.objects.create(
+            family=family,
+            parent=ser.validated_data['parent'],
+            child=ser.validated_data['child'],
+            relationship_type=pc_type,
+        )
+        _resolve_sibling_claims_if_parent_added(family, parent, child)
 
 
 def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=None):
@@ -227,67 +341,33 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
         kind = item['relation_kind']
         rel_type = item.get('relationship_type') or ''
         explanation = item.get('explanation') or ''
+        inter_id = item.get('intermediate_person_id')
+        lineage_side = item.get('lineage_side') or ''
 
         if kind == 'CHILD_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
-            ser = CreateParentChildSerializer(
-                data={'parent_id': str(relative.id), 'child_id': str(person.id), 'relationship_type': pc_type},
-                context={'family': family},
-            )
-            ser.is_valid(raise_exception=True)
-            conflicts = _detect_biological_parent_conflict(family, relative, person, pc_type)
-            if conflicts and actor:
-                conflicts_created.append(
-                    _create_parent_conflict_claim(family, relative, person, actor, conflicts, explanation)
-                )
-            else:
-                ParentChildRelationship.objects.create(
-                    family=family,
-                    parent=ser.validated_data['parent'],
-                    child=ser.validated_data['child'],
-                    relationship_type=pc_type,
-                )
-                _resolve_sibling_claims_if_parent_added(family, relative, person)
+            _ensure_parent_child_link(family, relative, person, pc_type, actor, conflicts_created, explanation)
         elif kind == 'PARENT_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
-            ser = CreateParentChildSerializer(
-                data={'parent_id': str(person.id), 'child_id': str(relative.id), 'relationship_type': pc_type},
-                context={'family': family},
-            )
-            ser.is_valid(raise_exception=True)
-            conflicts = _detect_biological_parent_conflict(family, person, relative, pc_type)
-            if conflicts and actor:
-                conflicts_created.append(
-                    _create_parent_conflict_claim(family, person, relative, actor, conflicts, explanation)
-                )
-            else:
-                ParentChildRelationship.objects.create(
-                    family=family,
-                    parent=ser.validated_data['parent'],
-                    child=ser.validated_data['child'],
-                    relationship_type=pc_type,
-                )
-                _resolve_sibling_claims_if_parent_added(family, person, relative)
-        elif kind == 'PARTNER':
+            _ensure_parent_child_link(family, person, relative, pc_type, actor, conflicts_created, explanation)
+        elif kind in ('PARTNER', 'WIFE', 'HUSBAND'):
+            if kind == 'WIFE':
+                if person.gender == Person.Gender.MALE:
+                    raise ValueError("A person marked as Male cannot be linked as Wife. Choose Husband or Partner.")
+                if person.gender == Person.Gender.UNKNOWN:
+                    person.gender = Person.Gender.FEMALE
+                    person.save(update_fields=['gender'])
+            elif kind == 'HUSBAND':
+                if person.gender == Person.Gender.FEMALE:
+                    raise ValueError("A person marked as Female cannot be linked as Husband. Choose Wife or Partner.")
+                if person.gender == Person.Gender.UNKNOWN:
+                    person.gender = Person.Gender.MALE
+                    person.save(update_fields=['gender'])
             pt_type = rel_type if rel_type in PartnerRelationship.RelationshipType.values else PartnerRelationship.RelationshipType.MARRIED
-            ser = CreatePartnerSerializer(
-                data={
-                    'person1_id': str(person.id),
-                    'person2_id': str(relative.id),
-                    'relationship_type': pt_type,
-                    'marriage_date': item.get('marriage_date'),
-                    'marriage_place': item.get('marriage_place', ''),
-                },
-                context={'family': family},
-            )
-            ser.is_valid(raise_exception=True)
-            PartnerRelationship.objects.create(
-                family=family,
-                person1=ser.validated_data['person1'],
-                person2=ser.validated_data['person2'],
-                relationship_type=pt_type,
-                marriage_date=ser.validated_data.get('marriage_date'),
-                marriage_place=ser.validated_data.get('marriage_place', ''),
+            _ensure_partner_link(
+                family, person, relative, pt_type,
+                marriage_date=item.get('marriage_date'),
+                marriage_place=item.get('marriage_place', ''),
             )
         elif kind == 'SIBLING_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
@@ -308,21 +388,226 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                             )
                             _resolve_sibling_claims_if_parent_added(family, edge.parent, person)
             elif actor:
-                # Incomplete parent info: create a sibling claim without fabricating missing parents
-                claim = RelationshipClaim.objects.create(
-                    family=family,
-                    person_a=relative,
-                    person_b=person,
-                    claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
-                    relationship_label='SIBLING',
-                    status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
-                    explanation=explanation or (
-                        f"{person.full_name} recorded as sibling of {relative.full_name} "
-                        "while shared parents are not yet recorded."
-                    ),
-                    proposed_by=actor,
+                claims_created.append(
+                    _create_unique_claim(
+                        family=family,
+                        person_a=relative,
+                        person_b=person,
+                        claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+                        relationship_label='SIBLING',
+                        explanation=explanation or (
+                            f"{person.full_name} recorded as sibling of {relative.full_name} "
+                            "while shared parents are not yet recorded."
+                        ),
+                        actor=actor,
+                    )
                 )
-                claims_created.append(claim)
+        elif kind == 'GRANDPARENT':
+            pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
+            anchor_parents = list(
+                ParentChildRelationship.objects.filter(family=family, child=relative).select_related('parent')
+            )
+            chosen_parent = None
+            if inter_id:
+                match = next((e.parent for e in anchor_parents if str(e.parent_id) == inter_id), None)
+                if not match:
+                    raise ValueError("Selected intermediate parent is not a recorded parent of this family member.")
+                chosen_parent = match
+            elif lineage_side in ('PATERNAL', 'MATERNAL'):
+                expected_gender = Person.Gender.MALE if lineage_side == 'PATERNAL' else Person.Gender.FEMALE
+                side_matches = [e.parent for e in anchor_parents if e.parent.gender == expected_gender]
+                if len(side_matches) == 1:
+                    chosen_parent = side_matches[0]
+            elif len(anchor_parents) == 1:
+                chosen_parent = anchor_parents[0].parent
+
+            if chosen_parent:
+                _ensure_parent_child_link(family, person, chosen_parent, pc_type, actor, conflicts_created, explanation)
+            elif actor:
+                claims_created.append(
+                    _create_unique_claim(
+                        family=family,
+                        person_a=person,
+                        person_b=relative,
+                        claim_kind=RelationshipClaim.ClaimKind.EXTENDED_CLAIM,
+                        relationship_label='GRANDPARENT',
+                        explanation=explanation or (
+                            f"{person.full_name} recorded as grandparent of {relative.full_name} "
+                            "while intermediate parent is not yet recorded."
+                        ),
+                        actor=actor,
+                        metadata={'side': lineage_side or 'UNDETERMINED', 'inverse_label': 'GRANDCHILD'},
+                    )
+                )
+        elif kind == 'GRANDCHILD':
+            pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
+            anchor_children = list(
+                ParentChildRelationship.objects.filter(family=family, parent=relative).select_related('child')
+            )
+            chosen_child = None
+            if inter_id:
+                match = next((e.child for e in anchor_children if str(e.child_id) == inter_id), None)
+                if not match:
+                    raise ValueError("Selected intermediate child is not a recorded child of this family member.")
+                chosen_child = match
+            elif len(anchor_children) == 1:
+                chosen_child = anchor_children[0].child
+
+            if chosen_child:
+                _ensure_parent_child_link(family, chosen_child, person, pc_type, actor, conflicts_created, explanation)
+            elif actor:
+                claims_created.append(
+                    _create_unique_claim(
+                        family=family,
+                        person_a=relative,
+                        person_b=person,
+                        claim_kind=RelationshipClaim.ClaimKind.EXTENDED_CLAIM,
+                        relationship_label='GRANDCHILD',
+                        explanation=explanation or (
+                            f"{person.full_name} recorded as grandchild of {relative.full_name} "
+                            "while intermediate child link is not yet recorded."
+                        ),
+                        actor=actor,
+                        metadata={'inverse_label': 'GRANDPARENT'},
+                    )
+                )
+        elif kind in ('UNCLE', 'AUNT'):
+            if kind == 'UNCLE':
+                if person.gender == Person.Gender.FEMALE:
+                    raise ValueError("A person marked as Female cannot be added as Uncle. Choose Aunt.")
+                if person.gender == Person.Gender.UNKNOWN:
+                    person.gender = Person.Gender.MALE
+                    person.save(update_fields=['gender'])
+            else:
+                if person.gender == Person.Gender.MALE:
+                    raise ValueError("A person marked as Male cannot be added as Aunt. Choose Uncle.")
+                if person.gender == Person.Gender.UNKNOWN:
+                    person.gender = Person.Gender.FEMALE
+                    person.save(update_fields=['gender'])
+
+            pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
+            anchor_parents = list(
+                ParentChildRelationship.objects.filter(family=family, child=relative).select_related('parent')
+            )
+            anchor_parent_ids = [e.parent_id for e in anchor_parents]
+            grandparent_edges = list(
+                ParentChildRelationship.objects.filter(family=family, child_id__in=anchor_parent_ids).select_related('parent')
+            ) if anchor_parent_ids else []
+
+            linked_via_tree = False
+            if inter_id:
+                gp_match = next((g.parent for g in grandparent_edges if str(g.parent_id) == inter_id), None)
+                parent_match = next((e.parent for e in anchor_parents if str(e.parent_id) == inter_id), None)
+                if gp_match:
+                    _ensure_parent_child_link(family, gp_match, person, pc_type, actor, conflicts_created, explanation)
+                    linked_via_tree = True
+                elif parent_match:
+                    p_gps = [g.parent for g in grandparent_edges if g.child_id == parent_match.id]
+                    if p_gps:
+                        for gp in p_gps:
+                            _ensure_parent_child_link(family, gp, person, pc_type, actor, conflicts_created, explanation)
+                    elif actor:
+                        claims_created.append(
+                            _create_unique_claim(
+                                family=family,
+                                person_a=parent_match,
+                                person_b=person,
+                                claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+                                relationship_label='SIBLING',
+                                explanation=explanation or f"{person.full_name} recorded as sibling of {parent_match.full_name} (Uncle/Aunt of {relative.full_name}).",
+                                actor=actor,
+                            )
+                        )
+                    linked_via_tree = True
+            elif lineage_side in ('PATERNAL', 'MATERNAL') and anchor_parents:
+                expected_gender = Person.Gender.MALE if lineage_side == 'PATERNAL' else Person.Gender.FEMALE
+                side_parents = [e.parent for e in anchor_parents if e.parent.gender == expected_gender]
+                if len(side_parents) == 1:
+                    chosen_p = side_parents[0]
+                    p_gps = [g.parent for g in grandparent_edges if g.child_id == chosen_p.id]
+                    if p_gps:
+                        for gp in p_gps:
+                            _ensure_parent_child_link(family, gp, person, pc_type, actor, conflicts_created, explanation)
+                    elif actor:
+                        claims_created.append(
+                            _create_unique_claim(
+                                family=family,
+                                person_a=chosen_p,
+                                person_b=person,
+                                claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+                                relationship_label='SIBLING',
+                                explanation=explanation or f"{person.full_name} recorded as sibling of {chosen_p.full_name} (Uncle/Aunt of {relative.full_name}).",
+                                actor=actor,
+                            )
+                        )
+                    linked_via_tree = True
+
+            if not linked_via_tree and actor:
+                claims_created.append(
+                    _create_unique_claim(
+                        family=family,
+                        person_a=person,
+                        person_b=relative,
+                        claim_kind=RelationshipClaim.ClaimKind.EXTENDED_CLAIM,
+                        relationship_label=kind,
+                        explanation=explanation or f"{person.full_name} recorded as {kind.lower()} of {relative.full_name} while intermediate parent/grandparent links are still incomplete.",
+                        actor=actor,
+                        metadata={'side': lineage_side or 'UNDETERMINED', 'inverse_label': 'NIECE_NEPHEW'},
+                    )
+                )
+        elif kind in ('NIECE', 'NEPHEW'):
+            if kind == 'NEPHEW':
+                if person.gender == Person.Gender.FEMALE:
+                    raise ValueError("A person marked as Female cannot be added as Nephew. Choose Niece.")
+                if person.gender == Person.Gender.UNKNOWN:
+                    person.gender = Person.Gender.MALE
+                    person.save(update_fields=['gender'])
+            else:
+                if person.gender == Person.Gender.MALE:
+                    raise ValueError("A person marked as Male cannot be added as Niece. Choose Nephew.")
+                if person.gender == Person.Gender.UNKNOWN:
+                    person.gender = Person.Gender.FEMALE
+                    person.save(update_fields=['gender'])
+
+            pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
+            if inter_id:
+                sib = Person.objects.filter(id=inter_id, family=family).first()
+                if not sib:
+                    raise ValueError("Selected sibling does not belong to this family workspace.")
+                _ensure_parent_child_link(family, sib, person, pc_type, actor, conflicts_created, explanation)
+            elif actor:
+                claims_created.append(
+                    _create_unique_claim(
+                        family=family,
+                        person_a=relative,
+                        person_b=person,
+                        claim_kind=RelationshipClaim.ClaimKind.EXTENDED_CLAIM,
+                        relationship_label=kind,
+                        explanation=explanation or f"{person.full_name} recorded as {kind.lower()} of {relative.full_name} while intermediate sibling link is incomplete.",
+                        actor=actor,
+                        metadata={'inverse_label': 'UNCLE_AUNT'},
+                    )
+                )
+        elif kind == 'COUSIN':
+            pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
+            if inter_id:
+                uncle_aunt = Person.objects.filter(id=inter_id, family=family).first()
+                if not uncle_aunt:
+                    raise ValueError("Selected parent of cousin does not belong to this family workspace.")
+                _ensure_parent_child_link(family, uncle_aunt, person, pc_type, actor, conflicts_created, explanation)
+            elif actor:
+                claims_created.append(
+                    _create_unique_claim(
+                        family=family,
+                        person_a=relative,
+                        person_b=person,
+                        claim_kind=RelationshipClaim.ClaimKind.EXTENDED_CLAIM,
+                        relationship_label='COUSIN',
+                        explanation=explanation or f"{person.full_name} recorded as cousin of {relative.full_name}.",
+                        actor=actor,
+                        metadata={'side': lineage_side or 'UNDETERMINED', 'inverse_label': 'COUSIN'},
+                    )
+                )
 
     if normalized_rels:
         recompute_family_generations(family.id)
@@ -362,7 +647,11 @@ class PersonListView(APIView):
             queryset = queryset.filter(generation_level=int(generation))
 
         serializer = PersonSerializer(queryset, many=True)
-        return success_response(data=serializer.data)
+        masked_list = [
+            _apply_minor_privacy_to_person_dict(item, family, obj, request.family_membership)
+            for item, obj in zip(serializer.data, queryset)
+        ]
+        return success_response(data=masked_list)
 
     @extend_schema(request=CreatePersonSerializer, responses={201: PersonSerializer})
     def post(self, request, id=None, slug=None):
@@ -474,19 +763,29 @@ class PersonDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        data = PersonSerializer(person).data
+        data = _apply_minor_privacy_to_person_dict(
+            PersonSerializer(person).data, family, person, request.family_membership
+        )
 
         # Parents (include relationship_type)
         parent_edges = ParentChildRelationship.objects.filter(family=family, child=person).select_related('parent')
         data['parents'] = [
-            {**PersonSerializer(e.parent).data, "relationship_type": e.relationship_type, "relationship_type_display": e.get_relationship_type_display()}
+            {
+                **_apply_minor_privacy_to_person_dict(PersonSerializer(e.parent).data, family, e.parent, request.family_membership),
+                "relationship_type": e.relationship_type,
+                "relationship_type_display": e.get_relationship_type_display(),
+            }
             for e in parent_edges
         ]
 
         # Children
         child_edges = ParentChildRelationship.objects.filter(family=family, parent=person).select_related('child')
         data['children'] = [
-            {**PersonSerializer(e.child).data, "relationship_type": e.relationship_type, "relationship_type_display": e.get_relationship_type_display()}
+            {
+                **_apply_minor_privacy_to_person_dict(PersonSerializer(e.child).data, family, e.child, request.family_membership),
+                "relationship_type": e.relationship_type,
+                "relationship_type_display": e.get_relationship_type_display(),
+            }
             for e in child_edges
         ]
 
@@ -498,7 +797,7 @@ class PersonDetailView(APIView):
         for pe in partner_edges:
             partner_p = pe.person2 if pe.person1_id == person.id else pe.person1
             partners_list.append({
-                **PersonSerializer(partner_p).data,
+                **_apply_minor_privacy_to_person_dict(PersonSerializer(partner_p).data, family, partner_p, request.family_membership),
                 "relationship_type": pe.relationship_type,
                 "relationship_type_display": pe.get_relationship_type_display(),
                 "marriage_date": pe.marriage_date.isoformat() if pe.marriage_date else None,
@@ -507,7 +806,7 @@ class PersonDetailView(APIView):
             })
         data['partners'] = partners_list
 
-        # Siblings (persons sharing at least one recorded parent)
+        # Siblings (persons sharing at least one recorded parent + accepted unconfirmed sibling claims)
         parent_ids = [e.parent_id for e in parent_edges]
         sibling_ids = set()
         if parent_ids:
@@ -516,8 +815,133 @@ class PersonDetailView(APIView):
                     family=family, parent_id__in=parent_ids
                 ).exclude(child=person).values_list('child_id', flat=True)
             )
+        accepted_sib_claims = list(
+            RelationshipClaim.objects.filter(
+                family=family,
+                claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+                status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+            ).filter(Q(person_a=person) | Q(person_b=person)).select_related('person_a', 'person_b')
+        )
+        for sc in accepted_sib_claims:
+            other_id = sc.person_b_id if sc.person_a_id == person.id else sc.person_a_id
+            sibling_ids.add(other_id)
         siblings_qs = Person.objects.filter(id__in=sibling_ids, family=family)
-        data['siblings'] = [PersonSerializer(sib).data for sib in siblings_qs]
+        data['siblings'] = [
+            _apply_minor_privacy_to_person_dict(PersonSerializer(sib).data, family, sib, request.family_membership)
+            for sib in siblings_qs
+        ]
+
+        # Extended relatives (Grandparents, Grandchildren, Uncles/Aunts, Nieces/Nephews, Cousins)
+        extended_relatives = []
+        seen_ext = set()
+
+        def _push_ext(target_p: Person, role_en: str, role_am: str, unconfirmed: bool = False):
+            if target_p.id == person.id or (str(target_p.id), role_en) in seen_ext:
+                return
+            seen_ext.add((str(target_p.id), role_en))
+            p_dict = _apply_minor_privacy_to_person_dict(
+                PersonSerializer(target_p).data, family, target_p, request.family_membership
+            )
+            extended_relatives.append({
+                **p_dict,
+                "relation_label": role_en,
+                "relation_label_am": role_am,
+                "is_unconfirmed": unconfirmed,
+            })
+
+        # Confirmed Grandparents & Uncles/Aunts via recorded parents
+        if parent_ids:
+            gp_edges = ParentChildRelationship.objects.filter(
+                family=family, child_id__in=parent_ids
+            ).select_related('parent')
+            gp_ids = []
+            for gpe in gp_edges:
+                gp = gpe.parent
+                gp_ids.append(gp.id)
+                gp_role = "Grandfather" if gp.gender == Person.Gender.MALE else "Grandmother" if gp.gender == Person.Gender.FEMALE else "Grandparent"
+                gp_am = "ወንድ አያት" if gp.gender == Person.Gender.MALE else "ሴት አያት" if gp.gender == Person.Gender.FEMALE else "አያት"
+                _push_ext(gp, gp_role, gp_am, False)
+            if gp_ids:
+                ua_edges = ParentChildRelationship.objects.filter(
+                    family=family, parent_id__in=gp_ids
+                ).exclude(child_id__in=parent_ids).select_related('child')
+                for uae in ua_edges:
+                    ua = uae.child
+                    ua_role = "Uncle" if ua.gender == Person.Gender.MALE else "Aunt" if ua.gender == Person.Gender.FEMALE else "Uncle / Aunt"
+                    ua_am = "አጎት" if ua.gender == Person.Gender.MALE else "አክስት" if ua.gender == Person.Gender.FEMALE else "አጎት/አክስት"
+                    _push_ext(ua, ua_role, ua_am, False)
+                    for ce in ParentChildRelationship.objects.filter(family=family, parent=ua).select_related('child'):
+                        _push_ext(ce.child, "Cousin", "የአጎት/የአክስት ልጅ", False)
+
+            # Uncles/Aunts via parent sibling claims
+            parent_sib_claims = RelationshipClaim.objects.filter(
+                family=family,
+                claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+                status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+            ).filter(Q(person_a_id__in=parent_ids) | Q(person_b_id__in=parent_ids)).select_related('person_a', 'person_b')
+            for psc in parent_sib_claims:
+                ua = psc.person_b if psc.person_a_id in parent_ids else psc.person_a
+                ua_role = "Uncle" if ua.gender == Person.Gender.MALE else "Aunt" if ua.gender == Person.Gender.FEMALE else "Uncle / Aunt"
+                ua_am = "አጎት" if ua.gender == Person.Gender.MALE else "አክስት" if ua.gender == Person.Gender.FEMALE else "አጎት/አክስት"
+                _push_ext(ua, ua_role, ua_am, True)
+
+        # Confirmed Grandchildren
+        child_ids = [e.child_id for e in child_edges]
+        if child_ids:
+            gc_edges = ParentChildRelationship.objects.filter(
+                family=family, parent_id__in=child_ids
+            ).select_related('child')
+            for gce in gc_edges:
+                gc = gce.child
+                gc_role = "Grandson" if gc.gender == Person.Gender.MALE else "Granddaughter" if gc.gender == Person.Gender.FEMALE else "Grandchild"
+                _push_ext(gc, gc_role, "የልጅ ልጅ", False)
+
+        # Confirmed Nieces / Nephews via siblings
+        if sibling_ids:
+            nn_edges = ParentChildRelationship.objects.filter(
+                family=family, parent_id__in=sibling_ids
+            ).select_related('child')
+            for nne in nn_edges:
+                nn = nne.child
+                nn_role = "Nephew" if nn.gender == Person.Gender.MALE else "Niece" if nn.gender == Person.Gender.FEMALE else "Nephew / Niece"
+                _push_ext(nn, nn_role, "የወንድም/የእህት ልጅ", False)
+
+        # Direct Extended Claims involving this person (directional!)
+        ext_claims = RelationshipClaim.objects.filter(
+            family=family,
+            claim_kind=RelationshipClaim.ClaimKind.EXTENDED_CLAIM,
+            status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
+        ).filter(Q(person_a=person) | Q(person_b=person)).select_related('person_a', 'person_b')
+        for cl in ext_claims:
+            raw_lbl = (cl.relationship_label or "RELATIVE").upper()
+            if cl.person_b_id == person.id:
+                other_p = cl.person_a
+                role_key = raw_lbl
+            else:
+                other_p = cl.person_b
+                role_key = {
+                    "UNCLE": "NIECE_NEPHEW", "AUNT": "NIECE_NEPHEW", "UNCLE_AUNT": "NIECE_NEPHEW",
+                    "NIECE": "UNCLE_AUNT", "NEPHEW": "UNCLE_AUNT", "NIECE_NEPHEW": "UNCLE_AUNT",
+                    "GRANDPARENT": "GRANDCHILD", "GRANDFATHER": "GRANDCHILD", "GRANDMOTHER": "GRANDCHILD",
+                    "GRANDCHILD": "GRANDPARENT", "GRANDSON": "GRANDPARENT", "GRANDDAUGHTER": "GRANDPARENT",
+                    "COUSIN": "COUSIN",
+                }.get(raw_lbl, raw_lbl)
+            om = other_p.gender == Person.Gender.MALE
+            of = other_p.gender == Person.Gender.FEMALE
+            if role_key in ("UNCLE", "AUNT", "UNCLE_AUNT"):
+                _push_ext(other_p, "Uncle" if (om or role_key == "UNCLE") else "Aunt" if (of or role_key == "AUNT") else "Uncle / Aunt", "አጎት" if om else "አክስት" if of else "አጎት/አክስት", True)
+            elif role_key in ("NIECE", "NEPHEW", "NIECE_NEPHEW"):
+                _push_ext(other_p, "Nephew" if (om or role_key == "NEPHEW") else "Niece" if (of or role_key == "NIECE") else "Nephew / Niece", "የወንድም/የእህት ልጅ", True)
+            elif role_key in ("GRANDPARENT", "GRANDFATHER", "GRANDMOTHER"):
+                _push_ext(other_p, "Grandfather" if om else "Grandmother" if of else "Grandparent", "ወንድ አያት" if om else "ሴት አያት" if of else "አያት", True)
+            elif role_key in ("GRANDCHILD", "GRANDSON", "GRANDDAUGHTER"):
+                _push_ext(other_p, "Grandson" if om else "Granddaughter" if of else "Grandchild", "የልጅ ልጅ", True)
+            elif role_key == "COUSIN":
+                _push_ext(other_p, "Cousin", "የአጎት/የአክስት ልጅ", True)
+            else:
+                _push_ext(other_p, role_key.replace("_", " ").title(), "የተመዘገበ ዝምድና", True)
+
+        data['extended_relatives'] = extended_relatives
 
         # Linked stories and memories (if authorized / published in this workspace)
         stories = Story.objects.filter(
@@ -653,7 +1077,11 @@ class FamilyTreeGraphView(APIView):
         elif caller_link:
             focal_id = str(caller_link.person_id)
 
-        graph_data = export_family_tree_graph(family.id, focal_person_id=focal_id)
+        graph_data = export_family_tree_graph(
+            family.id,
+            focal_person_id=focal_id,
+            mask_minors=_should_mask_minors_for_viewer(family, request.family_membership),
+        )
         pending_proposals_count = PendingTreeChange.objects.filter(
             family=family, status=PendingTreeChange.Status.PENDING
         ).count()
@@ -1086,6 +1514,12 @@ class PendingTreeChangeActionView(APIView):
                                 is_current=ser.validated_data.get('is_current', True),
                             )
                             recompute_family_generations(family.id)
+                        elif kind == 'BUNDLED':
+                            target_p = Person.objects.filter(id=payload.get('target_person_id'), family=family).first()
+                            rel_items = payload.get('relationships') or []
+                            if not target_p or not rel_items:
+                                raise ValueError("Invalid bundled relationship proposal payload.")
+                            _apply_bundled_relationships(family, target_p, rel_items, actor=proposal.proposed_by)
                         else:
                             raise ValueError("Unsupported relationship proposal payload.")
 
@@ -1441,6 +1875,18 @@ class RelationshipClaimListCreateView(APIView):
         if not person_a or not person_b:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Both persons must belong to this Family Space."}}, status=status.HTTP_404_NOT_FOUND)
 
+        if RelationshipClaim.objects.filter(
+            family=family,
+            claim_kind=claim_kind,
+            status__in=[RelationshipClaim.Status.PENDING, RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS],
+        ).filter(
+            Q(person_a=person_a, person_b=person_b) | Q(person_a=person_b, person_b=person_a)
+        ).exists():
+            return Response(
+                {"success": False, "error": {"code": "DUPLICATE_CLAIM", "message": "This relationship claim already exists between these relatives."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         is_manager = not _requires_approval(family, request.family_membership)
         initial_status = (
             RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS
@@ -1560,3 +2006,165 @@ class RelationshipClaimActionView(APIView):
             return success_response(data=RelationshipClaimSerializer(claim).data, message="Claim rejected and existing tree preserved.")
 
         return Response({"success": False, "error": {"code": "BAD_REQUEST", "message": "Action must be 'approve' or 'reject'."}}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class PersonAddRelativeView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, person_id, id=None, slug=None):
+        """
+        Adds a new relative OR connects an existing relative directly from a person's profile,
+        supporting expanded bidirectional relationships (Wife, Husband, Uncle, Aunt, Grandparent,
+        Grandchild, Niece, Nephew, Cousin, Parent, Child, Sibling) without duplicates.
+        """
+        family = request.family
+        anchor = Person.objects.filter(id=person_id, family=family).first()
+        if not anchor:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Family member not found in this workspace."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        mode = str(request.data.get('mode') or ('EXISTING' if request.data.get('target_person_id') else 'NEW')).strip().upper()
+        relation_kind = str(request.data.get('relation_kind') or '').strip().upper()
+        relationship_type = str(request.data.get('relationship_type') or '').strip().upper()
+        intermediate_person_id = request.data.get('intermediate_person_id') or None
+        lineage_side = str(request.data.get('lineage_side') or '').strip().upper()
+        explanation = str(request.data.get('explanation') or '').strip()
+
+        rel_item_raw = {
+            'relative_id': str(anchor.id),
+            'relation_kind': relation_kind,
+            'relationship_type': relationship_type,
+            'intermediate_person_id': intermediate_person_id,
+            'lineage_side': lineage_side,
+            'explanation': explanation,
+            'shared_parent_ids': request.data.get('shared_parent_ids') or [],
+            'marriage_date': request.data.get('marriage_date') or None,
+            'marriage_place': request.data.get('marriage_place') or '',
+        }
+
+        try:
+            normalized_rels = _validate_bundled_relationships(family, [rel_item_raw])
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "RELATIONSHIP_INVALID", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if mode == 'EXISTING':
+            target_id = request.data.get('target_person_id')
+            target_person = Person.objects.filter(id=target_id, family=family).first() if target_id else None
+            if not target_person:
+                return Response(
+                    {"success": False, "error": {"code": "NOT_FOUND", "message": "Selected existing relative was not found."}},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            if target_person.id == anchor.id:
+                return Response(
+                    {"success": False, "error": {"code": "RELATIONSHIP_INVALID", "message": "A person cannot be linked to themselves."}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if _requires_approval(family, request.family_membership):
+                proposal = PendingTreeChange.objects.create(
+                    family=family,
+                    proposed_by=request.user,
+                    change_type=PendingTreeChange.ChangeType.ADD_RELATIONSHIP,
+                    target_person=anchor,
+                    payload=_json_safe({
+                        'kind': 'BUNDLED',
+                        'target_person_id': str(target_person.id),
+                        'anchor_person_id': str(anchor.id),
+                        'relationships': normalized_rels,
+                    }),
+                    status=PendingTreeChange.Status.PENDING,
+                )
+                _notify_tree_managers(
+                    family=family,
+                    actor=request.user,
+                    title="Tree Relationship Proposal Submitted",
+                    description=f"{request.user.full_name} proposed linking {target_person.full_name} with {anchor.full_name}.",
+                    action_url=f"/{family.slug}/tree/proposals",
+                )
+                return success_response(
+                    data=PendingTreeChangeSerializer(proposal).data,
+                    message="Relationship proposal submitted for administrator review.",
+                    status_code=status.HTTP_202_ACCEPTED,
+                )
+
+            try:
+                with transaction.atomic():
+                    _apply_bundled_relationships(family, target_person, normalized_rels, actor=request.user)
+            except Exception as exc:
+                return Response(
+                    {"success": False, "error": {"code": "RELATIONSHIP_INVALID", "message": str(exc)}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            return success_response(
+                data=PersonSerializer(target_person).data,
+                message=f"{target_person.full_name} connected to {anchor.full_name}.",
+                status_code=status.HTTP_201_CREATED,
+            )
+
+        # mode == 'NEW'
+        person_payload = dict(request.data.get('person') if isinstance(request.data.get('person'), dict) else request.data)
+        for k in (
+            'mode', 'relation_kind', 'relationship_type', 'intermediate_person_id',
+            'lineage_side', 'explanation', 'shared_parent_ids', 'marriage_date', 'marriage_place',
+            'target_person_id',
+        ):
+            person_payload.pop(k, None)
+
+        if not person_payload.get('gender'):
+            if relation_kind in ('WIFE', 'AUNT', 'NIECE'):
+                person_payload['gender'] = Person.Gender.FEMALE
+            elif relation_kind in ('HUSBAND', 'UNCLE', 'NEPHEW'):
+                person_payload['gender'] = Person.Gender.MALE
+
+        serializer = CreatePersonSerializer(data=person_payload)
+        serializer.is_valid(raise_exception=True)
+
+        if _requires_approval(family, request.family_membership):
+            proposal = PendingTreeChange.objects.create(
+                family=family,
+                proposed_by=request.user,
+                change_type=PendingTreeChange.ChangeType.ADD_PERSON,
+                target_person=anchor,
+                payload=_json_safe({
+                    "person": serializer.validated_data,
+                    "relationships": normalized_rels,
+                    "link_to_my_account": False,
+                }),
+                status=PendingTreeChange.Status.PENDING,
+            )
+            _notify_tree_managers(
+                family=family,
+                actor=request.user,
+                title="New Relative Proposal Submitted",
+                description=f"{request.user.full_name} proposed adding a relative connected to {anchor.full_name}.",
+                action_url=f"/{family.slug}/tree/proposals",
+            )
+            return success_response(
+                data=PendingTreeChangeSerializer(proposal).data,
+                message="Relative proposal submitted for administrator approval.",
+                status_code=status.HTTP_202_ACCEPTED,
+            )
+
+        try:
+            with transaction.atomic():
+                new_person = serializer.save(family=family, created_by=request.user)
+                _apply_bundled_relationships(family, new_person, normalized_rels, actor=request.user)
+        except Exception as exc:
+            return Response(
+                {"success": False, "error": {"code": "RELATIONSHIP_INVALID", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        new_person.refresh_from_db()
+        return success_response(
+            data=PersonSerializer(new_person).data,
+            message=f"{new_person.full_name} added and connected to {anchor.full_name}.",
+            status_code=status.HTTP_201_CREATED,
+        )

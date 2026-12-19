@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Loader2, AlertTriangle, Lock, CheckCircle2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AdminWorkspaceDetailPage() {
+  const { tr } = useLanguage();
   const params = useParams();
   const familyId = params?.familyId as string;
 
@@ -27,7 +29,7 @@ export default function AdminWorkspaceDetailPage() {
       setWorkspace(res.data);
       setSelectedStatus(res.data.status || "ACTIVE");
     } else {
-      setErrorMsg(res.error?.message || "Failed to load workspace details.");
+      setErrorMsg(tr(res.error?.message || "Failed to load workspace details."));
     }
   }, [familyId]);
 
@@ -40,7 +42,7 @@ export default function AdminWorkspaceDetailPage() {
     if (!workspace) return;
     if (
       selectedStatus !== workspace.status &&
-      !window.confirm(`Confirm changing "${workspace.name}" status from ${workspace.status} to ${selectedStatus}?`)
+      !window.confirm(`${tr("Confirm status change")} "${workspace.name}" (${workspace.status} -> ${selectedStatus})?`)
     ) {
       return;
     }
@@ -53,11 +55,11 @@ export default function AdminWorkspaceDetailPage() {
     });
     setUpdatingStatus(false);
     if (res.success) {
-      setFeedback(res.message || "Workspace status updated.");
+      setFeedback(tr(res.message || "Workspace status updated."));
       setStatusReason("");
       loadWorkspace();
     } else {
-      setErrorMsg(res.error?.message || "Failed to update workspace status.");
+      setErrorMsg(tr(res.error?.message || "Failed to update workspace status."));
     }
   };
 
@@ -221,12 +223,12 @@ export default function AdminWorkspaceDetailPage() {
             </div>
 
             <div className="sm:col-span-5">
-              <label className="block text-xs font-semibold text-[#2B2B2B] mb-1">Audit Reason</label>
+              <label className="block text-xs font-semibold text-[#2B2B2B] mb-1">{tr("Audit Reason")}</label>
               <input
                 type="text"
                 value={statusReason}
                 onChange={(e) => setStatusReason(e.target.value)}
-                placeholder="Reason for administrative change..."
+                placeholder={tr("Reason for administrative change...")}
                 className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs"
               />
             </div>
@@ -237,7 +239,7 @@ export default function AdminWorkspaceDetailPage() {
                 disabled={updatingStatus}
                 className="w-full rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
               >
-                {updatingStatus ? "Updating..." : "Apply Status"}
+                {updatingStatus ? tr("Updating...") : tr("Apply Status")}
               </button>
             </div>
           </form>

@@ -163,13 +163,13 @@ export default function CreateEventPage() {
       const data = await resp.json();
       setUploadingCover(false);
       if (!resp.ok || !data?.success || !data?.data?.url) {
-        setErrorMsg(data?.error?.message || "Failed to upload event picture.");
+        setErrorMsg(tr(data?.error?.message || "Failed to upload event picture."));
         return;
       }
       setCoverUrl(data.data.url);
     } catch {
       setUploadingCover(false);
-      setErrorMsg("Network error while uploading event picture.");
+      setErrorMsg(tr("Network error while uploading event picture."));
     }
   };
 
@@ -208,7 +208,7 @@ export default function CreateEventPage() {
         return;
       }
       if (startTime && endTime && endTime <= startTime) {
-        setErrorMsg("End time must be after start time.");
+        setErrorMsg(tr("End time must be after start time."));
         return;
       }
       setStep(2);
@@ -217,7 +217,7 @@ export default function CreateEventPage() {
 
     if (step === 2) {
       if (!venueName.trim()) {
-        setErrorMsg("Please search and select a venue location (or enter a venue name).");
+        setErrorMsg(tr("Please search and select a venue location (or enter a venue name)."));
         return;
       }
       setStep(3);
@@ -430,7 +430,7 @@ export default function CreateEventPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Family Reunion Dinner"
+                      placeholder={tr("e.g. Family Reunion Dinner")}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -443,7 +443,8 @@ export default function CreateEventPage() {
                     </label>
                     <input
                       type="text"
-                      placeholder="ለምሳሌ: የቤተሰብ መሰብሰቢያ"
+                      data-keyboard-mode="amharic"
+                      placeholder={tr("e.g. የቤተሰብ መሰብሰቢያ")}
                       value={titleAmharic}
                       onChange={(e) => setTitleAmharic(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -562,7 +563,7 @@ export default function CreateEventPage() {
                           type="button"
                           onClick={() => setCoverUrl("")}
                           className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white hover:bg-black"
-                          title="Remove picture"
+                          title={tr("Remove picture")}
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -661,7 +662,7 @@ export default function CreateEventPage() {
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Addis Ababa"
+                      placeholder={tr("e.g. Addis Ababa")}
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -685,7 +686,7 @@ export default function CreateEventPage() {
                 {mapEmbedUrl && (
                   <div className="mt-5 overflow-hidden rounded-xl border border-[#EAE3D6]">
                     <iframe
-                      title="Selected venue map preview"
+                      title={tr("Selected venue map preview")}
                       src={mapEmbedUrl}
                       className="h-48 w-full border-0"
                     />

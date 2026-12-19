@@ -633,25 +633,69 @@ def _find_claim_assisted_relationship(
     if not claims:
         return None
 
-    # Direct extended claim check (for e.g. aunt/uncle/cousin claimed when parents unknown)
+    # Direct extended claim check (for e.g. aunt/uncle/grandparent/cousin claimed when parents unknown)
     start, target = str(person_a.id), str(person_b.id)
     for cl in claims:
         if cl.claim_kind == RelationshipClaim.ClaimKind.EXTENDED_CLAIM:
-            if (str(cl.person_a_id) == start and str(cl.person_b_id) == target) or (
-                str(cl.person_a_id) == target and str(cl.person_b_id) == start
-            ):
-                label = cl.relationship_label.replace('_', ' ').title() if cl.relationship_label else "Claimed Relative"
+            is_forward = str(cl.person_b_id) == start and str(cl.person_a_id) == target
+            is_reverse = str(cl.person_a_id) == start and str(cl.person_b_id) == target
+            if is_forward or is_reverse:
+                raw_label = (cl.relationship_label or "RELATIVE").upper()
+                b_m = person_b.gender == Person.Gender.MALE
+                b_f = person_b.gender == Person.Gender.FEMALE
+                meta = cl.metadata or {}
+                claim_side = meta.get("side") if meta.get("side") in ("PATERNAL", "MATERNAL") else "UNDETERMINED"
+
+                # Convention when created: person_a holds `relationship_label` relative to person_b
+                # (e.g., person_a is UNCLE of person_b => from person_b to person_a is UNCLE, inverse is NEPHEW/NIECE)
+                role_key = raw_label if is_forward else {
+                    "UNCLE": "NIECE_NEPHEW",
+                    "AUNT": "NIECE_NEPHEW",
+                    "NIECE": "UNCLE_AUNT",
+                    "NEPHEW": "UNCLE_AUNT",
+                    "NIECE_NEPHEW": "UNCLE_AUNT",
+                    "UNCLE_AUNT": "NIECE_NEPHEW",
+                    "GRANDPARENT": "GRANDCHILD",
+                    "GRANDFATHER": "GRANDCHILD",
+                    "GRANDMOTHER": "GRANDCHILD",
+                    "GRANDCHILD": "GRANDPARENT",
+                    "GRANDSON": "GRANDPARENT",
+                    "GRANDDAUGHTER": "GRANDPARENT",
+                    "COUSIN": "COUSIN",
+                }.get(raw_label, raw_label)
+
+                if role_key in ("UNCLE", "AUNT", "UNCLE_AUNT"):
+                    en = "Uncle" if (b_m or role_key == "UNCLE") else "Aunt" if (b_f or role_key == "AUNT") else "Uncle/Aunt"
+                    am = "አጎት" if (b_m or role_key == "UNCLE") else "አክስት" if (b_f or role_key == "AUNT") else "አጎት/አክስት"
+                elif role_key in ("NEPHEW", "NIECE", "NIECE_NEPHEW"):
+                    en = "Nephew" if (b_m or role_key == "NEPHEW") else "Niece" if (b_f or role_key == "NIECE") else "Nephew/Niece"
+                    am = "የወንድም/እህት ልጅ"
+                elif role_key in ("GRANDPARENT", "GRANDFATHER", "GRANDMOTHER"):
+                    en = "Grandfather" if (b_m or role_key == "GRANDFATHER") else "Grandmother" if (b_f or role_key == "GRANDMOTHER") else "Grandparent"
+                    am = "ወንድ አያት" if (b_m or role_key == "GRANDFATHER") else "ሴት አያት" if (b_f or role_key == "GRANDMOTHER") else "አያት"
+                elif role_key in ("GRANDCHILD", "GRANDSON", "GRANDDAUGHTER"):
+                    en = "Grandson" if (b_m or role_key == "GRANDSON") else "Granddaughter" if (b_f or role_key == "GRANDDAUGHTER") else "Grandchild"
+                    am = "የልጅ ልጅ"
+                elif role_key == "COUSIN":
+                    en = "Cousin"
+                    am = "የአጎት/የአክስት ልጅ"
+                else:
+                    en = role_key.replace("_", " ").title()
+                    am = "የተመዘገበ ዝምድና"
+
+                side_prefix = "Paternal " if claim_side == "PATERNAL" else "Maternal " if claim_side == "MATERNAL" else ""
+                detailed = f"{side_prefix}{en} (Parentage Unconfirmed)"
                 sent = (
-                    f"{person_a.full_name} and {person_b.full_name} have an accepted relative claim "
-                    f"({label}) recorded while intermediate parent links are still incomplete."
+                    f"{person_b.full_name} is recorded as {person_a.full_name}'s {en.lower()} "
+                    "while intermediate parent links are still incomplete."
                 )
                 return {
                     "relationship_code": "EXTENDED_CLAIM",
-                    "relationship_en": f"{label} (Parentage Unconfirmed)",
-                    "detailed_title": f"{label} (Parentage Unconfirmed)",
-                    "relationship_am": "የተመዘገበ ዝምድና (ወላጆች ገና አልተሟሉም)",
-                    "side": "UNDETERMINED",
-                    "side_label": _side_label("UNDETERMINED"),
+                    "relationship_en": detailed,
+                    "detailed_title": detailed,
+                    "relationship_am": f"{am} (ወላጆች ገና አልተሟሉም)",
+                    "side": claim_side,
+                    "side_label": _side_label(claim_side),
                     "degree": 2,
                     "common_ancestor": None,
                     "description": sent,
@@ -1597,7 +1641,7 @@ def _compute_lineage_sides(
     return side_map
 
 
-def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -> Dict:
+def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, mask_minors: bool = False) -> Dict:
     """
     Aggregates approved persons and relationship edges formatted for Family Tree visualization.
     Includes parentIds, partnerIds, topological family-unit clustering within each generation tier,
@@ -1720,6 +1764,9 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -
     HORIZONTAL_GAP = 60
     VERTICAL_GAP = 180
 
+    import datetime as _dt
+    current_year = _dt.date.today().year
+
     for gen, tier_persons in ordered_tiers.items():
         total_in_tier = len(tier_persons)
         total_width = total_in_tier * NODE_WIDTH + (total_in_tier - 1) * HORIZONTAL_GAP
@@ -1729,6 +1776,15 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -
             pos_x = start_x + idx * (NODE_WIDTH + HORIZONTAL_GAP)
             pos_y = (gen - 1) * (NODE_HEIGHT + VERTICAL_GAP)
             pid = str(p.id)
+            byear = p.birth_year or (p.birth_date.year if p.birth_date else None)
+            is_minor = bool(
+                mask_minors
+                and p.is_living
+                and (
+                    p.privacy_level == Person.PrivacyLevel.RESTRICTED_MINORS
+                    or (byear is not None and (current_year - int(byear)) < 18)
+                )
+            )
 
             nodes.append({
                 "id": pid,
@@ -1741,16 +1797,17 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None) -
                     "fatherName": p.father_name,
                     "grandfatherName": p.grandfather_name,
                     "amharicName": p.amharic_name,
-                    "aliases": p.aliases,
+                    "aliases": "" if is_minor else p.aliases,
                     "gender": p.gender,
                     "isLiving": p.is_living,
-                    "birthYear": p.birth_year or (p.birth_date.year if p.birth_date else None),
+                    "birthYear": None if is_minor else byear,
                     "deathYear": p.death_year or (p.death_date.year if p.death_date else None),
-                    "birthPlace": p.birth_place,
-                    "biography": p.biography,
+                    "birthPlace": "Protected (Minor)" if is_minor else p.birth_place,
+                    "biography": "" if is_minor else p.biography,
                     "culturalTitles": p.cultural_titles,
                     "avatarUrl": p.avatar_url,
                     "generationLevel": p.generation_level,
+                    "isMinorMasked": is_minor,
                     "relativeSide": side_map.get(pid),
                     "parentIds": [x["person_id"] for x in parents_lookup.get(pid, [])],
                     "parentNames": [x["full_name"] for x in parents_lookup.get(pid, []) if x.get("full_name")],

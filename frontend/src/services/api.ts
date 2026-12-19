@@ -2,6 +2,23 @@ const BACKEND_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL ||
   (typeof window !== "undefined" ? "" : "http://127.0.0.1:8000");
 
+export function resolveMediaUrl(rawUrl?: string | null): string {
+  const val = (rawUrl || "").trim();
+  if (!val) return "";
+  if (
+    val.startsWith("http://") ||
+    val.startsWith("https://") ||
+    val.startsWith("blob:") ||
+    val.startsWith("data:")
+  ) {
+    return val;
+  }
+  if (val.startsWith("/")) {
+    return `${BACKEND_URL}${val}`;
+  }
+  return val;
+}
+
 export interface ApiResponse<T = any> {
   success: boolean;
   message?: string;

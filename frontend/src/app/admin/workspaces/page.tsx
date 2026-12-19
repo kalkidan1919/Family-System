@@ -79,7 +79,7 @@ export default function AdminWorkspacesPage() {
       if (res.pagination) setPagination(res.pagination);
     } else {
       setWorkspaces([]);
-      setErrorMsg(res.error?.message || "Failed to load family workspaces.");
+      setErrorMsg(tr(res.error?.message || "Failed to load family workspaces."));
     }
   }, [page, statusFilter, planFilter, debouncedSearch]);
 
@@ -95,8 +95,10 @@ export default function AdminWorkspacesPage() {
   }, [loadSuccessions]);
 
   const handleReviewSuccession = async (requestId: string, approve: boolean) => {
-    const actionLabel = approve ? "approve and activate" : "decline";
-    if (!window.confirm(`Are you sure you want to ${actionLabel} this continuity succession claim?`)) {
+    const confirmMsg = approve
+      ? tr("Are you sure you want to approve and activate this continuity succession claim?")
+      : tr("Are you sure you want to decline this continuity succession claim?");
+    if (!window.confirm(confirmMsg)) {
       return;
     }
     setReviewingId(requestId);
@@ -109,10 +111,10 @@ export default function AdminWorkspacesPage() {
     });
     setReviewingId(null);
     if (res.success) {
-      setReviewFeedback(res.message || "Succession review recorded.");
+      setReviewFeedback(tr(res.message || "Succession review recorded."));
       loadSuccessions();
     } else {
-      setErrorMsg(res.error?.message || "Failed to process succession review.");
+      setErrorMsg(tr(res.error?.message || "Failed to process succession review."));
     }
   };
 
@@ -176,7 +178,7 @@ export default function AdminWorkspacesPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search family name, slug, or owner..."
+            placeholder={tr("Search family name, slug, or owner...")}
             className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
           />
         </div>

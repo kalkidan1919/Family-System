@@ -119,7 +119,7 @@ export default function CreateStoryPage() {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. The Story of Our First Coffee Ceremony in Gondar"
+              placeholder={tr("e.g. The Story of Our First Coffee Ceremony in Gondar")}
               className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
             />
           </div>
@@ -130,9 +130,10 @@ export default function CreateStoryPage() {
             </label>
             <input
               type="text"
+              data-keyboard-mode="amharic"
               value={amharicTitle}
               onChange={(e) => setAmharicTitle(e.target.value)}
-              placeholder="ለምሳሌ፡ የጎንደር የሰንበት ጠዋት የቡና ቁርስ"
+              placeholder={tr("e.g. የጎንደር የሰንበት ጠዋት የቡና ቁርስ")}
               className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
             />
           </div>
@@ -140,7 +141,7 @@ export default function CreateStoryPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-medium text-[#2B2B2B] mb-1">
-                Storyteller / Voice
+                {tr("Storyteller / Voice")}
               </label>
               <select
                 value={storyteller}

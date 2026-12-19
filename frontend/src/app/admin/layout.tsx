@@ -46,7 +46,7 @@ export default function SuperAdminLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -267,7 +267,7 @@ export default function SuperAdminLayout({
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="rounded-lg p-1.5 text-[#736B5E] md:hidden hover:bg-[#FAF8F5]"
-              aria-label="Toggle admin menu"
+              aria-label={tr("Toggle admin menu")}
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -512,7 +512,7 @@ export default function SuperAdminLayout({
                       onClick={() => setMobileMenuOpen(false)}
                       className="block rounded-lg px-2 py-1 text-[11px] text-[#736B5E] hover:bg-white hover:text-[#2B2B2B]"
                     >
-                      Review Audit Logs
+                      {tr("Review Audit Logs")}
                     </Link>
                     <button
                       type="button"
@@ -522,7 +522,7 @@ export default function SuperAdminLayout({
                       }}
                       className="w-full text-left rounded-lg px-2 py-1 text-[11px] font-medium text-[#9A3B3B] hover:bg-white"
                     >
-                      Sign Out (Use Family Account) &rarr;
+                      {tr("Sign Out (Use Family Account)")} &rarr;
                     </button>
                   </div>
                 </div>
@@ -531,17 +531,17 @@ export default function SuperAdminLayout({
 
             {/* Privacy Safeguard Notice */}
             {sidebarCollapsed ? (
-              <div className="flex justify-center py-2" title="Privacy Safeguard">
+              <div className="flex justify-center py-2" title={tr("Privacy Safeguard")}>
                 <Lock className="h-4 w-4 text-[#4A7C59]" />
               </div>
             ) : (
               <div className="rounded-2xl border border-[#EAE3D6] bg-white p-3 text-[11px] text-[#736B5E] leading-relaxed">
                 <div className="flex items-center gap-1.5 font-bold text-[#2B2B2B]">
                   <Lock className="h-3.5 w-3.5 text-[#4A7C59]" />
-                  <span>Privacy Safeguard</span>
+                  <span>{tr("Privacy Safeguard")}</span>
                 </div>
                 <p className="mt-1 text-[10px]">
-                  Platform-level operational data only. Private family trees, stories, and media vaults remain strictly isolated.
+                  {tr("Platform-level operational data only. Private family trees, stories, and media vaults remain strictly isolated.")}
                 </p>
               </div>
             )}

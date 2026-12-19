@@ -102,7 +102,7 @@ export default function RegisterPage() {
           detailMessage = firstVal;
         }
       }
-      setErrorMsg(detailMessage || res.error?.message || "Registration failed. This email may already be in use.");
+      setErrorMsg(tr(detailMessage || res.error?.message || "Registration failed. This email may already be in use."));
       return;
     }
 

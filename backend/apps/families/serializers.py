@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from apps.families.models import Family, FamilyRole, FamilyMembership, FamilyInvitation
+from apps.families.models import Family, FamilyRole, FamilyMembership, FamilyInvitation, FamilyJoinRequest
 from apps.accounts.models import User
 from apps.accounts.serializers import UserSerializer
 
@@ -16,7 +16,7 @@ class FamilySerializer(serializers.ModelSerializer):
         model = Family
         fields = [
             'id', 'name', 'slug', 'description', 'origin_city', 'origin_country',
-            'cover_media_id', 'created_by', 'status', 'settings', 'created_at', 'member_count'
+            'cover_media_id', 'cover_image_url', 'created_by', 'status', 'settings', 'created_at', 'member_count'
         ]
         read_only_fields = ['id', 'slug', 'status', 'created_by', 'created_at']
 
@@ -33,13 +33,37 @@ class FamilyMembershipSerializer(serializers.ModelSerializer):
         fields = ['id', 'family_id', 'user', 'role', 'role_code', 'nickname', 'status', 'joined_at']
         read_only_fields = ['id', 'family_id', 'user', 'role', 'joined_at']
 
+ALLOWED_FAMILY_PRIVACY_MODES = ('PRIVATE', 'RESTRICTED', 'STRICT_PRIVATE', 'MEMBERS_ONLY')
+
+
+def _validate_ethiopia_country(value: str) -> str:
+    cleaned = (value or '').strip()
+    if not cleaned or cleaned.lower() in ('ethiopia', 'et', 'eth'):
+        return 'Ethiopia'
+    raise serializers.ValidationError(
+        "KinKeep is currently built for Ethiopia. Country of origin is fixed to Ethiopia."
+    )
+
+
 class CreateFamilySerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200)
     slug = serializers.SlugField(max_length=250, required=False, allow_blank=True)
     description = serializers.CharField(required=False, allow_blank=True)
     origin_city = serializers.CharField(max_length=120, required=False, allow_blank=True)
-    origin_country = serializers.CharField(max_length=100, default='Ethiopia')
-    privacy_level = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    origin_country = serializers.CharField(max_length=100, required=False, allow_blank=True, default='Ethiopia')
+    privacy_level = serializers.CharField(max_length=40, required=False, allow_blank=True, default='PRIVATE')
+    cover_image_url = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
+
+    def validate_origin_country(self, value):
+        return _validate_ethiopia_country(value)
+
+    def validate_privacy_level(self, value):
+        normalized = (value or 'PRIVATE').strip().upper()
+        if normalized not in ALLOWED_FAMILY_PRIVACY_MODES:
+            raise serializers.ValidationError(
+                "Invalid privacy setting. Allowed values: PRIVATE, RESTRICTED, STRICT_PRIVATE."
+            )
+        return 'PRIVATE' if normalized == 'MEMBERS_ONLY' else normalized
 
 
 class UpdateFamilySerializer(serializers.Serializer):
@@ -47,11 +71,15 @@ class UpdateFamilySerializer(serializers.Serializer):
     description = serializers.CharField(required=False, allow_blank=True)
     origin_city = serializers.CharField(max_length=120, required=False, allow_blank=True)
     origin_country = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    cover_image_url = serializers.CharField(max_length=500, required=False, allow_blank=True)
     settings = serializers.DictField(required=False)
     status = serializers.ChoiceField(
         choices=[Family.FamilyStatus.ACTIVE, Family.FamilyStatus.ARCHIVED],
         required=False,
     )
+
+    def validate_origin_country(self, value):
+        return _validate_ethiopia_country(value)
 
 class InviteMemberSerializer(serializers.Serializer):
     ROLE_ALIASES = {
@@ -121,3 +149,24 @@ class InvitationDetailSerializer(serializers.ModelSerializer):
             deleted_at__isnull=True,
             status=User.AccountStatus.ACTIVE,
         ).exists()
+
+
+class FamilyJoinRequestSerializer(serializers.ModelSerializer):
+    requester_id = serializers.UUIDField(source='requester.id', read_only=True)
+    requester_name = serializers.CharField(source='requester.full_name', read_only=True)
+    requester_email = serializers.EmailField(source='requester.email', read_only=True)
+    family_name = serializers.CharField(source='family.name', read_only=True)
+    family_slug = serializers.CharField(source='family.slug', read_only=True)
+    reviewed_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FamilyJoinRequest
+        fields = [
+            'id', 'family_id', 'family_name', 'family_slug',
+            'requester_id', 'requester_name', 'requester_email',
+            'kinship_note', 'message', 'status',
+            'reviewed_by_name', 'review_notes', 'reviewed_at', 'created_at',
+        ]
+
+    def get_reviewed_by_name(self, obj):
+        return obj.reviewed_by.full_name if obj.reviewed_by else None
