@@ -85,6 +85,26 @@ def put_storage_object(
         file_obj.seek(0)
 
     if is_object_storage_enabled():
+        client = get_s3_client()
+        file_size_hint = getattr(file_obj, 'size', None)
+        if (
+            file_size_hint
+            and file_size_hint > 20 * 1024 * 1024
+            and hasattr(file_obj, 'chunks')
+            and hasattr(file_obj, 'seek')
+        ):
+            for chunk in file_obj.chunks():
+                hasher.update(chunk)
+                actual_bytes += len(chunk)
+            file_obj.seek(0)
+            client.upload_fileobj(
+                file_obj,
+                settings.S3_BUCKET_NAME,
+                storage_key,
+                ExtraArgs={'ContentType': content_type or 'application/octet-stream'},
+            )
+            return hasher.hexdigest(), actual_bytes
+
         chunks = []
         if hasattr(file_obj, 'chunks'):
             for chunk in file_obj.chunks():
@@ -97,7 +117,6 @@ def put_storage_object(
             hasher.update(payload)
             actual_bytes = len(payload)
 
-        client = get_s3_client()
         client.put_object(
             Bucket=settings.S3_BUCKET_NAME,
             Key=storage_key,
@@ -134,41 +153,95 @@ def put_storage_object(
     return hasher.hexdigest(), actual_bytes
 
 
-def open_storage_response(storage_key: str, content_type: Optional[str] = None, cache_seconds: int = 3600):
+def _build_local_file_response(
+    local_path: str,
+    guessed_type: str,
+    cache_seconds: int,
+    range_header: Optional[str] = None,
+):
+    total_size = os.path.getsize(local_path)
+    if range_header and range_header.strip().lower().startswith('bytes=') and total_size > 0:
+        spec = range_header.strip()[6:].split(',')[0].strip()
+        if '-' in spec:
+            start_s, end_s = spec.split('-', 1)
+            try:
+                if start_s == '' and end_s != '':
+                    suffix_len = int(end_s)
+                    start = max(0, total_size - suffix_len)
+                    end = total_size - 1
+                else:
+                    start = int(start_s)
+                    end = int(end_s) if end_s else total_size - 1
+                if 0 <= start <= end < total_size:
+                    length = end - start + 1
+                    f = open(local_path, 'rb')
+                    f.seek(start)
+                    data = f.read(length)
+                    f.close()
+                    from django.http import HttpResponse
+                    resp = HttpResponse(data, status=206, content_type=guessed_type)
+                    resp['Content-Range'] = f'bytes {start}-{end}/{total_size}'
+                    resp['Content-Length'] = str(length)
+                    resp['Accept-Ranges'] = 'bytes'
+                    resp['Cache-Control'] = f'public, max-age={cache_seconds}'
+                    return resp
+            except ValueError:
+                pass
+    resp = FileResponse(open(local_path, 'rb'), content_type=guessed_type)
+    resp['Accept-Ranges'] = 'bytes'
+    resp['Cache-Control'] = f'public, max-age={cache_seconds}'
+    return resp
+
+
+def open_storage_response(
+    storage_key: str,
+    content_type: Optional[str] = None,
+    cache_seconds: int = 3600,
+    range_header: Optional[str] = None,
+):
     """
     Serves a stored media file cleanly from S3-compatible object storage or local MEDIA_ROOT.
-    Falls back to local MEDIA_ROOT if an object was created locally before migrating to S3.
+    Supports HTTP Range requests for video/audio seeking and falls back to local MEDIA_ROOT
+    if an object was created locally before migrating to S3.
     """
     guessed_type = content_type or mimetypes.guess_type(storage_key)[0] or 'application/octet-stream'
 
     if is_object_storage_enabled():
         try:
             client = get_s3_client()
-            obj = client.get_object(Bucket=settings.S3_BUCKET_NAME, Key=storage_key)
+            get_kwargs = {'Bucket': settings.S3_BUCKET_NAME, 'Key': storage_key}
+            if range_header and range_header.strip().lower().startswith('bytes='):
+                get_kwargs['Range'] = range_header.strip()
+            obj = client.get_object(**get_kwargs)
             body = obj['Body']
+            is_partial = bool(obj.get('ContentRange'))
             resp = StreamingHttpResponse(
                 body.iter_chunks(chunk_size=65536),
+                status=206 if is_partial else 200,
                 content_type=obj.get('ContentType') or guessed_type,
             )
             if obj.get('ContentLength') is not None:
                 resp['Content-Length'] = str(obj['ContentLength'])
+            if obj.get('ContentRange'):
+                resp['Content-Range'] = str(obj['ContentRange'])
+            resp['Accept-Ranges'] = 'bytes'
             resp['Cache-Control'] = f'public, max-age={cache_seconds}'
             return resp
         except Exception as exc:
             # Allow seamless read fallback if file exists on local volume during migration
             local_fallback = resolve_safe_local_path(storage_key)
             if local_fallback and os.path.isfile(local_fallback):
-                resp = FileResponse(open(local_fallback, 'rb'), content_type=guessed_type)
-                resp['Cache-Control'] = f'public, max-age={cache_seconds}'
-                return resp
+                return _build_local_file_response(
+                    local_fallback, guessed_type, cache_seconds, range_header=range_header
+                )
             raise Http404("Media binary not found.") from exc
 
     local_path = resolve_safe_local_path(storage_key)
     if not local_path or not os.path.isfile(local_path):
         raise Http404("Media file not found.")
-    resp = FileResponse(open(local_path, 'rb'), content_type=guessed_type)
-    resp['Cache-Control'] = f'public, max-age={cache_seconds}'
-    return resp
+    return _build_local_file_response(
+        local_path, guessed_type, cache_seconds, range_header=range_header
+    )
 
 
 def delete_storage_object(storage_key: str) -> None:

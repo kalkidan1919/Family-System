@@ -60,10 +60,15 @@ export default function WorkspaceSettingsPage() {
     const pMode = String(st.privacy || "PRIVATE").toUpperCase();
     setPrivacyMode(pMode === "MEMBERS_ONLY" ? "PRIVATE" : pMode);
     setApprovalMode(st.approval_mode || "ADMIN_APPROVAL");
-    setMaskMinors(st.mask_minors !== undefined ? Boolean(st.mask_minors) : true);
+    setMaskMinors(Boolean(st.mask_minors));
     setAllowCrossSpaceLinking(Boolean(st.allow_cross_space_linking));
     setAllowCrossSpaceDiscovery(Boolean(st.allow_cross_space_discovery));
-    setLanguageMode(st.language_mode || "AMHARIC_ENGLISH");
+    const savedLang = st.language_mode;
+    setLanguageMode(
+      savedLang === "ENGLISH_ONLY" || savedLang === "AMHARIC_ONLY"
+        ? savedLang
+        : "AMHARIC_ENGLISH"
+    );
   };
 
   const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -426,6 +431,9 @@ export default function WorkspaceSettingsPage() {
                     <option value="RESTRICTED">{tr("Extended Kinship Discoverable (Search & Join Requests)")}</option>
                     <option value="STRICT_PRIVATE">{tr("Strict Private (Admin Approval + Masked Minors)")}</option>
                   </select>
+                  <p className="text-[11px] text-[#7A7A7A] mt-1">
+                    {tr("All KinKeep Family Spaces are invite-only and isolated from non-members.")}
+                  </p>
                 </div>
 
                 <div>
@@ -513,7 +521,7 @@ export default function WorkspaceSettingsPage() {
                         {tr("Allow Cross-Space Family Relationship Discovery")}
                       </span>
                       <span className="text-[11px] text-[#5A5A5A]">
-                        {tr("Permits verified members across linked workspaces to discover family connection paths.")}
+                        {tr("Optional cross-space path hints only between verified linked workspaces (off by default; does not expose private records).")}
                       </span>
                     </div>
                   </label>
@@ -538,8 +546,6 @@ export default function WorkspaceSettingsPage() {
                     <option value="AMHARIC_ENGLISH">{tr("Dual: English & Amharic (e.g. Grandmother / አያት)")}</option>
                     <option value="ENGLISH_ONLY">{tr("English Only (e.g. Grandmother)")}</option>
                     <option value="AMHARIC_ONLY">{tr("Amharic Only (አማርኛ)")}</option>
-                    <option value="OROMO">Afaan Oromoo</option>
-                    <option value="TIGRINYA">Tigrinya (ትግርኛ)</option>
                   </select>
                 </div>
               </div>

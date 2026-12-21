@@ -187,3 +187,39 @@ class MemoryTests(TestCase):
                 res_serve = self.client.get(media_url)
                 self.assertEqual(res_serve.status_code, status.HTTP_200_OK)
                 res_serve.close()
+
+    def test_heic_blob_upload_range_serve_and_viewer_rbac(self):
+        """Tests extensionless HEIC camera blob upload, 206 Range serving, and Viewer 403 upload rejection."""
+        viewer_role, _ = FamilyRole.objects.get_or_create(
+            code=FamilyRole.SystemRole.VIEWER, defaults={'name': 'Family Viewer'}
+        )
+        viewer = User.objects.create_user(
+            email='mem.viewer@kinkeep.com', password='Password123!', full_name='Mem Viewer'
+        )
+        FamilyMembership.objects.create(
+            family=self.family, user=viewer, role=viewer_role, status=FamilyMembership.MembershipStatus.ACTIVE
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with override_settings(MEDIA_ROOT=tmpdir):
+                heic_bytes = b'\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1TESTDATA'
+                blob = SimpleUploadedFile('blob', heic_bytes, content_type='application/octet-stream')
+                upload_url = f'/api/v1/families/by-slug/{self.family.slug}/memories/upload/'
+                res_up = self.client.post(upload_url, {'file': blob}, format='multipart')
+                self.assertEqual(res_up.status_code, status.HTTP_201_CREATED)
+                self.assertTrue(res_up.data['data']['filename'].endswith('.heic'))
+
+                range_res = self.client.get(res_up.data['data']['url'], HTTP_RANGE='bytes=0-7')
+                self.assertEqual(range_res.status_code, 206)
+                self.assertEqual(range_res.content, heic_bytes[:8])
+
+        self.client.force_authenticate(user=viewer)
+        self.assertEqual(
+            self.client.post(
+                f'/api/v1/families/by-slug/{self.family.slug}/albums/',
+                {'title': 'Blocked Album'},
+                format='json',
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+

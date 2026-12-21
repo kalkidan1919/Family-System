@@ -380,13 +380,25 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                 for edge in parent_edges:
                     if not ParentChildRelationship.objects.filter(family=family, parent=edge.parent, child=person).exists():
                         if not would_create_parent_child_cycle(edge.parent_id, person.id, family.id):
-                            ParentChildRelationship.objects.create(
-                                family=family,
-                                parent=edge.parent,
-                                child=person,
-                                relationship_type=pc_type,
-                            )
-                            _resolve_sibling_claims_if_parent_added(family, edge.parent, person)
+                            conflicts = _detect_biological_parent_conflict(family, edge.parent, person, pc_type)
+                            if conflicts and actor:
+                                _create_parent_conflict_claim(
+                                    family,
+                                    edge.parent,
+                                    person,
+                                    actor,
+                                    conflicts,
+                                    explanation or f"Sibling connection conflict with existing biological parent for {person.full_name}.",
+                                )
+                                conflicts_created.append(edge)
+                            else:
+                                ParentChildRelationship.objects.create(
+                                    family=family,
+                                    parent=edge.parent,
+                                    child=person,
+                                    relationship_type=pc_type,
+                                )
+                                _resolve_sibling_claims_if_parent_added(family, edge.parent, person)
             elif actor:
                 claims_created.append(
                     _create_unique_claim(
@@ -625,14 +637,9 @@ class PersonListView(APIView):
 
         query = request.query_params.get('search')
         if query:
-            queryset = queryset.filter(
-                Q(first_name__icontains=query) |
-                Q(father_name__icontains=query) |
-                Q(grandfather_name__icontains=query) |
-                Q(amharic_name__icontains=query) |
-                Q(aliases__icontains=query) |
-                Q(nickname__icontains=query)
-            )
+            from apps.genealogy.services import search_family_persons
+            matched_ids = [p.id for p in search_family_persons(family.id, query)]
+            queryset = queryset.filter(id__in=matched_ids)
 
         gender = request.query_params.get('gender')
         if gender:
@@ -646,7 +653,7 @@ class PersonListView(APIView):
         if generation:
             queryset = queryset.filter(generation_level=int(generation))
 
-        serializer = PersonSerializer(queryset, many=True)
+        serializer = PersonSerializer(queryset, many=True, context={'request': request})
         masked_list = [
             _apply_minor_privacy_to_person_dict(item, family, obj, request.family_membership)
             for item, obj in zip(serializer.data, queryset)
@@ -764,14 +771,15 @@ class PersonDetailView(APIView):
             )
 
         data = _apply_minor_privacy_to_person_dict(
-            PersonSerializer(person).data, family, person, request.family_membership
+            PersonSerializer(person, context={'request': request}).data, family, person, request.family_membership
         )
 
-        # Parents (include relationship_type)
+        # Parents (include relationship_id and relationship_type)
         parent_edges = ParentChildRelationship.objects.filter(family=family, child=person).select_related('parent')
         data['parents'] = [
             {
-                **_apply_minor_privacy_to_person_dict(PersonSerializer(e.parent).data, family, e.parent, request.family_membership),
+                **_apply_minor_privacy_to_person_dict(PersonSerializer(e.parent, context={'request': request}).data, family, e.parent, request.family_membership),
+                "relationship_id": str(e.id),
                 "relationship_type": e.relationship_type,
                 "relationship_type_display": e.get_relationship_type_display(),
             }
@@ -782,7 +790,8 @@ class PersonDetailView(APIView):
         child_edges = ParentChildRelationship.objects.filter(family=family, parent=person).select_related('child')
         data['children'] = [
             {
-                **_apply_minor_privacy_to_person_dict(PersonSerializer(e.child).data, family, e.child, request.family_membership),
+                **_apply_minor_privacy_to_person_dict(PersonSerializer(e.child, context={'request': request}).data, family, e.child, request.family_membership),
+                "relationship_id": str(e.id),
                 "relationship_type": e.relationship_type,
                 "relationship_type_display": e.get_relationship_type_display(),
             }
@@ -797,7 +806,8 @@ class PersonDetailView(APIView):
         for pe in partner_edges:
             partner_p = pe.person2 if pe.person1_id == person.id else pe.person1
             partners_list.append({
-                **_apply_minor_privacy_to_person_dict(PersonSerializer(partner_p).data, family, partner_p, request.family_membership),
+                **_apply_minor_privacy_to_person_dict(PersonSerializer(partner_p, context={'request': request}).data, family, partner_p, request.family_membership),
+                "relationship_id": str(pe.id),
                 "relationship_type": pe.relationship_type,
                 "relationship_type_display": pe.get_relationship_type_display(),
                 "marriage_date": pe.marriage_date.isoformat() if pe.marriage_date else None,
@@ -827,7 +837,7 @@ class PersonDetailView(APIView):
             sibling_ids.add(other_id)
         siblings_qs = Person.objects.filter(id__in=sibling_ids, family=family)
         data['siblings'] = [
-            _apply_minor_privacy_to_person_dict(PersonSerializer(sib).data, family, sib, request.family_membership)
+            _apply_minor_privacy_to_person_dict(PersonSerializer(sib, context={'request': request}).data, family, sib, request.family_membership)
             for sib in siblings_qs
         ]
 
@@ -1033,17 +1043,20 @@ class PersonDetailView(APIView):
             )
 
         updated_person = serializer.save()
+        log_audit_event(
+            action=AuditLog.ActionCategory.TREE_PERSON_ADDED,
+            target_type='Person',
+            target_id=str(updated_person.id),
+            target_label=updated_person.full_name,
+            actor=request.user,
+            details={'event': 'PERSON_UPDATED', 'fields': sorted(list(serializer.validated_data.keys()))},
+            request=request,
+        )
         return success_response(data=PersonSerializer(updated_person).data, message="Person profile updated.")
 
     def delete(self, request, person_id, id=None, slug=None):
-        """Removes a person record (Owner / Steward / Admin only)."""
+        """Removes a person record (Owner / Steward / Admin only) or queues deletion proposal for ordinary members."""
         family = request.family
-        if not _is_tree_manager(request.family_membership):
-            return Response(
-                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to delete a person."}},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
         person = Person.objects.filter(id=person_id, family=family).first()
         if not person:
             return Response(
@@ -1051,8 +1064,39 @@ class PersonDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        if not _is_tree_manager(request.family_membership):
+            if _requires_approval(family, request.family_membership):
+                proposal = PendingTreeChange.objects.create(
+                    family=family,
+                    proposed_by=request.user,
+                    change_type=PendingTreeChange.ChangeType.DELETE_PERSON,
+                    target_person=person,
+                    payload={'person_id': str(person.id), 'full_name': person.full_name},
+                    status=PendingTreeChange.Status.PENDING,
+                )
+                return success_response(
+                    data=PendingTreeChangeSerializer(proposal).data,
+                    message="Person deletion proposal submitted for administrator approval.",
+                    status_code=status.HTTP_202_ACCEPTED,
+                )
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to delete a person."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        person_name = person.full_name
+        person_uid = str(person.id)
         person.delete()
         recompute_family_generations(family.id)
+        log_audit_event(
+            action=AuditLog.ActionCategory.TREE_PERSON_ADDED,
+            target_type='Family',
+            target_id=str(family.id),
+            target_label=family.name,
+            actor=request.user,
+            details={'event': 'PERSON_DELETED', 'person_id': person_uid, 'full_name': person_name},
+            request=request,
+        )
         return success_response(message="Person removed from family archive.")
 
 
@@ -1227,19 +1271,94 @@ class ParentChildRelationshipView(APIView):
             status_code=status.HTTP_201_CREATED,
         )
 
-    def delete(self, request, relationship_id, id=None, slug=None):
-        """Deletes a parent-child relationship edge (Owner / Steward / Admin only)."""
+    def patch(self, request, relationship_id, id=None, slug=None):
+        """Updates an existing parent-child relationship type (with biological conflict & approval checks)."""
         family = request.family
-        if not _is_tree_manager(request.family_membership):
-            return Response(
-                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to remove relationships."}},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        edge = ParentChildRelationship.objects.filter(id=relationship_id, family=family).first()
+        edge = ParentChildRelationship.objects.select_related('parent', 'child').filter(
+            id=relationship_id, family=family
+        ).first()
         if not edge:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Relationship not found."}},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+
+        new_type = str(request.data.get('relationship_type') or edge.relationship_type).strip().upper()
+        if new_type not in ParentChildRelationship.RelationshipType.values:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Invalid parent-child relationship type."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if new_type != edge.relationship_type and new_type == ParentChildRelationship.RelationshipType.BIOLOGICAL:
+            conflicts = _detect_biological_parent_conflict(family, edge.parent, edge.child, new_type)
+            conflicts = [c for c in conflicts if c.id != edge.id]
+            if conflicts:
+                return Response(
+                    {"success": False, "error": {"code": "BIOLOGICAL_CONFLICT", "message": "Another biological parent of this role already exists."}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        if _requires_approval(family, request.family_membership):
+            proposal = PendingTreeChange.objects.create(
+                family=family,
+                proposed_by=request.user,
+                change_type=PendingTreeChange.ChangeType.ADD_RELATIONSHIP,
+                target_person=edge.child,
+                payload={
+                    'kind': 'PARENT_CHILD_EDIT',
+                    'relationship_id': str(edge.id),
+                    'parent_id': str(edge.parent_id),
+                    'parent_name': edge.parent.full_name,
+                    'child_id': str(edge.child_id),
+                    'child_name': edge.child.full_name,
+                    'relationship_type': new_type,
+                },
+                status=PendingTreeChange.Status.PENDING,
+            )
+            return success_response(
+                data=PendingTreeChangeSerializer(proposal).data,
+                message="Relationship edit proposal submitted for administrator approval.",
+                status_code=status.HTTP_202_ACCEPTED,
+            )
+
+        edge.relationship_type = new_type
+        edge.save(update_fields=['relationship_type'])
+        recompute_family_generations(family.id)
+        return success_response(data=ParentChildRelationshipSerializer(edge).data, message="Relationship updated.")
+
+    def delete(self, request, relationship_id, id=None, slug=None):
+        """Deletes a parent-child relationship edge (or queues deletion proposal for ordinary members)."""
+        family = request.family
+        edge = ParentChildRelationship.objects.select_related('parent', 'child').filter(id=relationship_id, family=family).first()
+        if not edge:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Relationship not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not _is_tree_manager(request.family_membership):
+            if _requires_approval(family, request.family_membership):
+                proposal = PendingTreeChange.objects.create(
+                    family=family,
+                    proposed_by=request.user,
+                    change_type=PendingTreeChange.ChangeType.DELETE_RELATIONSHIP,
+                    target_person=edge.child,
+                    payload={
+                        'kind': 'PARENT_CHILD',
+                        'relationship_id': str(edge.id),
+                        'parent_name': edge.parent.full_name,
+                        'child_name': edge.child.full_name,
+                    },
+                    status=PendingTreeChange.Status.PENDING,
+                )
+                return success_response(
+                    data=PendingTreeChangeSerializer(proposal).data,
+                    message="Relationship removal proposal submitted for administrator approval.",
+                    status_code=status.HTTP_202_ACCEPTED,
+                )
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to remove relationships."}},
+                status=status.HTTP_403_FORBIDDEN,
             )
         edge.delete()
         recompute_family_generations(family.id)
@@ -1332,19 +1451,91 @@ class PartnerRelationshipView(APIView):
             status_code=status.HTTP_201_CREATED,
         )
 
-    def delete(self, request, relationship_id, id=None, slug=None):
-        """Deletes a partner relationship edge (Owner / Steward / Admin only)."""
+    def patch(self, request, relationship_id, id=None, slug=None):
+        """Updates a partner relationship's type, date, place, or current flag."""
         family = request.family
-        if not _is_tree_manager(request.family_membership):
-            return Response(
-                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to remove relationships."}},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        edge = PartnerRelationship.objects.filter(id=relationship_id, family=family).first()
+        edge = PartnerRelationship.objects.select_related('person1', 'person2').filter(
+            id=relationship_id, family=family
+        ).first()
         if not edge:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Relationship not found."}},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+
+        new_type = str(request.data.get('relationship_type') or edge.relationship_type).strip().upper()
+        if new_type not in PartnerRelationship.RelationshipType.values:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Invalid partner relationship type."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        new_date = request.data.get('marriage_date', edge.marriage_date)
+        new_place = request.data.get('marriage_place', edge.marriage_place)
+        new_current = request.data.get('is_current', edge.is_current)
+
+        if _requires_approval(family, request.family_membership):
+            proposal = PendingTreeChange.objects.create(
+                family=family,
+                proposed_by=request.user,
+                change_type=PendingTreeChange.ChangeType.ADD_RELATIONSHIP,
+                target_person=edge.person1,
+                payload=_json_safe({
+                    'kind': 'PARTNER_EDIT',
+                    'relationship_id': str(edge.id),
+                    'person1_name': edge.person1.full_name,
+                    'person2_name': edge.person2.full_name,
+                    'relationship_type': new_type,
+                    'marriage_date': new_date,
+                    'marriage_place': new_place,
+                    'is_current': bool(new_current),
+                }),
+                status=PendingTreeChange.Status.PENDING,
+            )
+            return success_response(
+                data=PendingTreeChangeSerializer(proposal).data,
+                message="Partner relationship edit proposal submitted for approval.",
+                status_code=status.HTTP_202_ACCEPTED,
+            )
+
+        edge.relationship_type = new_type
+        edge.marriage_date = new_date or None
+        edge.marriage_place = str(new_place or '').strip()
+        edge.is_current = bool(new_current)
+        edge.save(update_fields=['relationship_type', 'marriage_date', 'marriage_place', 'is_current'])
+        return success_response(data=PartnerRelationshipSerializer(edge).data, message="Partner relationship updated.")
+
+    def delete(self, request, relationship_id, id=None, slug=None):
+        """Deletes a partner relationship edge (or queues deletion proposal for ordinary members)."""
+        family = request.family
+        edge = PartnerRelationship.objects.select_related('person1', 'person2').filter(id=relationship_id, family=family).first()
+        if not edge:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Relationship not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not _is_tree_manager(request.family_membership):
+            if _requires_approval(family, request.family_membership):
+                proposal = PendingTreeChange.objects.create(
+                    family=family,
+                    proposed_by=request.user,
+                    change_type=PendingTreeChange.ChangeType.DELETE_RELATIONSHIP,
+                    target_person=edge.person1,
+                    payload={
+                        'kind': 'PARTNER',
+                        'relationship_id': str(edge.id),
+                        'person1_name': edge.person1.full_name,
+                        'person2_name': edge.person2.full_name,
+                    },
+                    status=PendingTreeChange.Status.PENDING,
+                )
+                return success_response(
+                    data=PendingTreeChangeSerializer(proposal).data,
+                    message="Partner removal proposal submitted for administrator approval.",
+                    status_code=status.HTTP_202_ACCEPTED,
+                )
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Owner, Steward, or Admin authorization required to remove relationships."}},
+                status=status.HTTP_403_FORBIDDEN,
             )
         edge.delete()
         recompute_family_generations(family.id)
@@ -1371,6 +1562,7 @@ class KinshipCalculateView(APIView):
             )
 
         kinship_result = calculate_kinship(p1, p2)
+        kinship_result['language_mode'] = (family.settings or {}).get('language_mode', 'AMHARIC_ENGLISH')
         return success_response(data=kinship_result)
 
 
@@ -1514,6 +1706,26 @@ class PendingTreeChangeActionView(APIView):
                                 is_current=ser.validated_data.get('is_current', True),
                             )
                             recompute_family_generations(family.id)
+                        elif kind == 'PARENT_CHILD_EDIT':
+                            edge = ParentChildRelationship.objects.filter(
+                                id=payload.get('relationship_id'), family=family
+                            ).first()
+                            if not edge:
+                                raise ValueError("Target parent-child relationship no longer exists.")
+                            edge.relationship_type = payload.get('relationship_type', edge.relationship_type)
+                            edge.save(update_fields=['relationship_type'])
+                            recompute_family_generations(family.id)
+                        elif kind == 'PARTNER_EDIT':
+                            edge = PartnerRelationship.objects.filter(
+                                id=payload.get('relationship_id'), family=family
+                            ).first()
+                            if not edge:
+                                raise ValueError("Target partner relationship no longer exists.")
+                            edge.relationship_type = payload.get('relationship_type', edge.relationship_type)
+                            edge.marriage_date = payload.get('marriage_date') or None
+                            edge.marriage_place = str(payload.get('marriage_place', '') or '').strip()
+                            edge.is_current = bool(payload.get('is_current', True))
+                            edge.save(update_fields=['relationship_type', 'marriage_date', 'marriage_place', 'is_current'])
                         elif kind == 'BUNDLED':
                             target_p = Person.objects.filter(id=payload.get('target_person_id'), family=family).first()
                             rel_items = payload.get('relationships') or []
@@ -1522,6 +1734,24 @@ class PendingTreeChangeActionView(APIView):
                             _apply_bundled_relationships(family, target_p, rel_items, actor=proposal.proposed_by)
                         else:
                             raise ValueError("Unsupported relationship proposal payload.")
+
+                    elif proposal.change_type == PendingTreeChange.ChangeType.DELETE_PERSON and proposal.target_person:
+                        target_to_delete = proposal.target_person
+                        proposal.target_person = None
+                        target_to_delete.delete()
+                        recompute_family_generations(family.id)
+
+                    elif proposal.change_type == PendingTreeChange.ChangeType.DELETE_RELATIONSHIP:
+                        payload = proposal.payload or {}
+                        kind = payload.get('kind')
+                        rel_id = payload.get('relationship_id')
+                        if kind == 'PARENT_CHILD':
+                            ParentChildRelationship.objects.filter(id=rel_id, family=family).delete()
+                        elif kind == 'PARTNER':
+                            PartnerRelationship.objects.filter(id=rel_id, family=family).delete()
+                        else:
+                            raise ValueError("Unsupported relationship deletion payload.")
+                        recompute_family_generations(family.id)
 
                     proposal.status = PendingTreeChange.Status.APPROVED
                     proposal.reviewed_by = request.user
@@ -1771,7 +2001,7 @@ class PersonAccountLinkActionView(APIView):
         return Response({"success": False, "error": {"code": "BAD_REQUEST", "message": "Action must be 'approve' or 'reject'."}}, status=status.HTTP_400_BAD_REQUEST)
 
 
-SAFE_PHOTO_NAME_RE = re.compile(r'^[a-f0-9-]+\.(png|jpe?g|webp)$', re.IGNORECASE)
+SAFE_PHOTO_NAME_RE = re.compile(r'^[a-f0-9-]+\.(png|jpe?g|jfif|webp|gif|heic|avif)$', re.IGNORECASE)
 
 
 class PersonPhotoUploadView(APIView):
@@ -1789,8 +2019,20 @@ class PersonPhotoUploadView(APIView):
             return Response({"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Photo must be under 5 MB."}}, status=status.HTTP_400_BAD_REQUEST)
 
         ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
-        if ext not in ('png', 'jpg', 'jpeg', 'webp'):
-            return Response({"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, and WebP images are supported."}}, status=status.HTTP_400_BAD_REQUEST)
+        if ext not in ('png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'heic', 'avif'):
+            mime = (getattr(file_obj, 'content_type', '') or '').split(';')[0].strip().lower()
+            ext = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/jpg': 'jpg',
+                'image/webp': 'webp',
+                'image/gif': 'gif',
+                'image/heic': 'heic',
+                'image/heif': 'heic',
+                'image/avif': 'avif',
+            }.get(mime, '')
+        if not ext:
+            return Response({"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, WebP, GIF, HEIC, and AVIF images are supported."}}, status=status.HTTP_400_BAD_REQUEST)
 
         from apps.media_storage.services import check_family_storage_quota, record_person_photo_asset
         quota_ok, quota_err = check_family_storage_quota(family, file_obj.size)
@@ -1954,9 +2196,9 @@ class RelationshipClaimActionView(APIView):
         resolution = str(request.data.get('resolution') or 'REPLACE_EXISTING').upper()
 
         if act == 'approve':
-            if claim.proposed_by_id == request.user.id and claim.claim_kind != RelationshipClaim.ClaimKind.PARENT_CONFLICT:
+            if claim.proposed_by_id == request.user.id:
                 return Response(
-                    {"success": False, "error": {"code": "FORBIDDEN", "message": "You cannot approve your own relationship claim."}},
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "You cannot approve your own relationship claim or conflict."}},
                     status=status.HTTP_403_FORBIDDEN,
                 )
             with transaction.atomic():

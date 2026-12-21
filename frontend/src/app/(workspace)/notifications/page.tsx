@@ -53,6 +53,9 @@ export default function GlobalNotificationsPage() {
     { id: "TREE", label: t("notif.filterTree") },
     { id: "INVITE", label: t("notif.filterInvite") },
     { id: "EVENT", label: t("notif.filterEvents") },
+    { id: "MEMORY", label: t("notif.filterMemory", "Memories") },
+    { id: "STORY", label: t("notif.filterStory") },
+    { id: "LEGACY", label: t("notif.filterLegacy") },
   ];
 
   return (

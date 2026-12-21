@@ -320,44 +320,8 @@ export default function FamilyDashboardPage() {
           </div>
         </div>
 
-        {/* Right Column: Quick Actions & Recent Vault Uploads */}
+        {/* Right Column: Recent Vault Uploads */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-xs space-y-3">
-            <h3 className="font-serif text-sm font-bold text-[#2B2B2B] mb-2 uppercase tracking-wider">
-              {tr("Quick Actions")}
-            </h3>
-            <Link
-              href={`/${slug}/tree`}
-              className="w-full py-2.5 px-3 rounded-lg border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] hover:bg-[#F6F1E9] transition-colors flex items-center justify-between"
-            >
-              <span className="flex items-center">
-                <Plus className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
-                {tr("Add Person to Tree")}
-              </span>
-              <span className="text-xs">&rarr;</span>
-            </Link>
-            <Link
-              href={`/${slug}/memories/upload`}
-              className="w-full py-2.5 px-3 rounded-lg border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] hover:bg-[#F6F1E9] transition-colors flex items-center justify-between"
-            >
-              <span className="flex items-center">
-                <Mic className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
-                {tr("Upload Memory")}
-              </span>
-              <span className="text-xs">&rarr;</span>
-            </Link>
-            <Link
-              href={`/${slug}/events/new`}
-              className="w-full py-2.5 px-3 rounded-lg border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] hover:bg-[#F6F1E9] transition-colors flex items-center justify-between"
-            >
-              <span className="flex items-center">
-                <QrCode className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
-                {tr("Create Event & QR")}
-              </span>
-              <span className="text-xs">&rarr;</span>
-            </Link>
-          </div>
-
           <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-xs">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-serif text-sm font-bold text-[#2B2B2B] uppercase tracking-wider">

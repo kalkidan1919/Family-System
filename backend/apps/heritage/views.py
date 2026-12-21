@@ -5,7 +5,9 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
-from apps.families.permissions import IsFamilyMember, IsFamilyAdmin
+from apps.families.permissions import (
+    IsFamilyMember, IsFamilyAdmin, has_family_permission, is_family_manager,
+)
 from apps.families.models import FamilyRole
 from apps.common.responses import success_response
 from apps.heritage.models import Story, TimelineMilestone
@@ -25,8 +27,8 @@ class StoryListView(APIView):
 
         queryset = Story.objects.filter(family=family)
 
-        # Non-admins only see published stories plus their own drafts
-        if user_role not in [FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN]:
+        # Non-managers only see published stories plus their own drafts
+        if not is_family_manager(request.family_membership):
             queryset = queryset.filter(
                 Q(status=Story.StoryStatus.PUBLISHED) |
                 Q(author=request.user)
@@ -60,6 +62,11 @@ class StoryListView(APIView):
     @extend_schema(request=CreateStorySerializer, responses={201: StorySerializer})
     def post(self, request, id=None, slug=None):
         """Creates a new story (draft or published)."""
+        if not has_family_permission(request.family_membership, 'stories.create'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot create family stories."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         serializer = CreateStorySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -115,7 +122,7 @@ class StoryDetailView(APIView):
             )
 
         is_author = story.author == request.user
-        is_admin = request.family_membership.role.code in [FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN]
+        is_admin = is_family_manager(request.family_membership)
 
         if not (is_author or is_admin):
             return Response(
@@ -146,7 +153,7 @@ class StoryDetailView(APIView):
             )
 
         is_author = story.author == request.user
-        is_admin = request.family_membership.role.code in [FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN]
+        is_admin = is_family_manager(request.family_membership)
 
         if not (is_author or is_admin):
             return Response(
@@ -172,6 +179,13 @@ class StoryPublishView(APIView):
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Story not found."}},
                 status=status.HTTP_404_NOT_FOUND
+            )
+
+        is_author = story.author == request.user
+        if not (is_author or is_family_manager(request.family_membership)):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the author or a family manager can publish this story."}},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         story.status = Story.StoryStatus.PUBLISHED
@@ -204,6 +218,11 @@ class TimelineMilestoneListView(APIView):
     @extend_schema(request=TimelineMilestoneSerializer, responses={201: TimelineMilestoneSerializer})
     def post(self, request, id=None, slug=None):
         """Creates a timeline milestone."""
+        if not has_family_permission(request.family_membership, 'stories.create'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot add timeline milestones."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         serializer = TimelineMilestoneSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -214,6 +233,44 @@ class TimelineMilestoneListView(APIView):
             message=f"Milestone '{milestone.title}' added to timeline.",
             status_code=status.HTTP_201_CREATED
         )
+
+
+class TimelineMilestoneDetailView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def patch(self, request, milestone_id, id=None, slug=None):
+        """Updates an existing timeline milestone."""
+        milestone = TimelineMilestone.objects.filter(id=milestone_id, family=request.family).first()
+        if not milestone:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Milestone not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not (is_family_manager(request.family_membership) or milestone.created_by_id == request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the creator or a family manager can update this milestone."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        serializer = TimelineMilestoneSerializer(milestone, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save()
+        return success_response(data=TimelineMilestoneSerializer(updated).data, message="Milestone updated.")
+
+    def delete(self, request, milestone_id, id=None, slug=None):
+        """Deletes a timeline milestone."""
+        milestone = TimelineMilestone.objects.filter(id=milestone_id, family=request.family).first()
+        if not milestone:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Milestone not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not (is_family_manager(request.family_membership) or milestone.created_by_id == request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the creator or a family manager can delete this milestone."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        milestone.delete()
+        return success_response(message="Milestone deleted.")
 
 
 class HeritageOverviewView(APIView):

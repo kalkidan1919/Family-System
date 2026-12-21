@@ -11,8 +11,8 @@ STEWARD_ROLE_CODES = {
 FULL_CREATOR_PERMISSIONS = {
     'tree.view', 'tree.edit', 'tree.approve', 'tree.cross_space_link',
     'stories.view', 'stories.create',
-    'timeline.view', 'heritage.view', 'events.view',
-    'memories.view', 'memories.upload', 'albums.view',
+    'timeline.view', 'heritage.view', 'events.view', 'events.manage',
+    'memories.view', 'memories.upload', 'memories.moderate', 'albums.view',
     'notifications.view',
     'members.view', 'members.manage',
     'settings.view', 'settings.manage',
@@ -27,8 +27,8 @@ DEFAULT_ROLE_PERMISSIONS = {
     FamilyRole.SystemRole.ADMIN: {
         'tree.view', 'tree.edit', 'tree.approve', 'tree.cross_space_link',
         'stories.view', 'stories.create',
-        'timeline.view', 'heritage.view', 'events.view',
-        'memories.view', 'memories.upload', 'albums.view',
+        'timeline.view', 'heritage.view', 'events.view', 'events.manage',
+        'memories.view', 'memories.upload', 'memories.moderate', 'albums.view',
         'notifications.view',
         'members.view', 'members.manage',
         'settings.view', 'settings.manage',
@@ -36,7 +36,7 @@ DEFAULT_ROLE_PERMISSIONS = {
     FamilyRole.SystemRole.EDITOR: {
         'tree.view', 'tree.edit',
         'stories.view', 'stories.create',
-        'timeline.view', 'heritage.view', 'events.view',
+        'timeline.view', 'heritage.view', 'events.view', 'events.manage',
         'memories.view', 'memories.upload', 'albums.view',
         'notifications.view',
     },
@@ -44,7 +44,7 @@ DEFAULT_ROLE_PERMISSIONS = {
         'tree.view', 'tree.approve',
         'stories.view',
         'timeline.view', 'heritage.view', 'events.view',
-        'memories.view', 'albums.view',
+        'memories.view', 'memories.moderate', 'albums.view',
         'notifications.view',
     },
     FamilyRole.SystemRole.VIEWER: {
@@ -59,6 +59,14 @@ DEFAULT_ROLE_PERMISSIONS = {
 
 def is_steward_equivalent(membership: FamilyMembership) -> bool:
     return membership.role.code in STEWARD_ROLE_CODES
+
+
+def is_family_manager(membership: FamilyMembership) -> bool:
+    return membership.role.code in {
+        FamilyRole.SystemRole.OWNER,
+        FamilyRole.SystemRole.LEGACY_STEWARD,
+        FamilyRole.SystemRole.ADMIN,
+    }
 
 
 def get_membership_permission_codes(membership: FamilyMembership) -> set[str]:

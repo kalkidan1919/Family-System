@@ -190,6 +190,15 @@ def _send_via_brevo(api_key: str, to_email: str, subject: str, text_body: str, h
             except Exception:
                 detail = resp.text[:250]
             logger.error("Brevo email delivery failed (%s) for %s: %s", resp.status_code, to_email, detail)
+            lowered = detail.lower()
+            if resp.status_code == 401:
+                raise EmailDeliveryError(
+                    "Unable to deliver email via Brevo: API authentication failed. Verify BREVO_API_KEY in server configuration."
+                )
+            if 'sender' in lowered or 'not valid' in lowered or 'unverified' in lowered:
+                raise EmailDeliveryError(
+                    f"Unable to deliver email via Brevo: Verified sender email mismatch ({sender_email}). Update BREVO_SENDER_EMAIL."
+                )
             raise EmailDeliveryError(f"Unable to deliver email via Brevo: {detail or resp.status_code}")
     except EmailDeliveryError:
         raise

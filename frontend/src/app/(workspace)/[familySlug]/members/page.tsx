@@ -24,7 +24,7 @@ interface MemberItem {
   id: string;
   name: string;
   email: string;
-  role: "OWNER" | "STEWARD" | "ADMIN" | "EDITOR" | "CONTRIBUTOR" | "MEMBER";
+  role: "OWNER" | "STEWARD" | "ADMIN" | "EDITOR" | "REVIEWER" | "VIEWER";
   kinship: string;
   status: "ACTIVE" | "INVITED" | "PENDING";
   joinedDate: string;
@@ -34,7 +34,7 @@ interface MemberItem {
 
 export default function FamilyMembersPage() {
   const params = useParams();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
   const access = useWorkspaceAccess();
   const { tr } = useLanguage();
 
@@ -55,8 +55,9 @@ export default function FamilyMembersPage() {
     if (c.includes("STEWARD")) return "STEWARD";
     if (c.includes("ADMIN")) return "ADMIN";
     if (c.includes("EDITOR")) return "EDITOR";
-    if (c.includes("REVIEWER") || c.includes("CONTRIBUTOR")) return "CONTRIBUTOR";
-    return "MEMBER";
+    if (c.includes("REVIEWER")) return "REVIEWER";
+    if (c.includes("CONTRIBUTOR")) return "EDITOR";
+    return "VIEWER";
   };
 
   async function loadMembersAndInvitations() {
@@ -279,8 +280,8 @@ export default function FamilyMembersPage() {
               <option value="STEWARD">{tr("Legacy Steward")}</option>
               <option value="ADMIN">{tr("Admin")}</option>
               <option value="EDITOR">{tr("Editor")}</option>
-              <option value="CONTRIBUTOR">{tr("Contributor")}</option>
-              <option value="MEMBER">{tr("Member")}</option>
+              <option value="REVIEWER">{tr("Reviewer")}</option>
+              <option value="VIEWER">{tr("Viewer")}</option>
             </select>
           </div>
         </div>
@@ -357,15 +358,17 @@ export default function FamilyMembersPage() {
 
                     {/* Actions */}
                     <td className="py-3.5 px-6 text-right">
-                      {access.canManageMembers ? (
+                      {access.canManageMembers && member.role !== "OWNER" && member.role !== "STEWARD" ? (
                         <Link
-                          href={`/${slug}/members/permissions`}
+                          href={`/${slug}/members/${member.id}/permissions`}
                           className="text-xs text-[#C18B58] hover:underline font-medium"
                         >
-                          Edit permissions
+                          {tr("Change role")}
                         </Link>
                       ) : (
-                        <span className="text-[11px] text-[#7A7A7A]">View only</span>
+                        <span className="text-[11px] text-[#7A7A7A]">
+                          {member.role === "OWNER" || member.role === "STEWARD" ? tr("Steward") : tr("View only")}
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -456,7 +459,6 @@ export default function FamilyMembersPage() {
           </div>
         </div>
       )}
-
       {/* 3. REQUESTS TAB */}
       {activeTab === "requests" && (
         <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] p-6 space-y-4">
@@ -500,7 +502,7 @@ export default function FamilyMembersPage() {
                       className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-xs text-[#2B2B2B] dark:text-[#FAFAFA]"
                     >
                       <option value="FAMILY_VIEWER">{tr("Member / Viewer")}</option>
-                      <option value="FAMILY_REVIEWER">{tr("Reviewer / Contributor")}</option>
+                      <option value="FAMILY_REVIEWER">{tr("Reviewer")}</option>
                       <option value="FAMILY_EDITOR">{tr("Editor")}</option>
                       <option value="FAMILY_ADMIN">{tr("Admin")}</option>
                     </select>

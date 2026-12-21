@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiRequest } from "@/services/api";
 
-export type ThemePreference = "light" | "dark" | "system";
+export type ThemePreference = "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 
 interface ThemeContextValue {
@@ -23,19 +23,10 @@ const ThemeContext = createContext<ThemeContextValue>({
 function normalizeTheme(raw?: string | null): ThemePreference {
   const val = (raw || "").trim().toLowerCase();
   if (val === "dark") return "dark";
-  if (val === "system") return "system";
   return "light";
 }
 
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === "undefined") return "light";
-  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
-
 function resolveTheme(pref: ThemePreference): ResolvedTheme {
-  if (pref === "system") return getSystemTheme();
   return pref;
 }
 
@@ -82,14 +73,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setResolvedTheme(applyDomTheme(initial));
     syncFromAccount();
 
-    const media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    const handleMediaChange = () => {
-      const current = normalizeTheme(localStorage.getItem("kinkeep_theme"));
-      if (current === "system") {
-        setResolvedTheme(applyDomTheme("system"));
-      }
-    };
-
     const handleAuthOrStorage = () => {
       const stored = localStorage.getItem("kinkeep_theme");
       if (stored) {
@@ -100,11 +83,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       syncFromAccount();
     };
 
-    media?.addEventListener("change", handleMediaChange);
     window.addEventListener("kinkeep-auth-changed", handleAuthOrStorage);
     window.addEventListener("storage", handleAuthOrStorage);
     return () => {
-      media?.removeEventListener("change", handleMediaChange);
       window.removeEventListener("kinkeep-auth-changed", handleAuthOrStorage);
       window.removeEventListener("storage", handleAuthOrStorage);
     };

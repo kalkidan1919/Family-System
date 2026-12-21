@@ -1,9 +1,25 @@
+from django.utils import timezone
 from rest_framework import serializers
+from apps.families.permissions import is_family_manager
 from apps.genealogy.models import (
     Person, ParentChildRelationship, PartnerRelationship, PersonAccountLink, PendingTreeChange,
     RelationshipClaim,
 )
 from apps.genealogy.services import would_create_parent_child_cycle
+
+
+def _is_living_minor(person: Person) -> bool:
+    if not person.is_living:
+        return False
+    today = timezone.now().date()
+    if person.birth_date:
+        age = today.year - person.birth_date.year - (
+            (today.month, today.day) < (person.birth_date.month, person.birth_date.day)
+        )
+        return age < 18
+    if person.birth_year:
+        return (today.year - person.birth_year) < 18
+    return person.privacy_level == Person.PrivacyLevel.RESTRICTED_MINORS
 
 
 class PersonSerializer(serializers.ModelSerializer):
@@ -22,6 +38,26 @@ class PersonSerializer(serializers.ModelSerializer):
             'privacy_level', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'family_id', 'created_at', 'updated_at']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        membership = getattr(request, 'family_membership', None) if request else None
+        family = getattr(request, 'family', None) if request else getattr(instance, 'family', None)
+        if membership and family and not is_family_manager(membership):
+            st = family.settings or {}
+            mask_enabled = str(st.get('privacy') or '').upper() == 'STRICT_PRIVATE' or bool(st.get('mask_minors', False))
+            if (mask_enabled or instance.privacy_level == Person.PrivacyLevel.RESTRICTED_MINORS) and _is_living_minor(instance):
+                data['birth_date'] = None
+                data['birth_year'] = None
+                data['birth_place'] = 'Protected (Minor)'
+                data['aliases'] = ''
+                data['alias_list'] = []
+                data['biography'] = ''
+                data['is_minor_masked'] = True
+                return data
+        data['is_minor_masked'] = False
+        return data
 
 
 class CreatePersonSerializer(serializers.ModelSerializer):

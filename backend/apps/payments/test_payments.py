@@ -421,3 +421,70 @@ class PaymentAndCheckoutTests(TestCase):
             self.assertIn('return_url', sent_payload)
             self.assertEqual(sent_payload['tx_ref'], res['reference'])
 
+    def test_bank_transfer_reconcile_upgrades_existing_subscription_and_unconfigured_providers(self):
+        """Approving a manual Bank Transfer for an upgrade updates existing FamilySubscription and issues a PAID invoice."""
+        from apps.platform_admin.services import reconcile_payment_transaction
+        from apps.subscriptions.models import FamilySubscription, Invoice
+
+        self.client.force_authenticate(user=self.owner)
+        gw = self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/payments/gateway-status/")
+        self.assertEqual(gw.status_code, 200)
+        self.assertFalse(gw.data['data']['telebirr']['configured'])
+        self.assertFalse(gw.data['data']['stripe']['configured'])
+
+        free_plan = Plan.objects.create(
+            name="Free Tier",
+            slug="free-tier-upgrade-test",
+            price_etb="0.00",
+            price_usd="0.00",
+            member_limit=10,
+            storage_limit_bytes=500 * 1024 * 1024,
+            is_active=True,
+        )
+        pro_plan = Plan.objects.create(
+            name="Legacy Pro",
+            slug="legacy-pro-upgrade-test",
+            price_etb="450.00",
+            price_usd="9.99",
+            member_limit=50,
+            storage_limit_bytes=10 * 1024 * 1024 * 1024,
+            is_active=True,
+        )
+        from datetime import timedelta
+        existing_sub = FamilySubscription.objects.create(
+            family=self.family,
+            plan=free_plan,
+            status=FamilySubscription.SubscriptionStatus.ACTIVE,
+            current_period_end=timezone.now() + timedelta(days=30),
+        )
+        tx = PaymentTransaction.objects.create(
+            family=self.family,
+            subscription=existing_sub,
+            plan=pro_plan,
+            user=self.owner,
+            provider=PaymentTransaction.PaymentProvider.BANK_TRANSFER,
+            reference="KK-TX-BANK-UPGRADE-01",
+            idempotency_key="idem-bank-upgrade-01",
+            amount="450.00",
+            currency="ETB",
+            status=PaymentTransaction.TransactionStatus.PENDING,
+        )
+        superadmin = User.objects.create_superuser(
+            email="reconcile.admin@kinkeep.com", password="Password123!", full_name="Reconcile Admin"
+        )
+        reconcile_payment_transaction(
+            payment_id=str(tx.id),
+            target_status=PaymentTransaction.TransactionStatus.COMPLETED,
+            reason="Verified CBE deposit slip",
+            verification_reference="CBE-2026-8899",
+            actor=superadmin,
+        )
+        existing_sub.refresh_from_db()
+        tx.refresh_from_db()
+        self.assertEqual(existing_sub.plan_id, pro_plan.id)
+        self.assertEqual(existing_sub.status, FamilySubscription.SubscriptionStatus.ACTIVE)
+        self.assertIsNotNone(tx.invoice_id)
+        self.assertEqual(tx.invoice.status, Invoice.InvoiceStatus.PAID)
+        self.assertEqual(tx.invoice.subscription_id, existing_sub.id)
+
+

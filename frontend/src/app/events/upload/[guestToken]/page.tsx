@@ -303,7 +303,7 @@ export default function PublicGuestUploadPage() {
           fd.append("caption", blessingMessage.trim());
         }
 
-        const upRes = await fetch(`/api/v1/guest-uploads/public/upload/`, {
+        const upJson = await apiRequest(`/api/v1/guest-uploads/public/upload/`, {
           method: "POST",
           headers: {
             "X-Guest-Session": sessionToken,
@@ -311,14 +311,7 @@ export default function PublicGuestUploadPage() {
           body: fd,
         });
 
-        let upJson: any = {};
-        try {
-          upJson = await upRes.json();
-        } catch {
-          upJson = {};
-        }
-
-        if (!upRes.ok || !upJson.success) {
+        if (!upJson.success) {
           setSubmitError(
             upJson?.error?.message || `Failed to upload ${item.name}. Please try again.`
           );

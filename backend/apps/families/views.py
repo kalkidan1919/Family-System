@@ -90,6 +90,7 @@ def build_member_access_payload(membership: FamilyMembership) -> dict:
         "can_manage_members": 'members.manage' in perms,
         "can_manage_settings": 'settings.manage' in perms,
         "can_manage_legacy": is_creator_equivalent or ('legacy.manage' in perms),
+        "language_mode": (membership.family.settings or {}).get("language_mode", "AMHARIC_ENGLISH"),
         "permissions": sorted(perms),
     }
 
@@ -215,6 +216,10 @@ def _create_and_send_invitation(request):
                 inviter=request.user,
                 email=serializer.validated_data['email'],
                 role_code=serializer.validated_data['role'],
+                invitee_name=serializer.validated_data.get('full_name', ''),
+                kinship_relation=serializer.validated_data.get('kinship', ''),
+                kinship_focal_person_id=serializer.validated_data.get('kinship_focal_person_id'),
+                personal_message=serializer.validated_data.get('personal_message', ''),
             )
             if nominate_as_steward:
                 from apps.families.legacy_services import nominate_successor_from_invitation
@@ -234,6 +239,8 @@ def _create_and_send_invitation(request):
                 kinship=serializer.validated_data.get('kinship', ''),
                 personal_message=serializer.validated_data.get('personal_message', ''),
             )
+            invitation.email_delivered_at = timezone.now()
+            invitation.save(update_fields=['email_delivered_at'])
     except ValueError as exc:
         return Response(
             {"success": False, "error": {"code": "VALIDATION_ERROR", "message": str(exc)}},
@@ -321,6 +328,8 @@ class FamilyInvitationActionView(APIView):
             with transaction.atomic():
                 invitation, raw_token = resend_family_invitation(request.family, invitation_id)
                 send_family_invitation_email(invitation=invitation, raw_token=raw_token)
+                invitation.email_delivered_at = timezone.now()
+                invitation.save(update_fields=['email_delivered_at'])
         except ValueError as exc:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": str(exc)}},
@@ -359,7 +368,7 @@ class FamilyMemberDetailView(APIView):
     permission_classes = [IsFamilyAdmin]
 
     @extend_schema(request=UpdateMemberRoleSerializer)
-    def patch(self, request, id, member_id):
+    def patch(self, request, member_id, id=None, slug=None):
         """Updates a member's role or nickname."""
         membership = FamilyMembership.objects.filter(id=member_id, family=request.family).first()
         if not membership:
@@ -386,7 +395,7 @@ class FamilyMemberDetailView(APIView):
 
         return success_response(data=FamilyMembershipSerializer(membership).data, message="Member role updated.")
 
-    def delete(self, request, id, member_id):
+    def delete(self, request, member_id, id=None, slug=None):
         """Removes a member from the workspace."""
         membership = FamilyMembership.objects.filter(id=member_id, family=request.family).first()
         if not membership:
@@ -498,6 +507,74 @@ class FamilyDashboardSummaryView(APIView):
             "storage_limit_bytes": storage_summary["storage_limit_bytes"],
             "my_access": build_member_access_payload(request.family_membership),
             "subscription_status": build_subscription_status_summary(family),
+        })
+
+
+class FamilyGlobalSearchView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, id=None, slug=None):
+        """Scoped workspace search across confirmed Persons, Stories, Memories, and Events."""
+        from django.db.models import Q
+        from apps.genealogy.services import search_family_persons
+        from apps.heritage.models import Story
+        from apps.memories.models import Memory
+        from apps.events.models import Event
+
+        family = request.family
+        query = (request.query_params.get('q') or request.query_params.get('search') or '').strip()
+        if not query:
+            return success_response(data={"persons": [], "stories": [], "memories": [], "events": []})
+
+        persons = search_family_persons(family.id, query)[:8]
+        stories = Story.objects.filter(family=family, status=Story.StoryStatus.PUBLISHED).filter(
+            Q(title__icontains=query) | Q(title_amharic__icontains=query) | Q(narrator_name__icontains=query) | Q(summary__icontains=query)
+        )[:6]
+        memories = Memory.objects.filter(family=family, status=Memory.MemoryStatus.PUBLISHED).filter(
+            Q(title__icontains=query) | Q(description__icontains=query) | Q(location_name__icontains=query)
+        )[:6]
+        events = Event.objects.filter(family=family).filter(
+            Q(title__icontains=query) | Q(title_amharic__icontains=query) | Q(location_name__icontains=query) | Q(location_city__icontains=query)
+        )[:6]
+
+        return success_response(data={
+            "persons": [
+                {
+                    "id": str(p.id),
+                    "full_name": p.full_name,
+                    "amharic_name": p.amharic_name,
+                    "birth_year": p.birth_year,
+                    "url": f"/{family.slug}/tree/person/{p.id}",
+                }
+                for p in persons
+            ],
+            "stories": [
+                {
+                    "id": str(s.id),
+                    "title": s.title,
+                    "narrator_name": s.narrator_name,
+                    "url": f"/{family.slug}/stories/{s.id}",
+                }
+                for s in stories
+            ],
+            "memories": [
+                {
+                    "id": str(m.id),
+                    "title": m.title,
+                    "media_type": m.media_type,
+                    "url": f"/{family.slug}/memories/{m.id}",
+                }
+                for m in memories
+            ],
+            "events": [
+                {
+                    "id": str(ev.id),
+                    "title": ev.title,
+                    "location_name": ev.location_name,
+                    "url": f"/{family.slug}/events/{ev.slug or ev.id}",
+                }
+                for ev in events
+            ],
         })
 
 

@@ -64,7 +64,7 @@ export default function JoinFamilyPage() {
     const cleaned = raw.trim();
     if (!cleaned) return "";
     const invMatch = cleaned.match(/\/invitations\/([^/?#]+)/i);
-    if (invMatch && invMatch[1]) return invMatch[1];
+    if (invMatch && invMatch[1]) return decodeURIComponent(invMatch[1]);
     return cleaned;
   };
 
@@ -98,29 +98,19 @@ export default function JoinFamilyPage() {
     setSuccessMsg(null);
     setJoiningToken(true);
 
-    const res = await apiRequest<{ family_slug?: string; family_name?: string }>(
-      `/api/v1/invitations/${encodeURIComponent(token)}/accept`,
-      {
-        method: "POST",
-        body: JSON.stringify({}),
-      }
-    );
-
+    const inspectRes = await apiRequest(`/api/v1/invitations/${encodeURIComponent(token)}`);
     setJoiningToken(false);
-    if (!res.success) {
-      if (
-        res.error?.code === "UNAUTHORIZED" ||
-        res.error?.code === "AUTHENTICATION_FAILED" ||
-        res.error?.code === "NOT_AUTHENTICATED"
-      ) {
-        router.push(`/login?next=${encodeURIComponent(`/invitations/${token}`)}`);
-        return;
-      }
-      setErrorMsg(tr(res.error?.message || "Invalid or expired invitation link/token."));
+    if (!inspectRes.success || !inspectRes.data) {
+      setErrorMsg(
+        tr(
+          inspectRes.error?.message ||
+            "Invalid or expired invitation link or token. Please check with your family administrator."
+        )
+      );
       return;
     }
 
-    router.push(`/${res.data?.family_slug || "families"}/dashboard`);
+    router.push(`/invitations/${encodeURIComponent(token)}`);
   };
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -159,7 +149,6 @@ export default function JoinFamilyPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex flex-col">
-      {/* Top Header */}
       <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between">
         <Link href="/" className="flex items-center">
           <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">KinKeep</span>
@@ -223,7 +212,7 @@ export default function JoinFamilyPage() {
               className="px-5 py-2.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60 shrink-0"
             >
               {joiningToken && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{tr("Accept Invitation")}</span>
+              <span>{tr("Verify & Open Invitation")}</span>
             </button>
           </form>
         </div>
@@ -331,7 +320,6 @@ export default function JoinFamilyPage() {
             </div>
           )}
 
-          {/* Join Request Inline Form Modal */}
           {requestTarget && (
             <form
               onSubmit={handleSubmitJoinRequest}

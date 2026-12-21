@@ -166,6 +166,16 @@ class FamilyInvitation(UUIDModel, TimestampedModel):
 
     family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='invitations')
     email = models.EmailField(max_length=320)
+    invitee_name = models.CharField(max_length=200, blank=True, default='')
+    kinship_relation = models.CharField(max_length=120, blank=True, default='')
+    kinship_focal_person = models.ForeignKey(
+        'genealogy.Person',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='invitations_as_focal_person',
+    )
+    personal_message = models.TextField(blank=True, default='')
     role = models.ForeignKey(FamilyRole, on_delete=models.RESTRICT, related_name='invitations')
     token_hash = models.CharField(max_length=255, unique=True)
     invited_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_invitations')
@@ -176,6 +186,7 @@ class FamilyInvitation(UUIDModel, TimestampedModel):
         db_index=True
     )
     expires_at = models.DateTimeField()
+    email_delivered_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'family_invitations'

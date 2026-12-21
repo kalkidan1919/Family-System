@@ -357,22 +357,6 @@ export default function FamilySelectionPage() {
                 </div>
               ))}
             </div>
-
-            {/* Bottom Invitation Helper */}
-            <div className="mt-12 p-4 bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center space-x-3 text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
-                <Shield className="w-4 h-4 text-[#C18B58]" />
-                <span>
-                  {tr("All family spaces are isolated and private by default. Only invited members can view tree records.")}
-                </span>
-              </div>
-              <Link
-                href="/families/join"
-                className="text-xs font-semibold text-[#C18B58] hover:underline shrink-0"
-              >
-                {tr("Have an invitation code? Join here")} &rarr;
-              </Link>
-            </div>
           </div>
         )}
       </main>

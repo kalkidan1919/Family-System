@@ -132,11 +132,21 @@ class UserUpdateSerializer(serializers.ModelSerializer):
     timezone = serializers.CharField(required=False, allow_blank=True, max_length=50)
     theme_preference = serializers.CharField(required=False, allow_blank=False, max_length=10)
 
+    def validate_timezone(self, value):
+        tz = (value or '').strip()
+        if not tz:
+            return 'UTC'
+        from zoneinfo import available_timezones
+        if tz not in available_timezones():
+            raise serializers.ValidationError("Enter a valid IANA timezone (e.g., Africa/Addis_Ababa or UTC).")
+        return tz
+
     def validate_theme_preference(self, value):
         normalized = (value or '').strip().upper()
-        valid = {choice[0] for choice in UserProfile.ThemePreference.choices}
-        if normalized not in valid:
-            raise serializers.ValidationError("Theme must be 'light', 'dark', or 'system'.")
+        if normalized == 'SYSTEM':
+            normalized = 'LIGHT'
+        if normalized not in {UserProfile.ThemePreference.LIGHT, UserProfile.ThemePreference.DARK}:
+            raise serializers.ValidationError("Theme must be 'light' or 'dark'.")
         return normalized
 
     class Meta:

@@ -59,11 +59,11 @@ export default function CreateFamilyPage() {
 
   // Step 2 Fields (Inviting relatives)
   const [invites, setInvites] = useState<RelativeInvite[]>([
-    { email: "", name: "", kinshipRelation: "Parent", role: "EDITOR" },
+    { email: "", name: "", kinshipRelation: "Parent", role: "FAMILY_EDITOR" },
   ]);
 
   const addInviteRow = () => {
-    setInvites([...invites, { email: "", name: "", kinshipRelation: "Sibling", role: "CONTRIBUTOR" }]);
+    setInvites([...invites, { email: "", name: "", kinshipRelation: "Sibling", role: "FAMILY_EDITOR" }]);
   };
 
   const removeInviteRow = (index: number) => {
@@ -376,7 +376,7 @@ export default function CreateFamilyPage() {
                 />
               </div>
 
-              {/* Privacy Level */}
+              {/* Privacy Posture */}
               <div>
                 <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-2">
                   {tr("Privacy Setting")}
@@ -550,10 +550,10 @@ export default function CreateFamilyPage() {
                         onChange={(e) => updateInvite(idx, "role", e.target.value)}
                         className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                       >
-                        <option value="ADMIN">{tr("Admin (Can manage tree & invites)")}</option>
-                        <option value="EDITOR">{tr("Editor (Can add persons & stories)")}</option>
-                        <option value="CONTRIBUTOR">{tr("Contributor (Can upload memories)")}</option>
-                        <option value="MEMBER">{tr("Member (Can view archive)")}</option>
+                        <option value="FAMILY_ADMIN">{tr("Admin (Can invite members, approve edits & manage settings)")}</option>
+                        <option value="FAMILY_EDITOR">{tr("Editor (Can add persons, stories, events & upload photos)")}</option>
+                        <option value="FAMILY_REVIEWER">{tr("Reviewer (Can approve tree proposals & guest uploads)")}</option>
+                        <option value="FAMILY_VIEWER">{tr("Viewer (Read-only archive access)")}</option>
                       </select>
                     </div>
                   </div>

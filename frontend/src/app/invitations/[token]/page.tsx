@@ -11,11 +11,15 @@ import { PreferenceControls } from "@/components/common/PreferenceControls";
 interface InvitationData {
   id: string;
   email?: string;
+  invitee_name?: string;
   family_name: string;
   origin_city?: string;
   origin_country?: string;
   role_name: string;
   inviter_name: string;
+  kinship_relation?: string;
+  kinship_focal_person_name?: string;
+  personal_message?: string;
   status: string;
   expires_at: string;
   has_account?: boolean;
@@ -265,22 +269,35 @@ export default function AcceptInvitationPage() {
             </p>
 
             {/* Note from inviter */}
-            <div className="pt-3 border-t border-[#EAE3D6]">
-              <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold mb-1">
-                {tr("INVITATION NOTE")}
-              </p>
-              <p className="text-xs font-serif italic text-[#343434] leading-relaxed">
-                {tr("“Come help us keep our family’s stories, photos, and traditions together. It wouldn’t be the same without you.”")}
-              </p>
-            </div>
+            {invitation?.personal_message && (
+              <div className="pt-3 border-t border-[#EAE3D6]">
+                <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold mb-1">
+                  {tr("INVITATION NOTE")}
+                </p>
+                <p className="text-xs font-serif italic text-[#343434] leading-relaxed">
+                  &ldquo;{invitation.personal_message}&rdquo;
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* Role details */}
+          {/* Role & Relationship details */}
           <div className="space-y-2 text-xs">
             {invitation?.email && (
               <div className="flex justify-between py-2 border-b border-[#F6F1E9]">
                 <span className="text-[#5A5A5A]">{tr("Invited Email")}</span>
                 <span className="font-semibold text-[#2B2B2B]">{invitation.email}</span>
+              </div>
+            )}
+            {invitation?.kinship_relation && (
+              <div className="flex justify-between py-2 border-b border-[#F6F1E9]">
+                <span className="text-[#5A5A5A]">{tr("Kinship Relation")}</span>
+                <span className="font-semibold text-[#2B2B2B]">
+                  {invitation.kinship_relation}
+                  {invitation.kinship_focal_person_name
+                    ? ` (${tr("relative to")} ${invitation.kinship_focal_person_name})`
+                    : ""}
+                </span>
               </div>
             )}
             <div className="flex justify-between py-2 border-b border-[#F6F1E9]">

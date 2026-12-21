@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, UserPlus, Mail, Copy, Check, Shield, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
@@ -13,12 +13,15 @@ export default function InviteMemberPage() {
   const params = useParams();
   const router = useRouter();
   const { tr } = useLanguage();
-  const slug = (params?.familySlug as string) || "bekele-family";
+  const slug = (params?.familySlug as string) || "";
   const access = useWorkspaceAccess();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [kinship, setKinship] = useState("Cousin");
+  const [focalPersonId, setFocalPersonId] = useState<string>("");
+  const [treePersons, setTreePersons] = useState<{ id: string; full_name: string }[]>([]);
+  const [showRoleComparison, setShowRoleComparison] = useState(false);
   const [role, setRole] = useState("FAMILY_EDITOR");
   const [message, setMessage] = useState(
     "Come help us keep our family’s stories, photos, and traditions together on KinKeep."
@@ -41,6 +44,20 @@ export default function InviteMemberPage() {
     }
   };
 
+  useEffect(() => {
+    if (!slug) return;
+    let active = true;
+    apiRequest<any[]>(`/api/v1/families/by-slug/${slug}/persons/`).then((res) => {
+      if (!active) return;
+      if (res.success && Array.isArray(res.data)) {
+        setTreePersons(res.data.map((p: any) => ({ id: p.id, full_name: p.full_name })));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
   const handleSendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
@@ -55,6 +72,7 @@ export default function InviteMemberPage() {
         role,
         full_name: fullName,
         kinship,
+        kinship_focal_person_id: focalPersonId || null,
         personal_message: message,
         nominate_as_steward: nominateAsSteward,
       }),
@@ -193,33 +211,69 @@ export default function InviteMemberPage() {
               </div>
             </div>
 
-            {/* Kinship Relation */}
-            <div>
-              <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                {tr("Kinship Relation to You")}
-              </label>
-              <select
-                value={kinship}
-                onChange={(e) => setKinship(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-              >
-                <option value="Grandparent">{tr("Grandparent")}</option>
-                <option value="Parent">{tr("Parent")}</option>
-                <option value="Sibling">{tr("Sibling")}</option>
-                <option value="Child">{tr("Child")}</option>
-                <option value="Aunt">{tr("Aunt")}</option>
-                <option value="Uncle">{tr("Uncle")}</option>
-                <option value="Cousin">{tr("Cousin")}</option>
-                <option value="Spouse">{tr("Spouse / Partner")}</option>
-                <option value="In-Law">{tr("In-Law")}</option>
-              </select>
+            {/* Kinship Relation with Explicit Reference Person */}
+            <div className="space-y-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3.5">
+              <div>
+                <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                  {tr("Relationship of Invited Person")}
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={kinship}
+                    onChange={(e) => setKinship(e.target.value)}
+                    className="w-full px-3 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  >
+                    <option value="Grandparent">{tr("Grandparent of")}</option>
+                    <option value="Parent">{tr("Parent of")}</option>
+                    <option value="Sibling">{tr("Sibling of")}</option>
+                    <option value="Child">{tr("Child of")}</option>
+                    <option value="Aunt">{tr("Aunt of")}</option>
+                    <option value="Uncle">{tr("Uncle of")}</option>
+                    <option value="Cousin">{tr("Cousin of")}</option>
+                    <option value="Spouse">{tr("Spouse / Partner of")}</option>
+                    <option value="In-Law">{tr("In-Law of")}</option>
+                  </select>
+                  <select
+                    value={focalPersonId}
+                    onChange={(e) => setFocalPersonId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  >
+                    <option value="">{tr("Myself (Inviter)")}</option>
+                    {treePersons.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#736B5E]">
+                  {tr("Clarifies how this person connects to the selected relative in the family tree (never guesses from names).")}
+                </p>
+              </div>
             </div>
 
-            {/* Workspace Role Selection Cards (Figma ui_part2 Page 3) */}
+            {/* Workspace Role Selection Cards */}
             <div>
-              <label className="block text-xs font-medium text-[#2B2B2B] mb-2">
-                {tr("Workspace Role & Permissions")}
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-xs font-medium text-[#2B2B2B]">
+                  {tr("Workspace Role & Permissions")}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowRoleComparison((v) => !v)}
+                  className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                >
+                  {showRoleComparison ? tr("Hide role details") : tr("Compare role permissions")}
+                </button>
+              </div>
+              {showRoleComparison && (
+                <div className="mb-3 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-[11px] text-[#5A5A5A] space-y-1">
+                  <p><strong>Admin:</strong> Invites members, moderates uploads, approves tree proposals, manages events &amp; workspace settings (no billing/steward transfer).</p>
+                  <p><strong>Editor:</strong> Adds/edits people &amp; relationships (subject to tree approval setting), publishes stories, and uploads memories/photos.</p>
+                  <p><strong>Reviewer:</strong> Views archive and reviews/approves proposed tree changes; cannot edit settings or delete archive records.</p>
+                  <p><strong>Viewer:</strong> Read-only access to the family tree, stories, memories, albums, and events.</p>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label
                   onClick={() => setRole("FAMILY_ADMIN")}
@@ -240,7 +294,7 @@ export default function InviteMemberPage() {
                     />
                   </div>
                   <p className="text-[11px] text-[#5A5A5A] font-light">
-                    {tr("Can invite members, approve tree edits, and manage events.")}
+                    {tr("Can invite members, approve tree edits, moderate uploads, and manage events.")}
                   </p>
                 </label>
 
@@ -263,7 +317,7 @@ export default function InviteMemberPage() {
                     />
                   </div>
                   <p className="text-[11px] text-[#5A5A5A] font-light">
-                    {tr("Can add persons, connect relationships, and upload stories.")}
+                    {tr("Can add persons, propose relationships, write stories, and upload photos.")}
                   </p>
                 </label>
 
@@ -276,7 +330,7 @@ export default function InviteMemberPage() {
                   }`}
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-bold text-[#2B2B2B]">{tr("Contributor")}</span>
+                    <span className="text-xs font-bold text-[#2B2B2B]">{tr("Reviewer")}</span>
                     <input
                       type="radio"
                       name="role"
@@ -286,7 +340,7 @@ export default function InviteMemberPage() {
                     />
                   </div>
                   <p className="text-[11px] text-[#5A5A5A] font-light">
-                    {tr("Can upload photos, record voices, and comment on stories.")}
+                    {tr("Can view the family archive and verify or approve proposed genealogy edits.")}
                   </p>
                 </label>
 

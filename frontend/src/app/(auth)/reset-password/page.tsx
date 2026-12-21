@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Loader2, AlertCircle, CheckCircle, Check, AlertTriangle } from "lucide-react";
+import { Lock, Loader2, AlertCircle, CheckCircle, Check, AlertTriangle, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -193,26 +193,28 @@ function ResetPasswordContent() {
           <form onSubmit={handleSubmit} className="space-y-4 text-left">
             {/* New Password */}
             <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="text-xs font-medium text-[#2B2B2B]">
-                  {tr("New Password")}
-                </label>
+              <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                {tr("New Password")}
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={tr("Enter a new password")}
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
+                />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] font-medium"
+                  aria-label={showPassword ? tr("Hide password") : tr("Show password")}
+                  aria-pressed={showPassword}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[#5A5A5A] hover:text-[#2B2B2B]"
                 >
-                  {showPassword ? tr("Hide") : tr("Show")}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder={tr("Enter a new password")}
-                className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
-              />
 
               {/* Password Strength Checklist */}
               {newPassword.length > 0 && (
@@ -254,26 +256,28 @@ function ResetPasswordContent() {
 
             {/* Confirm Password */}
             <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="text-xs font-medium text-[#2B2B2B]">
-                  {tr("Confirm Password")}
-                </label>
+              <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                {tr("Confirm Password")}
+              </label>
+              <div className="relative">
+                <input
+                  type={showConfirm ? "text" : "password"}
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder={tr("Re-enter your new password")}
+                  className="w-full pl-3.5 pr-10 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
+                />
                 <button
                   type="button"
                   onClick={() => setShowConfirm(!showConfirm)}
-                  className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] font-medium"
+                  aria-label={showConfirm ? tr("Hide password") : tr("Show password")}
+                  aria-pressed={showConfirm}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[#5A5A5A] hover:text-[#2B2B2B]"
                 >
-                  {showConfirm ? tr("Hide") : tr("Show")}
+                  {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              <input
-                type={showConfirm ? "text" : "password"}
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder={tr("Re-enter your new password")}
-                className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] focus:border-transparent bg-white transition-all"
-              />
             </div>
 
             <button

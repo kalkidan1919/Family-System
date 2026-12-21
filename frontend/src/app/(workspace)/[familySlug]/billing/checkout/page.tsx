@@ -172,11 +172,11 @@ function BillingCheckoutContent() {
       sessionStorage.setItem(PENDING_TX_STORAGE_KEY, res.data.reference);
     }
 
-    // Redirect automatically to hosted Chapa / Stripe / Telebirr page when gateway returned a real URL
-    const isSimulatedSandbox =
-      typeof res.data.checkout_url === "string" &&
-      (res.data.checkout_url.includes("chapa_sandbox=1") ||
-        res.data.raw_response?.status === "sandbox");
+    // Redirect automatically to hosted Chapa / gateway page when not running in local sandbox simulation
+    const isSimulatedSandbox = Boolean(
+      res.data.is_sandbox ||
+        (typeof res.data.checkout_url === "string" && res.data.checkout_url.includes("chapa_sandbox=1"))
+    );
 
     if (!isSimulatedSandbox && res.data.checkout_url && typeof window !== "undefined") {
       window.location.href = res.data.checkout_url;
@@ -303,12 +303,20 @@ function BillingCheckoutContent() {
                   {t("checkout.selectMethod", "Select Payment Method")}
                 </h3>
 
-                <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
-                    { id: "CHAPA", label: "Chapa (ETB)", icon: CreditCard },
-                    { id: "TELEBIRR", label: "Telebirr (ETB)", icon: Phone },
-                    { id: "STRIPE", label: "Stripe Card (USD)", icon: CreditCard },
-                    { id: "BANK_TRANSFER", label: "Bank Transfer (ETB)", icon: Landmark },
+                    {
+                      id: "CHAPA",
+                      label: "Chapa Checkout (Telebirr, CBEBirr, Awash & Cards)",
+                      icon: CreditCard,
+                    },
+                    ...(gatewayStatus?.telebirr?.configured
+                      ? [{ id: "TELEBIRR", label: "Telebirr Direct (ETB)", icon: Phone }]
+                      : []),
+                    ...(gatewayStatus?.stripe?.configured
+                      ? [{ id: "STRIPE", label: "Stripe Card (USD)", icon: CreditCard }]
+                      : []),
+                    { id: "BANK_TRANSFER", label: "Manual Bank Transfer (ETB)", icon: Landmark },
                   ].map((g) => {
                     const Icon = g.icon;
                     return (

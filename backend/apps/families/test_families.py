@@ -421,6 +421,101 @@ class MultiTenantWorkspaceTests(TestCase):
         accept_res = self.client.post(f"/api/v1/invitations/{token}/accept", {}, format="json")
         self.assertEqual(accept_res.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_global_search_member_role_update_invitation_metadata_and_granular_rbac(self):
+        """Tests scoped workspace search, role assignment route, invitation focal person, and Viewer vs Editor RBAC."""
+        from apps.genealogy.models import Person
+        from apps.heritage.models import Story
+        from apps.events.models import Event
+        from django.utils import timezone
+        from datetime import timedelta
+
+        viewer_role = FamilyRole.objects.get(code=FamilyRole.SystemRole.VIEWER)
+        viewer_membership = FamilyMembership.objects.create(
+            family=self.family_a,
+            user=self.user_b,
+            role=viewer_role,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        )
+
+        # Create searchable records in Family A and an isolated record in Family B
+        focal = Person.objects.create(family=self.family_a, first_name="Abebe", father_name="Bikila")
+        Story.objects.create(
+            family=self.family_a, author=self.user_a, title="Abebe Marathon Story",
+            content="Olympic heritage story", status=Story.StoryStatus.PUBLISHED
+        )
+        Event.objects.create(
+            family=self.family_a, created_by=self.user_a, title="Abebe Gathering",
+            event_type=Event.EventType.REUNION, start_datetime=timezone.now() + timedelta(days=5)
+        )
+        family_b = create_family_workspace(creator=self.user_b, name="Other Space", origin_city="Gondar")
+        Person.objects.create(family=family_b, first_name="Abebe", father_name="SecretForeign")
+
+        # Global search returns only Family A matches
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        s_res = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/search/?q=Abebe")
+        self.assertEqual(s_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(s_res.data['data']['persons']), 1)
+        self.assertEqual(s_res.data['data']['persons'][0]['full_name'], "Abebe Bikila")
+        self.assertEqual(len(s_res.data['data']['stories']), 1)
+        self.assertEqual(len(s_res.data['data']['events']), 1)
+
+        # Invitation stores focal person, kinship, invitee_name, personal_message, and maps CONTRIBUTOR -> FAMILY_EDITOR
+        inv_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/invitations",
+            {
+                "email": "cousin.invite@example.com",
+                "full_name": "Aster Bikila",
+                "kinship": "Daughter",
+                "kinship_focal_person_id": str(focal.id),
+                "personal_message": "Welcome to our family archive.",
+                "role": "CONTRIBUTOR",
+            },
+            format="json",
+        )
+        self.assertEqual(inv_res.status_code, status.HTTP_200_OK)
+        token = inv_res.data['data']['invitation_token']
+        inspect_res = self.client.get(f"/api/v1/invitations/{token}")
+        self.assertEqual(inspect_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(inspect_res.data['data']['role_name'], 'Family Editor')
+        self.assertEqual(inspect_res.data['data']['kinship_focal_person_name'], "Abebe Bikila")
+        self.assertEqual(inspect_res.data['data']['personal_message'], "Welcome to our family archive.")
+
+        # VIEWER cannot post stories, milestones, albums, or events -> 403
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_b}')
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/families/by-slug/{self.family_a.slug}/stories/",
+                {"title": "Blocked Story", "content": "No permission"},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/families/by-slug/{self.family_a.slug}/events/",
+                {"title": "Blocked Event", "event_type": "REUNION", "start_datetime": (timezone.now() + timedelta(days=2)).isoformat()},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Owner promotes User B to FAMILY_EDITOR via slug member route -> User B can now post story
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        role_res = self.client.patch(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/members/{viewer_membership.id}",
+            {"role": FamilyRole.SystemRole.EDITOR, "nickname": "Cousin"},
+            format="json",
+        )
+        self.assertEqual(role_res.status_code, status.HTTP_200_OK)
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_b}')
+        allowed_story = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/stories/",
+            {"title": "Editor Story", "content": "Allowed after role update", "status": "PUBLISHED"},
+            format="json",
+        )
+        self.assertEqual(allowed_story.status_code, status.HTTP_201_CREATED)
+
     def test_ethiopia_fixed_origin_privacy_discovery_join_requests_and_cover_upload(self):
         """Tests fixed Ethiopia country, RESTRICTED discovery/join requests, PRIVATE block, and cover image upload."""
         from django.core.files.uploadedfile import SimpleUploadedFile
