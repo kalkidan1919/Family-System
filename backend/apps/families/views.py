@@ -605,7 +605,15 @@ class FamilyCoverUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
+        ext = os.path.splitext(file_obj.name or '')[1].lower().lstrip('.')
+        if ext not in ('png', 'jpg', 'jpeg', 'webp'):
+            mime = (getattr(file_obj, 'content_type', '') or '').lower()
+            ext = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/jpg': 'jpg',
+                'image/webp': 'webp',
+            }.get(mime, '')
         if ext not in ('png', 'jpg', 'jpeg', 'webp'):
             return Response(
                 {"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, and WebP images are supported."}},

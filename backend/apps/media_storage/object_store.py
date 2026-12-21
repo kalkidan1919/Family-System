@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import mimetypes
 import os
 from functools import lru_cache
@@ -6,6 +7,16 @@ from typing import BinaryIO, Optional, Tuple
 from django.conf import settings
 from django.core.exceptions import SuspiciousFileOperation
 from django.http import FileResponse, Http404, StreamingHttpResponse
+from rest_framework import status
+from rest_framework.exceptions import APIException
+
+logger = logging.getLogger(__name__)
+
+
+class StorageBackendError(APIException):
+    status_code = status.HTTP_502_BAD_GATEWAY
+    default_detail = "Unable to store media in cloud object storage. Please verify storage configuration and try again."
+    default_code = "STORAGE_ERROR"
 
 
 def is_object_storage_enabled() -> bool:
@@ -31,19 +42,30 @@ def _build_s3_client(endpoint_url: str, access_key: str, secret_key: str, region
     import boto3
     from botocore.config import Config
 
-    cfg_kwargs = {}
+    cfg_kwargs = {
+        'request_checksum_calculation': 'when_required',
+        'response_checksum_validation': 'when_required',
+    }
     if addressing_style in ('path', 'virtual'):
         cfg_kwargs['s3'] = {'addressing_style': addressing_style}
+
+    try:
+        client_config = Config(**cfg_kwargs)
+    except TypeError:
+        # Fallback for older botocore releases without checksum calculation flags
+        legacy_kwargs = {'s3': cfg_kwargs['s3']} if 's3' in cfg_kwargs else {}
+        client_config = Config(**legacy_kwargs) if legacy_kwargs else None
 
     kwargs = {
         'aws_access_key_id': access_key,
         'aws_secret_access_key': secret_key,
         'region_name': region_name or 'auto',
     }
-    if endpoint_url:
-        kwargs['endpoint_url'] = endpoint_url
-    if cfg_kwargs:
-        kwargs['config'] = Config(**cfg_kwargs)
+    clean_endpoint = (endpoint_url or '').strip().rstrip('/')
+    if clean_endpoint:
+        kwargs['endpoint_url'] = clean_endpoint
+    if client_config is not None:
+        kwargs['config'] = client_config
     return boto3.client('s3', **kwargs)
 
 
@@ -85,45 +107,51 @@ def put_storage_object(
         file_obj.seek(0)
 
     if is_object_storage_enabled():
-        client = get_s3_client()
-        file_size_hint = getattr(file_obj, 'size', None)
-        if (
-            file_size_hint
-            and file_size_hint > 20 * 1024 * 1024
-            and hasattr(file_obj, 'chunks')
-            and hasattr(file_obj, 'seek')
-        ):
-            for chunk in file_obj.chunks():
-                hasher.update(chunk)
-                actual_bytes += len(chunk)
-            file_obj.seek(0)
-            client.upload_fileobj(
-                file_obj,
-                settings.S3_BUCKET_NAME,
-                storage_key,
-                ExtraArgs={'ContentType': content_type or 'application/octet-stream'},
+        try:
+            client = get_s3_client()
+            file_size_hint = getattr(file_obj, 'size', None)
+            if (
+                file_size_hint
+                and file_size_hint > 20 * 1024 * 1024
+                and hasattr(file_obj, 'chunks')
+                and hasattr(file_obj, 'seek')
+            ):
+                for chunk in file_obj.chunks():
+                    hasher.update(chunk)
+                    actual_bytes += len(chunk)
+                file_obj.seek(0)
+                client.upload_fileobj(
+                    file_obj,
+                    settings.S3_BUCKET_NAME,
+                    storage_key,
+                    ExtraArgs={'ContentType': content_type or 'application/octet-stream'},
+                )
+                return hasher.hexdigest(), actual_bytes
+
+            chunks = []
+            if hasattr(file_obj, 'chunks'):
+                for chunk in file_obj.chunks():
+                    hasher.update(chunk)
+                    actual_bytes += len(chunk)
+                    chunks.append(chunk)
+                payload = b''.join(chunks)
+            else:
+                payload = file_obj.read()
+                hasher.update(payload)
+                actual_bytes = len(payload)
+
+            client.put_object(
+                Bucket=settings.S3_BUCKET_NAME,
+                Key=storage_key,
+                Body=payload,
+                ContentType=content_type or 'application/octet-stream',
             )
             return hasher.hexdigest(), actual_bytes
-
-        chunks = []
-        if hasattr(file_obj, 'chunks'):
-            for chunk in file_obj.chunks():
-                hasher.update(chunk)
-                actual_bytes += len(chunk)
-                chunks.append(chunk)
-            payload = b''.join(chunks)
-        else:
-            payload = file_obj.read()
-            hasher.update(payload)
-            actual_bytes = len(payload)
-
-        client.put_object(
-            Bucket=settings.S3_BUCKET_NAME,
-            Key=storage_key,
-            Body=payload,
-            ContentType=content_type or 'application/octet-stream',
-        )
-        return hasher.hexdigest(), actual_bytes
+        except Exception as exc:
+            logger.exception("Object storage upload failed for key %s: %s", storage_key, exc)
+            raise StorageBackendError(
+                "Unable to store uploaded file in cloud object storage. Please verify storage credentials and try again."
+            ) from exc
 
     dest_path = resolve_safe_local_path(storage_key)
     if not dest_path:

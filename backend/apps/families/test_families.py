@@ -610,5 +610,45 @@ class MultiTenantWorkspaceTests(TestCase):
         self.assertEqual(summary_res.data['data']['cover_image_url'], cover_url)
         self.assertEqual(summary_res.data['data']['privacy'], 'RESTRICTED')
 
+    def test_cover_upload_mime_fallback_and_s3_error_handling(self):
+        """Cover upload supports extensionless MIME blobs and surfaces S3 failures as clean JSON 502."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from unittest.mock import MagicMock
+
+        self.client.force_authenticate(user=self.user_a)
+        png_bytes = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00"
+            b"\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        blob_file = SimpleUploadedFile("blob", png_bytes, content_type="image/png")
+        mime_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/cover-image",
+            {"file": blob_file},
+            format="multipart",
+        )
+        self.assertEqual(mime_res.status_code, status.HTTP_201_CREATED)
+
+        mock_s3 = MagicMock()
+        mock_s3.put_object.side_effect = RuntimeError("InvalidArgument: unsupported checksum header")
+        with override_settings(
+            STORAGE_BACKEND='s3',
+            S3_BUCKET_NAME='kinkeep-staging',
+            S3_ACCESS_KEY_ID='test-key',
+            S3_SECRET_ACCESS_KEY='test-secret',
+        ):
+            with patch('apps.media_storage.object_store.get_s3_client', return_value=mock_s3):
+                err_file = SimpleUploadedFile("cover.png", png_bytes, content_type="image/png")
+                err_res = self.client.post(
+                    f"/api/v1/families/by-slug/{self.family_a.slug}/cover-image",
+                    {"file": err_file},
+                    format="multipart",
+                )
+        self.assertEqual(err_res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertFalse(err_res.data['success'])
+        self.assertEqual(err_res.data['error']['code'], 'STORAGE_ERROR')
+
+
 
 

@@ -18,7 +18,7 @@ def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
 
     if response is not None:
-        error_code = 'API_ERROR'
+        error_code = str(getattr(exc, 'default_code', 'API_ERROR') or 'API_ERROR').upper()
         if response.status_code == status.HTTP_400_BAD_REQUEST:
             error_code = 'VALIDATION_ERROR'
         elif response.status_code == status.HTTP_401_UNAUTHORIZED:
