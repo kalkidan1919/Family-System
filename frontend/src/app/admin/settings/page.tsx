@@ -14,7 +14,7 @@ import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AdminSettingsPage() {
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState(
     "KinKeep is currently undergoing scheduled platform maintenance. Family archives are safe and access will resume shortly."
@@ -53,7 +53,7 @@ export default function AdminSettingsPage() {
       if (cfg.default_storage_quota_gb !== undefined) setDefaultStorageQuota(Number(cfg.default_storage_quota_gb));
       if (cfg.session_timeout_hours !== undefined) setSessionTimeoutHours(Number(cfg.session_timeout_hours));
     } else {
-      setErrorMsg(sRes.error?.message || "Failed to load platform settings.");
+      setErrorMsg(tr(sRes.error?.message || "Failed to load platform settings."));
     }
 
     if (nRes.success && Array.isArray(nRes.data)) {
@@ -97,10 +97,10 @@ export default function AdminSettingsPage() {
 
     setSaving(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to save platform settings.");
+      setErrorMsg(tr(res.error?.message || "Failed to save platform settings."));
       return;
     }
-    setSavedFeedback(res.message || "Platform settings saved and enforced.");
+    setSavedFeedback(tr(res.message || "Platform settings saved and enforced."));
   };
 
   const handleCreateNotice = async (e: React.FormEvent) => {
@@ -121,13 +121,13 @@ export default function AdminSettingsPage() {
     });
     setSavingNotice(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to publish platform notice.");
+      setErrorMsg(tr(res.error?.message || "Failed to publish platform notice."));
       return;
     }
     setNoticeTitle("");
     setNoticeBody("");
     setScheduledFor("");
-    setSavedFeedback(res.message || "Platform notice created.");
+    setSavedFeedback(tr(res.message || "Platform notice created."));
     loadAll();
   };
 
@@ -139,19 +139,19 @@ export default function AdminSettingsPage() {
     if (res.success) {
       loadAll();
     } else {
-      setErrorMsg(res.error?.message || "Failed to update notice.");
+      setErrorMsg(tr(res.error?.message || "Failed to update notice."));
     }
   };
 
   const handleDeleteNotice = async (notice: any) => {
-    if (!window.confirm(`Delete platform notice "${notice.title}"?`)) return;
+    if (!window.confirm(`${tr("Delete platform notice")} "${notice.title}"?`)) return;
     const res = await apiRequest(`/api/v1/platform-admin/notices/${notice.id}/`, {
       method: "DELETE",
     });
     if (res.success) {
       loadAll();
     } else {
-      setErrorMsg(res.error?.message || "Failed to delete notice.");
+      setErrorMsg(tr(res.error?.message || "Failed to delete notice."));
     }
   };
 
@@ -304,7 +304,7 @@ export default function AdminSettingsPage() {
                 required
                 value={noticeTitle}
                 onChange={(e) => setNoticeTitle(e.target.value)}
-                placeholder="Notice headline..."
+                placeholder={tr("Notice headline...")}
                 className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-white px-3 py-2"
               />
               <select
@@ -312,30 +312,30 @@ export default function AdminSettingsPage() {
                 onChange={(e) => setNoticeType(e.target.value)}
                 className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 font-semibold"
               >
-                <option value="FEATURE">FEATURE</option>
-                <option value="MAINTENANCE">MAINTENANCE</option>
-                <option value="SECURITY">SECURITY</option>
-                <option value="POLICY">POLICY</option>
+                <option value="FEATURE">{tr("FEATURE")}</option>
+                <option value="MAINTENANCE">{tr("MAINTENANCE")}</option>
+                <option value="SECURITY">{tr("SECURITY")}</option>
+                <option value="POLICY">{tr("POLICY")}</option>
               </select>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold mb-1 text-[#736B5E]">Target Audience</label>
+                <label className="block font-semibold mb-1 text-[#736B5E]">{tr("Target Audience")}</label>
                 <select
                   value={targetAudience}
                   onChange={(e) => setTargetAudience(e.target.value)}
                   className="w-full rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 font-semibold"
                 >
-                  <option value="ALL_USERS">All Active Users</option>
-                  <option value="FAMILY_OWNERS">Family Owners &amp; Stewards</option>
-                  <option value="FAMILY_ADMINS">Family Admins &amp; Owners</option>
-                  <option value="PLATFORM_STAFF">Platform Administrators Only</option>
+                  <option value="ALL_USERS">{tr("All Active Users")}</option>
+                  <option value="FAMILY_OWNERS">{tr("Family Owners & Stewards")}</option>
+                  <option value="FAMILY_ADMINS">{tr("Family Admins & Owners")}</option>
+                  <option value="PLATFORM_STAFF">{tr("Platform Administrators Only")}</option>
                 </select>
               </div>
               <div>
                 <label className="block font-semibold mb-1 text-[#736B5E]">
-                  Schedule Delivery (Optional — Leave blank for Immediate)
+                  {tr("Schedule Delivery (Optional — Leave blank for Immediate)")}
                 </label>
                 <input
                   type="datetime-local"
@@ -351,7 +351,7 @@ export default function AdminSettingsPage() {
               required
               value={noticeBody}
               onChange={(e) => setNoticeBody(e.target.value)}
-              placeholder="Notice message body..."
+              placeholder={tr("Notice message body...")}
               className="w-full rounded-xl border border-[#EAE3D6] bg-white p-3"
             />
             <div className="flex justify-end">
@@ -361,13 +361,13 @@ export default function AdminSettingsPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B2B2B] px-4 py-2 font-semibold text-white hover:bg-black disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>{savingNotice ? "Publishing..." : "Publish Announcement"}</span>
+                <span>{savingNotice ? tr("Publishing...") : tr("Publish Announcement")}</span>
               </button>
             </div>
           </form>
 
           {notices.length === 0 ? (
-            <p className="text-xs text-[#736B5E]">No platform notices created yet.</p>
+            <p className="text-xs text-[#736B5E]">{tr("No platform notices created yet.")}</p>
           ) : (
             <div className="divide-y divide-[#EAE3D6] text-xs">
               {notices.map((n) => (
@@ -386,14 +386,14 @@ export default function AdminSettingsPage() {
                           n.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] text-[#736B5E]"
                         }`}
                       >
-                        {n.is_active ? "Published" : "Unpublished"}
+                        {n.is_active ? tr("Published") : tr("Unpublished")}
                       </span>
                     </div>
                     <p className="mt-1 text-[#736B5E]">{n.message}</p>
                     <p className="mt-1 text-[10px] text-[#A89F91]">
-                      Delivered to <strong>{n.delivered_count ?? 0}</strong> accounts
-                      {n.scheduled_for ? ` · Scheduled: ${new Date(n.scheduled_for).toLocaleString()}` : ""}
-                      {n.last_published_at ? ` · Last delivered: ${new Date(n.last_published_at).toLocaleString()}` : ""}
+                      {tr("Delivered to")} <strong>{n.delivered_count ?? 0}</strong> {tr("accounts")}
+                      {n.scheduled_for ? ` · ${tr("Scheduled:")} ${new Date(n.scheduled_for).toLocaleString()}` : ""}
+                      {n.last_published_at ? ` · ${tr("Last delivered:")} ${new Date(n.last_published_at).toLocaleString()}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -402,12 +402,12 @@ export default function AdminSettingsPage() {
                       onClick={() => handleToggleNotice(n)}
                       className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#736B5E] hover:text-[#2B2B2B]"
                     >
-                      {n.is_active ? "Unpublish" : "Publish"}
+                      {n.is_active ? tr("Unpublish") : tr("Publish")}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDeleteNotice(n)}
-                      title="Delete notice"
+                      title={tr("Delete notice")}
                       className="rounded-xl border border-red-200 bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

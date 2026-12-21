@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Send, Check, Loader2, AlertTriangle } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SendAccountNoticePage() {
+  const { tr } = useLanguage();
   const params = useParams();
   const userId = params?.userId as string;
 
@@ -29,7 +31,7 @@ export default function SendAccountNoticePage() {
           `Hello ${res.data.full_name || res.data.email},\n\nThis is an official communication from KinKeep Platform Administration regarding your account.\n\nWarmly,\nKinKeep Platform Team`
         );
       } else {
-        setErrorMsg(res.error?.message || "Failed to load user.");
+        setErrorMsg(tr(res.error?.message || "Failed to load user."));
       }
     }
     loadUser();
@@ -45,10 +47,10 @@ export default function SendAccountNoticePage() {
     });
     setIsSending(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to send notice.");
+      setErrorMsg(tr(res.error?.message || "Failed to send notice."));
       return;
     }
-    setSentInfo(res.message || "Official notice recorded.");
+    setSentInfo(tr(res.message || "Official notice recorded."));
   };
 
   if (loading) {
@@ -70,9 +72,9 @@ export default function SendAccountNoticePage() {
         </Link>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
-            Account Communication
+            {tr("Account Communication")}
           </p>
-          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">Send Official Notice</h1>
+          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">{tr("Send Official Notice")}</h1>
         </div>
       </div>
 
@@ -89,13 +91,13 @@ export default function SendAccountNoticePage() {
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <Check className="h-7 w-7" />
             </div>
-            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B]">Notice Recorded</h2>
+            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B]">{tr("Notice Recorded")}</h2>
             <p className="mt-2 text-xs text-[#736B5E]">{sentInfo}</p>
             <Link
               href={`/admin/users/${userId}`}
               className="mt-6 inline-block rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
             >
-              Back to User Profile
+              {tr("Back to User Profile")}
             </Link>
           </div>
         ) : user ? (

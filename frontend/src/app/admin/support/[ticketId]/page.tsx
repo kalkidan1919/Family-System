@@ -8,7 +8,7 @@ import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AdminTicketDetailPage() {
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const params = useParams();
   const ticketId = params?.ticketId as string;
 
@@ -30,7 +30,7 @@ export default function AdminTicketDetailPage() {
       setTicket(res.data);
       setSelectedStatus(res.data.status || "OPEN");
     } else {
-      setErrorMsg(res.error?.message || "Failed to load ticket.");
+      setErrorMsg(tr(res.error?.message || "Failed to load ticket."));
     }
   }, [ticketId]);
 
@@ -47,10 +47,10 @@ export default function AdminTicketDetailPage() {
     });
     setSubmitting(false);
     if (res.success) {
-      setFeedback("Ticket assigned to you.");
+      setFeedback(tr("Ticket assigned to you."));
       loadTicket();
     } else {
-      setErrorMsg(res.error?.message || "Failed to assign ticket.");
+      setErrorMsg(tr(res.error?.message || "Failed to assign ticket."));
     }
   };
 
@@ -60,7 +60,7 @@ export default function AdminTicketDetailPage() {
     if (
       (selectedStatus === "RESOLVED" || selectedStatus === "CLOSED") &&
       ticket.status !== selectedStatus &&
-      !window.confirm(`Mark ticket ${ticket.ticket_number} as ${selectedStatus}?`)
+      !window.confirm(`${tr("Mark ticket")} ${ticket.ticket_number} ${tr("as")} ${tr(selectedStatus)}?`)
     ) {
       return;
     }
@@ -79,13 +79,13 @@ export default function AdminTicketDetailPage() {
     setSubmitting(false);
 
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to update ticket.");
+      setErrorMsg(tr(res.error?.message || "Failed to update ticket."));
       return;
     }
 
     setReplyText("");
     setIsInternalNote(false);
-    setFeedback(res.message || "Ticket updated and user notified if public reply was posted.");
+    setFeedback(tr(res.message || "Ticket updated and user notified if public reply was posted."));
     loadTicket();
   };
 
@@ -254,7 +254,7 @@ export default function AdminTicketDetailPage() {
               rows={4}
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
-              placeholder="Write administrative response (notifies user in-app & via email) or internal note..."
+              placeholder={tr("Write administrative response (notifies user in-app & via email) or internal note...")}
               className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs focus:border-[#C18B58] focus:bg-white focus:outline-none"
             />
 
@@ -265,7 +265,7 @@ export default function AdminTicketDetailPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>{submitting ? "Saving..." : "Submit Update"}</span>
+                <span>{submitting ? tr("Saving...") : tr("Submit Update")}</span>
               </button>
             </div>
           </form>

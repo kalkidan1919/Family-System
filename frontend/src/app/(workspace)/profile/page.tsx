@@ -29,7 +29,7 @@ import { Sun, Moon, Monitor } from "lucide-react";
 export default function UserProfilePage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const { setLanguage, t } = useLanguage();
+  const { setLanguage, t, tr } = useLanguage();
   const { theme, setTheme } = useTheme();
 
   const [userMeta, setUserMeta] = useState<any>(null);
@@ -93,7 +93,7 @@ export default function UserProfilePage() {
       if (meRes.success && meRes.data?.user) {
         hydrateUser(meRes.data.user);
       } else {
-        setErrorMsg(meRes.error?.message || "Please sign in to view your profile.");
+        setErrorMsg(tr(meRes.error?.message || "Please sign in to view your profile."));
       }
 
       if (sessRes.success && Array.isArray(sessRes.data)) {
@@ -130,10 +130,10 @@ export default function UserProfilePage() {
       if (typeof window !== "undefined") {
         localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
       }
-      setSavedMsg(res.message || "Profile saved.");
+      setSavedMsg(tr(res.message || "Profile saved."));
       setTimeout(() => setSavedMsg(null), 4000);
     } else {
-      setErrorMsg(res.error?.message || "Failed to update profile.");
+      setErrorMsg(tr(res.error?.message || "Failed to update profile."));
     }
   };
 
@@ -154,9 +154,9 @@ export default function UserProfilePage() {
         localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
         window.dispatchEvent(new Event("kinkeep-auth-changed"));
       }
-      setSavedMsg(res.message || "Profile photo uploaded.");
+      setSavedMsg(tr(res.message || "Profile photo uploaded."));
     } else {
-      setErrorMsg(res.error?.message || "Failed to upload photo.");
+      setErrorMsg(tr(res.error?.message || "Failed to upload photo."));
     }
   };
 
@@ -171,9 +171,9 @@ export default function UserProfilePage() {
         localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
         window.dispatchEvent(new Event("kinkeep-auth-changed"));
       }
-      setSavedMsg("Profile photo removed.");
+      setSavedMsg(tr("Profile photo removed."));
     } else {
-      setErrorMsg(res.error?.message || "Failed to remove photo.");
+      setErrorMsg(tr(res.error?.message || "Failed to remove photo."));
     }
   };
 
@@ -182,7 +182,7 @@ export default function UserProfilePage() {
     setErrorMsg(null);
     setSavedMsg(null);
     if (newPassword !== confirmPassword) {
-      setErrorMsg("New password confirmation does not match.");
+      setErrorMsg(tr("New password confirmation does not match."));
       return;
     }
     setPasswordLoading(true);
@@ -199,9 +199,9 @@ export default function UserProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setSavedMsg(res.message || "Password changed successfully.");
+      setSavedMsg(tr(res.message || "Password changed successfully."));
     } else {
-      setErrorMsg(res.error?.message || "Failed to change password.");
+      setErrorMsg(tr(res.error?.message || "Failed to change password."));
     }
   };
 
@@ -209,7 +209,7 @@ export default function UserProfilePage() {
     const res = await apiRequest(`/api/v1/auth/sessions/${sessionId}`, { method: "DELETE" });
     if (res.success) {
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      setSavedMsg("Session revoked.");
+      setSavedMsg(tr("Session revoked."));
     }
   };
 
@@ -403,6 +403,7 @@ export default function UserProfilePage() {
                     <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.phone")}</label>
                     <input
                       type="text"
+                      data-keyboard-mode="latin"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+251 9..."
@@ -426,9 +427,10 @@ export default function UserProfilePage() {
                     <input
                       type="text"
                       list="kinkeep-timezones"
+                      data-keyboard-mode="latin"
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
-                      placeholder="Africa/Addis_Ababa"
+                      placeholder={tr("Africa/Addis_Ababa")}
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
                     />
                     <datalist id="kinkeep-timezones">
@@ -459,7 +461,7 @@ export default function UserProfilePage() {
                       list="kinkeep-countries"
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
-                      placeholder="Ethiopia"
+                      placeholder={tr("Ethiopia")}
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
                     />
                     <datalist id="kinkeep-countries">
@@ -480,7 +482,7 @@ export default function UserProfilePage() {
                       list="kinkeep-cities"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      placeholder="Addis Ababa"
+                      placeholder={tr("Addis Ababa")}
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
                     />
                     <datalist id="kinkeep-cities">
@@ -503,7 +505,7 @@ export default function UserProfilePage() {
                     rows={3}
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
-                    placeholder="Share a short biographical introduction in English or አማርኛ..."
+                    placeholder={tr("Share a short biographical introduction in English or አማርኛ...")}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
                   />
                 </div>

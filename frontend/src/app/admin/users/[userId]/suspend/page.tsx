@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, ShieldAlert, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AccountSuspensionPage() {
+  const { tr } = useLanguage();
   const router = useRouter();
   const params = useParams();
   const userId = params?.userId as string;
@@ -27,7 +29,7 @@ export default function AccountSuspensionPage() {
       if (res.success && res.data) {
         setUser(res.data);
       } else {
-        setErrorMsg(res.error?.message || "Failed to load user.");
+        setErrorMsg(tr(res.error?.message || "Failed to load user."));
       }
     }
     loadUser();
@@ -52,11 +54,11 @@ export default function AccountSuspensionPage() {
     setIsSubmitting(false);
 
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Operation failed.");
+      setErrorMsg(tr(res.error?.message || "Operation failed."));
       return;
     }
 
-    setSuccessMsg(res.message || "User status updated.");
+    setSuccessMsg(tr(res.message || "User status updated."));
     setTimeout(() => {
       router.push(`/admin/users/${userId}`);
     }, 1200);
@@ -81,10 +83,10 @@ export default function AccountSuspensionPage() {
         </Link>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
-            Security & Access Controls
+            {tr("Security & Access Controls")}
           </p>
           <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">
-            {isSuspended ? "Restore Account Access" : "Suspend Account Access"}
+            {isSuspended ? tr("Restore Account Access") : tr("Suspend Account Access")}
           </h1>
         </div>
       </div>

@@ -63,7 +63,7 @@ export default function CreateAlbumPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError("Album title is required.");
+      setError(tr("Album title is required."));
       return;
     }
 
@@ -84,7 +84,7 @@ export default function CreateAlbumPage() {
 
     setIsSubmitting(false);
     if (!res.success || !res.data?.id) {
-      setError(res.error?.message || "Failed to create album.");
+      setError(tr(res.error?.message || "Failed to create album."));
       return;
     }
 

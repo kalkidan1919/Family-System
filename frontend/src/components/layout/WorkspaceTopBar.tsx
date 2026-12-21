@@ -17,7 +17,7 @@ interface WorkspaceTopBarProps {
 export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
   const router = useRouter();
   const access = useWorkspaceAccess();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [me, setMe] = useState<{ full_name?: string; profile?: { avatar_url?: string | null } } | null>(null);
@@ -103,7 +103,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
           type="button"
           onClick={() => window.dispatchEvent(new Event("kinkeep-toggle-mobile-sidebar"))}
           className="md:hidden p-2 rounded-lg text-charcoal-600 hover:bg-ivory-100"
-          aria-label="Toggle navigation menu"
+          aria-label={tr("Toggle navigation menu")}
         >
           <Menu className="w-5 h-5" />
         </button>

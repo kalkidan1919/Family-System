@@ -32,7 +32,7 @@ export default function AdminSupportPage() {
       if (res.pagination) setPagination(res.pagination);
     } else {
       setTickets([]);
-      setErrorMsg(res.error?.message || "Failed to load support tickets.");
+      setErrorMsg(tr(res.error?.message || "Failed to load support tickets."));
     }
   }, [page, statusFilter, categoryFilter, searchQuery]);
 
@@ -103,7 +103,7 @@ export default function AdminSupportPage() {
               setPage(1);
               setSearchQuery(e.target.value);
             }}
-            placeholder="Search ticket #, subject, email..."
+            placeholder={tr("Search ticket #, subject, email...")}
             className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
           />
         </div>

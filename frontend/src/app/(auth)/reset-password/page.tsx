@@ -72,7 +72,7 @@ function ResetPasswordContent() {
         setLinkExpired(true);
         return;
       }
-      setErrorMsg(res.error?.message || "Password reset failed. Please request a fresh link.");
+      setErrorMsg(tr(res.error?.message || "Password reset failed. Please request a fresh link."));
       return;
     }
 

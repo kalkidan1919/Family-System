@@ -7,6 +7,7 @@ from apps.genealogy.views import (
     PersonAccountLinkListCreateView, PersonAccountLinkActionView,
     PersonPhotoUploadView, PersonPhotoServeView,
     RelationshipClaimListCreateView, RelationshipClaimActionView,
+    PersonAddRelativeView,
 )
 from apps.genealogy.cross_space import (
     FamilyCrossSpaceLinkListView,
@@ -25,6 +26,7 @@ urlpatterns = [
     path('by-slug/<str:slug>/persons/photo/<str:filename>/', PersonPhotoServeView.as_view(), name='slug-genealogy-photo-serve'),
     path('by-slug/<str:slug>/persons/duplicates/', DuplicatePersonCheckView.as_view(), name='slug-genealogy-person-duplicates'),
     path('by-slug/<str:slug>/persons/<uuid:person_id>/', PersonDetailView.as_view(), name='slug-genealogy-person-detail'),
+    path('by-slug/<str:slug>/persons/<uuid:person_id>/relatives/', PersonAddRelativeView.as_view(), name='slug-genealogy-person-add-relative'),
     path('by-slug/<str:slug>/tree/', FamilyTreeGraphView.as_view(), name='slug-genealogy-tree-graph'),
     path('by-slug/<str:slug>/relationships/parent-child/', ParentChildRelationshipView.as_view(), name='slug-genealogy-parent-child'),
     path('by-slug/<str:slug>/relationships/parent-child/<uuid:relationship_id>/', ParentChildRelationshipView.as_view(), name='slug-genealogy-parent-child-delete'),
@@ -46,6 +48,7 @@ urlpatterns = [
     path('<uuid:id>/persons/photo/<str:filename>/', PersonPhotoServeView.as_view(), name='genealogy-photo-serve'),
     path('<uuid:id>/persons/duplicates/', DuplicatePersonCheckView.as_view(), name='genealogy-person-duplicates'),
     path('<uuid:id>/persons/<uuid:person_id>/', PersonDetailView.as_view(), name='genealogy-person-detail'),
+    path('<uuid:id>/persons/<uuid:person_id>/relatives/', PersonAddRelativeView.as_view(), name='genealogy-person-add-relative'),
     path('<uuid:id>/tree/', FamilyTreeGraphView.as_view(), name='genealogy-tree-graph'),
     path('<uuid:id>/relationships/parent-child/', ParentChildRelationshipView.as_view(), name='genealogy-parent-child'),
     path('<uuid:id>/relationships/parent-child/<uuid:relationship_id>/', ParentChildRelationshipView.as_view(), name='genealogy-parent-child-delete'),

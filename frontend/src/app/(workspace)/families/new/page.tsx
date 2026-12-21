@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Users, Shield, MapPin, Sparkles, Plus, Trash2, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Plus, Trash2, Loader2, Camera, Lock, X } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
@@ -27,9 +27,35 @@ export default function CreateFamilyPage() {
   // Step 1 Fields
   const [familyName, setFamilyName] = useState("");
   const [ancestralCity, setAncestralCity] = useState("");
-  const [country, setCountry] = useState("Ethiopia");
+  const country = "Ethiopia";
   const [description, setDescription] = useState("");
-  const [privacyLevel, setPrivacyLevel] = useState("MEMBERS_ONLY");
+  const [privacyLevel, setPrivacyLevel] = useState<"PRIVATE" | "RESTRICTED" | "STRICT_PRIVATE">("PRIVATE");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string>("");
+
+  const handleCoverSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMsg(tr("Workspace image must be under 5 MB."));
+      return;
+    }
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    if (!["png", "jpg", "jpeg", "webp"].includes(ext)) {
+      setErrorMsg(tr("Only PNG, JPG, and WebP images are supported."));
+      return;
+    }
+    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    setCoverFile(file);
+    setCoverPreview(URL.createObjectURL(file));
+    setErrorMsg(null);
+  };
+
+  const clearCoverFile = () => {
+    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    setCoverFile(null);
+    setCoverPreview("");
+  };
 
   // Step 2 Fields (Inviting relatives)
   const [invites, setInvites] = useState<RelativeInvite[]>([
@@ -72,7 +98,7 @@ export default function CreateFamilyPage() {
     if (!skipInvites) {
       const missingEmail = activeInvites.find((inv) => inv.name.trim() && !inv.email.trim());
       if (missingEmail) {
-        setErrorMsg("Please enter an email address for each relative you want to invite, or clear the row.");
+        setErrorMsg(tr("Please enter an email address for each relative you want to invite, or clear the row."));
         return;
       }
     }
@@ -91,7 +117,7 @@ export default function CreateFamilyPage() {
         slug: slug || "family-workspace",
         description: description.trim(),
         origin_city: ancestralCity.trim(),
-        origin_country: country.trim() || "Ethiopia",
+        origin_country: "Ethiopia",
         privacy_level: privacyLevel,
       };
 
@@ -110,12 +136,21 @@ export default function CreateFamilyPage() {
           router.push("/login?next=/families/new");
           return;
         }
-        setErrorMsg(res.error?.message || "Failed to create family workspace.");
+        setErrorMsg(tr(res.error?.message || "Failed to create family workspace."));
         return;
       }
 
       targetSlug = res.data?.slug || slug;
       setCreatedSlug(targetSlug);
+
+      if (coverFile && targetSlug) {
+        const fd = new FormData();
+        fd.append("file", coverFile);
+        await apiRequest(`/api/v1/families/by-slug/${targetSlug}/cover-image`, {
+          method: "POST",
+          body: fd,
+        });
+      }
     }
 
     if (activeInvites.length > 0 && targetSlug) {
@@ -147,7 +182,7 @@ export default function CreateFamilyPage() {
         setInvites(failed.map((f) => f.invite));
         setLoading(false);
         setErrorMsg(
-          `Your family workspace was created, but ${failed.length} invitation(s) could not be sent: ${failed[0].message} You can fix the email and click Finish & Open Workspace again, or click Skip for Now.`
+          `${tr("Your family workspace was created, but some invitations could not be sent:")} ${failed[0].message}`
         );
         return;
       }
@@ -158,17 +193,17 @@ export default function CreateFamilyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] flex flex-col">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex flex-col">
       {/* Top Header */}
-      <header className="h-20 bg-white border-b border-[#EAE3D6] px-6 sm:px-10 flex items-center justify-between">
+      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between">
         <Link href="/" className="flex items-center">
-          <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
+          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">KinKeep</span>
         </Link>
         <div className="flex items-center gap-3">
           <PreferenceControls compact />
           <Link
             href="/families"
-            className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center"
+            className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] flex items-center"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
             {tr("Back to Family Spaces")}
@@ -190,24 +225,24 @@ export default function CreateFamilyPage() {
               >
                 {step > 1 ? <Check className="w-4 h-4" /> : "1"}
               </div>
-              <span className={`font-medium ${step === 1 ? "text-[#2B2B2B]" : "text-[#7A7A7A]"}`}>
+              <span className={`font-medium ${step === 1 ? "text-[#2B2B2B] dark:text-[#FAFAFA]" : "text-[#7A7A7A] dark:text-[#A1A1AA]"}`}>
                 {tr("Create your family space")}
               </span>
             </div>
 
             {/* Connecting line */}
-            <div className="w-12 h-[1px] bg-[#D5C9B8]" />
+            <div className="w-12 h-[1px] bg-[#D5C9B8] dark:bg-[#34343C]" />
 
             {/* Step 2 Pill */}
             <div className="flex items-center space-x-2">
               <div
                 className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
-                  step === 2 ? "bg-[#C18B58] text-white" : "bg-[#EAE3D6] text-[#7A7A7A]"
+                  step === 2 ? "bg-[#C18B58] text-white" : "bg-[#EAE3D6] dark:bg-[#242429] text-[#7A7A7A] dark:text-[#A1A1AA]"
                 }`}
               >
                 2
               </div>
-              <span className={`font-medium ${step === 2 ? "text-[#2B2B2B]" : "text-[#7A7A7A]"}`}>
+              <span className={`font-medium ${step === 2 ? "text-[#2B2B2B] dark:text-[#FAFAFA]" : "text-[#7A7A7A] dark:text-[#A1A1AA]"}`}>
                 {tr("Invite relatives")}
               </span>
             </div>
@@ -216,26 +251,69 @@ export default function CreateFamilyPage() {
 
         {/* STEP 1: TELL US ABOUT YOUR FAMILY */}
         {step === 1 && (
-          <div className="bg-white rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] shadow-[0_4px_24px_rgba(0,0,0,0.04)]">
+          <div className="bg-white dark:bg-[#141417] rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] dark:border-[#242429] shadow-[0_4px_24px_rgba(0,0,0,0.04)]">
             <div className="mb-8">
-              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Tell us about your family")}
               </h1>
-              <p className="text-xs sm:text-sm text-[#5A5A5A] mt-1 font-light">
+              <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#A1A1AA] mt-1 font-light">
                 {tr("Fields marked * are required. You can update these details later.")}
               </p>
             </div>
 
             {errorMsg && (
-              <div className="mb-6 p-3.5 bg-red-50 border border-red-200 rounded-md text-xs text-red-700">
+              <div className="mb-6 p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-md text-xs text-red-700 dark:text-red-300">
                 {errorMsg}
               </div>
             )}
 
             <form onSubmit={handleStep1Submit} className="space-y-6">
+              {/* Workspace Profile / Cover Image Upload */}
+              <div>
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-2">
+                  {tr("Family Workspace Profile / Cover Image")}
+                </label>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-dashed border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F]">
+                  <div className="w-20 h-20 rounded-xl overflow-hidden bg-[#EAE3D6] dark:bg-[#242429] flex items-center justify-center shrink-0 border border-[#D5C9B8] dark:border-[#34343C]">
+                    {coverPreview ? (
+                      <img src={coverPreview} alt={tr("Family workspace preview")} className="w-full h-full object-cover" />
+                    ) : (
+                      <Camera className="w-6 h-6 text-[#C18B58]" />
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors">
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>{coverPreview ? tr("Change Image") : tr("Upload Family Image")}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleCoverSelect}
+                          className="hidden"
+                        />
+                      </label>
+                      {coverPreview && (
+                        <button
+                          type="button"
+                          onClick={clearCoverFile}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#736B5E] dark:text-[#A1A1AA] hover:text-red-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>{tr("Remove")}</span>
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                      {tr("Optional family portrait or heritage banner (PNG, JPG, WebP up to 5 MB). Shown in dashboard and sidebar.")}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {/* Family Name */}
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                   {tr("Family name")} <span className="text-[#C18B58]">*</span>
                 </label>
                 <input
@@ -243,41 +321,50 @@ export default function CreateFamilyPage() {
                   required
                   value={familyName}
                   onChange={(e) => setFamilyName(e.target.value)}
-                  placeholder="e.g. Bekele Family"
-                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white transition-all"
+                  placeholder={tr("e.g. Bekele Family")}
+                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white dark:bg-[#1A1A1F] transition-all"
                 />
               </div>
 
-              {/* Ancestral Origin & Country */}
+              {/* Ancestral Origin & Fixed Country (Ethiopia) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                  <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                     {tr("Ancestral City / Town")}
                   </label>
                   <input
                     type="text"
                     value={ancestralCity}
                     onChange={(e) => setAncestralCity(e.target.value)}
-                    placeholder="e.g. Gondar, Addis Ababa, Harar"
-                    className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white transition-all"
+                    placeholder={tr("e.g. Gondar, Addis Ababa, Harar")}
+                    className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white dark:bg-[#1A1A1F] transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    {tr("Country of Origin")}
+                  <label className="flex items-center justify-between text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
+                    <span>{tr("Country of Origin")}</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C18B58]">
+                      <Lock className="w-3 h-3" />
+                      {tr("Fixed")}
+                    </span>
                   </label>
                   <input
                     type="text"
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white transition-all"
+                    readOnly
+                    aria-readonly="true"
+                    data-keyboard-mode="latin"
+                    value={tr(country)}
+                    className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#5A5A5A] dark:text-[#D4D4D8] bg-[#FAF8F5] dark:bg-[#1A1A1F] cursor-not-allowed"
                   />
+                  <p className="mt-1 text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                    {tr("KinKeep is currently built specifically for Ethiopia. Country of origin is fixed to Ethiopia.")}
+                  </p>
                 </div>
               </div>
 
               {/* Motto / Description */}
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                   {tr("Family Motto or Heritage Note")}
                 </label>
                 <textarea
@@ -285,35 +372,53 @@ export default function CreateFamilyPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={tr("Preserving our elders' stories, coffee ceremonies, and photos for generations to come.")}
-                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-sm text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white transition-all resize-none"
+                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white dark:bg-[#1A1A1F] transition-all resize-none"
                 />
               </div>
 
               {/* Privacy Posture */}
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B] mb-2">
-                  {tr("Privacy & Access Protection")}
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-2">
+                  {tr("Privacy Setting")}
                 </label>
                 <div className="space-y-3">
-                  <label className="flex items-start p-3.5 rounded-lg border border-[#C18B58]/50 bg-[#FAF5EE]/60 cursor-pointer transition-colors">
+                  <label className="flex items-start p-3.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] cursor-pointer hover:bg-[#F6F1E9]/50 dark:hover:bg-[#1A1A1F] transition-colors">
                     <input
                       type="radio"
                       name="privacy"
-                      checked={privacyLevel === "MEMBERS_ONLY"}
-                      onChange={() => setPrivacyLevel("MEMBERS_ONLY")}
+                      checked={privacyLevel === "PRIVATE"}
+                      onChange={() => setPrivacyLevel("PRIVATE")}
                       className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
                     />
                     <div className="ml-3">
-                      <span className="block text-xs font-semibold text-[#2B2B2B]">
-                        {tr("Private Family Space (Invite-Only Default)")}
+                      <span className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                        {tr("Private Family Circle (Recommended)")}
                       </span>
-                      <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light leading-relaxed">
-                        {tr("Only people you explicitly invite by email can enter this Family Space, view the family tree, or open memories and stories. Non-members and other families cannot search or view your records.")}
+                      <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
+                        {tr("Only members explicitly invited by you can view or contribute to the tree and memory vault. Hidden from discovery searches.")}
                       </span>
                     </div>
                   </label>
 
-                  <label className="flex items-start p-3.5 rounded-lg border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/50 transition-colors">
+                  <label className="flex items-start p-3.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] cursor-pointer hover:bg-[#F6F1E9]/50 dark:hover:bg-[#1A1A1F] transition-colors">
+                    <input
+                      type="radio"
+                      name="privacy"
+                      checked={privacyLevel === "RESTRICTED"}
+                      onChange={() => setPrivacyLevel("RESTRICTED")}
+                      className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
+                    />
+                    <div className="ml-3">
+                      <span className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                        {tr("Extended Kinship Discoverable")}
+                      </span>
+                      <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
+                        {tr("Relatives can find this family name in Join Family and submit a request to join (still requires Admin/Owner approval to see any data).")}
+                      </span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start p-3.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] cursor-pointer hover:bg-[#F6F1E9]/50 dark:hover:bg-[#1A1A1F] transition-colors">
                     <input
                       type="radio"
                       name="privacy"
@@ -322,11 +427,11 @@ export default function CreateFamilyPage() {
                       className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
                     />
                     <div className="ml-3">
-                      <span className="block text-xs font-semibold text-[#2B2B2B]">
-                        {tr("Strict Private (Require Approval + Mask Living Minors)")}
+                      <span className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                        {tr("Strict Private (Admin Approval + Masked Minors)")}
                       </span>
-                      <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light leading-relaxed">
-                        {tr("Same invite-only protection, plus hides exact birth dates and birth locations of living minors from non-admin members and requires admin approval for tree edits.")}
+                      <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
+                        {tr("Invite-only, enforces mandatory admin review for tree edits, masks living minor details from ordinary viewers, and blocks cross-space discovery.")}
                       </span>
                     </div>
                   </label>
@@ -398,20 +503,20 @@ export default function CreateFamilyPage() {
                         type="text"
                         value={inv.name}
                         onChange={(e) => updateInvite(idx, "name", e.target.value)}
-                        placeholder="e.g. Hana Mekonnen"
-                        className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                        placeholder={tr("e.g. Hana Mekonnen")}
+                        className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#1A1A1F] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#5A5A5A] mb-1">
+                      <label className="block text-[11px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
                         {tr("Email Address")}
                       </label>
                       <input
                         type="email"
                         value={inv.email}
                         onChange={(e) => updateInvite(idx, "email", e.target.value)}
-                        placeholder="hana@example.com"
-                        className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                        placeholder={tr("hana@example.com")}
+                        className="w-full px-3 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#1A1A1F] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                       />
                     </div>
                   </div>

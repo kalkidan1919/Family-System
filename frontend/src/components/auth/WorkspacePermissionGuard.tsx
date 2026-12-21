@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ShieldAlert, Loader2, ArrowLeft } from "lucide-react";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type RequiredCapability =
   | "billing"
@@ -51,12 +52,13 @@ export function WorkspacePermissionGuard({
   children,
 }: WorkspacePermissionGuardProps) {
   const access = useWorkspaceAccess();
+  const { tr } = useLanguage();
 
   if (access.loading) {
     return (
       <div className="min-h-[50vh] flex flex-col items-center justify-center text-center p-6">
         <Loader2 className="w-7 h-7 animate-spin text-[#C18B58] mb-3" />
-        <p className="text-xs text-[#5A5A5A]">Verifying workspace permissions...</p>
+        <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">{tr("Verifying workspace permissions...")}</p>
       </div>
     );
   }
@@ -75,19 +77,19 @@ export function WorkspacePermissionGuard({
   if (!allowed) {
     const copy = DENIED_COPY[required];
     return (
-      <div className="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-[#EAE3D6] p-8 text-center shadow-sm space-y-4">
-        <div className="w-12 h-12 rounded-full bg-[#F6F1E9] text-[#C18B58] flex items-center justify-center mx-auto border border-[#EAE3D6]">
+      <div className="max-w-lg mx-auto my-12 bg-white dark:bg-[#141417] rounded-2xl border border-[#EAE3D6] dark:border-[#242429] p-8 text-center shadow-sm space-y-4">
+        <div className="w-12 h-12 rounded-full bg-[#F6F1E9] dark:bg-[#241E17] text-[#C18B58] flex items-center justify-center mx-auto border border-[#EAE3D6] dark:border-[#3A2F22]">
           <ShieldAlert className="w-6 h-6" />
         </div>
-        <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">{copy.title}</h2>
-        <p className="text-xs text-[#5A5A5A] leading-relaxed">{copy.description}</p>
+        <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr(copy.title)}</h2>
+        <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] leading-relaxed">{tr(copy.description)}</p>
         <div className="pt-2">
           <Link
             href={`/${familySlug}/dashboard`}
             className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors space-x-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Return to Dashboard</span>
+            <span>{tr("Return to Dashboard")}</span>
           </Link>
         </div>
       </div>

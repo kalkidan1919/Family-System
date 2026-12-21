@@ -38,6 +38,7 @@ def create_family_workspace(
     origin_country: str = "Ethiopia",
     slug: str = "",
     privacy_level: str = "",
+    cover_image_url: str = "",
 ) -> Family:
     """Creates a new family workspace and sets the creator as Family Owner and Generation 1 Steward."""
     ensure_system_roles_exist()
@@ -47,25 +48,30 @@ def create_family_workspace(
     if clean_slug and Family.objects.filter(slug=clean_slug).exists():
         clean_slug = ""
 
+    normalized_privacy = (privacy_level or "PRIVATE").strip().upper()
+    if normalized_privacy == "MEMBERS_ONLY":
+        normalized_privacy = "PRIVATE"
+    if normalized_privacy not in ("PRIVATE", "RESTRICTED", "STRICT_PRIVATE"):
+        normalized_privacy = "PRIVATE"
+
     settings_data = {
-        "privacy": "MEMBERS_ONLY",
-        "approval_mode": "REQUIRE_APPROVAL",
+        "privacy": normalized_privacy,
+        "approval_mode": "ADMIN_APPROVAL",
         "mask_minors": True,
-        "allow_guest_uploads": True,
+        "allow_guest_uploads": normalized_privacy != "STRICT_PRIVATE",
         "require_reviewer_approval": True,
         "allow_cross_space_linking": False,
-        "allow_cross_space_discovery": False,
+        "allow_cross_space_discovery": normalized_privacy == "RESTRICTED",
         "language_mode": "AMHARIC_ENGLISH",
     }
-    if privacy_level and privacy_level.upper() in ("MEMBERS_ONLY", "PRIVATE", "STRICT_PRIVATE"):
-        settings_data["privacy"] = privacy_level.upper()
 
     family = Family.objects.create(
         name=name,
         slug=clean_slug or '',
         description=description,
         origin_city=origin_city,
-        origin_country=origin_country,
+        origin_country="Ethiopia",
+        cover_image_url=(cover_image_url or "").strip(),
         settings=settings_data,
         created_by=creator,
         current_steward=creator,

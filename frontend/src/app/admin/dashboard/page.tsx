@@ -41,7 +41,7 @@ export default function AdminDashboardPage() {
     if (res.success && res.data) {
       setDashboardData(res.data);
     } else {
-      setErrorMsg(res.error?.message || "Failed to load platform analytics.");
+      setErrorMsg(tr(res.error?.message || "Failed to load platform analytics."));
     }
   }, [range]);
 
@@ -59,7 +59,7 @@ export default function AdminDashboardPage() {
         credentials: "include",
       });
       if (!res.ok) {
-        setErrorMsg("Failed to export audit report.");
+        setErrorMsg(tr("Failed to export audit report."));
         return;
       }
       const blob = await res.blob();
@@ -70,7 +70,7 @@ export default function AdminDashboardPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      setErrorMsg("Network error while exporting CSV.");
+      setErrorMsg(tr("Network error while exporting CSV."));
     } finally {
       setExporting(false);
     }

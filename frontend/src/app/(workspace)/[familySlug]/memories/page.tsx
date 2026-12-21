@@ -138,7 +138,7 @@ export default function FamilyMemoriesVaultPage() {
       } else {
         setMemories([]);
         if (!memRes.success) {
-          setError(memRes.error?.message || "Unable to load memories for this family.");
+          setError(tr(memRes.error?.message || "Unable to load memories for this family."));
         }
       }
 
@@ -158,7 +158,7 @@ export default function FamilyMemoriesVaultPage() {
         setModerationCount(0);
       }
     } catch {
-      setError("Network error while loading the Memory Vault.");
+      setError(tr("Network error while loading the Memory Vault."));
     } finally {
       setLoading(false);
     }

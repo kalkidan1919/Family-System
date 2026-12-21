@@ -45,10 +45,15 @@ class PersonSerializer(serializers.ModelSerializer):
         membership = getattr(request, 'family_membership', None) if request else None
         family = getattr(request, 'family', None) if request else getattr(instance, 'family', None)
         if membership and family and not is_family_manager(membership):
-            mask_enabled = bool((family.settings or {}).get('mask_minors', False))
+            st = family.settings or {}
+            mask_enabled = str(st.get('privacy') or '').upper() == 'STRICT_PRIVATE' or bool(st.get('mask_minors', False))
             if (mask_enabled or instance.privacy_level == Person.PrivacyLevel.RESTRICTED_MINORS) and _is_living_minor(instance):
                 data['birth_date'] = None
-                data['birth_place'] = ''
+                data['birth_year'] = None
+                data['birth_place'] = 'Protected (Minor)'
+                data['aliases'] = ''
+                data['alias_list'] = []
+                data['biography'] = ''
                 data['is_minor_masked'] = True
                 return data
         data['is_minor_masked'] = False
@@ -77,12 +82,22 @@ class CreatePersonSerializer(serializers.ModelSerializer):
 
 
 class BundledRelationshipSerializer(serializers.Serializer):
-    RELATIVE_KINDS = ('CHILD_OF', 'PARENT_OF', 'PARTNER', 'SIBLING_OF')
+    RELATIVE_KINDS = (
+        'CHILD_OF', 'PARENT_OF', 'PARTNER', 'WIFE', 'HUSBAND', 'SIBLING_OF',
+        'GRANDPARENT', 'GRANDCHILD', 'UNCLE', 'AUNT', 'NIECE', 'NEPHEW', 'COUSIN',
+    )
     relative_id = serializers.UUIDField()
     relation_kind = serializers.ChoiceField(choices=RELATIVE_KINDS)
-    relationship_type = serializers.CharField(max_length=25, required=False, default='')
+    relationship_type = serializers.CharField(max_length=25, required=False, allow_blank=True, default='')
     shared_parent_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, default=list
+    )
+    intermediate_person_id = serializers.UUIDField(required=False, allow_null=True)
+    lineage_side = serializers.ChoiceField(
+        choices=(('PATERNAL', 'Paternal'), ('MATERNAL', 'Maternal'), ('', 'Unspecified')),
+        required=False,
+        default='',
+        allow_blank=True,
     )
     explanation = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
     marriage_date = serializers.DateField(required=False, allow_null=True)

@@ -62,7 +62,7 @@ export default function ArchiveTrashPage() {
     } else {
       setTrashItems([]);
       if (!res.success) {
-        setError(res.error?.message || "Unable to load Archive Trash.");
+        setError(tr(res.error?.message || "Unable to load Archive Trash."));
       }
     }
     setLoading(false);
@@ -81,7 +81,7 @@ export default function ArchiveTrashPage() {
     );
     setBusyId(null);
     if (!res.success) {
-      setError(res.error?.message || "Failed to restore memory.");
+      setError(tr(res.error?.message || "Failed to restore memory."));
       return;
     }
     setTrashItems((prev) => prev.filter((item) => item.id !== id));
@@ -96,7 +96,7 @@ export default function ArchiveTrashPage() {
     );
     setBusyId(null);
     if (!res.success) {
-      setError(res.error?.message || "Only family owners or admins can permanently delete memories.");
+      setError(tr(res.error?.message || "Only family owners or admins can permanently delete memories."));
       return;
     }
     setTrashItems((prev) => prev.filter((item) => item.id !== id));
@@ -110,7 +110,7 @@ export default function ArchiveTrashPage() {
     });
     setShowEmptyConfirm(false);
     if (!res.success) {
-      setError(res.error?.message || "Only family owners or admins can permanently empty trash.");
+      setError(tr(res.error?.message || "Only family owners or admins can permanently empty trash."));
       return;
     }
     setTrashItems([]);

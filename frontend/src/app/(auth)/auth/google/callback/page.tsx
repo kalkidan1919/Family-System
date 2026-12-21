@@ -30,8 +30,8 @@ function GoogleCallbackContent() {
         clearStoredGoogleOAuthState();
         setErrorMsg(
           oauthError === "access_denied"
-            ? "Google authentication was cancelled. Please try again if you wish to continue."
-            : `Google authentication failed: ${oauthError}`
+            ? tr("Google authentication was cancelled. Please try again if you wish to continue.")
+            : `${tr("Google authentication failed:")} ${oauthError}`
         );
         return;
       }
@@ -41,14 +41,14 @@ function GoogleCallbackContent() {
 
       if (!code || !state) {
         clearStoredGoogleOAuthState();
-        setErrorMsg("Missing authorization parameters from Google. Please try signing in again.");
+        setErrorMsg(tr("Missing authorization parameters from Google. Please try signing in again."));
         return;
       }
 
       const expectedState = getStoredGoogleOAuthState();
       if (expectedState && state !== expectedState) {
         clearStoredGoogleOAuthState();
-        setErrorMsg("Security verification failed for Google sign-in. Please try again.");
+        setErrorMsg(tr("Security verification failed for Google sign-in. Please try again."));
         return;
       }
 
@@ -67,7 +67,7 @@ function GoogleCallbackContent() {
 
       if (!res.success || !res.data?.access_token) {
         setErrorMsg(
-          res.error?.message || "Failed to complete Google authentication. Please try again."
+          res.error?.message ? tr(res.error.message) : tr("Failed to complete Google authentication. Please try again.")
         );
         return;
       }

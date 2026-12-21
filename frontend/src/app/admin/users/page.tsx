@@ -89,7 +89,7 @@ export default function AdminUsersPage() {
       if (res.pagination) setPagination(res.pagination);
     } else {
       setUsers([]);
-      setErrorMsg(res.error?.message || "Failed to load platform users.");
+      setErrorMsg(tr(res.error?.message || "Failed to load platform users."));
     }
   }, [buildParams]);
 
@@ -109,7 +109,7 @@ export default function AdminUsersPage() {
         credentials: "include",
       });
       if (!res.ok) {
-        setErrorMsg("Failed to export user directory.");
+        setErrorMsg(tr("Failed to export user directory."));
         return;
       }
       const blob = await res.blob();
@@ -120,7 +120,7 @@ export default function AdminUsersPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      setErrorMsg("Network error exporting users CSV.");
+      setErrorMsg(tr("Network error exporting users CSV."));
     } finally {
       setExporting(false);
     }
@@ -238,7 +238,7 @@ export default function AdminUsersPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search name, email, or phone..."
+              placeholder={tr("Search name, email, or phone...")}
               className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs text-[#2B2B2B]"
             />
           </div>
@@ -313,14 +313,14 @@ export default function AdminUsersPage() {
                       <div className="flex items-center justify-end gap-2">
                         <Link
                           href={`/admin/users/${u.id}/notice`}
-                          title="Send notice"
+                          title={tr("Send notice")}
                           className="rounded-lg border border-[#EAE3D6] p-1.5 text-[#736B5E] hover:border-[#C18B58] hover:text-[#C18B58]"
                         >
                           <Mail className="h-3.5 w-3.5" />
                         </Link>
                         <Link
                           href={`/admin/users/${u.id}/suspend`}
-                          title={u.status === "SUSPENDED" ? "Activate account" : "Suspend account"}
+                          title={u.status === "SUSPENDED" ? tr("Activate account") : tr("Suspend account")}
                           className="rounded-lg border border-[#EAE3D6] p-1.5 text-[#736B5E] hover:border-[#9A3B3B] hover:text-[#9A3B3B]"
                         >
                           <ShieldAlert className="h-3.5 w-3.5" />

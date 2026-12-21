@@ -140,7 +140,7 @@ export default function AdminBillingPage() {
       if (res.pagination) setPaymentPagination(res.pagination);
     } else {
       setPayments([]);
-      setErrorMsg(res.error?.message || "Failed to load payment records.");
+      setErrorMsg(tr(res.error?.message || "Failed to load payment records."));
     }
   }, [buildPaymentParams]);
 
@@ -163,7 +163,7 @@ export default function AdminBillingPage() {
       if (res.pagination) setSubPagination(res.pagination);
     } else {
       setSubscriptions([]);
-      setErrorMsg(res.error?.message || "Failed to load subscriptions.");
+      setErrorMsg(tr(res.error?.message || "Failed to load subscriptions."));
     }
   }, [subPage, subStatusFilter, subSearch]);
 
@@ -176,7 +176,7 @@ export default function AdminBillingPage() {
       setPlans(res.data);
     } else {
       setPlans([]);
-      setErrorMsg(res.error?.message || "Failed to load plans.");
+      setErrorMsg(tr(res.error?.message || "Failed to load plans."));
     }
   }, []);
 
@@ -188,7 +188,7 @@ export default function AdminBillingPage() {
     if (res.success && res.data) {
       setStorageOverview(res.data);
     } else {
-      setErrorMsg(res.error?.message || "Failed to load platform storage overview.");
+      setErrorMsg(tr(res.error?.message || "Failed to load platform storage overview."));
     }
   }, []);
 
@@ -211,7 +211,7 @@ export default function AdminBillingPage() {
         credentials: "include",
       });
       if (!res.ok) {
-        setErrorMsg("Failed to export payments CSV.");
+        setErrorMsg(tr("Failed to export payments CSV."));
         return;
       }
       const blob = await res.blob();
@@ -222,7 +222,7 @@ export default function AdminBillingPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      setErrorMsg("Network error exporting payments CSV.");
+      setErrorMsg(tr("Network error exporting payments CSV."));
     } finally {
       setExportingPayments(false);
     }
@@ -233,7 +233,7 @@ export default function AdminBillingPage() {
     if (!reconcileTx) return;
     if (
       !window.confirm(
-        `Confirm reconciling transaction ${reconcileTx.reference} from ${reconcileTx.status} to ${targetStatus}?`
+        `${tr("Confirm reconciling transaction")} ${reconcileTx.reference} (${reconcileTx.status} -> ${targetStatus})?`
       )
     ) {
       return;
@@ -251,10 +251,10 @@ export default function AdminBillingPage() {
     });
     setReconciling(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Reconciliation rejected.");
+      setErrorMsg(tr(res.error?.message || "Reconciliation rejected."));
       return;
     }
-    setSuccessMsg(res.message || "Payment transaction reconciled safely.");
+    setSuccessMsg(tr(res.message || "Payment transaction reconciled safely."));
     setReconcileTx(null);
     setVerificationRef("");
     setReconcileReason("");
@@ -264,7 +264,7 @@ export default function AdminBillingPage() {
   const handleManageSubscription = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!manageSub) return;
-    if (!window.confirm(`Confirm ${subAction} for ${manageSub.family_name}?`)) return;
+    if (!window.confirm(`${tr("Confirm action")} (${tr(subAction)}) — ${manageSub.family_name}?`)) return;
     setManagingSub(true);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -279,24 +279,24 @@ export default function AdminBillingPage() {
     });
     setManagingSub(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to update subscription.");
+      setErrorMsg(tr(res.error?.message || "Failed to update subscription."));
       return;
     }
-    setSuccessMsg(res.message || "Subscription updated.");
+    setSuccessMsg(tr(res.message || "Subscription updated."));
     setManageSub(null);
     setSubReason("");
     loadSubscriptions();
   };
 
   const handleReconcileStorage = async () => {
-    if (!window.confirm("Reconcile all local MediaAsset records against physical disk files?")) return;
+    if (!window.confirm(tr("Reconcile all local MediaAsset records against physical disk files?"))) return;
     setReconcilingStorage(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     const res = await apiRequest(`/api/v1/platform-admin/storage/`, { method: "POST" });
     setReconcilingStorage(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Storage reconciliation failed.");
+      setErrorMsg(tr(res.error?.message || "Storage reconciliation failed."));
       return;
     }
     const r = res.data?.reconciliation || {};
@@ -572,7 +572,7 @@ export default function AdminBillingPage() {
                       setPaymentPage(1);
                       setPaymentSearch(e.target.value);
                     }}
-                    placeholder="Search reference, tx ID, family..."
+                    placeholder={tr("Search reference, tx ID, family...")}
                     className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
                   />
                 </div>
@@ -747,7 +747,7 @@ export default function AdminBillingPage() {
                   setSubPage(1);
                   setSubSearch(e.target.value);
                 }}
-                placeholder="Search workspace or owner..."
+                placeholder={tr("Search workspace or owner...")}
                 className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
               />
             </div>
@@ -1064,19 +1064,19 @@ export default function AdminBillingPage() {
                   required={targetStatus === "COMPLETED"}
                   value={verificationRef}
                   onChange={(e) => setVerificationRef(e.target.value)}
-                  placeholder="e.g. Telebirr receipt / bank ref ID"
+                  placeholder={tr("e.g. Telebirr receipt / bank ref ID")}
                   className="w-full rounded-xl border border-[#EAE3D6] p-2.5 text-xs"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Audit Reason *</label>
+                <label className="block font-semibold mb-1">{tr("Audit Reason")} *</label>
                 <textarea
                   rows={3}
                   required
                   minLength={5}
                   value={reconcileReason}
                   onChange={(e) => setReconcileReason(e.target.value)}
-                  placeholder="Explain verified evidence before altering ledger status..."
+                  placeholder={tr("Explain verified evidence before altering ledger status...")}
                   className="w-full rounded-xl border border-[#EAE3D6] p-2.5 text-xs"
                 />
               </div>
@@ -1164,16 +1164,16 @@ export default function AdminBillingPage() {
                   minLength={5}
                   value={subReason}
                   onChange={(e) => setSubReason(e.target.value)}
-                  placeholder="Justification logged in audit trail..."
+                  placeholder={tr("Justification logged in audit trail...")}
                   className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setManageSub(null)} className="rounded-xl border border-[#EAE3D6] px-4 py-2 font-semibold text-[#736B5E]">
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button type="submit" disabled={managingSub} className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white">
-                  {managingSub ? "Applying..." : "Confirm Action"}
+                  {managingSub ? tr("Applying...") : tr("Confirm Action")}
                 </button>
               </div>
             </form>
@@ -1210,7 +1210,7 @@ export default function AdminBillingPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Diaspora Silver"
+                    placeholder={tr("e.g. Diaspora Silver")}
                     value={planForm.name}
                     onChange={(e) => {
                       const nextName = e.target.value;
@@ -1229,7 +1229,7 @@ export default function AdminBillingPage() {
                     type="text"
                     required
                     disabled={Boolean(editingPlan)}
-                    placeholder="e.g. diaspora-silver"
+                    placeholder={tr("e.g. diaspora-silver")}
                     value={planForm.slug}
                     onChange={(e) => {
                       setSlugManuallyEdited(true);

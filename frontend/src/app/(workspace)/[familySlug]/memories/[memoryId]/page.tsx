@@ -72,7 +72,7 @@ export default function MemoryDetailPage() {
         setMemory(detailRes.data);
       } else {
         setMemory(null);
-        setError(detailRes.error?.message || "Memory not found.");
+        setError(tr(detailRes.error?.message || "Memory not found."));
       }
 
       if (listRes.success && Array.isArray(listRes.data)) {
@@ -229,7 +229,7 @@ export default function MemoryDetailPage() {
                       rel="noreferrer"
                       className="mt-4 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
                     >
-                      Open Document
+                      {tr("Open Document")}
                     </a>
                   )}
                 </div>

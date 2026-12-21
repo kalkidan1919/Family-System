@@ -19,14 +19,14 @@ import {
   Settings,
   User as UserIcon,
   ChevronRight,
+  ChevronLeft,
   ShieldCheck,
   LifeBuoy,
-  PanelLeftClose,
-  PanelLeftOpen,
   X,
 } from "lucide-react";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { resolveMediaUrl } from "@/services/api";
 
 interface WorkspaceSidebarProps {
   familySlug: string;
@@ -36,8 +36,9 @@ interface WorkspaceSidebarProps {
 export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const access = useWorkspaceAccess();
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const displayFamilyName = access.familyName || familyName;
+  const coverUrl = resolveMediaUrl(access.coverImageUrl);
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -64,7 +65,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
     });
   };
 
-  const navigation = [
+  const primaryNav = [
     { name: t("nav.dashboard"), href: `/${familySlug}/dashboard`, icon: LayoutDashboard, visible: true },
     { name: t("nav.familyTree"), href: `/${familySlug}/tree`, icon: GitFork, visible: true },
     { name: t("nav.members"), href: `/${familySlug}/members`, icon: Users, visible: !access.loading && access.canViewMembers },
@@ -74,6 +75,9 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
     { name: t("nav.events"), href: `/${familySlug}/events`, icon: Calendar, visible: true },
     { name: t("nav.memories"), href: `/${familySlug}/memories`, icon: ImageIcon, visible: true },
     { name: t("nav.albums"), href: `/${familySlug}/albums`, icon: FolderArchive, visible: true },
+  ].filter((item) => item.visible);
+
+  const secondaryNav = [
     { name: t("nav.notifications"), href: `/${familySlug}/notifications`, icon: Bell, visible: true },
     { name: t("nav.legacy"), href: `/${familySlug}/legacy`, icon: Crown, visible: true },
     { name: t("nav.billing"), href: `/${familySlug}/billing`, icon: CreditCard, visible: !access.loading && access.canManageBilling },
@@ -82,42 +86,92 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
     { name: t("nav.myAccount"), href: "/profile", icon: UserIcon, visible: !access.loading && !access.isOwner },
   ].filter((item) => item.visible);
 
+  const renderNavItem = (item: { name: string; href: string; icon: any }) => {
+    const isActive = pathname.startsWith(item.href.split("?")[0]);
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.name}
+        href={item.href}
+        title={item.name}
+        aria-label={item.name}
+        className={`group/nav relative flex items-center ${
+          collapsed ? "justify-center w-11 h-10 mx-auto" : "px-3 py-2.5"
+        } rounded-xl text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
+          isActive
+            ? "bg-[#FAF5EE] dark:bg-[#241E17] text-[#9C6635] dark:text-[#E4BD88] font-semibold border border-[#EADBC8] dark:border-[#3A2F22] shadow-xs"
+            : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] border border-transparent"
+        }`}
+      >
+        {isActive && !collapsed && (
+          <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-[#C18B58]" />
+        )}
+        <Icon
+          className={`w-4 h-4 shrink-0 transition-colors ${collapsed ? "" : "mr-3"} ${
+            isActive
+              ? "text-[#C18B58] dark:text-[#E4BD88]"
+              : "text-[#8A8174] dark:text-[#71717A] group-hover/nav:text-[#C18B58]"
+          }`}
+        />
+        {!collapsed && <span className="truncate">{item.name}</span>}
+        {collapsed && (
+          <span className="pointer-events-none fixed left-[86px] hidden md:group-hover/nav:inline-flex z-50 whitespace-nowrap rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#181716] dark:bg-[#242429] px-2.5 py-1 text-[11px] font-medium text-white shadow-lg">
+            {item.name}
+          </span>
+        )}
+      </Link>
+    );
+  };
+
   return (
     <>
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 md:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 md:static md:z-auto ${
-          collapsed ? "w-[74px]" : "w-64"
-        } bg-white border-r border-border flex flex-col shrink-0 h-screen overscroll-contain transition-[width,transform] duration-200 ease-in-out ${
+        aria-label={t("nav.familyWorkspace", "Family Workspace Navigation")}
+        className={`fixed inset-y-0 left-0 z-50 md:relative md:z-20 ${
+          collapsed ? "w-[78px]" : "w-64"
+        } bg-white dark:bg-[#141417] border-r border-[#EAE3D6] dark:border-[#242429] flex flex-col shrink-0 h-screen transition-[width,transform] duration-200 ease-in-out ${
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
-        {/* Brand Header + Collapse Toggle */}
+        {/* Sleek Edge Collapse / Expand Toggle Button on Desktop */}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          title={collapsed ? tr("Expand sidebar") : tr("Collapse sidebar")}
+          aria-label={collapsed ? tr("Expand sidebar") : tr("Collapse sidebar")}
+          aria-expanded={!collapsed}
+          className="hidden md:flex absolute -right-3 top-6 z-30 h-6 w-6 items-center justify-center rounded-full border border-[#EAE3D6] dark:border-[#34343C] bg-white dark:bg-[#1C1C22] text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#C18B58] hover:border-[#C18B58] shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
+        >
+          {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+        </button>
+
+        {/* Brand Header */}
         <div
-          className={`h-18 ${
+          className={`h-16 ${
             collapsed ? "px-2 justify-center" : "px-4 justify-between"
-          } flex items-center border-b border-border bg-ivory-50/50 shrink-0 gap-2`}
+          } flex items-center border-b border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5]/70 dark:bg-[#18181D] shrink-0`}
         >
           <Link
             href={`/${familySlug}/dashboard`}
-            title="KinKeep"
+            title={t("app.name", "KinKeep")}
             className="flex items-center space-x-2.5 min-w-0"
           >
-            <div className="w-9 h-9 rounded-full bg-gold-500 flex items-center justify-center text-white font-serif font-bold text-lg shadow-sm shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#C18B58] to-[#9C6635] flex items-center justify-center text-white font-serif font-bold text-lg shadow-sm shrink-0">
               K
             </div>
             {!collapsed && (
               <div className="flex flex-col min-w-0">
-                <span className="font-serif font-bold text-lg text-charcoal-900 tracking-tight leading-none truncate">
+                <span className="font-serif font-bold text-lg text-[#2B2B2B] dark:text-[#FAFAFA] tracking-tight leading-none truncate">
                   KinKeep
                 </span>
-                <span className="text-[10px] tracking-wider uppercase text-gold-600 font-medium mt-0.5 truncate">
+                <span className="text-[10px] tracking-wider uppercase text-[#C18B58] dark:text-[#E4BD88] font-medium mt-0.5 truncate">
                   {t("nav.familyWorkspace", "Family Workspace")}
                 </span>
               </div>
@@ -126,106 +180,90 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
 
           <button
             type="button"
-            onClick={toggleCollapsed}
-            title={collapsed ? t("nav.expandSidebar", "Expand sidebar") : t("nav.collapseSidebar", "Collapse sidebar")}
-            aria-label={collapsed ? t("nav.expandSidebar", "Expand sidebar") : t("nav.collapseSidebar", "Collapse sidebar")}
-            className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg text-charcoal-500 hover:text-charcoal-900 hover:bg-ivory-100 transition-colors shrink-0"
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="w-4 h-4" />
-            ) : (
-              <PanelLeftClose className="w-4 h-4" />
-            )}
-          </button>
-
-          <button
-            type="button"
             onClick={() => setMobileOpen(false)}
-            aria-label={t("common.close", "Close")}
-            className="md:hidden inline-flex items-center justify-center p-1.5 rounded-lg text-charcoal-500 hover:bg-ivory-100"
+            aria-label={t("common.cancel", "Close")}
+            className="md:hidden inline-flex items-center justify-center p-1.5 rounded-lg text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#1C1C22]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Independently Scrollable Workspace & Navigation Section */}
-        <div className="flex-1 overflow-y-auto overscroll-contain pb-4">
-          {/* Current Family Badge */}
+        <div className="flex-1 overflow-y-auto overscroll-contain py-3 space-y-3">
+          {/* Active Family Workspace Card */}
           {collapsed ? (
-            <div className="mx-2 my-3 flex justify-center">
+            <div className="px-2 flex justify-center">
               <Link
                 href="/families"
                 title={`${displayFamilyName} — ${t("nav.switchFamily")}`}
-                className="w-10 h-10 rounded-xl bg-ivory-100 border border-border flex items-center justify-center font-serif font-bold text-sm text-gold-700 hover:border-gold-500 transition-colors"
+                className="w-11 h-11 rounded-xl overflow-hidden bg-[#FAF5EE] dark:bg-[#1C1C22] border border-[#EAE3D6] dark:border-[#34343C] flex items-center justify-center font-serif font-bold text-sm text-[#9C6635] dark:text-[#E4BD88] hover:border-[#C18B58] transition-all shadow-xs"
               >
-                {displayFamilyName.charAt(0).toUpperCase()}
+                {coverUrl ? (
+                  <img src={coverUrl} alt={displayFamilyName} className="w-full h-full object-cover" />
+                ) : (
+                  displayFamilyName.charAt(0).toUpperCase()
+                )}
               </Link>
             </div>
           ) : (
-            <div className="p-4 mx-3 my-3 rounded-xl bg-ivory-100 border border-border">
-              <div className="text-[10px] uppercase font-bold tracking-widest text-gold-700">
-                {t("nav.activeWorkspace")}
-              </div>
-              <div className="font-serif font-bold text-sm text-charcoal-900 truncate mt-0.5">
-                {displayFamilyName}
+            <div className="mx-3 p-3.5 rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2A2A32] space-y-2">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#3A2F22] flex items-center justify-center font-serif font-bold text-sm text-[#C18B58] shrink-0">
+                  {coverUrl ? (
+                    <img src={coverUrl} alt={displayFamilyName} className="w-full h-full object-cover" />
+                  ) : (
+                    displayFamilyName.charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[9px] uppercase font-bold tracking-widest text-[#C18B58] dark:text-[#E4BD88]">
+                    {t("nav.activeWorkspace")}
+                  </div>
+                  <div className="font-serif font-bold text-sm text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
+                    {displayFamilyName}
+                  </div>
+                </div>
               </div>
               {access.subscriptionStatus && (
-                <div className="text-[10px] text-charcoal-500 mt-0.5 truncate">
-                  {access.subscriptionStatus.plan_name} &middot;{" "}
+                <div className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA] truncate">
+                  {tr(access.subscriptionStatus.plan_name)} &middot;{" "}
                   {access.subscriptionStatus.is_active_subscription
                     ? t("common.active", "Active")
-                    : access.subscriptionStatus.status}
+                    : tr(access.subscriptionStatus.status)}
                 </div>
               )}
               <Link
                 href="/families"
-                className="text-[11px] text-gold-600 hover:text-gold-700 font-medium mt-1 inline-flex items-center"
+                className="text-[11px] text-[#C18B58] hover:underline font-semibold inline-flex items-center"
               >
                 {t("nav.switchFamily")} <ChevronRight className="w-3 h-3 ml-0.5" />
               </Link>
             </div>
           )}
 
-          {/* Navigation Links */}
+          {/* Primary Navigation */}
           <nav className={collapsed ? "px-2 space-y-1" : "px-3 space-y-1"}>
-            {navigation.map((item) => {
-              const isActive = pathname.startsWith(item.href.split("?")[0]);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  title={item.name}
-                  aria-label={item.name}
-                  className={`flex items-center ${
-                    collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2.5"
-                  } rounded-lg text-xs font-medium transition-all ${
-                    isActive
-                      ? "bg-gold-50 text-gold-700 font-semibold shadow-xs"
-                      : "text-charcoal-700 hover:bg-ivory-50 hover:text-charcoal-900"
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${collapsed ? "" : "mr-3"} ${
-                      isActive ? "text-gold-600" : "text-charcoal-400"
-                    }`}
-                  />
-                  {!collapsed && <span className="truncate">{item.name}</span>}
-                </Link>
-              );
-            })}
+            {primaryNav.map(renderNavItem)}
+          </nav>
+
+          {/* Subtle Divider */}
+          <div className="mx-3 border-t border-[#EAE3D6] dark:border-[#242429]" />
+
+          {/* Secondary / Governance Navigation */}
+          <nav className={collapsed ? "px-2 space-y-1" : "px-3 space-y-1"}>
+            {secondaryNav.map(renderNavItem)}
           </nav>
         </div>
 
         {/* Footer Security Badge */}
         <div
-          className={`p-3 border-t border-border bg-ivory-50/50 shrink-0 ${
+          className={`p-3 border-t border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5]/70 dark:bg-[#18181D] shrink-0 ${
             collapsed ? "flex justify-center" : ""
           }`}
           title={t("nav.tenantIsolated")}
         >
-          <div className="flex items-center space-x-2 text-[11px] text-charcoal-500">
-            <ShieldCheck className="w-4 h-4 text-gold-600 shrink-0" />
+          <div className="flex items-center space-x-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+            <ShieldCheck className="w-4 h-4 text-[#C18B58] shrink-0" />
             {!collapsed && <span className="truncate">{t("nav.tenantIsolated")}</span>}
           </div>
         </div>

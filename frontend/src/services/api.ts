@@ -3,16 +3,20 @@ export const BACKEND_URL =
   (typeof window !== "undefined" ? "" : "http://127.0.0.1:8000");
 
 /** Resolves a backend-relative media URL (e.g. /api/v1/...) to the configured backend host. */
-export function resolveMediaUrl(url?: string | null): string {
-  const raw = (url || "").trim();
-  if (!raw) return "";
-  if (/^https?:\/\//i.test(raw) || raw.startsWith("data:") || raw.startsWith("blob:")) {
-    return raw;
+export function resolveMediaUrl(rawUrl?: string | null): string {
+  const val = (rawUrl || "").trim();
+  if (!val) return "";
+  if (
+    /^https?:\/\//i.test(val) ||
+    val.startsWith("blob:") ||
+    val.startsWith("data:")
+  ) {
+    return val;
   }
-  if (raw.startsWith("/") && BACKEND_URL) {
-    return `${BACKEND_URL.replace(/\/$/, "")}${raw}`;
+  if (val.startsWith("/") && BACKEND_URL) {
+    return `${BACKEND_URL.replace(/\/$/, "")}${val}`;
   }
-  return raw;
+  return val;
 }
 
 export interface ApiResponse<T = any> {

@@ -29,7 +29,7 @@ interface AlbumItem {
 export default function FamilyAlbumsPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [albums, setAlbums] = useState<AlbumItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,7 +62,7 @@ export default function FamilyAlbumsPage() {
       } else {
         setAlbums([]);
         if (!res.success) {
-          setError(res.error?.message || "Unable to load family albums.");
+          setError(tr(res.error?.message || "Unable to load family albums."));
         }
       }
       setLoading(false);
@@ -131,7 +131,7 @@ export default function FamilyAlbumsPage() {
             <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#A89F91]" />
             <input
               type="text"
-              placeholder="Search albums by name or description..."
+              placeholder={tr("Search albums by name or description...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-10 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"

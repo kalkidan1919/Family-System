@@ -7,7 +7,7 @@ import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function ForgotPasswordPage() {
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export default function ForgotPasswordPage() {
     setLoading(false);
 
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to process request. Please try again.");
+      setErrorMsg(tr(res.error?.message || "Failed to process request. Please try again."));
       return;
     }
 
@@ -34,38 +34,38 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="bg-white py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] text-center">
+    <div className="bg-white dark:bg-[#1D1814] py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] text-center">
       {/* Brand Header */}
       <Link href="/" className="inline-block mb-4">
-        <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
+        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#F4EDE2]">KinKeep</span>
       </Link>
 
       {/* STATE 2: CHECK YOUR EMAIL (Figma Page 22) */}
       {submitted ? (
         <div className="space-y-6">
-          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] text-[#C18B58] flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] shadow-sm">
+          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#221C17] text-[#C18B58] flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#342B22] shadow-sm">
             <Mail className="w-6 h-6" />
           </div>
 
           <div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B]">
-              Check Your Email
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
+              {tr("Check Your Email")}
             </h2>
-            <p className="text-xs sm:text-sm text-[#5A5A5A] mt-2 max-w-sm mx-auto font-light leading-relaxed">
-              If this email is linked to a KinKeep account, we’ve sent a secure password reset link.
+            <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#B9AA95] mt-2 max-w-sm mx-auto font-light leading-relaxed">
+              {tr("If this email is linked to a KinKeep account, we’ve sent a secure password reset link.")}
             </p>
           </div>
 
           {/* Requested Email Box */}
-          <div className="p-3.5 bg-[#F6F1E9]/70 rounded-md border border-[#EAE3D6] text-left">
-            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold mb-1">
-              RESET LINK REQUESTED FOR
+          <div className="p-3.5 bg-[#F6F1E9]/70 dark:bg-[#221C17] rounded-md border border-[#EAE3D6] dark:border-[#342B22] text-left">
+            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#9A8B7A] font-semibold mb-1">
+              {tr("RESET LINK REQUESTED FOR")}
             </p>
-            <p className="text-sm font-medium text-[#2B2B2B]">{email}</p>
+            <p className="text-sm font-medium text-[#2B2B2B] dark:text-[#F4EDE2]">{email}</p>
           </div>
 
-          <p className="text-xs text-[#7A7A7A] font-light">
-            Check your inbox and spam folder.
+          <p className="text-xs text-[#7A7A7A] dark:text-[#B9AA95] font-light">
+            {tr("Check your inbox and spam folder.")}
           </p>
 
           <div className="space-y-3 pt-2">
@@ -73,26 +73,26 @@ export default function ForgotPasswordPage() {
               href="/login"
               className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
-              Back to Login
+              {tr("Back to Login")}
             </Link>
             <div>
               <button
                 type="button"
                 onClick={() => setSubmitted(false)}
-                className="text-xs text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
+                className="text-xs text-[#7A7A7A] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] transition-colors"
               >
-                Use a different email
+                {tr("Use a different email")}
               </button>
             </div>
           </div>
 
           {/* Bottom Security Note */}
-          <div className="pt-6 border-t border-[#EAE3D6] text-left">
-            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] font-semibold mb-1">
-              Your stories are still here.
+          <div className="pt-6 border-t border-[#EAE3D6] dark:border-[#342B22] text-left">
+            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#9A8B7A] font-semibold mb-1">
+              {tr("Your stories are still here.")}
             </p>
-            <p className="text-xs text-[#5A5A5A] font-light">
-              Let’s help you find your way back. For your security, your password hasn’t changed yet.
+            <p className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] font-light">
+              {tr("Let’s help you find your way back. For your security, your password hasn’t changed yet.")}
             </p>
           </div>
         </div>

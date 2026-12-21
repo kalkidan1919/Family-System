@@ -32,7 +32,7 @@ export default function AdminAuditLogsPage() {
       if (res.pagination) setPagination(res.pagination);
     } else {
       setLogs([]);
-      setErrorMsg(res.error?.message || "Failed to load audit logs.");
+      setErrorMsg(tr(res.error?.message || "Failed to load audit logs."));
     }
   }, [page, actionFilter, targetTypeFilter, searchQuery]);
 
@@ -55,7 +55,7 @@ export default function AdminAuditLogsPage() {
         credentials: "include",
       });
       if (!res.ok) {
-        setErrorMsg("Failed to export audit CSV.");
+        setErrorMsg(tr("Failed to export audit CSV."));
         return;
       }
       const blob = await res.blob();
@@ -66,7 +66,7 @@ export default function AdminAuditLogsPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      setErrorMsg("Network error exporting audit logs.");
+      setErrorMsg(tr("Network error exporting audit logs."));
     } finally {
       setExporting(false);
     }
@@ -146,7 +146,7 @@ export default function AdminAuditLogsPage() {
               setPage(1);
               setSearchQuery(e.target.value);
             }}
-            placeholder="Search actor email, target, ID..."
+            placeholder={tr("Search actor email, target, ID...")}
             className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
           />
         </div>

@@ -78,7 +78,7 @@ export default function PublicGuestUploadPage() {
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [inspectLoading, setInspectLoading] = useState(true);
   const [inspectError, setInspectError] = useState<string | null>(null);
@@ -611,17 +611,17 @@ export default function PublicGuestUploadPage() {
               {/* Step 2: Guest Identity & Blessing */}
               <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm space-y-4">
                 <h2 className="font-serif text-base font-bold text-[#2B2B2B]">
-                  2. Sign Your Contribution
+                  2. {tr("Sign Your Contribution")}
                 </h2>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Your Name *
+                    {tr("Your Name")} *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Selamawit Tadesse"
+                    placeholder={tr("e.g. Selamawit Tadesse")}
                     value={uploaderName}
                     onChange={(e) => setUploaderName(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
@@ -630,27 +630,28 @@ export default function PublicGuestUploadPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B2B2B]">
-                    Relation to {eventInfo.family_name}
+                    {tr("Relation to")} {eventInfo.family_name}
                   </label>
                   <select
                     value={kinshipRelation}
                     onChange={(e) => setKinshipRelation(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
-                    <option value="Relative">Family Member / Relative</option>
-                    <option value="Friend">Family Friend</option>
-                    <option value="Guest">Other Guest</option>
+                    <option value="Relative">{tr("Family Member / Relative")}</option>
+                    <option value="Friend">{tr("Close Family Friend")}</option>
+                    <option value="In-Law">{tr("In-Law (አማች)")}</option>
+                    <option value="Elder">{tr("Family Elder (ሽማግሌ)")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-[#2B2B2B]">
                     <MessageSquare className="h-3.5 w-3.5 text-[#C18B58]" />
-                    <span>Blessing or Memory Caption (Optional)</span>
+                    <span>{tr("Blessing or Memory Caption (Optional)")}</span>
                   </label>
                   <textarea
                     rows={3}
-                    placeholder="Share a note about these photos or a blessing for the event..."
+                    placeholder={tr("Share a note about these photos or a blessing for the event...")}
                     value={blessingMessage}
                     onChange={(e) => setBlessingMessage(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"

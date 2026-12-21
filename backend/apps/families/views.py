@@ -1,13 +1,19 @@
+import os
+import re
+import uuid
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
 from django.utils import timezone
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 from apps.common.responses import success_response
 from apps.accounts.services import EmailDeliveryError
-from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInvitation
+from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInvitation, FamilyJoinRequest
 from apps.families.permissions import (
     IsFamilyMember, IsFamilyAdmin, IsFamilyOwner, IsNonPlatformAdminUser,
     IsFamilyMemberDirectoryAllowed, get_membership_permission_codes,
@@ -16,13 +22,17 @@ from apps.families.permissions import (
 from apps.families.serializers import (
     FamilySerializer, FamilyMembershipSerializer, CreateFamilySerializer,
     UpdateFamilySerializer, InviteMemberSerializer, UpdateMemberRoleSerializer,
-    InvitationDetailSerializer, FamilyInvitationListSerializer,
+    InvitationDetailSerializer, FamilyInvitationListSerializer, FamilyJoinRequestSerializer,
 )
 from apps.families.services import (
     create_family_workspace, create_family_invitation, resend_family_invitation,
     send_family_invitation_email, accept_family_invitation, hash_token,
-    InvitationEmailMismatchError,
+    InvitationEmailMismatchError, ensure_system_roles_exist,
 )
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
+
+SAFE_FAMILY_COVER_RE = re.compile(r'^[0-9a-fA-F-]{36}\.(png|jpg|jpeg|webp)$')
 
 class FamilyListCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsNonPlatformAdminUser]
@@ -56,7 +66,8 @@ class FamilyListCreateView(APIView):
             origin_city=serializer.validated_data.get('origin_city', ''),
             origin_country=serializer.validated_data.get('origin_country', 'Ethiopia'),
             slug=serializer.validated_data.get('slug', ''),
-            privacy_level=serializer.validated_data.get('privacy_level', ''),
+            privacy_level=serializer.validated_data.get('privacy_level', 'PRIVATE'),
+            cover_image_url=serializer.validated_data.get('cover_image_url', ''),
         )
         return success_response(
             data=FamilySerializer(family).data,
@@ -137,10 +148,28 @@ class FamilyDetailView(APIView):
         if 'origin_city' in vdata:
             family.origin_city = vdata['origin_city']
         if 'origin_country' in vdata:
-            family.origin_country = vdata['origin_country']
+            family.origin_country = vdata['origin_country'] or 'Ethiopia'
+        if 'cover_image_url' in vdata:
+            family.cover_image_url = (vdata['cover_image_url'] or '').strip()
         if 'settings' in vdata:
             merged_settings = dict(family.settings or {})
-            merged_settings.update(vdata['settings'])
+            incoming_settings = dict(vdata['settings'] or {})
+            prev_privacy = str(merged_settings.get('privacy') or 'PRIVATE').upper()
+            merged_settings.update(incoming_settings)
+            new_privacy = str(merged_settings.get('privacy') or prev_privacy).upper()
+            if new_privacy == 'MEMBERS_ONLY':
+                new_privacy = 'PRIVATE'
+            merged_settings['privacy'] = new_privacy
+            if 'privacy' in incoming_settings and new_privacy != prev_privacy:
+                if new_privacy == 'RESTRICTED':
+                    merged_settings['allow_cross_space_discovery'] = True
+                elif new_privacy == 'STRICT_PRIVATE':
+                    merged_settings['approval_mode'] = 'ADMIN_APPROVAL'
+                    merged_settings['mask_minors'] = True
+                    merged_settings['allow_cross_space_linking'] = False
+                    merged_settings['allow_cross_space_discovery'] = False
+                else:
+                    merged_settings['allow_cross_space_discovery'] = False
             family.settings = merged_settings
         if 'status' in vdata:
             if not IsFamilyOwner().has_permission(request, self):
@@ -468,6 +497,8 @@ class FamilyDashboardSummaryView(APIView):
             "family_slug": family.slug,
             "origin_city": family.origin_city,
             "origin_country": family.origin_country,
+            "cover_image_url": family.cover_image_url,
+            "privacy": (family.settings or {}).get("privacy", "PRIVATE"),
             "member_count": member_count,
             "generations_count": generations_count,
             "memories_count": memories_count,
@@ -545,4 +576,353 @@ class FamilyGlobalSearchView(APIView):
                 for ev in events
             ],
         })
+
+
+class FamilyCoverUploadView(APIView):
+    permission_classes = [IsFamilyMember]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def post(self, request, id=None, slug=None):
+        """Uploads a profile/cover image for the family workspace and saves its URL."""
+        access_payload = build_member_access_payload(request.family_membership)
+        if not access_payload['can_manage_settings']:
+            return Response({
+                "success": False,
+                "error": {"code": "FORBIDDEN", "message": "Only authorized family managers can update the workspace image."}
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        family = request.family
+        file_obj = request.FILES.get('file')
+        if not file_obj:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Image file is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if file_obj.size > 5 * 1024 * 1024:
+            return Response(
+                {"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Workspace image must be under 5 MB."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
+        if ext not in ('png', 'jpg', 'jpeg', 'webp'):
+            return Response(
+                {"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, and WebP images are supported."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        filename = f"{uuid.uuid4()}.{ext}"
+        storage_key = f"family_covers/{family.id}/{filename}"
+        from apps.media_storage.object_store import put_storage_object
+
+        content_type = getattr(file_obj, 'content_type', '') or f"image/{'jpeg' if ext == 'jpg' else ext}"
+        put_storage_object(storage_key, file_obj, content_type=content_type)
+
+        cover_url = f"/api/v1/families/by-slug/{family.slug}/cover/{filename}/"
+        family.cover_image_url = cover_url
+        family.save(update_fields=['cover_image_url', 'updated_at'])
+        return success_response(
+            data={"url": cover_url, "cover_image_url": cover_url, "filename": filename},
+            message="Family workspace image updated.",
+            status_code=status.HTTP_201_CREATED,
+        )
+
+    def delete(self, request, id=None, slug=None):
+        """Removes the workspace profile/cover image."""
+        access_payload = build_member_access_payload(request.family_membership)
+        if not access_payload['can_manage_settings']:
+            return Response({
+                "success": False,
+                "error": {"code": "FORBIDDEN", "message": "Only authorized family managers can update the workspace image."}
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        family = request.family
+        family.cover_image_url = ''
+        family.save(update_fields=['cover_image_url', 'updated_at'])
+        return success_response(data={"cover_image_url": ""}, message="Family workspace image removed.")
+
+
+class FamilyCoverServeView(APIView):
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, filename, id=None, slug=None):
+        """Serves an uploaded family workspace cover image safely by unguessable UUID filename."""
+        if not SAFE_FAMILY_COVER_RE.match(filename):
+            raise Http404("Invalid filename.")
+
+        family = (
+            Family.objects.filter(slug=slug).first()
+            if slug
+            else Family.objects.filter(id=id).first()
+        )
+        if not family:
+            raise Http404("Family not found.")
+
+        from apps.media_storage.object_store import open_storage_response
+        return open_storage_response(f"family_covers/{family.id}/{filename}")
+
+
+class FamilyDiscoverView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNonPlatformAdminUser]
+
+    def get(self, request):
+        """
+        Searches ONLY Extended Kinship Discoverable (RESTRICTED) active family spaces.
+        PRIVATE and STRICT_PRIVATE workspaces are never listed or discoverable here.
+        """
+        query = (request.query_params.get('q') or '').strip()
+        qs = Family.objects.filter(status=Family.FamilyStatus.ACTIVE)
+        if query:
+            qs = qs.filter(
+                Q(name__icontains=query) |
+                Q(origin_city__icontains=query) |
+                Q(slug__icontains=query)
+            )
+
+        user_member_ids = set(
+            FamilyMembership.objects.filter(
+                user=request.user, status=FamilyMembership.MembershipStatus.ACTIVE
+            ).values_list('family_id', flat=True)
+        )
+        pending_req_ids = set(
+            FamilyJoinRequest.objects.filter(
+                requester=request.user, status=FamilyJoinRequest.RequestStatus.PENDING
+            ).values_list('family_id', flat=True)
+        )
+
+        results = []
+        for fam in qs.order_by('name'):
+            privacy = str((fam.settings or {}).get('privacy') or 'PRIVATE').upper()
+            if privacy != 'RESTRICTED':
+                continue
+            results.append({
+                "id": str(fam.id),
+                "name": fam.name,
+                "slug": fam.slug,
+                "origin_city": fam.origin_city or "",
+                "origin_country": fam.origin_country or "Ethiopia",
+                "cover_image_url": fam.cover_image_url or "",
+                "member_count": fam.memberships.filter(status=FamilyMembership.MembershipStatus.ACTIVE).count(),
+                "already_member": fam.id in user_member_ids,
+                "has_pending_request": fam.id in pending_req_ids,
+            })
+            if len(results) >= 25:
+                break
+
+        return success_response(data=results)
+
+
+class MyJoinRequestsView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNonPlatformAdminUser]
+
+    def get(self, request):
+        """Lists the authenticated user's submitted join requests."""
+        reqs = FamilyJoinRequest.objects.filter(requester=request.user).select_related('family', 'reviewed_by')
+        return success_response(data=FamilyJoinRequestSerializer(reqs, many=True).data)
+
+
+class FamilyJoinRequestView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNonPlatformAdminUser]
+
+    def get(self, request, id=None, slug=None):
+        """Lists join requests for a family workspace (Admin / Owner / Steward only)."""
+        family = (
+            Family.objects.filter(slug=slug).first()
+            if slug
+            else Family.objects.filter(id=id).first()
+        )
+        if not family:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Family workspace not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        request.family = family
+        membership = FamilyMembership.objects.filter(
+            family=family, user=request.user, status=FamilyMembership.MembershipStatus.ACTIVE
+        ).select_related('role').first()
+        if not membership:
+            return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Membership required."}}, status=status.HTTP_403_FORBIDDEN)
+        request.family_membership = membership
+        if not IsFamilyAdmin().has_permission(request, self):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only administrators can view join requests."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        reqs = FamilyJoinRequest.objects.filter(family=family).select_related('requester', 'reviewed_by')
+        return success_response(data=FamilyJoinRequestSerializer(reqs, many=True).data)
+
+    def post(self, request, id=None, slug=None):
+        """Submits a request to join a discoverable (RESTRICTED) family workspace."""
+        family = (
+            Family.objects.filter(slug=slug, status=Family.FamilyStatus.ACTIVE).first()
+            if slug
+            else Family.objects.filter(id=id, status=Family.FamilyStatus.ACTIVE).first()
+        )
+        if not family:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Family workspace not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        privacy = str((family.settings or {}).get('privacy') or 'PRIVATE').upper()
+        if privacy != 'RESTRICTED':
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "FORBIDDEN",
+                        "message": "This family workspace is private and only accepts direct invitations.",
+                    },
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if FamilyMembership.objects.filter(
+            family=family, user=request.user, status=FamilyMembership.MembershipStatus.ACTIVE
+        ).exists():
+            return Response(
+                {"success": False, "error": {"code": "ALREADY_MEMBER", "message": "You are already an active member of this family workspace."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if FamilyJoinRequest.objects.filter(
+            family=family, requester=request.user, status=FamilyJoinRequest.RequestStatus.PENDING
+        ).exists():
+            return Response(
+                {"success": False, "error": {"code": "DUPLICATE_REQUEST", "message": "You already have a pending join request for this family workspace."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        kinship_note = str(request.data.get('kinship_note') or '').strip()[:150]
+        message = str(request.data.get('message') or '').strip()[:1000]
+        join_req = FamilyJoinRequest.objects.create(
+            family=family,
+            requester=request.user,
+            kinship_note=kinship_note,
+            message=message,
+        )
+
+        managers = FamilyMembership.objects.filter(
+            family=family,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+            role__code__in=[
+                FamilyRole.SystemRole.OWNER,
+                FamilyRole.SystemRole.LEGACY_STEWARD,
+                FamilyRole.SystemRole.ADMIN,
+            ],
+        ).select_related('user')
+        for m in managers:
+            create_notification(
+                family=family,
+                recipient=m.user,
+                actor=request.user,
+                category=Notification.Category.INVITE,
+                title="New Family Join Request",
+                description=f"{request.user.full_name} ({request.user.email}) requested to join {family.name}.",
+                action_url=f"/{family.slug}/members",
+            )
+
+        return success_response(
+            data=FamilyJoinRequestSerializer(join_req).data,
+            message="Join request sent to family administrators for approval.",
+            status_code=status.HTTP_201_CREATED,
+        )
+
+
+class FamilyJoinRequestActionView(APIView):
+    permission_classes = [IsFamilyAdmin]
+
+    def post(self, request, request_id, action, id=None, slug=None):
+        """Approves or declines a pending join request (Admin / Owner / Steward)."""
+        family = request.family
+        join_req = FamilyJoinRequest.objects.filter(
+            id=request_id,
+            family=family,
+            status=FamilyJoinRequest.RequestStatus.PENDING,
+        ).select_related('requester').first()
+        if not join_req:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Pending join request not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        act = action.lower()
+        review_notes = str(request.data.get('review_notes') or '').strip()
+
+        if act == 'approve':
+            ensure_system_roles_exist()
+            requested_role_code = str(request.data.get('role') or FamilyRole.SystemRole.VIEWER).strip().upper()
+            allowed_roles = {
+                FamilyRole.SystemRole.ADMIN,
+                FamilyRole.SystemRole.EDITOR,
+                FamilyRole.SystemRole.REVIEWER,
+                FamilyRole.SystemRole.VIEWER,
+            }
+            if requested_role_code not in allowed_roles:
+                requested_role_code = FamilyRole.SystemRole.VIEWER
+            role_obj = FamilyRole.objects.get(code=requested_role_code)
+
+            with transaction.atomic():
+                membership, created = FamilyMembership.objects.get_or_create(
+                    family=family,
+                    user=join_req.requester,
+                    defaults={
+                        'role': role_obj,
+                        'nickname': join_req.kinship_note or None,
+                        'status': FamilyMembership.MembershipStatus.ACTIVE,
+                    },
+                )
+                if not created:
+                    membership.status = FamilyMembership.MembershipStatus.ACTIVE
+                    membership.role = role_obj
+                    membership.save(update_fields=['status', 'role'])
+
+                join_req.status = FamilyJoinRequest.RequestStatus.APPROVED
+                join_req.reviewed_by = request.user
+                join_req.reviewed_at = timezone.now()
+                join_req.review_notes = review_notes
+                join_req.save()
+
+            create_notification(
+                family=family,
+                recipient=join_req.requester,
+                actor=request.user,
+                category=Notification.Category.INVITE,
+                title="Family Join Request Approved",
+                description=f"Your request to join {family.name} has been approved.",
+                action_url=f"/{family.slug}/dashboard",
+            )
+            return success_response(
+                data=FamilyJoinRequestSerializer(join_req).data,
+                message=f"{join_req.requester.full_name} added to {family.name}.",
+            )
+
+        if act in ('reject', 'decline'):
+            join_req.status = FamilyJoinRequest.RequestStatus.DECLINED
+            join_req.reviewed_by = request.user
+            join_req.reviewed_at = timezone.now()
+            join_req.review_notes = review_notes
+            join_req.save()
+
+            create_notification(
+                family=family,
+                recipient=join_req.requester,
+                actor=request.user,
+                category=Notification.Category.INVITE,
+                title="Family Join Request Declined",
+                description=f"Your request to join {family.name} was not approved.",
+                action_url="/families/join",
+            )
+            return success_response(
+                data=FamilyJoinRequestSerializer(join_req).data,
+                message="Join request declined.",
+            )
+
+        return Response(
+            {"success": False, "error": {"code": "BAD_REQUEST", "message": "Action must be 'approve' or 'reject'."}},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 

@@ -53,7 +53,7 @@ export default function LoginPage() {
         router.push(`/verify-email?email=${encodeURIComponent(email)}${nextQuery}`);
         return;
       }
-      setErrorMsg(res.error?.message || "Incorrect email or password. Please try again.");
+      setErrorMsg(tr(res.error?.message || "Incorrect email or password. Please try again."));
       return;
     }
 

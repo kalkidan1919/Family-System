@@ -516,5 +516,99 @@ class MultiTenantWorkspaceTests(TestCase):
         )
         self.assertEqual(allowed_story.status_code, status.HTTP_201_CREATED)
 
+    def test_ethiopia_fixed_origin_privacy_discovery_join_requests_and_cover_upload(self):
+        """Tests fixed Ethiopia country, RESTRICTED discovery/join requests, PRIVATE block, and cover image upload."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_authenticate(user=self.user_a)
+
+        # 1. Fixed country of origin: non-Ethiopia rejected
+        bad_country_res = self.client.post(
+            "/api/v1/families/",
+            {"name": "Non Ethiopia Space", "origin_country": "Kenya", "privacy_level": "PRIVATE"},
+            format="json",
+        )
+        self.assertEqual(bad_country_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 2. RESTRICTED discoverable family + PRIVATE family
+        disc_res = self.client.post(
+            "/api/v1/families/",
+            {"name": "Selamawit Lineage", "origin_city": "Gondar", "origin_country": "Ethiopia", "privacy_level": "RESTRICTED"},
+            format="json",
+        )
+        self.assertEqual(disc_res.status_code, status.HTTP_201_CREATED)
+        disc_slug = disc_res.data['data']['slug']
+        self.assertEqual(disc_res.data['data']['origin_country'], 'Ethiopia')
+        self.assertEqual(disc_res.data['data']['settings']['privacy'], 'RESTRICTED')
+        self.assertTrue(disc_res.data['data']['settings']['allow_cross_space_discovery'])
+
+        priv_res = self.client.post(
+            "/api/v1/families/",
+            {"name": "Hidden Private Vault", "origin_city": "Hawassa", "privacy_level": "PRIVATE"},
+            format="json",
+        )
+        self.assertEqual(priv_res.status_code, status.HTTP_201_CREATED)
+        priv_slug = priv_res.data['data']['slug']
+        self.assertEqual(priv_res.data['data']['settings']['privacy'], 'PRIVATE')
+        self.assertFalse(priv_res.data['data']['settings']['allow_cross_space_discovery'])
+
+        # 3. Upload workspace cover image and verify it serves and updates summary
+        png_bytes = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00"
+            b"\x00\x02\x00\x01H\xaf\xa4q\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        cover_file = SimpleUploadedFile("family-cover.png", png_bytes, content_type="image/png")
+        up_res = self.client.post(
+            f"/api/v1/families/by-slug/{disc_slug}/cover-image",
+            {"file": cover_file},
+            format="multipart",
+        )
+        self.assertEqual(up_res.status_code, status.HTTP_201_CREATED)
+        cover_url = up_res.data['data']['cover_image_url']
+        self.assertTrue(cover_url.startswith(f"/api/v1/families/by-slug/{disc_slug}/cover/"))
+
+        serve_res = self.client.get(cover_url)
+        self.assertEqual(serve_res.status_code, status.HTTP_200_OK)
+
+        # 4. User B discovers RESTRICTED space but NEVER discovers PRIVATE space
+        self.client.force_authenticate(user=self.user_b)
+        search_res = self.client.get("/api/v1/families/discover")
+        self.assertEqual(search_res.status_code, status.HTTP_200_OK)
+        slugs = [item['slug'] for item in search_res.data['data']]
+        self.assertIn(disc_slug, slugs)
+        self.assertNotIn(priv_slug, slugs)
+
+        # Attempting join request on PRIVATE space is blocked
+        priv_join_res = self.client.post(
+            f"/api/v1/families/by-slug/{priv_slug}/join-requests",
+            {"kinship_note": "Cousin"},
+            format="json",
+        )
+        self.assertEqual(priv_join_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Submitting join request on RESTRICTED space succeeds and owner can approve
+        ok_join_res = self.client.post(
+            f"/api/v1/families/by-slug/{disc_slug}/join-requests",
+            {"kinship_note": "Maternal Cousin", "message": "Please let me join."},
+            format="json",
+        )
+        self.assertEqual(ok_join_res.status_code, status.HTTP_201_CREATED)
+        req_id = ok_join_res.data['data']['id']
+
+        self.client.force_authenticate(user=self.user_a)
+        approve_res = self.client.post(
+            f"/api/v1/families/by-slug/{disc_slug}/join-requests/{req_id}/approve",
+            {"role": "FAMILY_EDITOR"},
+            format="json",
+        )
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+
+        self.client.force_authenticate(user=self.user_b)
+        summary_res = self.client.get(f"/api/v1/families/by-slug/{disc_slug}/dashboard-summary")
+        self.assertEqual(summary_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(summary_res.data['data']['cover_image_url'], cover_url)
+        self.assertEqual(summary_res.data['data']['privacy'], 'RESTRICTED')
+
 
 

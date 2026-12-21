@@ -38,12 +38,14 @@ export default function FamilyMembersPage() {
   const access = useWorkspaceAccess();
   const { tr } = useLanguage();
 
-  const [activeTab, setActiveTab] = useState<"all" | "invitations">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "invitations" | "requests">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
 
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [pendingInvitations, setPendingInvitations] = useState<MemberItem[]>([]);
+  const [joinRequests, setJoinRequests] = useState<any[]>([]);
+  const [selectedRoles, setSelectedRoles] = useState<Record<string, string>>({});
   const [inviteFeedback, setInviteFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
 
@@ -60,10 +62,13 @@ export default function FamilyMembersPage() {
 
   async function loadMembersAndInvitations() {
     if (access.loading || !access.canViewMembers) return;
-    const [membersRes, invRes] = await Promise.all([
+    const [membersRes, invRes, joinReqRes] = await Promise.all([
       apiRequest(`/api/v1/families/by-slug/${slug}/members`),
       access.canManageMembers
         ? apiRequest(`/api/v1/families/by-slug/${slug}/invitations`)
+        : Promise.resolve({ success: false, data: [] } as any),
+      access.canManageMembers
+        ? apiRequest(`/api/v1/families/by-slug/${slug}/join-requests`)
         : Promise.resolve({ success: false, data: [] } as any),
     ]);
 
@@ -106,7 +111,34 @@ export default function FamilyMembersPage() {
       }));
       setPendingInvitations(liveInvites);
     }
+
+    if (joinReqRes.success && Array.isArray(joinReqRes.data)) {
+      setJoinRequests(joinReqRes.data.filter((r: any) => r.status === "PENDING"));
+    }
   }
+
+  const handleJoinRequestDecision = async (reqId: string, action: "approve" | "reject") => {
+    setInviteFeedback(null);
+    setActionBusyId(reqId);
+    const chosenRole = selectedRoles[reqId] || "FAMILY_VIEWER";
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/join-requests/${reqId}/${action}`, {
+      method: "POST",
+      body: JSON.stringify(action === "approve" ? { role: chosenRole } : {}),
+    });
+    setActionBusyId(null);
+    if (res.success) {
+      setInviteFeedback({
+        type: "success",
+        text: tr(res.message || (action === "approve" ? "Join request approved." : "Join request declined.")),
+      });
+      await loadMembersAndInvitations();
+    } else {
+      setInviteFeedback({
+        type: "error",
+        text: tr(res.error?.message || "Failed to process join request."),
+      });
+    }
+  };
 
   useEffect(() => {
     loadMembersAndInvitations();
@@ -211,6 +243,16 @@ export default function FamilyMembersPage() {
             {tr("Pending Invitations")} ({pendingInvitations.length})
           </button>
         )}
+        <button
+          onClick={() => setActiveTab("requests")}
+          className={`pb-3 transition-colors relative ${
+            activeTab === "requests"
+              ? "text-[#2B2B2B] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
+              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+          }`}
+        >
+          {tr("Join Requests")} ({joinRequests.length})
+        </button>
       </div>
 
       {/* Filter Row */}
@@ -415,6 +457,76 @@ export default function FamilyMembersPage() {
               ))
             )}
           </div>
+        </div>
+      )}
+      {/* 3. REQUESTS TAB */}
+      {activeTab === "requests" && (
+        <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] p-6 space-y-4">
+          {inviteFeedback && (
+            <div
+              className={`p-3 rounded-lg text-xs border ${
+                inviteFeedback.type === "success"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                  : "bg-red-50 border-red-200 text-red-700"
+              }`}
+            >
+              {inviteFeedback.text}
+            </div>
+          )}
+
+          {joinRequests.length === 0 ? (
+            <p className="py-8 text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+              {tr("No pending membership requests for this family space.")}
+            </p>
+          ) : (
+            <div className="divide-y divide-[#F6F1E9] dark:divide-[#242429]">
+              {joinRequests.map((req: any) => (
+                <div key={req.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h5 className="font-semibold text-xs text-[#2B2B2B] dark:text-[#FAFAFA]">
+                      {req.requester_name} ({req.requester_email})
+                    </h5>
+                    {req.kinship_note && (
+                      <p className="text-[11px] text-[#C18B58] font-medium mt-0.5">
+                        {tr("Claimed relation:")} {req.kinship_note}
+                      </p>
+                    )}
+                    {req.message && (
+                      <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">{req.message}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 text-xs">
+                    <select
+                      value={selectedRoles[req.id] || "FAMILY_VIEWER"}
+                      onChange={(e) => setSelectedRoles((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                      className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-xs text-[#2B2B2B] dark:text-[#FAFAFA]"
+                    >
+                      <option value="FAMILY_VIEWER">{tr("Member / Viewer")}</option>
+                      <option value="FAMILY_REVIEWER">{tr("Reviewer")}</option>
+                      <option value="FAMILY_EDITOR">{tr("Editor")}</option>
+                      <option value="FAMILY_ADMIN">{tr("Admin")}</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={actionBusyId === req.id}
+                      onClick={() => handleJoinRequestDecision(req.id, "approve")}
+                      className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-60"
+                    >
+                      {tr("Approve")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusyId === req.id}
+                      onClick={() => handleJoinRequestDecision(req.id, "reject")}
+                      className="px-3 py-1.5 rounded border border-red-300 text-red-600 hover:bg-red-50 font-semibold disabled:opacity-60"
+                    >
+                      {tr("Decline")}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

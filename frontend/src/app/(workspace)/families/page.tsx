@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, UserPlus, Shield, MapPin, ChevronDown, Bell, Users, Clock, Sparkles } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -17,6 +17,7 @@ interface FamilySpace {
   memberCount: number;
   recentActivity: string;
   coverImage?: string;
+  privacy: string;
 }
 
 interface CurrentUser {
@@ -86,6 +87,8 @@ export default function FamilySelectionPage() {
           origin: [f.origin_city, f.origin_country].filter(Boolean).join(", ") || "Ethiopia",
           memberCount: f.member_count || 1,
           recentActivity: "Active family archive",
+          coverImage: resolveMediaUrl(f.cover_image_url),
+          privacy: String(f.settings?.privacy || "PRIVATE").toUpperCase(),
         }));
         setFamilySpaces(liveSpaces);
         setViewState("active");
@@ -109,12 +112,12 @@ export default function FamilySelectionPage() {
       : familySpaces;
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] flex flex-col">
-      {/* Top Navigation Bar (Figma Page 32) */}
-      <header className="h-20 bg-white border-b border-[#EAE3D6] px-6 sm:px-10 flex items-center justify-between">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex flex-col">
+      {/* Top Navigation Bar */}
+      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between">
         {/* Brand */}
         <Link href="/" className="flex items-center">
-          <span className="font-serif font-bold text-2xl text-[#2B2B2B]">
+          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">
             KinKeep
           </span>
         </Link>
@@ -124,28 +127,28 @@ export default function FamilySelectionPage() {
           <PreferenceControls compact />
           <Link
             href="/support"
-            className="text-xs font-semibold text-[#5A5A5A] hover:text-[#C18B58] transition-colors"
+            className="text-xs font-semibold text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] transition-colors"
           >
             {t("nav.support")}
           </Link>
           <Link
             href="/notifications"
             title={t("nav.notifications")}
-            className="relative p-2 text-[#5A5A5A] hover:text-[#2B2B2B] transition-colors"
+            className="relative p-2 text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] transition-colors"
           >
             <Bell className="w-5 h-5" />
           </Link>
 
           <Link
             href="/profile"
-            className="flex items-center space-x-3 py-1.5 px-3 rounded-full hover:bg-[#F6F1E9] transition-colors border border-transparent hover:border-[#EAE3D6]"
+            className="flex items-center space-x-3 py-1.5 px-3 rounded-full hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] transition-colors border border-transparent hover:border-[#EAE3D6] dark:hover:border-[#2D2D34]"
           >
             <div className="w-8 h-8 rounded-full bg-[#C18B58] text-white font-serif font-bold text-sm flex items-center justify-center shadow-xs">
               {initialLetter}
             </div>
             <div className="hidden sm:flex flex-col text-left">
-              <span className="text-xs font-semibold text-[#2B2B2B]">{displayName}</span>
-              <span className="text-[10px] text-[#7A7A7A]">{t("nav.personalProfile")} ⌄</span>
+              <span className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{displayName}</span>
+              <span className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">{t("nav.personalProfile")} ⌄</span>
             </div>
           </Link>
         </div>
@@ -154,15 +157,15 @@ export default function FamilySelectionPage() {
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-6 sm:px-10 py-12">
         {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 pb-8 border-b border-[#EAE3D6] gap-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 pb-8 border-b border-[#EAE3D6] dark:border-[#242429] gap-6">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.25em] text-[#7A7A7A] font-semibold mb-2">
-              WELCOME BACK, {firstName.toUpperCase()}
+            <p className="text-[11px] uppercase tracking-[0.25em] text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold mb-2">
+              {tr("WELCOME BACK,")} {firstName.toUpperCase()}
             </p>
-            <h1 className="font-serif text-3xl sm:text-4xl text-[#2B2B2B] font-normal tracking-tight">
+            <h1 className="font-serif text-3xl sm:text-4xl text-[#2B2B2B] dark:text-[#FAFAFA] font-normal tracking-tight">
               {t("families.title")}
             </h1>
-            <p className="text-sm text-[#5A5A5A] font-light mt-2 max-w-xl">
+            <p className="text-sm text-[#5A5A5A] dark:text-[#A1A1AA] font-light mt-2 max-w-xl">
               {t("app.tagline")}
             </p>
           </div>
@@ -241,10 +244,10 @@ export default function FamilySelectionPage() {
             {/* Sub-header with spaces count and filter */}
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center space-x-2">
-                <span className="text-sm font-serif font-bold text-[#2B2B2B]">
+                <span className="text-sm font-serif font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Your Family Spaces")}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-white border border-[#EAE3D6] text-[11px] font-medium text-[#7A7A7A]">
+                <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] text-[11px] font-medium text-[#7A7A7A] dark:text-[#A1A1AA]">
                   {displayedSpaces.length}
                 </span>
               </div>
@@ -257,7 +260,7 @@ export default function FamilySelectionPage() {
                       prev === "recently_opened" ? "name_az" : "recently_opened"
                     )
                   }
-                  className="inline-flex items-center text-xs text-[#5A5A5A] bg-white px-3 py-1.5 rounded-md border border-[#EAE3D6] hover:text-[#2B2B2B]"
+                  className="inline-flex items-center text-xs text-[#5A5A5A] dark:text-[#D4D4D8] bg-white dark:bg-[#141417] px-3 py-1.5 rounded-md border border-[#EAE3D6] dark:border-[#2D2D34] hover:text-[#2B2B2B] dark:hover:text-white"
                 >
                   {filterSort === "recently_opened" ? tr("Recently opened") : tr("Name (A–Z)")}
                   <ChevronDown className="w-3.5 h-3.5 ml-1 text-[#7A7A7A]" />
@@ -270,60 +273,86 @@ export default function FamilySelectionPage() {
               {displayedSpaces.map((fam) => (
                 <div
                   key={fam.id}
-                  className="bg-white rounded-xl p-6 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.06)] transition-all flex flex-col justify-between group"
+                  className="bg-white dark:bg-[#141417] rounded-xl overflow-hidden border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.06)] transition-all flex flex-col justify-between group"
                 >
-                  <div>
-                    {/* Top row: Initial icon + role tag */}
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="w-12 h-12 rounded-xl bg-[#F6F1E9] border border-[#EAE3D6] text-[#C18B58] font-serif font-bold text-xl flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
-                        {fam.name.charAt(0)}
-                      </div>
-                      <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded bg-[#F6F1E9] text-[#7A7A7A] font-semibold border border-[#EAE3D6]">
-                        {fam.role}
+                  {/* Cover image strip */}
+                  <div className="relative h-28 bg-gradient-to-br from-[#F3E9DB] to-[#E6D5BE] dark:from-[#241E17] dark:to-[#181512] overflow-hidden border-b border-[#EAE3D6] dark:border-[#242429]">
+                    {fam.coverImage && (
+                      <img
+                        src={fam.coverImage}
+                        alt={fam.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    )}
+                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                      <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-white/90 dark:bg-[#141417]/90 text-[#2B2B2B] dark:text-[#FAFAFA] font-semibold border border-[#EAE3D6] dark:border-[#34343C] backdrop-blur-xs">
+                        {fam.privacy === "RESTRICTED"
+                          ? tr("Discoverable")
+                          : fam.privacy === "STRICT_PRIVATE"
+                          ? tr("Strict Private")
+                          : tr("Private")}
                       </span>
-                    </div>
-
-                    {/* Family Name */}
-                    <h3 className="font-serif text-xl font-bold text-[#2B2B2B] mb-1 group-hover:text-[#C18B58] transition-colors">
-                      {fam.name}
-                    </h3>
-                    <p className="text-xs text-[#7A7A7A] mb-4 flex items-center">
-                      <MapPin className="w-3.5 h-3.5 mr-1 text-[#C18B58]" />
-                      {fam.origin}
-                    </p>
-
-                    {/* Stats & Activity */}
-                    <div className="pt-4 border-t border-[#F6F1E9] space-y-2 text-xs text-[#5A5A5A]">
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center text-[#7A7A7A]">
-                          <Users className="w-3.5 h-3.5 mr-1.5" />
-                          {tr("Members")}
-                        </span>
-                        <span className="font-medium text-[#2B2B2B]">
-                          {fam.memberCount} {tr("Members")}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="flex items-center text-[#7A7A7A]">
-                          <Clock className="w-3.5 h-3.5 mr-1.5" />
-                          {tr("Activity")}
-                        </span>
-                        <span className="text-[#5A5A5A] text-[11px] truncate max-w-[140px]">
-                          {tr(fam.recentActivity)}
-                        </span>
-                      </div>
                     </div>
                   </div>
 
-                  {/* Open Space Action */}
-                  <div className="mt-6 pt-4 border-t border-[#EAE3D6] dark:border-[#342B22]">
-                    <Link
-                      href={`/${fam.slug}/dashboard`}
-                      className="w-full py-2 px-3 rounded-md bg-[#F6F1E9] dark:bg-[#221C17] hover:bg-[#C18B58] hover:text-white text-[#2B2B2B] dark:text-[#F4EDE2] text-xs font-semibold transition-colors flex items-center justify-center space-x-1"
-                    >
-                      <span>{t("families.openSpace", "Open Workspace")}</span>
-                      <span className="text-xs">↗</span>
-                    </Link>
+                  <div className="p-6 pt-4 flex-1 flex flex-col justify-between">
+                    <div>
+                      {/* Top row: Initial avatar overlapping banner + role tag */}
+                      <div className="flex items-start justify-between mb-3 -mt-9 relative z-10">
+                        <div className="w-12 h-12 rounded-xl overflow-hidden bg-white dark:bg-[#1A1A1F] border-2 border-white dark:border-[#141417] shadow-sm text-[#C18B58] font-serif font-bold text-xl flex items-center justify-center">
+                          {fam.coverImage ? (
+                            <img src={fam.coverImage} alt={fam.name} className="w-full h-full object-cover" />
+                          ) : (
+                            fam.name.charAt(0)
+                          )}
+                        </div>
+                        <span className="mt-5 text-[10px] uppercase tracking-wider px-2 py-1 rounded bg-[#F6F1E9] dark:bg-[#1C1C22] text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold border border-[#EAE3D6] dark:border-[#2D2D34]">
+                          {tr(fam.role)}
+                        </span>
+                      </div>
+
+                      {/* Family Name */}
+                      <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mb-1 group-hover:text-[#C18B58] transition-colors">
+                        {fam.name}
+                      </h3>
+                      <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] mb-4 flex items-center">
+                        <MapPin className="w-3.5 h-3.5 mr-1 text-[#C18B58]" />
+                        {fam.origin}
+                      </p>
+
+                      {/* Stats & Activity */}
+                      <div className="pt-4 border-t border-[#F6F1E9] dark:border-[#242429] space-y-2 text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center text-[#7A7A7A] dark:text-[#A1A1AA]">
+                            <Users className="w-3.5 h-3.5 mr-1.5" />
+                            {tr("Members")}
+                          </span>
+                          <span className="font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
+                            {fam.memberCount} {tr("Members")}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center text-[#7A7A7A] dark:text-[#A1A1AA]">
+                            <Clock className="w-3.5 h-3.5 mr-1.5" />
+                            {tr("Activity")}
+                          </span>
+                          <span className="text-[#5A5A5A] dark:text-[#D4D4D8] text-[11px] truncate max-w-[140px]">
+                            {tr(fam.recentActivity)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Open Space Action */}
+                    <div className="mt-6 pt-4 border-t border-[#EAE3D6] dark:border-[#242429]">
+                      <Link
+                        href={`/${fam.slug}/dashboard`}
+                        className="w-full py-2 px-3 rounded-md bg-[#F6F1E9] dark:bg-[#1C1C22] hover:bg-[#C18B58] hover:text-white text-[#2B2B2B] dark:text-[#F4EDE2] text-xs font-semibold transition-colors flex items-center justify-center space-x-1"
+                      >
+                        <span>{t("families.openSpace", "Open Workspace")}</span>
+                        <span className="text-xs">↗</span>
+                      </Link>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -333,7 +362,7 @@ export default function FamilySelectionPage() {
       </main>
 
       {/* Footer */}
-      <footer className="py-6 border-t border-[#EAE3D6] bg-white text-center text-xs text-[#7A7A7A]">
+      <footer className="py-6 border-t border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
         <p>{tr("© 2026 KinKeep. Rooted in family. All stories belong.")}</p>
       </footer>
     </div>

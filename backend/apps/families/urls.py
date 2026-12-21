@@ -3,7 +3,10 @@ from apps.families.views import (
     FamilyListCreateView, FamilyDetailView, FamilyMemberListView,
     FamilyMemberDetailView, FamilyInvitationListCreateView,
     FamilyInvitationActionView, InvitationInspectView, InvitationAcceptView,
-    InvitationDeclineView, FamilyDashboardSummaryView, FamilyGlobalSearchView
+    InvitationDeclineView, FamilyDashboardSummaryView, FamilyGlobalSearchView,
+    FamilyCoverUploadView, FamilyCoverServeView,
+    FamilyDiscoverView, MyJoinRequestsView,
+    FamilyJoinRequestView, FamilyJoinRequestActionView,
 )
 from apps.families.legacy_views import (
     FamilyLegacyOverviewView,
@@ -15,8 +18,14 @@ from apps.families.legacy_views import (
 
 urlpatterns = [
     path('', FamilyListCreateView.as_view(), name='family-list-create'),
+    path('discover', FamilyDiscoverView.as_view(), name='family-discover'),
+    path('my-join-requests', MyJoinRequestsView.as_view(), name='my-join-requests'),
     path('<uuid:id>', FamilyDetailView.as_view(), name='family-detail'),
     path('<uuid:id>/dashboard-summary', FamilyDashboardSummaryView.as_view(), name='family-dashboard-summary'),
+    path('<uuid:id>/cover-image', FamilyCoverUploadView.as_view(), name='family-cover-upload'),
+    path('<uuid:id>/cover/<str:filename>/', FamilyCoverServeView.as_view(), name='family-cover-serve'),
+    path('<uuid:id>/join-requests', FamilyJoinRequestView.as_view(), name='family-join-requests'),
+    path('<uuid:id>/join-requests/<uuid:request_id>/<str:action>', FamilyJoinRequestActionView.as_view(), name='family-join-request-action'),
     path('<uuid:id>/members', FamilyMemberListView.as_view(), name='family-members'),
     path('<uuid:id>/members/<uuid:member_id>', FamilyMemberDetailView.as_view(), name='family-member-detail'),
     path('<uuid:id>/invitations', FamilyInvitationListCreateView.as_view(), name='family-invitations'),
@@ -25,6 +34,10 @@ urlpatterns = [
     # Slug-based routes for frontend URL matching
     path('by-slug/<str:slug>', FamilyDetailView.as_view(), name='family-detail-by-slug'),
     path('by-slug/<str:slug>/dashboard-summary', FamilyDashboardSummaryView.as_view(), name='family-dashboard-summary-by-slug'),
+    path('by-slug/<str:slug>/cover-image', FamilyCoverUploadView.as_view(), name='family-cover-upload-by-slug'),
+    path('by-slug/<str:slug>/cover/<str:filename>/', FamilyCoverServeView.as_view(), name='family-cover-serve-by-slug'),
+    path('by-slug/<str:slug>/join-requests', FamilyJoinRequestView.as_view(), name='family-join-requests-by-slug'),
+    path('by-slug/<str:slug>/join-requests/<uuid:request_id>/<str:action>', FamilyJoinRequestActionView.as_view(), name='family-join-request-action-by-slug'),
     path('by-slug/<str:slug>/members', FamilyMemberListView.as_view(), name='family-members-by-slug'),
     path('by-slug/<str:slug>/members/<uuid:member_id>', FamilyMemberDetailView.as_view(), name='family-member-detail-by-slug'),
     path('by-slug/<str:slug>/search/', FamilyGlobalSearchView.as_view(), name='family-global-search-by-slug'),

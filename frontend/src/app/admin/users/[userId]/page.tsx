@@ -14,8 +14,10 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AdminUserDetailsPage() {
+  const { tr } = useLanguage();
   const params = useParams();
   const userId = params?.userId as string;
 
@@ -48,7 +50,7 @@ export default function AdminUserDetailsPage() {
     if (uRes.success && uRes.data) {
       setUser(uRes.data);
     } else {
-      setErrorMsg(uRes.error?.message || "Failed to load user details.");
+      setErrorMsg(tr(uRes.error?.message || "Failed to load user details."));
     }
   }, [userId]);
 
@@ -72,10 +74,10 @@ export default function AdminUserDetailsPage() {
     if (res.success) {
       setRoleModalOpen(false);
       setRoleReason("");
-      setRoleFeedback(res.message || "Platform role updated.");
+      setRoleFeedback(tr(res.message || "Platform role updated."));
       loadUser();
     } else {
-      setErrorMsg(res.error?.message || "Failed to update platform staff role.");
+      setErrorMsg(tr(res.error?.message || "Failed to update platform staff role."));
     }
   };
 
@@ -233,10 +235,10 @@ export default function AdminUserDetailsPage() {
           {roleModalOpen && (
             <form onSubmit={handleToggleStaffRole} className="mt-6 rounded-2xl border border-[#C18B58]/40 bg-[#FAF5EE] p-5 space-y-3 text-xs">
               <p className="font-bold text-[#2B2B2B]">
-                Confirm Platform Privilege Change ({user.is_staff ? "Revoke is_staff" : "Grant is_staff"})
+                {tr("Confirm Platform Privilege Change")} ({user.is_staff ? tr("Revoke is_staff") : tr("Grant is_staff")})
               </p>
               <p className="text-[#736B5E]">
-                Only Root Superusers can alter platform administrator privileges. This action is logged in the immutable security audit trail.
+                {tr("Only Root Superusers can alter platform administrator privileges. This action is logged in the immutable security audit trail.")}
               </p>
               <input
                 type="text"
@@ -244,7 +246,7 @@ export default function AdminUserDetailsPage() {
                 minLength={5}
                 value={roleReason}
                 onChange={(e) => setRoleReason(e.target.value)}
-                placeholder="Mandatory justification (min 5 characters)..."
+                placeholder={tr("Mandatory justification (min 5 characters)...")}
                 className="w-full rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
               />
               <div className="flex justify-end gap-2">
@@ -253,14 +255,14 @@ export default function AdminUserDetailsPage() {
                   onClick={() => setRoleModalOpen(false)}
                   className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-1.5 font-semibold text-[#736B5E]"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={roleSubmitting}
                   className="rounded-xl bg-[#C18B58] px-4 py-1.5 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
                 >
-                  {roleSubmitting ? "Updating..." : "Confirm Role Change"}
+                  {roleSubmitting ? tr("Updating...") : tr("Confirm Role Change")}
                 </button>
               </div>
             </form>

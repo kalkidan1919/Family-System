@@ -220,6 +220,7 @@ export default function CreateStoryPage() {
             </label>
             <input
               type="text"
+              data-keyboard-mode="amharic"
               value={amharicTitle}
               onChange={(e) => setAmharicTitle(e.target.value)}
               placeholder="የቤተሰብ ታሪክ ርዕስ (በአማርኛ)"

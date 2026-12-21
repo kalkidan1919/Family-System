@@ -178,10 +178,10 @@ export default function FamilyLegacyPage() {
     setBusy(false);
     if (res.success) {
       setNominationMessage("");
-      setFeedback({ type: "success", text: res.message || "Stewardship nomination sent." });
+      setFeedback({ type: "success", text: tr(res.message || "Stewardship nomination sent.") });
       loadLegacyOverview();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || "Failed to nominate successor." });
+      setFeedback({ type: "error", text: tr(res.error?.message || "Failed to nominate successor.") });
     }
   };
 
@@ -200,13 +200,13 @@ export default function FamilyLegacyPage() {
     );
     setBusy(false);
     if (res.success) {
-      setFeedback({ type: "success", text: res.message || "Nomination updated." });
+      setFeedback({ type: "success", text: tr(res.message || "Nomination updated.") });
       if (action === "accept") {
         access.refreshAccess();
       }
       loadLegacyOverview();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || "Unable to update nomination." });
+      setFeedback({ type: "error", text: tr(res.error?.message || "Unable to update nomination.") });
     }
   };
 
@@ -239,11 +239,11 @@ export default function FamilyLegacyPage() {
       setSupportingEvidence("");
       setEvidenceReference("");
       setRequestPlatformReview(false);
-      setFeedback({ type: "success", text: res.message || "Succession updated." });
+      setFeedback({ type: "success", text: tr(res.message || "Succession updated.") });
       access.refreshAccess();
       loadLegacyOverview();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || "Succession request failed." });
+      setFeedback({ type: "error", text: tr(res.error?.message || "Succession request failed.") });
     }
   };
 
@@ -259,11 +259,11 @@ export default function FamilyLegacyPage() {
     );
     setBusy(false);
     if (res.success) {
-      setFeedback({ type: "success", text: res.message || "Succession request updated." });
+      setFeedback({ type: "success", text: tr(res.message || "Succession request updated.") });
       access.refreshAccess();
       loadLegacyOverview();
     } else {
-      setFeedback({ type: "error", text: res.error?.message || "Verification action failed." });
+      setFeedback({ type: "error", text: tr(res.error?.message || "Verification action failed.") });
     }
   };
 
@@ -549,13 +549,13 @@ export default function FamilyLegacyPage() {
 
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    Blessing or Stewardship Note (Optional)
+                    {tr("Blessing or Stewardship Note (Optional)")}
                   </label>
                   <textarea
                     rows={2}
                     value={nominationMessage}
                     onChange={(e) => setNominationMessage(e.target.value)}
-                    placeholder="Carry forward our family stories, lineage, and care for our relatives..."
+                    placeholder={tr("Carry forward our family stories, lineage, and care for our relatives...")}
                     className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
                   />
                 </div>
@@ -565,7 +565,7 @@ export default function FamilyLegacyPage() {
                   disabled={busy}
                   className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-60"
                 >
-                  {busy ? "Sending Nomination..." : "Send Stewardship Nomination"}
+                  {busy ? tr("Sending Nomination...") : tr("Send Stewardship Nomination")}
                 </button>
               </form>
             )}
@@ -667,7 +667,7 @@ export default function FamilyLegacyPage() {
                           rows={2}
                           value={continuityNote}
                           onChange={(e) => setContinuityNote(e.target.value)}
-                          placeholder="Provide verification context for family record and audit log..."
+                          placeholder={tr("Provide verification context for family record and audit log...")}
                           className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs resize-none"
                         />
                         {(continuityReason === "INCAPACITATED" || continuityReason === "DECEASED") && (
@@ -676,14 +676,14 @@ export default function FamilyLegacyPage() {
                               rows={2}
                               value={supportingEvidence}
                               onChange={(e) => setSupportingEvidence(e.target.value)}
-                              placeholder="Required supporting evidence (e.g., medical incapacity note, official document/certificate details, or contact reference)..."
+                              placeholder={tr("Required supporting evidence (e.g., medical incapacity note, official document/certificate details, or contact reference)...")}
                               className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs resize-none"
                             />
                             <input
                               type="text"
                               value={evidenceReference}
                               onChange={(e) => setEvidenceReference(e.target.value)}
-                              placeholder="Optional document ID or verification link"
+                              placeholder={tr("Optional document ID or verification link")}
                               className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                             />
                           </div>

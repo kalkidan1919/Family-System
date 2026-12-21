@@ -1,12 +1,12 @@
 "use client";
 
 import React from "react";
-import { Globe, Moon, Sun } from "lucide-react";
+import { Globe, Keyboard, Moon, Sun } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTheme } from "@/contexts/ThemeContext";
 
 export function PreferenceControls({ compact = false }: { compact?: boolean }) {
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, phoneticKeyboardEnabled, setPhoneticKeyboardEnabled, t, tr } = useLanguage();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
@@ -69,6 +69,27 @@ export function PreferenceControls({ compact = false }: { compact?: boolean }) {
             : t("lang.en")}
         </span>
       </button>
+
+      {language === "am" && (
+        <button
+          type="button"
+          onClick={() => setPhoneticKeyboardEnabled(!phoneticKeyboardEnabled)}
+          aria-pressed={phoneticKeyboardEnabled}
+          title={
+            phoneticKeyboardEnabled
+              ? tr("Ge'ez script typing active (click to switch to Latin/English typing)")
+              : tr("Latin typing active (click to enable Ge'ez script typing)")
+          }
+          className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+            phoneticKeyboardEnabled
+              ? "border-[#C18B58] bg-[#FAF5EE] text-[#9C6635] dark:border-[#C18B58]/60 dark:bg-[#2A2016] dark:text-[#E4BD88]"
+              : "border-[#EAE3D6] bg-[#FAF8F5] text-[#736B5E] dark:border-[#2D2D34] dark:bg-[#141417] dark:text-[#A1A1AA]"
+          }`}
+        >
+          <Keyboard className="h-3.5 w-3.5" />
+          <span>{phoneticKeyboardEnabled ? "ግዕዝ" : "ABC"}</span>
+        </button>
+      )}
     </div>
   );
 }

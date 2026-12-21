@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Save, Check, AlertTriangle, Loader2, Building2 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { Save, Check, AlertTriangle, Loader2, Building2, Camera, Lock, X } from "lucide-react";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -31,7 +31,9 @@ export default function WorkspaceSettingsPage() {
   } | null>(null);
   const [familyName, setFamilyName] = useState("");
   const [ancestralTown, setAncestralTown] = useState("");
-  const [country, setCountry] = useState("Ethiopia");
+  const country = "Ethiopia";
+  const [coverImageUrl, setCoverImageUrl] = useState("");
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [foundationYear, setFoundationYear] = useState("");
   const [motto, setMotto] = useState("");
   const [privacyMode, setPrivacyMode] = useState("PRIVATE");
@@ -51,11 +53,12 @@ export default function WorkspaceSettingsPage() {
     });
     setFamilyName(data.name || "");
     setAncestralTown(data.origin_city || "");
-    setCountry(data.origin_country || "Ethiopia");
+    setCoverImageUrl(data.cover_image_url || "");
     setMotto(data.description || "");
     const st = data.settings || {};
     setFoundationYear(st.foundation_year ? String(st.foundation_year) : "");
-    setPrivacyMode(st.privacy === "STRICT_PRIVATE" ? "STRICT_PRIVATE" : "MEMBERS_ONLY");
+    const pMode = String(st.privacy || "PRIVATE").toUpperCase();
+    setPrivacyMode(pMode === "MEMBERS_ONLY" ? "PRIVATE" : pMode);
     setApprovalMode(st.approval_mode || "ADMIN_APPROVAL");
     setMaskMinors(Boolean(st.mask_minors));
     setAllowCrossSpaceLinking(Boolean(st.allow_cross_space_linking));
@@ -66,6 +69,49 @@ export default function WorkspaceSettingsPage() {
         ? savedLang
         : "AMHARIC_ENGLISH"
     );
+  };
+
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMessage(tr("Workspace image must be under 5 MB."));
+      return;
+    }
+    setUploadingCover(true);
+    setErrorMessage("");
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await apiRequest<{ cover_image_url?: string }>(`/api/v1/families/by-slug/${slug}/cover-image`, {
+      method: "POST",
+      body: fd,
+    });
+    setUploadingCover(false);
+    if (res.success && res.data) {
+      setCoverImageUrl(res.data.cover_image_url || "");
+      access.refreshAccess();
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } else {
+      setErrorMessage(tr(res.error?.message || "Failed to upload workspace image."));
+    }
+  };
+
+  const handleCoverRemove = async () => {
+    setUploadingCover(true);
+    setErrorMessage("");
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/cover-image`, {
+      method: "DELETE",
+    });
+    setUploadingCover(false);
+    if (res.success) {
+      setCoverImageUrl("");
+      access.refreshAccess();
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } else {
+      setErrorMessage(tr(res.error?.message || "Failed to remove workspace image."));
+    }
   };
 
   useEffect(() => {
@@ -79,7 +125,7 @@ export default function WorkspaceSettingsPage() {
       if (res.success && res.data) {
         hydrateFromFamily(res.data);
       } else {
-        setLoadError(res.error?.message || "Unable to load family settings.");
+        setLoadError(tr(res.error?.message || "Unable to load family settings."));
       }
       setLoading(false);
     }
@@ -92,7 +138,7 @@ export default function WorkspaceSettingsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!familyName.trim()) {
-      setErrorMessage("Family Space Name cannot be empty.");
+      setErrorMessage(tr("Family Space Name cannot be empty."));
       return;
     }
 
@@ -100,20 +146,25 @@ export default function WorkspaceSettingsPage() {
     setErrorMessage("");
     setSaved(false);
 
+    const effectiveApproval = privacyMode === "STRICT_PRIVATE" ? "ADMIN_APPROVAL" : approvalMode;
+    const effectiveMaskMinors = privacyMode === "STRICT_PRIVATE" ? true : maskMinors;
+    const effectiveCrossDiscovery = privacyMode === "RESTRICTED" ? true : false;
+    const effectiveCrossLinking = privacyMode === "STRICT_PRIVATE" ? false : allowCrossSpaceLinking;
+
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}`, {
       method: "PATCH",
       body: JSON.stringify({
         name: familyName.trim(),
         origin_city: ancestralTown.trim(),
-        origin_country: country.trim() || "Ethiopia",
+        origin_country: "Ethiopia",
         description: motto.trim(),
         settings: {
           foundation_year: foundationYear.trim(),
           privacy: privacyMode,
-          approval_mode: approvalMode,
-          mask_minors: maskMinors,
-          allow_cross_space_linking: allowCrossSpaceLinking,
-          allow_cross_space_discovery: allowCrossSpaceDiscovery,
+          approval_mode: effectiveApproval,
+          mask_minors: effectiveMaskMinors,
+          allow_cross_space_linking: effectiveCrossLinking,
+          allow_cross_space_discovery: effectiveCrossDiscovery,
           language_mode: languageMode,
         },
       }),
@@ -126,14 +177,14 @@ export default function WorkspaceSettingsPage() {
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } else {
-      setErrorMessage(res.error?.message || "Failed to update settings.");
+      setErrorMessage(tr(res.error?.message || "Failed to update settings."));
     }
   };
 
   const handleArchiveWorkspace = async () => {
     if (
       confirm(
-        `Archive "${familyName || slug}"? You can switch to another workspace, while archived data remains preserved safely.`
+        `${tr("Archive")} "${familyName || slug}"? ${tr("You can switch to another workspace, while archived data remains preserved safely.")}`
       )
     ) {
       const res = await apiRequest(`/api/v1/families/by-slug/${slug}`, {
@@ -144,7 +195,7 @@ export default function WorkspaceSettingsPage() {
         access.refreshAccess();
         router.push("/families");
       } else {
-        setErrorMessage(res.error?.message || "Failed to archive family workspace.");
+        setErrorMessage(tr(res.error?.message || "Failed to archive family workspace."));
       }
     }
   };
@@ -152,7 +203,7 @@ export default function WorkspaceSettingsPage() {
   const handleDeleteWorkspace = async () => {
     if (
       confirm(
-        `PERMANENTLY DELETE "${familyName || slug}" and all its tree, event, and memory data? This cannot be undone.`
+        `${tr("PERMANENTLY DELETE")} "${familyName || slug}" ${tr("and all its tree, event, and memory data? This cannot be undone.")}`
       )
     ) {
       const res = await apiRequest(`/api/v1/families/by-slug/${slug}`, {
@@ -161,7 +212,7 @@ export default function WorkspaceSettingsPage() {
       if (res.success) {
         router.push("/families");
       } else {
-        setErrorMessage(res.error?.message || "Failed to delete family workspace.");
+        setErrorMessage(tr(res.error?.message || "Failed to delete family workspace."));
       }
     }
   };
@@ -223,6 +274,55 @@ export default function WorkspaceSettingsPage() {
                   {t("settings.title", "General Information")}
                 </h2>
 
+                {/* Family Workspace Profile / Cover Image */}
+                <div>
+                  <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-2">
+                    {tr("Family Workspace Profile / Cover Image")}
+                  </label>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border border-dashed border-[#D5C9B8] dark:border-[#3B3025] bg-[#FAF8F5] dark:bg-[#221C17]">
+                    <div className="w-20 h-20 rounded-xl overflow-hidden bg-[#EAE3D6] dark:bg-[#2A221B] flex items-center justify-center shrink-0 border border-[#D5C9B8] dark:border-[#3B3025]">
+                      {coverImageUrl ? (
+                        <img
+                          src={resolveMediaUrl(coverImageUrl)}
+                          alt={familyName || slug}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Camera className="w-6 h-6 text-[#C18B58]" />
+                      )}
+                    </div>
+                    <div className="flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors">
+                          {uploadingCover ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                          <span>{coverImageUrl ? tr("Change Image") : tr("Upload Family Image")}</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            disabled={uploadingCover}
+                            onChange={handleCoverUpload}
+                            className="hidden"
+                          />
+                        </label>
+                        {coverImageUrl && (
+                          <button
+                            type="button"
+                            disabled={uploadingCover}
+                            onClick={handleCoverRemove}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#736B5E] dark:text-[#B9AA95] hover:text-red-600"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>{tr("Remove")}</span>
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#7A7A7A] dark:text-[#B9AA95]">
+                        {tr("Displayed on your Family Workspaces dashboard, dashboard hero banner, and navigation sidebar.")}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
@@ -233,7 +333,7 @@ export default function WorkspaceSettingsPage() {
                       required
                       value={familyName}
                       onChange={(e) => setFamilyName(e.target.value)}
-                      placeholder="Enter your family workspace name"
+                      placeholder={tr("Enter your family workspace name")}
                       className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#2B2B2B] dark:text-[#F4EDE2] bg-white dark:bg-[#221C17] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                     />
                   </div>
@@ -246,7 +346,7 @@ export default function WorkspaceSettingsPage() {
                       type="text"
                       value={foundationYear}
                       onChange={(e) => setFoundationYear(e.target.value)}
-                      placeholder="e.g. 1950 (optional)"
+                      placeholder={tr("e.g. 1950 (optional)")}
                       className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#2B2B2B] dark:text-[#F4EDE2] bg-white dark:bg-[#221C17] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                     />
                   </div>
@@ -261,26 +361,32 @@ export default function WorkspaceSettingsPage() {
                       type="text"
                       value={ancestralTown}
                       onChange={(e) => setAncestralTown(e.target.value)}
-                      placeholder="e.g. Addis Ababa, Gondar, Hawassa"
-                      className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                      placeholder={tr("e.g. Addis Ababa, Gondar, Hawassa")}
+                      className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#2B2B2B] dark:text-[#F4EDE2] bg-white dark:bg-[#221C17] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                      {tr("Country")}
+                    <label className="flex items-center justify-between text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
+                      <span>{tr("Country")}</span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C18B58]">
+                        <Lock className="w-3 h-3" />
+                        {tr("Fixed")}
+                      </span>
                     </label>
                     <input
                       type="text"
-                      value={country}
-                      onChange={(e) => setCountry(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                      readOnly
+                      aria-readonly="true"
+                      data-keyboard-mode="latin"
+                      value={tr(country)}
+                      className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#5A5A5A] dark:text-[#B9AA95] bg-[#FAF8F5] dark:bg-[#221C17] cursor-not-allowed"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                  <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
                     {tr("Family Motto / Heritage Statement")}
                   </label>
                   <textarea
@@ -288,28 +394,42 @@ export default function WorkspaceSettingsPage() {
                     value={motto}
                     onChange={(e) => setMotto(e.target.value)}
                     placeholder={tr("Share a short description or motto for your family...")}
-                    className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
+                    className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#2B2B2B] dark:text-[#F4EDE2] bg-white dark:bg-[#221C17] focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
                   />
                 </div>
               </div>
 
               {/* 2. GENEALOGY & TREE RULES */}
-              <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
-                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
+              <div className="bg-white dark:bg-[#1D1814] rounded-xl p-6 sm:p-8 border border-[#EAE3D6] dark:border-[#342B22] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-5">
+                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#F4EDE2] pb-3 border-b border-[#F6F1E9] dark:border-[#342B22]">
                   {tr("Genealogy Tree Rules & Privacy")}
                 </h2>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                  <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
                     {tr("Workspace Privacy Level")}
                   </label>
                   <select
                     value={privacyMode}
-                    onChange={(e) => setPrivacyMode(e.target.value)}
-                    className="w-full max-w-sm px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                    onChange={(e) => {
+                      const nextPrivacy = e.target.value;
+                      setPrivacyMode(nextPrivacy);
+                      if (nextPrivacy === "STRICT_PRIVATE") {
+                        setApprovalMode("ADMIN_APPROVAL");
+                        setMaskMinors(true);
+                        setAllowCrossSpaceDiscovery(false);
+                        setAllowCrossSpaceLinking(false);
+                      } else if (nextPrivacy === "RESTRICTED") {
+                        setAllowCrossSpaceDiscovery(true);
+                      } else {
+                        setAllowCrossSpaceDiscovery(false);
+                      }
+                    }}
+                    className="w-full max-w-md px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3B3025] text-xs text-[#2B2B2B] dark:text-[#F4EDE2] bg-white dark:bg-[#221C17] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
-                    <option value="MEMBERS_ONLY">{tr("Members Only (Invited Family Only)")}</option>
-                    <option value="STRICT_PRIVATE">{tr("Strict Private (Require Approval + Mask Minors)")}</option>
+                    <option value="PRIVATE">{tr("Private Family Circle (Invite-Only)")}</option>
+                    <option value="RESTRICTED">{tr("Extended Kinship Discoverable (Search & Join Requests)")}</option>
+                    <option value="STRICT_PRIVATE">{tr("Strict Private (Admin Approval + Masked Minors)")}</option>
                   </select>
                   <p className="text-[11px] text-[#7A7A7A] mt-1">
                     {tr("All KinKeep Family Spaces are invite-only and isolated from non-members.")}
