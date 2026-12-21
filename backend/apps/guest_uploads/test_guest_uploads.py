@@ -234,3 +234,15 @@ class GuestUploadTests(TestCase):
         ev_after = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/{self.event.id}/')
         self.assertEqual(ev_after.data['data']['pending_memories_count'], 0)
         self.assertEqual(ev_after.data['data']['memories_count'], 1)
+
+    def test_cors_preflight_allows_guest_session_header(self):
+        """Proves cross-origin QR upload preflight permits the X-Guest-Session custom header."""
+        resp = self.client.options(
+            '/api/v1/guest-uploads/public/upload/',
+            HTTP_ORIGIN='http://localhost:3000',
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD='POST',
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS='x-guest-session',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        allow_headers = (resp.headers.get('Access-Control-Allow-Headers') or '').lower()
+        self.assertIn('x-guest-session', allow_headers)

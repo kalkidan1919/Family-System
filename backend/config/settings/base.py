@@ -169,11 +169,18 @@ SPECTACULAR_SETTINGS = {
 }
 
 # CORS Configuration
+from corsheaders.defaults import default_headers
+
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = [
     origin.strip() for origin in os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000').split(',') if origin.strip()
 ]
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    'x-guest-session',
+    'x-idempotency-key',
+)
 
 # Redis & Celery
 REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
