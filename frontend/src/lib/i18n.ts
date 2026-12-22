@@ -2773,6 +2773,17 @@ export const PHRASES_AM: Record<string, string> = {
   "Open Full Profile": "ሙሉ መገለጫ ክፈት",
   "This does not mean you are unrelated — parent or partner connections between": "ይህ ዘመድ አይደላችሁም ማለት አይደለም — የወላጅ ወይም የአጋር ግንኙነቶች በ",
   "have not been recorded and approved yet.": "መካከል ገና አልተመዘገቡም እና አልጸደቁም።",
+  "Profile saved, with relationship note:": "መገለጫው ተቀምጧል፣ ከዝምድና ማስታወሻ ጋር፦",
+  "Parents & Family Connections": "ወላጆች እና የቤተሰብ ግንኙነቶች",
+  "-- Not selected / Unknown --": "-- አልተመረጠም / የማይታወቅ --",
+  "Add Spouse / Child / Sibling Link (Optional)": "የትዳር አጋር / የልጅ / የወንድም እህት ግንኙነት ያክሉ (አማራጭ)",
+  "None (keep existing)": "ምንም (ነባሩን አቆይ)",
+  "-- Select relative --": "-- ዘመድ ይምረጡ --",
+  "Profile Photo": "የመገለጫ ፎቶ",
+  "Ethiopia · Global Family Diaspora": "ኢትዮጵያ · የዓለም አቀፍ ቤተሰብ ዳያስፖራ",
+  "Ethiopian & Gregorian Calendars · EN & አማርኛ": "የኢትዮጵያ እና የግሪጎሪያን ዘመን አቆጣጠር · EN እና አማርኛ",
+  "ETB (Chapa & Bank Transfer) · USD (Stripe)": "ETB (ቻፓ እና የባንክ ዝውውር) · USD (Stripe)",
+  "Private tenant-isolated archives verified via email OTP or Google Sign-In.": "በኢሜይል OTP ወይም በGoogle መግቢያ የተረጋገጡ የግል የተለዩ የቤተሰብ ማህደሮች።",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {
