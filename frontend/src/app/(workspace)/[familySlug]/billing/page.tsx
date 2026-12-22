@@ -16,7 +16,7 @@ import {
   Loader2,
   RotateCcw,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface LiveInvoice {
@@ -104,7 +104,7 @@ export default function SubscriptionBillingPage() {
     try {
       const token =
         typeof window !== "undefined" ? localStorage.getItem("kinkeep_access_token") : null;
-      const res = await fetch(inv.pdfUrl, {
+      const res = await fetch(resolveMediaUrl(inv.pdfUrl), {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         credentials: "include",
       });

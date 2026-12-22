@@ -23,7 +23,7 @@ import {
   Plus,
 } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
-import { buildVenueNavigationUrl, gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { buildOsmEmbedUrl, buildVenueNavigationUrl, findEthiopianCityFallback, gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function EventDetailsPage() {
@@ -228,10 +228,13 @@ export default function EventDetailsPage() {
 
   const latNum = hasCoords ? Number(eventData.location_latitude) : null;
   const lngNum = hasCoords ? Number(eventData.location_longitude) : null;
-  const mapEmbedUrl =
-    latNum !== null && lngNum !== null && !Number.isNaN(latNum) && !Number.isNaN(lngNum)
-      ? `https://www.openstreetmap.org/export/embed.html?bbox=${lngNum - 0.01},${latNum - 0.008},${lngNum + 0.01},${latNum + 0.008}&layer=mapnik&marker=${latNum},${lngNum}`
-      : null;
+  const hasValidCoords = latNum !== null && lngNum !== null && !Number.isNaN(latNum) && !Number.isNaN(lngNum);
+  const fallbackEthiopiaCenter = findEthiopianCityFallback(
+    `${eventData.location_city || ""} ${eventData.location_name || ""}`
+  );
+  const mapEmbedUrl = hasValidCoords
+    ? buildOsmEmbedUrl(latNum!, lngNum!, true, 0.01, 0.008)
+    : buildOsmEmbedUrl(fallbackEthiopiaCenter.latitude, fallbackEthiopiaCenter.longitude, false, 0.07, 0.05);
 
   const hostName = eventData.host?.full_name || eventData.host_name || "Family Host";
   const hostEmail = eventData.host?.email || eventData.host_email || "";
@@ -276,7 +279,7 @@ export default function EventDetailsPage() {
       <div className="relative h-72 w-full bg-[#343434] md:h-80">
         {eventData.cover_image_url ? (
           <img
-            src={eventData.cover_image_url}
+            src={resolveMediaUrl(eventData.cover_image_url)}
             alt={eventData.title}
             className="h-full w-full object-cover opacity-85"
           />
@@ -408,22 +411,19 @@ export default function EventDetailsPage() {
                 )}
               </div>
 
-              {mapEmbedUrl ? (
-                <div className="mt-4 overflow-hidden rounded-xl border border-[#EAE3D6]">
-                  <iframe
-                    title={tr("Event venue map")}
-                    src={mapEmbedUrl}
-                    className="h-64 w-full border-0"
-                  />
-                </div>
-              ) : (
-                <div className="mt-4 rounded-xl border border-dashed border-[#EAE3D6] bg-[#FAF8F5] p-6 text-center text-xs text-[#736B5E]">
-                  <MapPin className="mx-auto h-6 w-6 text-[#C18B58]/70" />
-                  <p className="mt-2">
-                    {eventData.location_name || eventData.location_city || tr("Location details saved.")}
+              <div className="mt-4 overflow-hidden rounded-xl border border-[#EAE3D6]">
+                <iframe
+                  title={tr("Event venue map")}
+                  src={mapEmbedUrl}
+                  className="h-64 w-full border-0"
+                />
+                {!hasValidCoords && (
+                  <p className="bg-[#FAF8F5] px-4 py-2 text-[11px] text-[#736B5E]">
+                    {tr("Showing Ethiopia city map centered on")} {fallbackEthiopiaCenter.name}
+                    {eventData.location_name ? ` · ${eventData.location_name}` : ""}
                   </p>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {/* Event Photos & QR Guest Uploads */}

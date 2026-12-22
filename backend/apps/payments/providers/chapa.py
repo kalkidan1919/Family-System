@@ -59,7 +59,7 @@ class ChapaPaymentProvider(BasePaymentProvider):
             is_test_key = self.secret_key.startswith('CHASECK_TEST-')
             mode = 'chapa_test_api' if is_test_key else 'chapa_live_api'
         else:
-            mode = 'local_simulator' if is_payment_sandbox_mode() else 'unconfigured'
+            mode = 'unconfigured'
         return {
             "provider": "CHAPA",
             "configured": self.has_live_key,
@@ -135,17 +135,10 @@ class ChapaPaymentProvider(BasePaymentProvider):
                 logger.error("Chapa transaction initialization failed for %s: %s", reference, exc)
                 raise ValueError(f"Chapa gateway rejected initialization: {exc}") from exc
 
-        if not is_payment_sandbox_mode():
-            raise ValueError("CHAPA_SECRET_KEY must be configured when PAYMENT_SANDBOX_MODE is disabled.")
-
-        sep = '&' if '?' in return_url else '?'
-        sandbox_checkout = f"{return_url}{sep}chapa_sandbox=1&tx_ref={reference}"
-        return {
-            "checkout_url": sandbox_checkout,
-            "provider_tx_id": f"CHAPA-{reference}",
-            "is_sandbox": True,
-            "raw_response": {"status": "sandbox", "data": {"checkout_url": sandbox_checkout}},
-        }
+        raise ValueError(
+            "Chapa API key (CHAPA_SECRET_KEY) is not configured. Configure a Chapa Test or Live Secret Key "
+            "(CHASECK_TEST-... or CHASECK_LIVE-...) to redirect to checkout.chapa.co, or use Manual Bank Transfer."
+        )
 
     def verify_webhook_signature(
         self, payload_raw: bytes, headers: Dict[str, str]
@@ -203,6 +196,4 @@ class ChapaPaymentProvider(BasePaymentProvider):
                 logger.error("Error querying Chapa verification API for %s: %s", reference, exc)
                 return False, f"Chapa verification API request failed: {exc}", {}
 
-        if is_payment_sandbox_mode():
-            return True, "Verified (Sandbox Test Mode)", {"tx_ref": reference, "status": "success", "sandbox": True}
-        return False, "Chapa live credentials are not configured.", {}
+        return False, "Chapa API key (CHAPA_SECRET_KEY) is not configured; payment cannot be verified with Chapa.", {}

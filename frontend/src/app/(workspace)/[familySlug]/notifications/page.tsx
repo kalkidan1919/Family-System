@@ -69,6 +69,9 @@ export default function WorkspaceNotificationsPage() {
       method: "POST",
       body: JSON.stringify({}),
     });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("kinkeep-notifications-changed"));
+    }
   };
 
   const markSingleRead = async (notificationId: string) => {
@@ -79,6 +82,9 @@ export default function WorkspaceNotificationsPage() {
       method: "POST",
       body: JSON.stringify({ notification_id: notificationId }),
     });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("kinkeep-notifications-changed"));
+    }
   };
 
   const filtered = notifications.filter((n) => {
@@ -168,8 +174,11 @@ export default function WorkspaceNotificationsPage() {
           filtered.map((item) => (
             <div
               key={item.id}
+              onClick={() => {
+                if (!item.read) void markSingleRead(item.id);
+              }}
               className={`p-4 sm:p-5 flex items-start justify-between transition-colors ${
-                !item.read ? "bg-[#F6F1E9]/40" : "hover:bg-[#F6F1E9]/20"
+                !item.read ? "bg-[#F6F1E9]/40 cursor-pointer" : "hover:bg-[#F6F1E9]/20"
               }`}
             >
               <div className="flex items-start space-x-3.5">

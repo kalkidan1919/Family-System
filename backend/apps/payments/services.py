@@ -160,13 +160,18 @@ def initiate_bank_transfer_payment(
     return payment_tx
 
 
-def _validate_amount_and_currency(payment_tx: PaymentTransaction, details: Dict[str, Any], payload_dict: Dict[str, Any]) -> Tuple[bool, str]:
+def _validate_amount_and_currency(
+    payment_tx: PaymentTransaction,
+    details: Dict[str, Any],
+    payload_dict: Dict[str, Any],
+    require_gateway_fields: bool = False,
+) -> Tuple[bool, str]:
     from apps.payments.providers.base import is_payment_sandbox_mode
 
     reported_currency = details.get('currency') or payload_dict.get('currency')
     reported_amount = details.get('amount') if details.get('amount') is not None else payload_dict.get('amount')
 
-    if not is_payment_sandbox_mode():
+    if require_gateway_fields or not is_payment_sandbox_mode():
         if not reported_currency:
             return False, "Missing verified payment currency from gateway response."
         if reported_amount is None or str(reported_amount).strip() == '':
@@ -189,6 +194,7 @@ def _finalize_verified_payment(
     payment_tx: PaymentTransaction,
     provider_details: Dict[str, Any],
     callback_payload: Dict[str, Any] = None,
+    require_gateway_fields: bool = False,
 ) -> Tuple[bool, str, Dict[str, Any]]:
     """
     Validates amount & currency inside a locked transaction row and activates
@@ -201,7 +207,12 @@ def _finalize_verified_payment(
     if payment_tx.status == PaymentTransaction.TransactionStatus.COMPLETED:
         return True, "Already processed idempotently", {"reference": reference, "status": "COMPLETED"}
 
-    amt_ok, amt_err = _validate_amount_and_currency(payment_tx, provider_details or {}, callback_payload)
+    amt_ok, amt_err = _validate_amount_and_currency(
+        payment_tx,
+        provider_details or {},
+        callback_payload,
+        require_gateway_fields=require_gateway_fields,
+    )
     if not amt_ok:
         payment_tx.status = PaymentTransaction.TransactionStatus.FAILED
         payment_tx.error_message = amt_err
@@ -319,6 +330,7 @@ def verify_and_complete_payment(
             payment_tx=payment_tx,
             provider_details=provider_details or {},
             callback_payload=callback_payload or {"tx_ref": reference},
+            require_gateway_fields=bool(getattr(provider, 'has_live_key', False) or getattr(provider, 'has_live_config', False)),
         )
 
 
@@ -388,4 +400,5 @@ def process_payment_webhook(
             payment_tx=payment_tx,
             provider_details=provider_details or {},
             callback_payload=payload_dict,
+            require_gateway_fields=bool(getattr(provider, 'has_live_key', False) or getattr(provider, 'has_live_config', False)),
         )

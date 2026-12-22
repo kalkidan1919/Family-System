@@ -77,6 +77,25 @@ export default function FamilyStoriesPage() {
 
   return (
     <div className="space-y-8 pb-16">
+      {/* SUB-NAVIGATION TABS (Consolidated Heritage & Stories / Timeline) */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#EAE3D6] pb-3 text-xs font-semibold">
+        <Link
+          href={`/${slug}/heritage`}
+          className="rounded-lg px-3 py-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+        >
+          {tr("Heritage Overview")}
+        </Link>
+        <span className="rounded-lg bg-[#FAF5EE] border border-[#EADBC8] px-3 py-1.5 text-[#9C6635]">
+          {tr("Stories & Oral Histories")}
+        </span>
+        <Link
+          href={`/${slug}/timeline`}
+          className="rounded-lg px-3 py-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+        >
+          {tr("Historical Timeline")}
+        </Link>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-[#EAE3D6] gap-4">
         <div>

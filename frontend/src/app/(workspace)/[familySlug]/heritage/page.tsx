@@ -14,8 +14,9 @@ import {
   Image as ImageIcon,
   Loader2,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
 interface StorySummary {
   id: string;
@@ -41,6 +42,7 @@ interface MilestoneSummary {
 export default function FamilyHeritagePage() {
   const params = useParams();
   const { tr } = useLanguage();
+  const access = useWorkspaceAccess();
   const slug = (params?.familySlug as string) || "";
 
   const [loading, setLoading] = useState(true);
@@ -49,6 +51,7 @@ export default function FamilyHeritagePage() {
     origin_city?: string;
     origin_country?: string;
     description?: string;
+    cover_image_url?: string;
   } | null>(null);
   const [overview, setOverview] = useState<{
     featured_stories: StorySummary[];
@@ -90,22 +93,56 @@ export default function FamilyHeritagePage() {
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(" ");
   const originLabel = [familyInfo?.origin_city, familyInfo?.origin_country].filter(Boolean).join(", ");
+  const coverImage = resolveMediaUrl(familyInfo?.cover_image_url || access.coverImageUrl);
 
   return (
-    <div className="space-y-10 pb-20">
+    <div className="space-y-8 pb-20">
+      {/* SUB-NAVIGATION TABS (Consolidated Heritage & Stories / Timeline) */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#EAE3D6] pb-3 text-xs font-semibold">
+        <span className="rounded-lg bg-[#FAF5EE] border border-[#EADBC8] px-3 py-1.5 text-[#9C6635]">
+          {tr("Heritage Overview")}
+        </span>
+        <Link
+          href={`/${slug}/stories`}
+          className="rounded-lg px-3 py-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+        >
+          {tr("Stories & Oral Histories")}
+        </Link>
+        <Link
+          href={`/${slug}/timeline`}
+          className="rounded-lg px-3 py-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+        >
+          {tr("Historical Timeline")}
+        </Link>
+      </div>
+
       {/* HERO COVER */}
       <div className="relative rounded-2xl overflow-hidden bg-[#2B2B2B] text-white p-8 sm:p-12 border border-[#EAE3D6] shadow-sm">
         <div className="absolute inset-0 z-0">
-          <Image
-            src="/assets/images/hero-family.jpeg"
-            alt="Family gathered together"
-            fill
-            className="object-cover object-center opacity-30 mix-blend-overlay"
-          />
+          {coverImage ? (
+            <img
+              src={coverImage}
+              alt={familyName}
+              className="w-full h-full object-cover opacity-35 mix-blend-overlay"
+            />
+          ) : (
+            <Image
+              src="/assets/images/hero-family.jpeg"
+              alt="Family gathered together"
+              fill
+              className="object-cover object-center opacity-30 mix-blend-overlay"
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent" />
         </div>
 
-        <div className="relative z-10 max-w-2xl space-y-4">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-6">
+          {coverImage && (
+            <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-white/30 shadow-lg shrink-0 bg-black/30">
+              <img src={coverImage} alt={familyName} className="w-full h-full object-cover" />
+            </div>
+          )}
+          <div className="max-w-2xl space-y-4">
           {originLabel && (
             <div className="inline-flex items-center space-x-2 text-[10px] uppercase tracking-widest px-2.5 py-1 rounded bg-white/10 text-[#EAE3D6] font-semibold border border-white/20">
               <Compass className="w-3.5 h-3.5 text-[#C18B58]" />
@@ -144,6 +181,7 @@ export default function FamilyHeritagePage() {
               <ImageIcon className="w-3.5 h-3.5" />
               <span>{tr("Memories & Albums")}</span>
             </Link>
+          </div>
           </div>
         </div>
       </div>

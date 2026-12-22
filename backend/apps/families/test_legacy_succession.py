@@ -195,11 +195,34 @@ class GenerationalLegacyAndSuccessionTests(TestCase):
         # Gen2 Child invites Gen3 Grandchild and manages subscription checkout/verification
         gen3_membership = self._invite_and_accept(self.token_gen2, self.child_gen3, self.token_gen3, "FAMILY_VIEWER")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.token_gen2}")
-        checkout_resp = self.client.post(
-            f"/api/v1/families/by-slug/{self.slug}/payments/checkout/",
-            {"plan_slug": "family-roots", "provider": "CHAPA"},
-            format="json",
-        )
+        import json
+        import os
+        from io import BytesIO
+        from unittest.mock import patch
+
+        class _FakeChapaResp:
+            def __init__(self, body):
+                self._buf = BytesIO(json.dumps(body).encode("utf-8"))
+
+            def read(self):
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with patch.dict(os.environ, {"CHAPA_SECRET_KEY": "CHASECK_TEST-stewardtest123"}):
+            with patch(
+                "urllib.request.urlopen",
+                return_value=_FakeChapaResp({"status": "success", "data": {"checkout_url": "https://checkout.chapa.co/checkout/payment/steward-test"}}),
+            ):
+                checkout_resp = self.client.post(
+                    f"/api/v1/families/by-slug/{self.slug}/payments/checkout/",
+                    {"plan_slug": "family-roots", "provider": "CHAPA"},
+                    format="json",
+                )
         self.assertEqual(checkout_resp.status_code, status.HTTP_200_OK)
         # Activate subscription for Mikres Family directly and verify zero duplicate subscriptions
         plan = Plan.objects.get(slug="family-roots")

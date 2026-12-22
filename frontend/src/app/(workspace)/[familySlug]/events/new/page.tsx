@@ -18,9 +18,12 @@ import {
   Navigation,
   X,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import {
+  ETHIOPIAN_CITIES,
+  buildOsmEmbedUrl,
   buildVenueNavigationUrl,
+  findEthiopianCityFallback,
   getTodayLocalIso,
   gregorianToEthiopian,
 } from "@/lib/ethiopianCalendar";
@@ -68,8 +71,8 @@ export default function CreateEventPage() {
   const [locationResults, setLocationResults] = useState<LocationSuggestion[]>([]);
   const [searchingLocation, setSearchingLocation] = useState(false);
   const [venueName, setVenueName] = useState("");
-  const [city, setCity] = useState("");
-  const [country, setCountry] = useState("");
+  const [city, setCity] = useState("Addis Ababa");
+  const [country, setCountry] = useState("Ethiopia");
   const [address, setAddress] = useState("");
   const [latitude, setLatitude] = useState<string | null>(null);
   const [longitude, setLongitude] = useState<string | null>(null);
@@ -314,10 +317,20 @@ export default function CreateEventPage() {
     city,
   });
 
-  const mapEmbedUrl =
-    latitude && longitude
-      ? `https://www.openstreetmap.org/export/embed.html?bbox=${Number(longitude) - 0.01},${Number(latitude) - 0.008},${Number(longitude) + 0.01},${Number(latitude) + 0.008}&layer=mapnik&marker=${latitude},${longitude}`
-      : null;
+  const fallbackCityCenter = useMemo(
+    () => findEthiopianCityFallback(`${venueName} ${city} ${address}`),
+    [venueName, city, address]
+  );
+
+  const hasExactCoords =
+    Boolean(latitude) &&
+    Boolean(longitude) &&
+    !Number.isNaN(Number(latitude)) &&
+    !Number.isNaN(Number(longitude));
+
+  const mapEmbedUrl = hasExactCoords
+    ? buildOsmEmbedUrl(Number(latitude), Number(longitude), true, 0.01, 0.008)
+    : buildOsmEmbedUrl(fallbackCityCenter.latitude, fallbackCityCenter.longitude, false, 0.08, 0.06);
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2]">
@@ -551,7 +564,7 @@ export default function CreateEventPage() {
                     {coverUrl ? (
                       <div className="relative h-32 w-52 overflow-hidden rounded-xl border border-[#EAE3D6] bg-[#FAF8F5]">
                         <img
-                          src={coverUrl}
+                          src={resolveMediaUrl(coverUrl)}
                           alt="Event cover preview"
                           className="h-full w-full object-cover"
                         />
@@ -679,6 +692,32 @@ export default function CreateEventPage() {
                   </div>
                 </div>
 
+                <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-[#736B5E] mr-1">
+                    {tr("Quick Ethiopia city map:")}
+                  </span>
+                  {ETHIOPIAN_CITIES.map((c) => (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => {
+                        setCity(c.name);
+                        setCountry("Ethiopia");
+                        setLatitude(String(c.latitude));
+                        setLongitude(String(c.longitude));
+                        if (!venueName.trim()) setVenueName(c.name);
+                      }}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                        city === c.name
+                          ? "border-[#C18B58] bg-[#FAF5EE] font-semibold text-[#C18B58]"
+                          : "border-[#EAE3D6] bg-[#FAF8F5] text-[#5A5A5A] hover:border-[#C18B58]"
+                      }`}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+
                 {mapEmbedUrl && (
                   <div className="mt-5 overflow-hidden rounded-xl border border-[#EAE3D6]">
                     <iframe
@@ -686,11 +725,13 @@ export default function CreateEventPage() {
                       src={mapEmbedUrl}
                       className="h-48 w-full border-0"
                     />
-                    {navUrl && (
-                      <div className="flex items-center justify-between bg-[#FAF8F5] px-4 py-2 text-xs">
-                        <span className="text-[#736B5E]">
-                          {tr("Coordinates:")} {Number(latitude).toFixed(4)}, {Number(longitude).toFixed(4)}
-                        </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F5] px-4 py-2 text-xs">
+                      <span className="text-[#736B5E]">
+                        {hasExactCoords
+                          ? `${tr("Coordinates:")} ${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)}`
+                          : `${tr("Ethiopia-centered map:")} ${fallbackCityCenter.name}`}
+                      </span>
+                      {navUrl && (
                         <a
                           href={navUrl}
                           target="_blank"
@@ -700,8 +741,8 @@ export default function CreateEventPage() {
                           <Navigation className="h-3.5 w-3.5" />
                           <span>{tr("Test Navigation Link")}</span>
                         </a>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 )}
 

@@ -40,19 +40,52 @@ class PaymentAndCheckoutTests(TestCase):
         self.client.force_authenticate(user=self.owner)
 
     def test_initiate_checkout_chapa(self):
-        """Verifies initiating a checkout creates an initiated transaction with hosted checkout URL."""
+        """Verifies unconfigured Chapa refuses fake checkout and configured Chapa test key initializes checkout.chapa.co."""
+        import json
+        import os
+        from io import BytesIO
+        from unittest.mock import patch
+
         plan = Plan.objects.get(slug='family-roots')
-        res = initiate_subscription_checkout(
-            family=self.family,
-            user=self.owner,
-            plan=plan,
-            provider_name='CHAPA'
-        )
+
+        # Unconfigured CHAPA_SECRET_KEY never fakes a sandbox Chapa checkout
+        with patch.dict(os.environ, {"CHAPA_SECRET_KEY": "", "PAYMENT_SANDBOX_MODE": "True"}):
+            with self.assertRaises(ValueError):
+                initiate_subscription_checkout(
+                    family=self.family,
+                    user=self.owner,
+                    plan=plan,
+                    provider_name='CHAPA',
+                )
+
+        class FakeHTTPResponse:
+            def __init__(self, body_dict):
+                self._buf = BytesIO(json.dumps(body_dict).encode('utf-8'))
+
+            def read(self):
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with patch.dict(os.environ, {"CHAPA_SECRET_KEY": "CHASECK_TEST-unitkey123", "PAYMENT_SANDBOX_MODE": "True"}):
+            with patch('urllib.request.urlopen', return_value=FakeHTTPResponse({
+                "status": "success",
+                "data": {"checkout_url": "https://checkout.chapa.co/checkout/payment/unit-session"},
+            })):
+                res = initiate_subscription_checkout(
+                    family=self.family,
+                    user=self.owner,
+                    plan=plan,
+                    provider_name='CHAPA'
+                )
 
         self.assertIn('KK-TX-', res['reference'])
         self.assertEqual(res['currency'], 'ETB')
-        self.assertIn('chapa_sandbox=1', res['checkout_url'])
-        self.assertIn(res['reference'], res['checkout_url'])
+        self.assertEqual(res['checkout_url'], 'https://checkout.chapa.co/checkout/payment/unit-session')
 
         # Verify persisted in database
         tx = PaymentTransaction.objects.get(reference=res['reference'])
@@ -73,30 +106,57 @@ class PaymentAndCheckoutTests(TestCase):
 
     def test_webhook_processing_activates_subscription(self):
         """Validates that a verified webhook completes the transaction, creates an invoice, and activates subscription."""
+        import json
+        import os
+        from io import BytesIO
+        from unittest.mock import patch
+
+        class FakeHTTPResponse:
+            def __init__(self, body_dict):
+                self._buf = BytesIO(json.dumps(body_dict).encode('utf-8'))
+
+            def read(self):
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
         plan = Plan.objects.get(slug='family-roots')
-        checkout = initiate_subscription_checkout(
-            family=self.family,
-            user=self.owner,
-            plan=plan,
-            provider_name='CHAPA'
-        )
-        ref = checkout['reference']
+        with patch.dict(os.environ, {"CHAPA_SECRET_KEY": "CHASECK_TEST-unitkey123", "PAYMENT_SANDBOX_MODE": "True"}):
+            with patch('urllib.request.urlopen', return_value=FakeHTTPResponse({
+                "status": "success",
+                "data": {"checkout_url": "https://checkout.chapa.co/checkout/payment/webhook-test"},
+            })):
+                checkout = initiate_subscription_checkout(
+                    family=self.family,
+                    user=self.owner,
+                    plan=plan,
+                    provider_name='CHAPA'
+                )
+            ref = checkout['reference']
 
-        # Simulate webhook callback from Chapa
-        payload = {
-            "event": "charge.success",
-            "tx_ref": ref,
-            "status": "success",
-            "amount": "350.00",
-            "currency": "ETB"
-        }
+            # Simulate webhook callback from Chapa + outbound verify API response
+            payload = {
+                "event": "charge.success",
+                "tx_ref": ref,
+                "status": "success",
+                "amount": "350.00",
+                "currency": "ETB"
+            }
 
-        success, msg, details = process_payment_webhook(
-            provider_name='CHAPA',
-            raw_payload=b'{}',
-            payload_dict=payload,
-            headers={}
-        )
+            with patch('urllib.request.urlopen', return_value=FakeHTTPResponse({
+                "status": "success",
+                "data": {"tx_ref": ref, "status": "success", "amount": "350.00", "currency": "ETB"},
+            })):
+                success, msg, details = process_payment_webhook(
+                    provider_name='CHAPA',
+                    raw_payload=b'{}',
+                    payload_dict=payload,
+                    headers={}
+                )
 
         self.assertTrue(success)
         self.assertEqual(details['subscription_status'], 'ACTIVE')
@@ -124,18 +184,18 @@ class PaymentAndCheckoutTests(TestCase):
             family=self.family,
             user=self.owner,
             plan=plan,
-            provider_name='CHAPA'
+            provider_name='TELEBIRR'
         )
         ref = checkout['reference']
         payload = {"tx_ref": ref, "status": "success"}
 
         # First call
-        success1, _, _ = process_payment_webhook('CHAPA', b'', payload, {})
+        success1, _, _ = process_payment_webhook('TELEBIRR', b'', payload, {})
         self.assertTrue(success1)
         self.assertEqual(self.family.invoices.count(), 1)
 
         # Duplicate delivery
-        success2, msg2, _ = process_payment_webhook('CHAPA', b'', payload, {})
+        success2, msg2, _ = process_payment_webhook('TELEBIRR', b'', payload, {})
         self.assertTrue(success2)
         self.assertIn("idempotently", msg2)
         self.assertEqual(self.family.invoices.count(), 1) # Still exactly 1 invoice!
@@ -255,14 +315,41 @@ class PaymentAndCheckoutTests(TestCase):
         self.assertEqual(verify_res.data['error']['code'], 'AWAITING_ADMIN_VERIFICATION')
 
         # Amount mismatch in Chapa webhook marks transaction FAILED without activating subscription
+        import json
+        import os
+        from io import BytesIO
+        from unittest.mock import patch
+
+        class FakeHTTPResponse:
+            def __init__(self, body_dict):
+                self._buf = BytesIO(json.dumps(body_dict).encode('utf-8'))
+
+            def read(self):
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
         plan = Plan.objects.get(slug='dynasty-legacy')
-        checkout = initiate_subscription_checkout(self.family, self.owner, plan, 'CHAPA')
-        ok_mismatch, msg_mismatch, _ = process_payment_webhook(
-            'CHAPA',
-            b'',
-            {"tx_ref": checkout['reference'], "amount": "1.00", "currency": "ETB"},
-            {},
-        )
+        with patch.dict(os.environ, {"CHAPA_SECRET_KEY": "CHASECK_TEST-unitkey123", "PAYMENT_SANDBOX_MODE": "True"}):
+            with patch('urllib.request.urlopen', return_value=FakeHTTPResponse({
+                "status": "success",
+                "data": {"checkout_url": "https://checkout.chapa.co/checkout/payment/mismatch-test"},
+            })):
+                checkout = initiate_subscription_checkout(self.family, self.owner, plan, 'CHAPA')
+            with patch('urllib.request.urlopen', return_value=FakeHTTPResponse({
+                "status": "success",
+                "data": {"tx_ref": checkout['reference'], "status": "success", "amount": "1.00", "currency": "ETB"},
+            })):
+                ok_mismatch, msg_mismatch, _ = process_payment_webhook(
+                    'CHAPA',
+                    b'',
+                    {"tx_ref": checkout['reference'], "amount": "1.00", "currency": "ETB"},
+                    {},
+                )
         self.assertFalse(ok_mismatch)
         self.assertIn("Amount mismatch", msg_mismatch)
         tx = PaymentTransaction.objects.get(reference=checkout['reference'])
@@ -303,29 +390,56 @@ class PaymentAndCheckoutTests(TestCase):
         Proves VerifyPaymentStatusView succeeds with live webhook secret set,
         GET webhook verifies server-side, invoice PDF downloads %PDF-, and export returns ZIP.
         """
+        import json
         import os
         import hmac
         import hashlib
+        from io import BytesIO
         from unittest.mock import patch
         from apps.subscriptions.models import Invoice
 
+        class FakeHTTPResponse:
+            def __init__(self, body_dict):
+                self._buf = BytesIO(json.dumps(body_dict).encode('utf-8'))
+
+            def read(self):
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
         self.client.force_authenticate(user=self.owner)
-        with patch.dict(os.environ, {"PAYMENT_SANDBOX_MODE": "True", "CHAPA_WEBHOOK_SECRET": "real-chapa-webhook-secret"}):
-            init_res = self.client.post(
-                f"/api/v1/families/by-slug/{self.family.slug}/payments/checkout/",
-                {"plan_slug": "family-roots", "provider": "CHAPA"},
-                format="json",
-            )
+        with patch.dict(os.environ, {
+            "PAYMENT_SANDBOX_MODE": "True",
+            "CHAPA_SECRET_KEY": "CHASECK_TEST-unitkey123",
+            "CHAPA_WEBHOOK_SECRET": "real-chapa-webhook-secret",
+        }):
+            with patch('urllib.request.urlopen', return_value=FakeHTTPResponse({
+                "status": "success",
+                "data": {"checkout_url": "https://checkout.chapa.co/checkout/payment/verify-test"},
+            })):
+                init_res = self.client.post(
+                    f"/api/v1/families/by-slug/{self.family.slug}/payments/checkout/",
+                    {"plan_slug": "family-roots", "provider": "CHAPA"},
+                    format="json",
+                )
             self.assertEqual(init_res.status_code, 200)
             ref = init_res.data['data']['reference']
-            self.assertIn("chapa_sandbox=1", init_res.data['data']['checkout_url'])
+            self.assertIn("checkout.chapa.co", init_res.data['data']['checkout_url'])
 
-            # Return verify works even when CHAPA_WEBHOOK_SECRET is configured
-            ver_res = self.client.post(
-                f"/api/v1/families/by-slug/{self.family.slug}/payments/verify/",
-                {"reference": ref},
-                format="json",
-            )
+            # Return verify works via Chapa API verify even when CHAPA_WEBHOOK_SECRET is configured
+            with patch('urllib.request.urlopen', return_value=FakeHTTPResponse({
+                "status": "success",
+                "data": {"tx_ref": ref, "status": "success", "amount": "350.00", "currency": "ETB"},
+            })):
+                ver_res = self.client.post(
+                    f"/api/v1/families/by-slug/{self.family.slug}/payments/verify/",
+                    {"reference": ref},
+                    format="json",
+                )
             self.assertEqual(ver_res.status_code, 200)
             self.assertEqual(ver_res.data['data']['status'], 'COMPLETED')
 

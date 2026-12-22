@@ -329,66 +329,145 @@ class EventCoverServeView(APIView):
         return open_storage_response(f"event_covers/{family.id}/{filename}")
 
 
+ETHIOPIAN_CITY_COORDS = [
+    {"name": "Addis Ababa", "city": "Addis Ababa", "lat": "9.0192", "lon": "38.7525", "display_name": "Addis Ababa, Ethiopia"},
+    {"name": "Debre Birhan", "city": "Debre Birhan", "lat": "9.6796", "lon": "39.5326", "display_name": "Debre Birhan, North Shewa, Amhara, Ethiopia"},
+    {"name": "Bahir Dar", "city": "Bahir Dar", "lat": "11.5742", "lon": "37.3614", "display_name": "Bahir Dar, Amhara, Ethiopia"},
+    {"name": "Gondar", "city": "Gondar", "lat": "12.6030", "lon": "37.4521", "display_name": "Gondar, Amhara, Ethiopia"},
+    {"name": "Hawassa", "city": "Hawassa", "lat": "7.0504", "lon": "38.4955", "display_name": "Hawassa, Sidama, Ethiopia"},
+    {"name": "Adama", "city": "Adama", "lat": "8.5400", "lon": "39.2700", "display_name": "Adama (Nazret), Oromia, Ethiopia"},
+    {"name": "Mekelle", "city": "Mekelle", "lat": "13.4967", "lon": "39.4753", "display_name": "Mekelle, Tigray, Ethiopia"},
+    {"name": "Dire Dawa", "city": "Dire Dawa", "lat": "9.6009", "lon": "41.8501", "display_name": "Dire Dawa, Ethiopia"},
+    {"name": "Jimma", "city": "Jimma", "lat": "7.6734", "lon": "36.8344", "display_name": "Jimma, Oromia, Ethiopia"},
+    {"name": "Bishoftu", "city": "Bishoftu", "lat": "8.7523", "lon": "38.9785", "display_name": "Bishoftu (Debre Zeit), Oromia, Ethiopia"},
+    {"name": "Lalibela", "city": "Lalibela", "lat": "12.0319", "lon": "39.0476", "display_name": "Lalibela, Amhara, Ethiopia"},
+    {"name": "Axum", "city": "Axum", "lat": "14.1211", "lon": "38.7234", "display_name": "Axum, Tigray, Ethiopia"},
+    {"name": "Arba Minch", "city": "Arba Minch", "lat": "6.0206", "lon": "37.5641", "display_name": "Arba Minch, South Ethiopia, Ethiopia"},
+    {"name": "Harar", "city": "Harar", "lat": "9.3139", "lon": "42.1182", "display_name": "Harar, Harari, Ethiopia"},
+]
+
+
+def _format_nominatim_results(raw_results, query: str):
+    results = []
+    for item in raw_results:
+        addr = item.get('address') or {}
+        city = (
+            addr.get('city')
+            or addr.get('town')
+            or addr.get('village')
+            or addr.get('state_district')
+            or addr.get('state')
+            or ''
+        )
+        country = addr.get('country') or ''
+        display_name = item.get('display_name') or ''
+        name = item.get('name') or (display_name.split(',')[0].strip() if display_name else query)
+        results.append({
+            "place_id": str(item.get('place_id', '')),
+            "name": name,
+            "display_name": display_name,
+            "address": display_name,
+            "city": city,
+            "country": country,
+            "latitude": item.get('lat'),
+            "longitude": item.get('lon'),
+        })
+    return results
+
+
 class EventLocationSearchView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, id=None, slug=None):
-        """Searches real venue locations via OpenStreetMap Nominatim."""
+        """Searches real venue locations via OpenStreetMap Nominatim with Ethiopia prioritization."""
         query = (request.query_params.get('q') or '').strip()
         if len(query) < 2:
             return success_response(data=[])
 
+        headers = {
+            "User-Agent": "KinKeep-Family-Platform/1.0 (https://github.com/kalkidan1919/Family-System)",
+            "Accept-Language": "en",
+        }
+        et_params = {
+            "q": query,
+            "format": "jsonv2",
+            "addressdetails": 1,
+            "limit": 6,
+            "countrycodes": "et",
+            "viewbox": "32.997,3.397,47.986,14.894",
+        }
+
+        combined = []
+        seen_ids = set()
+        nominatim_ok = False
+        last_exc = None
+
         try:
             resp = requests.get(
                 "https://nominatim.openstreetmap.org/search",
-                params={
-                    "q": query,
-                    "format": "jsonv2",
-                    "addressdetails": 1,
-                    "limit": 6,
-                },
-                headers={
-                    "User-Agent": "KinKeep-Family-Platform/1.0 (https://github.com/kalkidan1919/Family-System)",
-                    "Accept-Language": "en",
-                },
+                params=et_params,
+                headers=headers,
                 timeout=8,
             )
             resp.raise_for_status()
-            raw_results = resp.json() if isinstance(resp.json(), list) else []
-        except requests.RequestException as exc:
-            return Response(
-                {
-                    "success": False,
-                    "error": {
-                        "code": "LOCATION_SEARCH_UNAVAILABLE",
-                        "message": f"Location search service unavailable: {exc}",
-                    },
-                },
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
+            nominatim_ok = True
+            raw_et = resp.json() if isinstance(resp.json(), list) else []
+            for item in _format_nominatim_results(raw_et, query):
+                if item['place_id'] not in seen_ids:
+                    seen_ids.add(item['place_id'])
+                    combined.append(item)
 
-        results = []
-        for item in raw_results:
-            addr = item.get('address') or {}
-            city = (
-                addr.get('city')
-                or addr.get('town')
-                or addr.get('village')
-                or addr.get('state_district')
-                or addr.get('state')
-                or ''
-            )
-            country = addr.get('country') or ''
-            display_name = item.get('display_name') or ''
-            name = item.get('name') or (display_name.split(',')[0].strip() if display_name else query)
-            results.append({
-                "place_id": str(item.get('place_id', '')),
-                "name": name,
-                "display_name": display_name,
-                "address": display_name,
-                "city": city,
-                "country": country,
-                "latitude": item.get('lat'),
-                "longitude": item.get('lon'),
-            })
-        return success_response(data=results)
+            # Fallback to global Nominatim biased toward Ethiopia if fewer than 2 Ethiopia matches
+            if len(combined) < 2:
+                global_resp = requests.get(
+                    "https://nominatim.openstreetmap.org/search",
+                    params={
+                        "q": query,
+                        "format": "jsonv2",
+                        "addressdetails": 1,
+                        "limit": 6,
+                        "viewbox": "32.997,3.397,47.986,14.894",
+                    },
+                    headers=headers,
+                    timeout=8,
+                )
+                global_resp.raise_for_status()
+                raw_global = global_resp.json() if isinstance(global_resp.json(), list) else []
+                for item in _format_nominatim_results(raw_global, query):
+                    if item['place_id'] not in seen_ids:
+                        seen_ids.add(item['place_id'])
+                        combined.append(item)
+        except requests.RequestException as exc:
+            last_exc = exc
+
+        if not combined:
+            q_lower = query.lower()
+            city_matches = [
+                {
+                    "place_id": f"et-city-{idx}",
+                    "name": c["name"],
+                    "display_name": c["display_name"],
+                    "address": c["display_name"],
+                    "city": c["city"],
+                    "country": "Ethiopia",
+                    "latitude": c["lat"],
+                    "longitude": c["lon"],
+                }
+                for idx, c in enumerate(ETHIOPIAN_CITY_COORDS)
+                if q_lower in c["name"].lower() or q_lower in c["display_name"].lower()
+            ]
+            if city_matches:
+                return success_response(data=city_matches)
+            if not nominatim_ok and last_exc is not None:
+                return Response(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": "LOCATION_SEARCH_UNAVAILABLE",
+                            "message": f"Location search service unavailable: {last_exc}",
+                        },
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+        return success_response(data=combined[:6])

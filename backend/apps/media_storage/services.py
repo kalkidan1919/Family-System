@@ -154,18 +154,15 @@ def create_media_upload_intent(
         raise ValueError(quota_err)
 
     ext = file_name.split('.')[-1].lower() if '.' in file_name else 'bin'
-    file_uuid = uuid.uuid4().hex
-    storage_key = f"families/{family.id}/media/{file_uuid}.{ext}"
+    asset_id = uuid.uuid4()
+    storage_key = f"families/{family.id}/media/{asset_id.hex}.{ext}"
 
     upload_url = f"/api/v1/families/by-slug/{family.slug}/media/upload/"
-    public_url = f"https://storage.kinkeep.com/{storage_key}"
-    thumbnail_url = (
-        f"https://storage.kinkeep.com/thumbnails/{file_uuid}.webp"
-        if media_type == MediaAsset.MediaType.IMAGE
-        else ""
-    )
+    public_url = f"/api/v1/families/by-slug/{family.slug}/media/{asset_id}/file/"
+    thumbnail_url = public_url if media_type == MediaAsset.MediaType.IMAGE else ""
 
     media_asset = MediaAsset.objects.create(
+        id=asset_id,
         family=family,
         uploaded_by=user,
         media_type=media_type,

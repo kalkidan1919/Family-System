@@ -242,3 +242,36 @@ class EventTests(TestCase):
         self.assertEqual(sum_res.status_code, status.HTTP_200_OK)
         self.assertEqual(sum_res.data['data']['memories_count'], 2)
         self.assertEqual(sum_res.data['data']['events_count'], 1)
+
+    def test_location_search_prioritizes_ethiopia_and_falls_back_gracefully(self):
+        """Venue search queries Nominatim with countrycodes=et and falls back to Ethiopian cities on timeout."""
+        from unittest.mock import MagicMock, patch
+        import requests
+
+        self.client.force_authenticate(user=self.user)
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status.return_value = None
+        mock_resp.json.return_value = [
+            {
+                'place_id': 12345,
+                'name': 'Skylight Hotel',
+                'display_name': 'Skylight Hotel, Bole, Addis Ababa, Ethiopia',
+                'lat': '8.9896',
+                'lon': '38.7867',
+                'address': {'city': 'Addis Ababa', 'country': 'Ethiopia'},
+            }
+        ]
+        with patch('apps.events.views.requests.get', return_value=mock_resp) as mocked_get:
+            res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/locations/search/?q=Skylight')
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+            self.assertEqual(res.data['data'][0]['country'], 'Ethiopia')
+            first_call_params = mocked_get.call_args_list[0].kwargs['params']
+            self.assertEqual(first_call_params['countrycodes'], 'et')
+
+        with patch('apps.events.views.requests.get', side_effect=requests.Timeout('timed out')):
+            fallback_res = self.client.get(
+                f'/api/v1/families/by-slug/{self.family.slug}/events/locations/search/?q=Debre%20Birhan'
+            )
+            self.assertEqual(fallback_res.status_code, status.HTTP_200_OK)
+            self.assertEqual(fallback_res.data['data'][0]['city'], 'Debre Birhan')
+            self.assertEqual(fallback_res.data['data'][0]['country'], 'Ethiopia')

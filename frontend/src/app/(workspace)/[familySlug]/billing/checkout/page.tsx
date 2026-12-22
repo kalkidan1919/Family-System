@@ -172,13 +172,8 @@ function BillingCheckoutContent() {
       sessionStorage.setItem(PENDING_TX_STORAGE_KEY, res.data.reference);
     }
 
-    // Redirect automatically to hosted Chapa / gateway page when not running in local sandbox simulation
-    const isSimulatedSandbox = Boolean(
-      res.data.is_sandbox ||
-        (typeof res.data.checkout_url === "string" && res.data.checkout_url.includes("chapa_sandbox=1"))
-    );
-
-    if (!isSimulatedSandbox && res.data.checkout_url && typeof window !== "undefined") {
+    // Redirect automatically to hosted Chapa / gateway page when checkout_url is returned
+    if (res.data.checkout_url && typeof window !== "undefined") {
       window.location.href = res.data.checkout_url;
     }
   };
@@ -356,14 +351,12 @@ function BillingCheckoutContent() {
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-3">
-                      {checkoutResult.checkout_url && !String(checkoutResult.checkout_url).includes("chapa_sandbox=1") && (
+                      {checkoutResult.checkout_url && (
                         <a
                           href={checkoutResult.checkout_url}
-                          target="_blank"
-                          rel="noreferrer"
                           className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 font-semibold text-[#2B2B2B] dark:border-[#342B22] dark:bg-[#1D1814] dark:text-[#F4EDE2]"
                         >
-                          <span>{t("checkout.openGateway", "Open Gateway Checkout")}</span>
+                          <span>{t("checkout.openGateway", "Proceed to Hosted Checkout")}</span>
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       )}
@@ -375,9 +368,7 @@ function BillingCheckoutContent() {
                       >
                         {isProcessing
                           ? t("checkout.verifying", "Verifying...")
-                          : checkoutResult.is_sandbox
-                          ? t("checkout.verifySandbox", "Verify Sandbox Payment Status")
-                          : t("checkout.confirmVerify", "Confirm & Verify Payment")}
+                          : t("checkout.confirmVerify", "Verify Payment with Server")}
                       </button>
                     </div>
                   </div>
@@ -451,9 +442,9 @@ function BillingCheckoutContent() {
                               </span>
                             ) : (
                               <span>
-                                <strong>Chapa API Key Not Set Yet:</strong> To test real hosted Chapa payments on{" "}
-                                <code>checkout.chapa.co</code>, add your Chapa Secret Key (
-                                <code>CHAPA_SECRET_KEY=CHASECK_TEST-...</code>) to <code>.env</code> and restart Django. Until set, initiating runs the local test simulator.
+                                <strong>Chapa API Key Not Configured:</strong> Chapa checkout requires a real Chapa Test or Live key (
+                                <code>CHAPA_SECRET_KEY=CHASECK_TEST-...</code>) in backend environment variables so users redirect to{" "}
+                                <code>checkout.chapa.co</code> and payments verify with Chapa. Use <strong>Manual Bank Transfer</strong> until configured.
                               </span>
                             )}
                           </div>
@@ -476,7 +467,11 @@ function BillingCheckoutContent() {
 
                     <button
                       type="submit"
-                      disabled={isProcessing || Boolean(isFreePlan)}
+                      disabled={
+                        isProcessing ||
+                        Boolean(isFreePlan) ||
+                        (paymentMethod === "CHAPA" && Boolean(gatewayStatus?.chapa) && !gatewayStatus.chapa.configured)
+                      }
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C18B58] py-3 text-xs font-semibold text-white shadow-md hover:bg-[#A97544] disabled:opacity-50"
                     >
                       {isProcessing ? (

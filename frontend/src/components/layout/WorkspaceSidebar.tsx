@@ -69,8 +69,13 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
     { name: t("nav.dashboard"), href: `/${familySlug}/dashboard`, icon: LayoutDashboard, visible: true },
     { name: t("nav.familyTree"), href: `/${familySlug}/tree`, icon: GitFork, visible: true },
     { name: t("nav.members"), href: `/${familySlug}/members`, icon: Users, visible: !access.loading && access.canViewMembers },
-    { name: t("nav.heritage"), href: `/${familySlug}/heritage`, icon: Scroll, visible: true },
-    { name: t("nav.stories"), href: `/${familySlug}/stories`, icon: BookOpen, visible: true },
+    {
+      name: tr("Heritage & Stories"),
+      href: `/${familySlug}/heritage`,
+      matchPrefixes: [`/${familySlug}/heritage`, `/${familySlug}/stories`],
+      icon: Scroll,
+      visible: true,
+    },
     { name: t("nav.timeline"), href: `/${familySlug}/timeline`, icon: Clock, visible: true },
     { name: t("nav.events"), href: `/${familySlug}/events`, icon: Calendar, visible: true },
     { name: t("nav.memories"), href: `/${familySlug}/memories`, icon: ImageIcon, visible: true },
@@ -86,8 +91,10 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
     { name: t("nav.myAccount"), href: "/profile", icon: UserIcon, visible: !access.loading && !access.isOwner },
   ].filter((item) => item.visible);
 
-  const renderNavItem = (item: { name: string; href: string; icon: any }) => {
-    const isActive = pathname.startsWith(item.href.split("?")[0]);
+  const renderNavItem = (item: { name: string; href: string; matchPrefixes?: string[]; icon: any }) => {
+    const isActive = item.matchPrefixes
+      ? item.matchPrefixes.some((p) => pathname.startsWith(p))
+      : pathname.startsWith(item.href.split("?")[0]);
     const Icon = item.icon;
     return (
       <Link

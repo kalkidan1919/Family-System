@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Search, Bell, User as UserIcon, LogOut, Settings, LifeBuoy, Menu } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -16,6 +16,7 @@ interface WorkspaceTopBarProps {
 
 export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const access = useWorkspaceAccess();
   const { t, tr } = useLanguage();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
@@ -52,24 +53,35 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
     };
   }, [searchQuery, familySlug]);
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
+  const loadTopBar = useCallback(async () => {
+    const [uRes, mRes] = await Promise.all([
       apiRequest(`/api/v1/families/by-slug/${familySlug}/notifications/unread-count/`),
       apiRequest("/api/v1/auth/me"),
-    ]).then(([uRes, mRes]) => {
-      if (!active) return;
-      if (uRes.success && uRes.data) {
-        setUnreadCount(Number(uRes.data.unread_count || 0));
-      }
-      if (mRes.success && mRes.data) {
-        setMe(mRes.data.user || mRes.data);
-      }
-    });
-    return () => {
-      active = false;
-    };
+    ]);
+    if (uRes.success && uRes.data) {
+      setUnreadCount(Number(uRes.data.unread_count || 0));
+    }
+    if (mRes.success && mRes.data) {
+      setMe(mRes.data.user || mRes.data);
+    }
   }, [familySlug]);
+
+  useEffect(() => {
+    void loadTopBar();
+  }, [loadTopBar, pathname]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onRefresh = () => void loadTopBar();
+    window.addEventListener("kinkeep-notifications-changed", onRefresh);
+    window.addEventListener("kinkeep-auth-changed", onRefresh);
+    window.addEventListener("focus", onRefresh);
+    return () => {
+      window.removeEventListener("kinkeep-notifications-changed", onRefresh);
+      window.removeEventListener("kinkeep-auth-changed", onRefresh);
+      window.removeEventListener("focus", onRefresh);
+    };
+  }, [loadTopBar]);
 
   const handleLogout = async () => {
     try {
@@ -243,7 +255,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
           >
             {me?.profile?.avatar_url ? (
               <img
-                src={me.profile.avatar_url}
+                src={resolveMediaUrl(me.profile.avatar_url)}
                 alt={me.full_name || "User"}
                 className="w-8 h-8 rounded-full object-cover border border-border"
               />

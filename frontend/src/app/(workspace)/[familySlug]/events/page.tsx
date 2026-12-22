@@ -20,7 +20,7 @@ import {
   UserCheck,
   Loader2,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { buildVenueNavigationUrl, gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -123,7 +123,7 @@ export default function FamilyEventsPage() {
           rsvpdYesCount: e.attending_count || 0,
           memoryUploadsCount: e.memories_count || 0,
           qrEnabled: Boolean(e.enable_guest_uploads),
-          coverImage: e.cover_image_url || "",
+          coverImage: resolveMediaUrl(e.cover_image_url),
           hostName: e.host?.full_name || e.host_name || "Family Host",
           hostEmail: e.host?.email || e.host_email || "",
           description: e.description || "",

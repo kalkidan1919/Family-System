@@ -112,6 +112,41 @@ export function getTodayLocalIso(): string {
   return `${y}-${m}-${d}`;
 }
 
+export const ETHIOPIAN_CITIES = [
+  { name: "Addis Ababa", latitude: 9.0192, longitude: 38.7525 },
+  { name: "Debre Birhan", latitude: 9.6796, longitude: 39.5326 },
+  { name: "Bahir Dar", latitude: 11.5742, longitude: 37.3614 },
+  { name: "Gondar", latitude: 12.603, longitude: 37.4521 },
+  { name: "Hawassa", latitude: 7.0504, longitude: 38.4955 },
+  { name: "Adama", latitude: 8.54, longitude: 39.27 },
+  { name: "Dire Dawa", latitude: 9.6009, longitude: 41.8501 },
+  { name: "Mekelle", latitude: 13.4967, longitude: 39.4753 },
+] as const;
+
+export function findEthiopianCityFallback(hint?: string | null): {
+  name: string;
+  latitude: number;
+  longitude: number;
+} {
+  const normalized = (hint || "").trim().toLowerCase();
+  if (normalized) {
+    const matched = ETHIOPIAN_CITIES.find((c) => normalized.includes(c.name.toLowerCase()));
+    if (matched) return matched;
+  }
+  return ETHIOPIAN_CITIES[0];
+}
+
+export function buildOsmEmbedUrl(
+  latitude: number,
+  longitude: number,
+  includeMarker = true,
+  deltaLng = 0.015,
+  deltaLat = 0.011
+): string {
+  const base = `https://www.openstreetmap.org/export/embed.html?bbox=${longitude - deltaLng},${latitude - deltaLat},${longitude + deltaLng},${latitude + deltaLat}&layer=mapnik`;
+  return includeMarker ? `${base}&marker=${latitude},${longitude}` : base;
+}
+
 export function buildVenueNavigationUrl(opts: {
   latitude?: string | number | null;
   longitude?: string | number | null;

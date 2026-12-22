@@ -33,6 +33,22 @@ export default function FamilySelectionPage() {
   const [viewState, setViewState] = useState<"active" | "empty" | "loading">("loading");
   const [familySpaces, setFamilySpaces] = useState<FamilySpace[]>([]);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const refreshUnread = () => {
+      apiRequest<{ unread_count?: number }>("/api/v1/notifications/unread-count/").then((res) => {
+        if (res.success && res.data) {
+          setUnreadCount(Number(res.data.unread_count || 0));
+        }
+      });
+    };
+    refreshUnread();
+    if (typeof window !== "undefined") {
+      window.addEventListener("kinkeep-notifications-changed", refreshUnread);
+      return () => window.removeEventListener("kinkeep-notifications-changed", refreshUnread);
+    }
+  }, []);
 
   useEffect(() => {
     // Hydrate cached user immediately to avoid flicker while verifying with backend
@@ -137,6 +153,11 @@ export default function FamilySelectionPage() {
             className="relative p-2 text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] transition-colors"
           >
             <Bell className="w-5 h-5" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C18B58] text-[9px] font-bold text-white flex items-center justify-center">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
           </Link>
 
           <Link

@@ -32,6 +32,9 @@ export default function GlobalNotificationsPage() {
       method: "POST",
       body: JSON.stringify({}),
     });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("kinkeep-notifications-changed"));
+    }
   };
 
   const markSingleRead = async (id: string) => {
@@ -40,6 +43,9 @@ export default function GlobalNotificationsPage() {
       method: "POST",
       body: JSON.stringify({ notification_id: id }),
     });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("kinkeep-notifications-changed"));
+    }
   };
 
   const unread = items.filter((n) => !n.is_read).length;
@@ -120,7 +126,13 @@ export default function GlobalNotificationsPage() {
             </div>
           ) : (
             filtered.map((n) => (
-              <div key={n.id} className={`p-5 text-xs ${n.is_read ? "bg-white" : "bg-[#FAF5EE]/60"}`}>
+              <div
+                key={n.id}
+                onClick={() => {
+                  if (!n.is_read) void markSingleRead(n.id);
+                }}
+                className={`p-5 text-xs ${n.is_read ? "bg-white" : "bg-[#FAF5EE]/60 cursor-pointer"}`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="rounded bg-[#FAF5EE] border border-[#EAE3D6] px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
                     {n.category}

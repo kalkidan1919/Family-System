@@ -24,7 +24,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -121,8 +121,17 @@ export default function SuperAdminLayout({
     }
 
     verifySuperAdmin();
+    const onRefresh = () => void verifySuperAdmin();
+    if (typeof window !== "undefined") {
+      window.addEventListener("kinkeep-notifications-changed", onRefresh);
+      window.addEventListener("kinkeep-auth-changed", onRefresh);
+    }
     return () => {
       active = false;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("kinkeep-notifications-changed", onRefresh);
+        window.removeEventListener("kinkeep-auth-changed", onRefresh);
+      }
     };
   }, [pathname]);
 
@@ -389,7 +398,7 @@ export default function SuperAdminLayout({
             >
               {adminUser?.profile?.avatar_url ? (
                 <img
-                  src={adminUser.profile.avatar_url}
+                  src={resolveMediaUrl(adminUser.profile.avatar_url)}
                   alt={adminUser.full_name || "Admin"}
                   className="h-7 w-7 rounded-full object-cover"
                 />
