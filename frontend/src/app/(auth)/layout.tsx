@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Sparkles } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -59,11 +59,18 @@ export default function AuthLayout({
       </div>
 
       {/* RIGHT COLUMN: Interactive Form Container */}
-      <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-12 py-12 relative overflow-hidden">
+      <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-12 pt-20 sm:pt-24 pb-12 relative overflow-hidden">
         <div className="pointer-events-none absolute -top-28 -right-28 h-72 w-72 rounded-full bg-[#C18B58]/10 blur-3xl dark:bg-[#C18B58]/15" />
         <div className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-[#C18B58]/10 blur-3xl dark:bg-[#C18B58]/10" />
 
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
+        <div className="absolute top-4 left-4 right-4 sm:top-6 sm:left-6 sm:right-6 z-20 flex items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="group inline-flex items-center gap-2 rounded-full border border-[#EAE3D6] dark:border-[#242429] bg-white/85 dark:bg-[#141417]/85 backdrop-blur-md px-3.5 py-2 text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]/60 hover:text-[#C18B58] dark:hover:text-[#E4BD88] shadow-sm transition-all duration-200"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
+            <span>{tr("Back to Home")}</span>
+          </Link>
           <PreferenceControls compact />
         </div>
         <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">{children}</div>

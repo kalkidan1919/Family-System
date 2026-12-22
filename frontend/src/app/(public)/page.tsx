@@ -8,11 +8,11 @@ import {
   ArrowUpRight,
   Camera,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   GitFork,
   Heart,
-  Lock,
   Mic,
   QrCode,
   ShieldCheck,
@@ -109,9 +109,49 @@ const FEATURE_LABELS: Record<string, string> = {
 export default function LandingPage() {
   const { t, tr } = useLanguage();
   const [activeStep, setActiveStep] = useState(0);
+  const [activeGeneration, setActiveGeneration] = useState(0);
   const [pricingCurrency, setPricingCurrency] = useState<"ETB" | "USD">("ETB");
   const [plans, setPlans] = useState<LivePlan[]>(FALLBACK_PLANS);
   const landingPlansScrollerRef = useRef<HTMLDivElement | null>(null);
+
+  const generationLenses = [
+    {
+      role: "Elders & Grandparents",
+      tag: "Voice & Wisdom",
+      headline: "Record spoken blessings, recipes, and family history before they fade.",
+      detail: "Preserve voice memoirs and elders' stories in Amharic or English so grandchildren always hear their real voices.",
+      actionLabel: "Record elder stories",
+      actionHref: "/register",
+      icon: Mic,
+    },
+    {
+      role: "Parents & Uncles/Aunts",
+      tag: "Roots & Lineage",
+      headline: "Map every branch clearly across parents, spouses, aunts, and cousins.",
+      detail: "Build a bilingual family tree with accurate bidirectional links, birthdates, and verified household roles.",
+      actionLabel: "Explore the family tree",
+      actionHref: "#features",
+      icon: GitFork,
+    },
+    {
+      role: "Youth & Children",
+      tag: "Celebrations & QR",
+      headline: "Turn weddings, graduations, and holidays into one shared album.",
+      detail: "Scan an event QR code to contribute photos instantly while Ethiopian and Gregorian dates stay synchronized.",
+      actionLabel: "See events & QR",
+      actionHref: "#how-it-works",
+      icon: QrCode,
+    },
+    {
+      role: "Global Diaspora",
+      tag: "Private Connection",
+      headline: "Stay close from Addis Ababa to Washington, London, or Toronto.",
+      detail: "Share milestones inside an invite-only family vault with admin approval and full archive control.",
+      actionLabel: "View privacy & plans",
+      actionHref: "#pricing",
+      icon: ShieldCheck,
+    },
+  ];
 
   const scrollLandingPlans = (dir: "left" | "right") => {
     landingPlansScrollerRef.current?.scrollBy({
@@ -183,112 +223,136 @@ export default function LandingPage() {
         </div>
 
         <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pt-20 sm:pt-28 pb-12 w-full">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 max-w-2xl">
-              <div className="animate-kk-fade-up inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 backdrop-blur-md px-3.5 py-1.5 text-[11px] uppercase tracking-[0.2em] text-[#FAF5EE] font-medium mb-6 hover:bg-white/15 transition-colors">
-                <Sparkles className="w-3.5 h-3.5 text-[#E4BD88]" />
-                <span>{tr("OUR ROOTS. OUR PEOPLE. OUR FOREVER.")}</span>
-              </div>
-
-              <h1
-                style={{ animationDelay: "90ms" }}
-                className="animate-kk-fade-up font-serif text-5xl sm:text-6xl lg:text-7xl font-normal text-white leading-[1.06] mb-6"
-              >
-                {tr("Every Family Has a Story.")}
-              </h1>
-
-              <p
-                style={{ animationDelay: "180ms" }}
-                className="animate-kk-fade-up text-base sm:text-lg text-[#F6F1E9]/90 max-w-xl font-light leading-relaxed mb-8"
-              >
-                {tr("Preserve your family tree, your precious memories, and the heritage that makes you who you are. One home for every generation.")}
-              </p>
-
-              <div
-                style={{ animationDelay: "260ms" }}
-                className="animate-kk-fade-up flex flex-wrap items-center gap-4"
-              >
-                <Link
-                  href="/register"
-                  className="group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-sm font-semibold text-white bg-[#C18B58] hover:bg-[#b07d4b] shadow-lg shadow-[#C18B58]/25 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
-                >
-                  <span>{tr("Start Your Family Story")}</span>
-                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-                </Link>
-
-                <Link
-                  href="#features"
-                  className="group inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-xl text-sm font-medium text-white/95 border border-white/25 bg-white/10 hover:bg-white/20 backdrop-blur-sm hover:-translate-y-0.5 transition-all duration-200"
-                >
-                  <span>{tr("Explore KinKeep")}</span>
-                  <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </Link>
-              </div>
+          <div className="max-w-2xl">
+            <div className="animate-kk-fade-up inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 backdrop-blur-md px-3.5 py-1.5 text-[11px] uppercase tracking-[0.2em] text-[#FAF5EE] font-medium mb-6 hover:bg-white/15 transition-colors">
+              <Sparkles className="w-3.5 h-3.5 text-[#E4BD88]" />
+              <span>{tr("OUR ROOTS. OUR PEOPLE. OUR FOREVER.")}</span>
             </div>
 
-            {/* Interactive Floating Showcase Card (Desktop) */}
-            <div className="hidden lg:block lg:col-span-5">
-              <div className="animate-kk-float rounded-2xl border border-white/20 bg-[#181716]/75 backdrop-blur-xl p-6 text-white shadow-2xl space-y-4 hover:border-[#C18B58]/60 transition-colors">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C18B58]/25 px-3 py-1 text-[11px] font-semibold text-[#E4BD88]">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>{tr("Private Ethiopian Heritage Vault")}</span>
-                  </span>
-                  <span className="text-[11px] font-mono text-white/60">EN · አማ</span>
-                </div>
+            <h1
+              style={{ animationDelay: "90ms" }}
+              className="animate-kk-fade-up font-serif text-5xl sm:text-6xl lg:text-7xl font-normal text-white leading-[1.06] mb-6"
+            >
+              {tr("Every Family Has a Story.")}
+            </h1>
 
-                <div className="grid grid-cols-2 gap-3">
-                  {[
-                    { icon: GitFork, label: "Family Tree", sub: "Multi-generational" },
-                    { icon: Mic, label: "Oral Stories", sub: "Elder Voice Vault" },
-                    { icon: QrCode, label: "Event QR", sub: "Guest Photo Uploads" },
-                    { icon: Lock, label: "Strict Privacy", sub: "Admin Approval" },
-                  ].map((pill) => {
-                    const Icon = pill.icon;
-                    return (
-                      <div
-                        key={pill.label}
-                        className="group rounded-xl border border-white/10 bg-white/5 p-3 hover:bg-white/10 hover:border-[#C18B58]/50 hover:-translate-y-0.5 transition-all duration-200 cursor-default"
-                      >
-                        <Icon className="w-4 h-4 text-[#E4BD88] mb-1.5 group-hover-kk-wiggle" />
-                        <p className="font-serif text-xs font-semibold text-white">{tr(pill.label)}</p>
-                        <p className="text-[10px] text-white/65">{tr(pill.sub)}</p>
-                      </div>
-                    );
-                  })}
-                </div>
+            <p
+              style={{ animationDelay: "180ms" }}
+              className="animate-kk-fade-up text-base sm:text-lg text-[#F6F1E9]/90 max-w-xl font-light leading-relaxed mb-8"
+            >
+              {tr("Preserve your family tree, your precious memories, and the heritage that makes you who you are. One home for every generation.")}
+            </p>
 
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-white/75">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Heart className="w-3.5 h-3.5 text-[#E4BD88]" />
-                    <span>{tr("Ethiopic Calendar Sync")}</span>
-                  </span>
-                  <Link href="#pricing" className="text-[#E4BD88] hover:underline font-medium">
-                    {tr("Compare Plans")} →
-                  </Link>
-                </div>
-              </div>
+            <div
+              style={{ animationDelay: "260ms" }}
+              className="animate-kk-fade-up flex flex-wrap items-center gap-4"
+            >
+              <Link
+                href="/register"
+                className="group inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl text-sm font-semibold text-white bg-[#C18B58] hover:bg-[#b07d4b] shadow-lg shadow-[#C18B58]/25 hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+              >
+                <span>{tr("Start Your Family Story")}</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </Link>
+
+              <Link
+                href="#features"
+                className="group inline-flex items-center justify-center gap-1.5 px-5 py-3.5 rounded-xl text-sm font-medium text-white/95 border border-white/25 bg-white/10 hover:bg-white/20 backdrop-blur-sm hover:-translate-y-0.5 transition-all duration-200"
+              >
+                <span>{tr("Explore KinKeep")}</span>
+                <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Link>
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pb-8 w-full flex items-center justify-between">
+        <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pb-8 w-full flex flex-wrap items-center justify-between gap-4">
           <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.25em] text-white/65 font-medium">
             {tr("THE STORIES WE KEEP BECOME THE LEGACY WE LEAVE.")}
           </p>
+          <a
+            href="#generations"
+            className="group inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 backdrop-blur-sm px-4 py-1.5 text-[11px] font-medium text-white/90 hover:-translate-y-0.5 transition-all duration-200"
+          >
+            <span>{tr("Scroll to explore")}</span>
+            <ChevronDown className="w-3.5 h-3.5 animate-bounce motion-reduce:animate-none transition-transform group-hover:translate-y-0.5" />
+          </a>
         </div>
       </section>
 
-      {/* 2. TRUST / GENERATIONS STATEMENT */}
-      <section className="bg-[#F6F1E9] dark:bg-[#0B0B0D] py-20 sm:py-24">
-        <RevealOnScroll className="max-w-4xl mx-auto px-6 text-center">
-          <h2 className="font-serif text-3xl sm:text-4xl text-[#2B2B2B] dark:text-[#FAFAFA] font-normal tracking-tight">
-            {tr("Different generations. One belonging.")}
-          </h2>
-          <p className="text-sm sm:text-base text-[#5A5A5A] dark:text-[#A1A1AA] max-w-2xl mx-auto mt-4 leading-relaxed font-light">
-            {tr("From the stories of our elders to the first steps of our children, KinKeep keeps your family connected—to each other, to your roots, and to what comes next.")}
-          </p>
-          <div className="w-20 h-[2px] bg-gradient-to-r from-transparent via-[#C18B58] to-transparent mx-auto mt-8" />
+      {/* 2. TRUST / INTERACTIVE GENERATIONS STATEMENT */}
+      <section id="generations" className="bg-[#F6F1E9] dark:bg-[#0B0B0D] py-20 sm:py-24 scroll-mt-16">
+        <RevealOnScroll className="max-w-5xl mx-auto px-6">
+          <div className="text-center">
+            <h2 className="font-serif text-3xl sm:text-4xl text-[#2B2B2B] dark:text-[#FAFAFA] font-normal tracking-tight">
+              {tr("Different generations. One belonging.")}
+            </h2>
+            <p className="text-sm sm:text-base text-[#5A5A5A] dark:text-[#A1A1AA] max-w-2xl mx-auto mt-4 leading-relaxed font-light">
+              {tr("From the stories of our elders to the first steps of our children, KinKeep keeps your family connected—to each other, to your roots, and to what comes next.")}
+            </p>
+            <div className="w-20 h-[2px] bg-gradient-to-r from-transparent via-[#C18B58] to-transparent mx-auto mt-7 mb-9" />
+          </div>
+
+          {/* Interactive People & Generation Selector */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 mb-6" role="tablist" aria-label={tr("Choose a generation perspective")}>
+            {generationLenses.map((lens, idx) => {
+              const Icon = lens.icon;
+              const isSelected = activeGeneration === idx;
+              return (
+                <button
+                  key={lens.role}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveGeneration(idx)}
+                  onMouseEnter={() => setActiveGeneration(idx)}
+                  className={`group inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium border transition-all duration-200 ${
+                    isSelected
+                      ? "bg-[#C18B58] text-white border-[#C18B58] shadow-md shadow-[#C18B58]/20 -translate-y-0.5"
+                      : "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#E4E4E7] border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58]/60 hover:-translate-y-0.5"
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110 ${isSelected ? "text-white" : "text-[#C18B58]"}`} />
+                  <span>{tr(lens.role)}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {(() => {
+            const currentLens = generationLenses[activeGeneration] || generationLenses[0];
+            const ActiveIcon = currentLens.icon;
+            return (
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/90 dark:bg-[#141417]/95 p-6 sm:p-8 shadow-[0_8px_30px_rgba(24,23,22,0.05)] dark:shadow-none transition-all duration-300">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div className="flex items-start gap-4 text-left">
+                    <div className="w-12 h-12 rounded-2xl bg-[#FAF5EE] dark:bg-[#1E1E24] border border-[#EAE3D6] dark:border-[#2D2D34] flex items-center justify-center text-[#C18B58] shrink-0">
+                      <ActiveIcon className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] font-semibold text-[#C18B58]">
+                        <Heart className="w-3 h-3" />
+                        <span>{tr(currentLens.tag)}</span>
+                      </div>
+                      <h3 className="font-serif text-xl sm:text-2xl text-[#2B2B2B] dark:text-[#FAFAFA] font-normal leading-snug">
+                        {tr(currentLens.headline)}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#A1A1AA] font-light leading-relaxed max-w-2xl">
+                        {tr(currentLens.detail)}
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href={currentLens.actionHref}
+                    className="group shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-[#FAF5EE] dark:bg-[#1C1C22] hover:bg-[#C18B58] text-[#2B2B2B] dark:text-[#FAFAFA] hover:text-white border border-[#EAE3D6] dark:border-[#2D2D34] hover:border-[#C18B58] px-4 py-2.5 text-xs font-semibold transition-all duration-200"
+                  >
+                    <span>{tr(currentLens.actionLabel)}</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </Link>
+                </div>
+              </div>
+            );
+          })()}
         </RevealOnScroll>
       </section>
 
@@ -512,48 +576,45 @@ export default function LandingPage() {
             </p>
           </RevealOnScroll>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-            <RevealOnScroll delayMs={0}>
-              <div className="group rounded-2xl overflow-hidden bg-white dark:bg-[#141417] shadow-sm border border-[#EAE3D6] dark:border-[#242429] hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
-                <div className="aspect-[4/3] relative w-full overflow-hidden">
-                  <Image
-                    src="/assets/images/heritage-elders.jpeg"
-                    alt="Ethiopian elder grandmother and granddaughter smiling warmly"
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            {[
+              {
+                src: "/assets/images/heritage-elders.jpeg",
+                alt: "Ethiopian elder grandmother and granddaughter smiling warmly",
+                caption: "Wisdom passed from elder to child.",
+                delay: 0,
+              },
+              {
+                src: "/assets/images/heritage-coffee.jpeg",
+                alt: "Traditional Ethiopian jebena coffee ceremony being poured",
+                caption: "A cup of coffee. A sense of home.",
+                delay: 100,
+              },
+              {
+                src: "/assets/images/heritage-wedding.jpeg",
+                alt: "Ethiopian wedding celebration with traditional white attire and clapping guests",
+                caption: "Joy gathered across every generation.",
+                delay: 200,
+              },
+            ].map((photo) => (
+              <RevealOnScroll key={photo.src} delayMs={photo.delay}>
+                <div className="group h-full rounded-2xl overflow-hidden bg-white dark:bg-[#141417] shadow-sm border border-[#EAE3D6] dark:border-[#242429] hover:-translate-y-1.5 hover:shadow-xl hover:border-[#C18B58]/50 transition-all duration-300">
+                  <div className="aspect-[4/3] relative w-full overflow-hidden">
+                    <Image
+                      src={photo.src}
+                      alt={photo.alt}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 pb-3.5 pt-10 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <p className="text-xs text-white/95 font-serif italic text-center">
+                        {tr(photo.caption)}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </RevealOnScroll>
-
-            <RevealOnScroll delayMs={100}>
-              <div className="group rounded-2xl overflow-hidden bg-white dark:bg-[#141417] shadow-sm border border-[#EAE3D6] dark:border-[#242429] p-2 hover:-translate-y-1.5 hover:shadow-xl hover:border-[#C18B58]/50 transition-all duration-300">
-                <div className="aspect-[4/3] relative w-full rounded-xl overflow-hidden">
-                  <Image
-                    src="/assets/images/heritage-coffee.jpeg"
-                    alt="Traditional Ethiopian jebena coffee ceremony being poured"
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                </div>
-                <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-serif italic text-center py-3">
-                  {tr("A cup of coffee. A sense of home.")}
-                </p>
-              </div>
-            </RevealOnScroll>
-
-            <RevealOnScroll delayMs={200}>
-              <div className="group rounded-2xl overflow-hidden bg-white dark:bg-[#141417] shadow-sm border border-[#EAE3D6] dark:border-[#242429] hover:-translate-y-1.5 hover:shadow-xl transition-all duration-300">
-                <div className="aspect-[4/3] relative w-full overflow-hidden">
-                  <Image
-                    src="/assets/images/heritage-wedding.jpeg"
-                    alt="Ethiopian wedding celebration with traditional white attire and clapping guests"
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                </div>
-              </div>
-            </RevealOnScroll>
+              </RevealOnScroll>
+            ))}
           </div>
         </div>
       </section>
