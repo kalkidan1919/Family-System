@@ -1,19 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export function Footer() {
   const { t } = useLanguage();
 
   return (
-    <footer className="bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2] pt-20 pb-12 border-t border-[#EAE3D6] dark:border-[#342B22]">
+    <footer className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] pt-20 pb-12 border-t border-[#EAE3D6] dark:border-[#242429]">
       <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 mb-16">
           {/* Brand Info */}
           <div className="md:col-span-4 space-y-4">
-            <Link href="/" className="inline-block">
-              <span className="font-serif font-bold text-3xl text-[#2B2B2B] dark:text-[#F4EDE2]">
+            <Link href="/" className="group inline-flex items-center gap-2.5">
+              <KinKeepLogoMark className="w-9 h-9" />
+              <span className="font-serif font-bold text-3xl text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-[#C18B58] transition-colors">
                 KinKeep
               </span>
             </Link>

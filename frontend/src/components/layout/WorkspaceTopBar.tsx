@@ -137,20 +137,20 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
             className="w-full pl-9 pr-4 py-2 rounded-lg border border-border text-xs text-charcoal-900 bg-ivory-50/50 focus:outline-none focus:ring-2 focus:ring-gold-500"
           />
           {searchQuery.trim().length >= 2 && (
-            <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#EAE3D6] rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto p-2 text-xs">
+            <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto p-2 text-xs">
               {searching ? (
-                <p className="p-3 text-center text-[#736B5E]">Searching...</p>
+                <p className="p-3 text-center text-[#736B5E] dark:text-[#A1A1AA]">{tr("Searching...")}</p>
               ) : !searchResults ||
                 (searchResults.persons.length === 0 &&
                   searchResults.stories.length === 0 &&
                   searchResults.memories.length === 0 &&
                   searchResults.events.length === 0) ? (
-                <p className="p-3 text-center text-[#736B5E]">No matching records found in this family space.</p>
+                <p className="p-3 text-center text-[#736B5E] dark:text-[#A1A1AA]">{tr("No matching records found in this family space.")}</p>
               ) : (
                 <div className="space-y-2">
                   {searchResults.persons.length > 0 && (
                     <div>
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">Family Members</p>
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">{tr("Family Members")}</p>
                       {searchResults.persons.map((p) => (
                         <Link
                           key={p.id}
@@ -159,17 +159,17 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                             setSearchQuery("");
                             setSearchResults(null);
                           }}
-                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5]"
+                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
                         >
-                          <span className="font-semibold text-[#2B2B2B]">{p.full_name}</span>
-                          {p.amharic_name && <span className="ml-1.5 text-[#736B5E]">({p.amharic_name})</span>}
+                          <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{p.full_name}</span>
+                          {p.amharic_name && <span className="ml-1.5 text-[#736B5E] dark:text-[#A1A1AA]">({p.amharic_name})</span>}
                         </Link>
                       ))}
                     </div>
                   )}
                   {searchResults.stories.length > 0 && (
                     <div>
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">Stories</p>
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">{tr("Stories")}</p>
                       {searchResults.stories.map((s) => (
                         <Link
                           key={s.id}
@@ -178,7 +178,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                             setSearchQuery("");
                             setSearchResults(null);
                           }}
-                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] font-medium text-[#2B2B2B]"
+                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
                         >
                           {s.title}
                         </Link>
@@ -187,7 +187,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                   )}
                   {searchResults.memories.length > 0 && (
                     <div>
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">Memories</p>
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">{tr("Memories")}</p>
                       {searchResults.memories.map((m) => (
                         <Link
                           key={m.id}
@@ -196,7 +196,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                             setSearchQuery("");
                             setSearchResults(null);
                           }}
-                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] font-medium text-[#2B2B2B]"
+                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
                         >
                           {m.title}
                         </Link>
@@ -205,7 +205,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                   )}
                   {searchResults.events.length > 0 && (
                     <div>
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">Events</p>
+                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">{tr("Events")}</p>
                       {searchResults.events.map((ev) => (
                         <Link
                           key={ev.id}
@@ -214,7 +214,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                             setSearchQuery("");
                             setSearchResults(null);
                           }}
-                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] font-medium text-[#2B2B2B]"
+                          className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
                         >
                           {ev.title}
                         </Link>

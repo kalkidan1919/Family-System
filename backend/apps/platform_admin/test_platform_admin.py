@@ -201,6 +201,11 @@ class PlatformSuperAdminTests(TestCase):
         self.assertEqual(data['metrics']['open_tickets'], 1)
         self.assertEqual(Decimal(data['metrics']['revenue_etb']), Decimal('350.00'))
         self.assertTrue(data['system_health']['database_connected'])
+        self.assertIn('monthly_growth', data)
+        self.assertIsInstance(data['monthly_growth'], list)
+        self.assertIn('failed_payments', data)
+        self.assertIsInstance(data['failed_payments'], list)
+        self.assertIn('new_families_30d', data['metrics'])
 
     def test_admin_suspend_and_activate_user_revokes_sessions_and_audits(self):
         create_user_session(self.regular_user)
