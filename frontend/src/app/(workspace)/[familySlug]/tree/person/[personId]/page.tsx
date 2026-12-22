@@ -42,8 +42,6 @@ export default function PersonProfilePage() {
   const [editFatherName, setEditFatherName] = useState("");
   const [editGrandfatherName, setEditGrandfatherName] = useState("");
   const [editAmharicName, setEditAmharicName] = useState("");
-  const [editAliases, setEditAliases] = useState("");
-  const [editNickname, setEditNickname] = useState("");
   const [editMaidenName, setEditMaidenName] = useState("");
   const [editGender, setEditGender] = useState("UNKNOWN");
   const [editIsLiving, setEditIsLiving] = useState(true);
@@ -56,6 +54,15 @@ export default function PersonProfilePage() {
   const [editTitles, setEditTitles] = useState("");
   const [editBio, setEditBio] = useState("");
   const [editAvatarUrl, setEditAvatarUrl] = useState("");
+  const [editFatherId, setEditFatherId] = useState("");
+  const [editFatherRelType, setEditFatherRelType] = useState("BIOLOGICAL");
+  const [origFather, setOrigFather] = useState<{ id: string; relId: string; type: string } | null>(null);
+  const [editMotherId, setEditMotherId] = useState("");
+  const [editMotherRelType, setEditMotherRelType] = useState("BIOLOGICAL");
+  const [origMother, setOrigMother] = useState<{ id: string; relId: string; type: string } | null>(null);
+  const [editExtraRelKind, setEditExtraRelKind] = useState<"" | "PARTNER" | "PARENT_OF" | "SIBLING_OF">("");
+  const [editExtraRelTargetId, setEditExtraRelTargetId] = useState("");
+  const [editExtraRelType, setEditExtraRelType] = useState("MARRIED");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editFeedback, setEditFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -96,8 +103,6 @@ export default function PersonProfilePage() {
     setEditFatherName(person.father_name || "");
     setEditGrandfatherName(person.grandfather_name || "");
     setEditAmharicName(person.amharic_name || "");
-    setEditAliases(person.aliases || "");
-    setEditNickname(person.nickname || "");
     setEditMaidenName(person.maiden_name || "");
     setEditGender(person.gender || "UNKNOWN");
     setEditIsLiving(person.is_living !== false);
@@ -110,6 +115,37 @@ export default function PersonProfilePage() {
     setEditTitles(person.cultural_titles || "");
     setEditBio(person.biography || "");
     setEditAvatarUrl(person.avatar_url || "");
+
+    const currentParents: any[] = Array.isArray(person.parents) ? person.parents : [];
+    const maleParent = currentParents.find((p) => p.gender === "MALE") || currentParents[0] || null;
+    const femaleParent =
+      currentParents.find((p) => p.gender === "FEMALE" && (!maleParent || p.id !== maleParent.id)) ||
+      currentParents.find((p) => !maleParent || p.id !== maleParent.id) ||
+      null;
+
+    if (maleParent) {
+      setOrigFather({ id: maleParent.id, relId: maleParent.relationship_id || "", type: maleParent.relationship_type || "BIOLOGICAL" });
+      setEditFatherId(maleParent.id);
+      setEditFatherRelType(maleParent.relationship_type || "BIOLOGICAL");
+    } else {
+      setOrigFather(null);
+      setEditFatherId("");
+      setEditFatherRelType("BIOLOGICAL");
+    }
+
+    if (femaleParent) {
+      setOrigMother({ id: femaleParent.id, relId: femaleParent.relationship_id || "", type: femaleParent.relationship_type || "BIOLOGICAL" });
+      setEditMotherId(femaleParent.id);
+      setEditMotherRelType(femaleParent.relationship_type || "BIOLOGICAL");
+    } else {
+      setOrigMother(null);
+      setEditMotherId("");
+      setEditMotherRelType("BIOLOGICAL");
+    }
+
+    setEditExtraRelKind("");
+    setEditExtraRelTargetId("");
+    setEditExtraRelType("MARRIED");
     setShowEditModal(true);
   };
 
@@ -141,8 +177,6 @@ export default function PersonProfilePage() {
         father_name: editFatherName.trim(),
         grandfather_name: editGrandfatherName.trim(),
         amharic_name: editAmharicName.trim(),
-        aliases: editAliases.trim(),
-        nickname: editNickname.trim(),
         maiden_name: editMaidenName.trim(),
         gender: editGender,
         is_living: editIsLiving,
@@ -157,20 +191,102 @@ export default function PersonProfilePage() {
         avatar_url: editAvatarUrl.trim(),
       }),
     });
-    setSavingEdit(false);
-    if (res.success) {
-      setShowEditModal(false);
-      setEditFeedback({
-        type: "success",
-        text: tr(res.message || "Profile update saved or submitted for approval."),
-      });
-      await loadPerson();
-    } else {
+
+    if (!res.success) {
+      setSavingEdit(false);
       setEditFeedback({
         type: "error",
         text: tr(res.error?.message || "Could not update profile."),
       });
+      return;
     }
+
+    const relErrors: string[] = [];
+    const syncParentSlot = async (
+      orig: { id: string; relId: string; type: string } | null,
+      nextId: string,
+      nextType: string
+    ) => {
+      if (orig && orig.id !== nextId && orig.relId) {
+        const delRes = await apiRequest(
+          `/api/v1/families/by-slug/${slug}/relationships/parent-child/${orig.relId}/`,
+          { method: "DELETE" }
+        );
+        if (!delRes.success) relErrors.push(delRes.error?.message || "Could not update previous parent link.");
+      }
+      if (nextId && (!orig || orig.id !== nextId)) {
+        const addRes = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/parent-child/`, {
+          method: "POST",
+          body: JSON.stringify({
+            parent_id: nextId,
+            child_id: personId,
+            relationship_type: nextType,
+          }),
+        });
+        if (!addRes.success) relErrors.push(addRes.error?.message || "Could not add parent link.");
+      } else if (nextId && orig && orig.id === nextId && orig.relId && orig.type !== nextType) {
+        const patchRes = await apiRequest(
+          `/api/v1/families/by-slug/${slug}/relationships/parent-child/${orig.relId}/`,
+          { method: "PATCH", body: JSON.stringify({ relationship_type: nextType }) }
+        );
+        if (!patchRes.success) relErrors.push(patchRes.error?.message || "Could not update parent type.");
+      }
+    };
+
+    await syncParentSlot(origFather, editFatherId, editFatherRelType);
+    if (!editMotherId || editMotherId !== editFatherId) {
+      await syncParentSlot(origMother, editMotherId, editMotherRelType);
+    }
+
+    if (editExtraRelKind && editExtraRelTargetId) {
+      if (editExtraRelKind === "PARTNER") {
+        const pRes = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/partner/`, {
+          method: "POST",
+          body: JSON.stringify({
+            person1_id: personId,
+            person2_id: editExtraRelTargetId,
+            relationship_type: editExtraRelType,
+          }),
+        });
+        if (!pRes.success) relErrors.push(pRes.error?.message || "Could not add partner link.");
+      } else if (editExtraRelKind === "PARENT_OF") {
+        const pcRes = await apiRequest(`/api/v1/families/by-slug/${slug}/relationships/parent-child/`, {
+          method: "POST",
+          body: JSON.stringify({
+            parent_id: personId,
+            child_id: editExtraRelTargetId,
+            relationship_type: editExtraRelType,
+          }),
+        });
+        if (!pcRes.success) relErrors.push(pcRes.error?.message || "Could not add child link.");
+      } else if (editExtraRelKind === "SIBLING_OF") {
+        const sibRes = await apiRequest(`/api/v1/families/by-slug/${slug}/persons/${personId}/relatives/`, {
+          method: "POST",
+          body: JSON.stringify({
+            mode: "EXISTING",
+            relation_kind: "SIBLING_OF",
+            target_person_id: editExtraRelTargetId,
+            relationship_type: editExtraRelType,
+          }),
+        });
+        if (!sibRes.success) relErrors.push(sibRes.error?.message || "Could not add sibling link.");
+      }
+    }
+
+    setSavingEdit(false);
+    setShowEditModal(false);
+    if (relErrors.length > 0) {
+      setEditFeedback({
+        type: "error",
+        text: `${tr("Profile saved, with relationship note:")} ${relErrors[0]}`,
+      });
+    } else {
+      setEditFeedback({
+        type: "success",
+        text: tr(res.message || "Profile and family connections updated or submitted for approval."),
+      });
+    }
+    await loadPerson();
   };
 
   const handleAddRelationship = async (e: React.FormEvent) => {
@@ -900,7 +1016,7 @@ export default function PersonProfilePage() {
       {/* Edit / Propose Profile Modal */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white dark:bg-[#141417] rounded-2xl max-w-lg w-full p-6 border border-[#EAE3D6] dark:border-[#242429] shadow-2xl space-y-4 my-8">
+          <div className="bg-white dark:bg-[#141417] rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 border border-[#EAE3D6] dark:border-[#242429] shadow-2xl space-y-4 my-4">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Edit Person Profile")}</h3>
@@ -913,7 +1029,7 @@ export default function PersonProfilePage() {
               </button>
             </div>
             <AmharicInputHelper compact />
-            <form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
+            <form onSubmit={handleSaveEdit} className="space-y-3.5 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("First Name *")}</label>
@@ -928,44 +1044,19 @@ export default function PersonProfilePage() {
                   <input type="text" value={editGrandfatherName} onChange={(e) => setEditGrandfatherName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
                 </div>
               </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Amharic / Local Script Name")}</label>
-                  <input type="text" data-keyboard-mode="amharic" value={editAmharicName} onChange={(e) => setEditAmharicName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
-                </div>
-                <div>
-                  <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Aliases / Alternate Spellings")}</label>
-                  <input type="text" value={editAliases} onChange={(e) => setEditAliases(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Nickname")}</label>
-                  <input type="text" value={editNickname} onChange={(e) => setEditNickname(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
+                  <input type="text" data-keyboard-mode="amharic" lang="am" dir="ltr" value={editAmharicName} onChange={(e) => setEditAmharicName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
                 </div>
                 <div>
                   <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Maiden / Birth Surname")}</label>
                   <input type="text" value={editMaidenName} onChange={(e) => setEditMaidenName(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
                 </div>
               </div>
-              <div className="flex items-center gap-3 p-2.5 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F]">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] cursor-pointer hover:bg-[#FAF5EE] font-semibold">
-                  <Upload className="w-3.5 h-3.5 text-[#C18B58]" />
-                  <span>{uploadingPhoto ? tr("Uploading...") : tr("Upload Profile Photo")}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handlePhotoUpload(f);
-                    }}
-                  />
-                </label>
-                {editAvatarUrl && (
-                  <span className="text-[11px] text-emerald-700 truncate flex-1">{tr("Photo attached")}</span>
-                )}
-              </div>
+
+              {/* Gender & Living Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Gender")}</label>
@@ -984,21 +1075,33 @@ export default function PersonProfilePage() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+
+              {/* Birth Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Birth Year")}</label>
-                  <input type="number" value={editBirthYear} onChange={(e) => setEditBirthYear(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
+                  <input type="number" value={editBirthYear} onChange={(e) => setEditBirthYear(e.target.value)} placeholder={tr("e.g. 1968")} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Birthplace")}</label>
-                  <input type="text" value={editBirthPlace} onChange={(e) => setEditBirthPlace(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
+                  <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Birth Date")}</label>
+                  <input type="date" value={editBirthDate} onChange={(e) => setEditBirthDate(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
+                </div>
+                <div>
+                  <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Place of Birth")}</label>
+                  <input type="text" value={editBirthPlace} onChange={(e) => setEditBirthPlace(e.target.value)} placeholder={tr("e.g. North Shewa")} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
                 </div>
               </div>
+
+              {/* Death Details */}
               {!editIsLiving && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-lg bg-[#F6F1E9]/50 dark:bg-[#221C17] border border-[#EAE3D6] dark:border-[#342B22]">
                   <div>
                     <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Death Year")}</label>
-                    <input type="number" value={editDeathYear} onChange={(e) => setEditDeathYear(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
+                    <input type="number" value={editDeathYear} onChange={(e) => setEditDeathYear(e.target.value)} placeholder={tr("e.g. 2019")} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Death Date")}</label>
+                    <input type="date" value={editDeathDate} onChange={(e) => setEditDeathDate(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
                   </div>
                   <div>
                     <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Place of Passing")}</label>
@@ -1006,17 +1109,184 @@ export default function PersonProfilePage() {
                   </div>
                 </div>
               )}
+
+              {/* Parents & Family Connections */}
+              <div className="p-3.5 rounded-xl bg-[#FAF5EE] dark:bg-[#1C1814] border border-[#EAE3D6] dark:border-[#342B22] space-y-3">
+                <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                  {tr("Parents & Family Connections")}
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                  <div className="sm:col-span-7">
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Father (Paternal Parent)")}</label>
+                    <select
+                      value={editFatherId}
+                      onChange={(e) => setEditFatherId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA]"
+                    >
+                      <option value="">{tr("-- Not selected / Unknown --")}</option>
+                      {allPersons.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name} {p.gender && p.gender !== "UNKNOWN" ? `(${p.gender.toLowerCase()})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="block font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">{tr("Parent Type")}</label>
+                    <select
+                      value={editFatherRelType}
+                      onChange={(e) => setEditFatherRelType(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA]"
+                    >
+                      <option value="BIOLOGICAL">{tr("Biological")}</option>
+                      <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                      <option value="STEP">{tr("Step")}</option>
+                      <option value="FOSTER">{tr("Foster")}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                  <div className="sm:col-span-7">
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Mother (Maternal Parent)")}</label>
+                    <select
+                      value={editMotherId}
+                      onChange={(e) => setEditMotherId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA]"
+                    >
+                      <option value="">{tr("-- Not selected / Unknown --")}</option>
+                      {allPersons.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name} {p.gender && p.gender !== "UNKNOWN" ? `(${p.gender.toLowerCase()})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="block font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">{tr("Parent Type")}</label>
+                    <select
+                      value={editMotherRelType}
+                      onChange={(e) => setEditMotherRelType(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA]"
+                    >
+                      <option value="BIOLOGICAL">{tr("Biological")}</option>
+                      <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                      <option value="STEP">{tr("Step")}</option>
+                      <option value="FOSTER">{tr("Foster")}</option>
+                    </select>
+                  </div>
+                </div>
+
+                {allPersons.length > 0 && (
+                  <div className="pt-2 border-t border-[#EAE3D6] dark:border-[#342B22] space-y-1.5">
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
+                      {tr("Add Spouse / Child / Sibling Link (Optional)")}
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <select
+                        value={editExtraRelKind}
+                        onChange={(e) => {
+                          const val = e.target.value as any;
+                          setEditExtraRelKind(val);
+                          setEditExtraRelType(val === "PARTNER" ? "MARRIED" : "BIOLOGICAL");
+                        }}
+                        className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417]"
+                      >
+                        <option value="">{tr("None (keep existing)")}</option>
+                        <option value="PARTNER">{tr("Spouse / Partner of")}</option>
+                        <option value="PARENT_OF">{tr("Parent of (existing relative)")}</option>
+                        <option value="SIBLING_OF">{tr("Sibling of")}</option>
+                      </select>
+                      {editExtraRelKind && (
+                        <>
+                          <select
+                            value={editExtraRelTargetId}
+                            onChange={(e) => setEditExtraRelTargetId(e.target.value)}
+                            className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417]"
+                          >
+                            <option value="">{tr("-- Select relative --")}</option>
+                            {allPersons.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.full_name}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={editExtraRelType}
+                            onChange={(e) => setEditExtraRelType(e.target.value)}
+                            className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417]"
+                          >
+                            {editExtraRelKind === "PARTNER" ? (
+                              <>
+                                <option value="MARRIED">{tr("Married")}</option>
+                                <option value="PARTNER">{tr("Partner")}</option>
+                                <option value="DIVORCED">{tr("Divorced")}</option>
+                                <option value="WIDOWED">{tr("Widowed")}</option>
+                              </>
+                            ) : (
+                              <>
+                                <option value="BIOLOGICAL">{tr("Biological")}</option>
+                                <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                                <option value="STEP">{tr("Step")}</option>
+                                <option value="FOSTER">{tr("Foster")}</option>
+                              </>
+                            )}
+                          </select>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Profile Photo */}
+              <div className="space-y-1.5">
+                <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Profile Photo")}</label>
+                <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F]">
+                  {editAvatarUrl && (
+                    <img
+                      src={resolveMediaUrl(editAvatarUrl)}
+                      alt={editFirstName || "Preview"}
+                      className="w-10 h-10 rounded-full object-cover border border-[#D5C9B8] shrink-0"
+                    />
+                  )}
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] cursor-pointer hover:bg-[#FAF5EE] font-semibold shrink-0">
+                    <Upload className="w-3.5 h-3.5 text-[#C18B58]" />
+                    <span>{uploadingPhoto ? tr("Uploading...") : tr("Upload Profile Photo")}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handlePhotoUpload(f);
+                      }}
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={editAvatarUrl}
+                    onChange={(e) => setEditAvatarUrl(e.target.value)}
+                    placeholder={tr("Or paste photo URL (https://...)")}
+                    className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA]"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Cultural / Honorary Titles")}</label>
                 <input type="text" value={editTitles} onChange={(e) => setEditTitles(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
               </div>
+
               <div>
-                <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Biography")}</label>
-                <textarea rows={3} value={editBio} onChange={(e) => setEditBio(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
+                <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">{tr("Biography & Additional Notes")}</label>
+                <textarea rows={3} value={editBio} onChange={(e) => setEditBio(e.target.value)} placeholder={tr("Share background, hometown, stories, or titles...")} className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]" />
               </div>
+
               <div className="flex justify-end space-x-2 pt-2">
                 <button type="button" onClick={() => setShowEditModal(false)} className="px-3.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] text-[#5A5A5A] dark:text-[#A1A1AA]">{tr("Cancel")}</button>
-                <button type="submit" disabled={savingEdit} className="px-4 py-1.5 rounded bg-[#C18B58] text-white font-semibold hover:bg-[#b07d4b]">
+                <button type="submit" disabled={savingEdit} className="px-4 py-1.5 rounded bg-[#C18B58] text-white font-semibold hover:bg-[#b07d4b] disabled:opacity-50">
                   {savingEdit ? tr("Saving...") : tr("Save Changes")}
                 </button>
               </div>
