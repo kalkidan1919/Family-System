@@ -2805,6 +2805,7 @@ export const PHRASES_AM: Record<string, string> = {
   "Go to Billing Hub": "ወደ ክፍያ ማዕከል ሂድ",
   "We could not find a completed payment record yet. Check Billing Hub for your latest status.": "እስካሁን የተጠናቀቀ የክፍያ መዝገብ ማግኘት አልቻልንም። የቅርብ ጊዜ ሁኔታዎን በክፍያ ማዕከል ይመልከቱ።",
   "Unable to download invoice PDF receipt right now.": "በአሁኑ ጊዜ የክፍያ ደረሰኝ PDF ማውረድ አልተቻለም።",
+  "Chapa Test Mode payments do not generate a public chapa.link page; download your official KinKeep PDF receipt below.": "የቻፓ የሙከራ ሁነታ ክፍያዎች የሕዝብ chapa.link ገጽ አያመነጩም፤ ይፋዊ የKinKeep PDF ደረሰኝዎን ከታች ያውርዱ።",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {
