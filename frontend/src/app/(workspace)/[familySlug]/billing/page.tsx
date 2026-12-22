@@ -353,6 +353,16 @@ export default function SubscriptionBillingPage() {
                         ? `${tr(latestCompletedTx.status)} · ${latestCompletedTx.reference}`
                         : tr("Pay seamlessly via Chapa or Bank Transfer")}
                     </p>
+                    {latestCompletedTx?.chapa_receipt_url && (
+                      <a
+                        href={latestCompletedTx.chapa_receipt_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-block text-[10px] font-semibold text-[#4A7C59] hover:underline"
+                      >
+                        {tr("View Chapa Receipt")} &rarr;
+                      </a>
+                    )}
                   </div>
                   <CreditCard className="h-5 w-5 text-[#C18B58]" />
                 </div>

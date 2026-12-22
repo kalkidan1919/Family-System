@@ -223,11 +223,30 @@ def _finalize_verified_payment(
     now = timezone.now()
     payment_tx.status = PaymentTransaction.TransactionStatus.COMPLETED
     payment_tx.completed_at = now
+    update_fields = ['status', 'completed_at', 'webhook_payload', 'updated_at']
+    if isinstance(provider_details, dict):
+        gw_ref = str(
+            provider_details.get('reference')
+            or provider_details.get('ref_id')
+            or provider_details.get('trade_no')
+            or ''
+        ).strip()
+        if gw_ref and gw_ref != reference:
+            payment_tx.provider_tx_id = gw_ref[:200]
+            update_fields.append('provider_tx_id')
+        method_type = str(
+            provider_details.get('method')
+            or provider_details.get('payment_method')
+            or ''
+        ).strip()
+        if method_type:
+            payment_tx.payment_method_type = method_type[:50]
+            update_fields.append('payment_method_type')
     payment_tx.webhook_payload = {
         "callback": callback_payload,
         "verified": provider_details or {},
     }
-    payment_tx.save(update_fields=['status', 'completed_at', 'webhook_payload', 'updated_at'])
+    payment_tx.save(update_fields=update_fields)
 
     family = payment_tx.family
     plan = payment_tx.plan

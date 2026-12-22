@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CreditCard,
@@ -13,17 +13,55 @@ import {
   Landmark,
   ExternalLink,
   Clock,
+  FileText,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
 const PENDING_TX_STORAGE_KEY = "kinkeep_pending_tx_ref";
+const PENDING_TX_META_PREFIX = "kinkeep_pending_tx_";
+
+function readPendingTxRef(slug: string): string {
+  if (typeof window === "undefined") return "";
+  const sessionRef = (sessionStorage.getItem(PENDING_TX_STORAGE_KEY) || "").trim();
+  if (sessionRef) return sessionRef;
+  try {
+    const raw = localStorage.getItem(`${PENDING_TX_META_PREFIX}${slug}`);
+    if (!raw) return "";
+    const parsed = JSON.parse(raw);
+    if (parsed?.ref && parsed?.ts && Date.now() - Number(parsed.ts) < 2 * 60 * 60 * 1000) {
+      return String(parsed.ref).trim();
+    }
+    localStorage.removeItem(`${PENDING_TX_META_PREFIX}${slug}`);
+  } catch {
+    localStorage.removeItem(`${PENDING_TX_META_PREFIX}${slug}`);
+  }
+  return "";
+}
+
+function savePendingTxRef(slug: string, ref: string) {
+  if (typeof window === "undefined" || !ref) return;
+  sessionStorage.setItem(PENDING_TX_STORAGE_KEY, ref);
+  localStorage.setItem(
+    `${PENDING_TX_META_PREFIX}${slug}`,
+    JSON.stringify({ ref, ts: Date.now() })
+  );
+}
+
+function clearPendingTxRef(slug: string) {
+  if (typeof window === "undefined") return;
+  sessionStorage.removeItem(PENDING_TX_STORAGE_KEY);
+  localStorage.removeItem(`${PENDING_TX_META_PREFIX}${slug}`);
+}
 
 function BillingCheckoutContent() {
   const params = useParams();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const slug = (params?.familySlug as string) || "family";
   const { t, tr } = useLanguage();
+  const { refreshAccess } = useWorkspaceAccess();
 
   const selectedPlanSlug = searchParams.get("plan") || "family-roots";
   const initialCur = (searchParams.get("cur") || "ETB").toUpperCase() === "USD" ? "USD" : "ETB";
@@ -32,8 +70,6 @@ function BillingCheckoutContent() {
     searchParams.get("trx_ref") ||
     searchParams.get("ref") ||
     "";
-  const isReturningFromGateway =
-    Boolean(returnedTxRef) || searchParams.get("payment_status") === "returned";
 
   const [plan, setPlan] = useState<any>(null);
   const [gatewayStatus, setGatewayStatus] = useState<any>(null);
@@ -48,6 +84,7 @@ function BillingCheckoutContent() {
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [isAutoVerifying, setIsAutoVerifying] = useState(false);
+  const [downloadingReceipt, setDownloadingReceipt] = useState(false);
   const [checkoutResult, setCheckoutResult] = useState<any>(null);
   const [verifiedTx, setVerifiedTx] = useState<any>(null);
   const [bankSubmittedTx, setBankSubmittedTx] = useState<any>(null);
@@ -76,16 +113,20 @@ function BillingCheckoutContent() {
       }
 
       if (!verifyRes.success) {
+        if (isAuto) {
+          clearPendingTxRef(slug);
+        }
         setCheckoutError(verifyRes.error?.message || "Server payment verification failed.");
         return;
       }
 
-      if (typeof window !== "undefined") {
-        sessionStorage.removeItem(PENDING_TX_STORAGE_KEY);
-      }
+      clearPendingTxRef(slug);
+      refreshAccess();
       setVerifiedTx(verifyRes.data);
+      const refParam = encodeURIComponent(verifyRes.data?.reference || reference);
+      router.replace(`/${slug}/billing/success?ref=${refParam}`);
     },
-    [slug]
+    [slug, refreshAccess, router]
   );
 
   useEffect(() => {
@@ -108,16 +149,14 @@ function BillingCheckoutContent() {
   }, [selectedPlanSlug, slug]);
 
   // Automatically verify when redirected back from Chapa / hosted gateway
+  // (checks URL tx_ref OR stored pending checkout ref in case gateway strips query params)
   useEffect(() => {
-    if (!isReturningFromGateway) return;
-    const storedRef =
-      typeof window !== "undefined" ? sessionStorage.getItem(PENDING_TX_STORAGE_KEY) || "" : "";
-    const targetRef = (returnedTxRef || storedRef).trim();
+    const targetRef = (returnedTxRef || readPendingTxRef(slug)).trim();
     if (!targetRef || autoVerifiedRef.current === targetRef) return;
 
     autoVerifiedRef.current = targetRef;
     verifyReference(targetRef, true);
-  }, [isReturningFromGateway, returnedTxRef, verifyReference]);
+  }, [returnedTxRef, slug, verifyReference]);
 
   const handleGatewayCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -168,13 +207,41 @@ function BillingCheckoutContent() {
     }
 
     setCheckoutResult(res.data);
-    if (typeof window !== "undefined" && res.data.reference) {
-      sessionStorage.setItem(PENDING_TX_STORAGE_KEY, res.data.reference);
+    if (res.data.reference) {
+      savePendingTxRef(slug, res.data.reference);
     }
 
     // Redirect automatically to hosted Chapa / gateway page when checkout_url is returned
     if (res.data.checkout_url && typeof window !== "undefined") {
       window.location.href = res.data.checkout_url;
+    }
+  };
+
+  const handleDownloadInvoicePdf = async (pdfUrl: string, invoiceNumber?: string) => {
+    if (!pdfUrl) return;
+    setDownloadingReceipt(true);
+    try {
+      const token =
+        typeof window !== "undefined" ? localStorage.getItem("kinkeep_access_token") : null;
+      const res = await fetch(resolveMediaUrl(pdfUrl), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
+      });
+      if (!res.ok) {
+        setCheckoutError("Unable to download receipt PDF.");
+        return;
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = `KinKeep-${invoiceNumber || "Receipt"}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } finally {
+      setDownloadingReceipt(false);
     }
   };
 
@@ -262,6 +329,28 @@ function BillingCheckoutContent() {
               {verifiedTx.currency}) was verified by the backend. Your workspace storage quota is updated.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              {verifiedTx.chapa_receipt_url && (
+                <a
+                  href={verifiedTx.chapa_receipt_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] px-5 py-2.5 text-xs font-semibold text-[#4A7C59] hover:bg-[#DCEDE0]"
+                >
+                  <span>{t("checkout.chapaReceipt", "Open Official Chapa Receipt")}</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
+              {verifiedTx.invoice_pdf_url && (
+                <button
+                  type="button"
+                  disabled={downloadingReceipt}
+                  onClick={() => handleDownloadInvoicePdf(verifiedTx.invoice_pdf_url, verifiedTx.invoice_number)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50 dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#F4EDE2]"
+                >
+                  <FileText className="h-3.5 w-3.5 text-[#C18B58]" />
+                  <span>{downloadingReceipt ? "Preparing PDF..." : "Download Invoice PDF"}</span>
+                </button>
+              )}
               <Link
                 href={`/${slug}/billing`}
                 className="rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"

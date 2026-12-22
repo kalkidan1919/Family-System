@@ -496,6 +496,19 @@ class PaymentAndCheckoutTests(TestCase):
                 return False
 
         def fake_urlopen(req, timeout=20):
+            if req.get_method() == 'GET' and '/transaction/verify/' in req.full_url:
+                return FakeHTTPResponse({
+                    "status": "success",
+                    "message": "Payment details",
+                    "data": {
+                        "tx_ref": req.full_url.rsplit('/', 1)[-1],
+                        "reference": "APQ1TESTRECEIPT99",
+                        "status": "success",
+                        "amount": "450.00",
+                        "currency": "ETB",
+                        "method": "telebirr",
+                    },
+                })
             body = json.loads(req.data.decode('utf-8'))
             captured_payloads.append((req.full_url, body))
             return FakeHTTPResponse({
@@ -534,6 +547,21 @@ class PaymentAndCheckoutTests(TestCase):
             self.assertNotIn('callback_url', sent_payload)
             self.assertIn('return_url', sent_payload)
             self.assertEqual(sent_payload['tx_ref'], res['reference'])
+
+            with patch('urllib.request.urlopen', side_effect=fake_urlopen):
+                verify_res = self.client.post(
+                    f"/api/v1/families/by-slug/{self.family.slug}/payments/verify/",
+                    {"reference": res['reference']},
+                    format='json',
+                )
+            self.assertEqual(verify_res.status_code, 200)
+            tx_data = verify_res.data['data']
+            self.assertEqual(tx_data['status'], 'COMPLETED')
+            self.assertEqual(tx_data['provider_tx_id'], 'APQ1TESTRECEIPT99')
+            self.assertEqual(tx_data['chapa_receipt_url'], 'https://chapa.link/payment-receipt/APQ1TESTRECEIPT99')
+            self.assertTrue(tx_data['invoice_id'])
+            self.assertTrue(tx_data['invoice_number'].startswith('INV-'))
+            self.assertIn(f"/invoices/{tx_data['invoice_id']}/receipt/", tx_data['invoice_pdf_url'])
 
     def test_bank_transfer_reconcile_upgrades_existing_subscription_and_unconfigured_providers(self):
         """Approving a manual Bank Transfer for an upgrade updates existing FamilySubscription and issues a PAID invoice."""
