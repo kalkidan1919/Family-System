@@ -309,3 +309,73 @@ html.dark select option {
   background-color: #141417;
   color: #FAFAFA;
 }
+
+/* Gentle motion & hover micro-interactions (respects reduced motion preferences) */
+@keyframes kk-float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes kk-wiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-5deg) scale(1.06);
+  }
+  75% {
+    transform: rotate(5deg) scale(1.06);
+  }
+}
+
+@keyframes kk-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kk-kenburns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.05) translate3d(-0.6%, -0.4%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-kk-float {
+    animation: kk-float-slow 5.5s ease-in-out infinite;
+  }
+  .animate-kk-fade-up {
+    animation: kk-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-kk-kenburns {
+    animation: kk-kenburns 26s ease-in-out infinite;
+  }
+  .hover-kk-wiggle:hover {
+    animation: kk-wiggle 0.42s ease-in-out;
+  }
+  .group:hover .group-hover-kk-wiggle {
+    animation: kk-wiggle 0.42s ease-in-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+  }
+}
+

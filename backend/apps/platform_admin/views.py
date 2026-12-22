@@ -204,6 +204,8 @@ class AdminDashboardStatsView(APIView):
         active_families = Family.objects.filter(status=Family.FamilyStatus.ACTIVE).count()
         suspended_families = Family.objects.filter(status=Family.FamilyStatus.SUSPENDED).count()
         archived_families = Family.objects.filter(status=Family.FamilyStatus.ARCHIVED).count()
+        new_families_30d = Family.objects.filter(created_at__gte=now - timedelta(days=30)).count()
+        new_families_period = Family.objects.filter(created_at__gte=period_start).count() if period_start else total_families
 
         # 2. Storage Metrics (same source of truth as workspace storage summary)
         storage_overview = get_platform_storage_overview()
@@ -274,6 +276,73 @@ class AdminDashboardStatsView(APIView):
         cfg = get_general_platform_settings()
         recent_logs = AuditLog.objects.all().order_by('-created_at')[:10]
 
+        # 6-month Platform Growth series (users & workspaces per month + cumulative)
+        growth_start = (now - timedelta(days=180)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        user_month_rows = (
+            users_qs.filter(created_at__gte=growth_start)
+            .annotate(month=TruncMonth('created_at'))
+            .values('month')
+            .annotate(total=Count('id'))
+            .order_by('month')
+        )
+        family_month_rows = (
+            Family.objects.filter(created_at__gte=growth_start)
+            .annotate(month=TruncMonth('created_at'))
+            .values('month')
+            .annotate(total=Count('id'))
+            .order_by('month')
+        )
+        user_month_map = {r['month'].strftime('%Y-%m'): r['total'] for r in user_month_rows if r['month']}
+        family_month_map = {r['month'].strftime('%Y-%m'): r['total'] for r in family_month_rows if r['month']}
+        base_users_before = users_qs.filter(created_at__lt=growth_start).count()
+        base_families_before = Family.objects.filter(created_at__lt=growth_start).count()
+
+        monthly_growth = []
+        running_users = base_users_before
+        running_families = base_families_before
+        cursor_year = growth_start.year
+        cursor_month = growth_start.month
+        for _ in range(7):
+            key = f"{cursor_year:04d}-{cursor_month:02d}"
+            if key > now.strftime('%Y-%m'):
+                break
+            dt_label = datetime(cursor_year, cursor_month, 1).strftime('%b')
+            running_users += user_month_map.get(key, 0)
+            running_families += family_month_map.get(key, 0)
+            monthly_growth.append({
+                "month": dt_label,
+                "month_key": key,
+                "users": running_users,
+                "workspaces": running_families,
+                "new_users": user_month_map.get(key, 0),
+                "new_workspaces": family_month_map.get(key, 0),
+            })
+            cursor_month += 1
+            if cursor_month > 12:
+                cursor_month = 1
+                cursor_year += 1
+
+        failed_qs = (
+            PaymentTransaction.objects.filter(status=PaymentTransaction.TransactionStatus.FAILED)
+            .select_related('family')
+            .order_by('-created_at')[:5]
+        )
+        failed_payments = [
+            {
+                "id": str(tx.id),
+                "reference": tx.reference,
+                "family_name": tx.family.name if tx.family else "",
+                "family_slug": tx.family.slug if tx.family else "",
+                "amount": str(tx.amount),
+                "currency": tx.currency,
+                "provider": tx.provider,
+                "failure_reason": (tx.error_message or f"{tx.provider} declined / failed").strip(),
+                "status": tx.status,
+                "created_at": tx.created_at.isoformat() if tx.created_at else None,
+            }
+            for tx in failed_qs
+        ]
+
         return success_response(data={
             "range": range_param if (days or range_param == 'all') else '30d',
             "timezone": "UTC",
@@ -287,6 +356,8 @@ class AdminDashboardStatsView(APIView):
                 "active_families": active_families,
                 "suspended_families": suspended_families,
                 "archived_families": archived_families,
+                "new_families_30d": new_families_30d,
+                "new_families_period": new_families_period,
                 "total_storage_bytes": storage_overview['total_bytes'],
                 "total_storage_mb": storage_overview['total_mb'],
                 "total_storage_gb": storage_overview['total_gb'],
@@ -309,6 +380,8 @@ class AdminDashboardStatsView(APIView):
             },
             "storage_by_type": storage_overview['by_type'],
             "monthly_revenue": list(monthly_map.values()),
+            "monthly_growth": monthly_growth,
+            "failed_payments": failed_payments,
             "system_health": {
                 "database_connected": db_ok,
                 "maintenance_mode": bool(cfg.get("maintenance_mode", False)),
@@ -382,7 +455,16 @@ class AdminUserListView(APIView):
                 ])
             return response
 
-        return _paginated_response(queryset, request, AdminUserListSerializer)
+        all_users_qs = User.objects.filter(deleted_at__isnull=True)
+        summary = {
+            "total_users": all_users_qs.count(),
+            "active_users": all_users_qs.filter(status=User.AccountStatus.ACTIVE).count(),
+            "suspended_users": all_users_qs.filter(status=User.AccountStatus.SUSPENDED).count(),
+            "pending_users": all_users_qs.filter(status=User.AccountStatus.PENDING).count(),
+            "new_users_30d": all_users_qs.filter(created_at__gte=timezone.now() - timedelta(days=30)).count(),
+        }
+
+        return _paginated_response(queryset, request, AdminUserListSerializer, extra={'summary': summary})
 
 
 class AdminUserDetailView(APIView):

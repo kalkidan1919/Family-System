@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="kk-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D49E6A" />
+      <stop offset="55%" stop-color="#C18B58" />
+      <stop offset="100%" stop-color="#8F5B2D" />
+    </linearGradient>
+    <linearGradient id="kk-ring" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF5EE" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#EADBC8" stop-opacity="0.45" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#kk-bg)" />
+  <rect x="7.5" y="7.5" width="49" height="49" rx="12.5" stroke="url(#kk-ring)" stroke-width="1.5" />
+  <!-- Stylised K + rooted family branch -->
+  <path
+    d="M21 18V46M21 33L38 18M27.5 27.5L41 46"
+    stroke="#FFFFFF"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Leaf / heirloom seed accent at crown -->
+  <circle cx="43.5" cy="18.5" r="3.4" fill="#FAF5EE" />
+  <path
+    d="M17.5 46H25"
+    stroke="#FAF5EE"
+    stroke-width="2.6"
+    stroke-linecap="round"
+    stroke-opacity="0.85"
+  />
+</svg>

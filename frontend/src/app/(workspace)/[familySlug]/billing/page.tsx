@@ -61,7 +61,7 @@ export default function SubscriptionBillingPage() {
     if (subRes.success && subRes.data) setSubData(subRes.data);
     if (storRes.success && storRes.data) setStorageData(storRes.data);
     if (!subRes.success) {
-      setBillingError(subRes.error?.message || "Unable to load billing information.");
+      setBillingError(tr(subRes.error?.message || "Unable to load billing information."));
     }
 
     if (invRes.success && Array.isArray(invRes.data)) {
@@ -109,7 +109,7 @@ export default function SubscriptionBillingPage() {
         credentials: "include",
       });
       if (!res.ok) {
-        setBillingError("Unable to download invoice PDF receipt.");
+        setBillingError(tr("Unable to download invoice PDF receipt."));
         return;
       }
       const blob = await res.blob();
@@ -122,7 +122,7 @@ export default function SubscriptionBillingPage() {
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
     } catch {
-      setBillingError("Network error while downloading PDF receipt.");
+      setBillingError(tr("Network error while downloading PDF receipt."));
     } finally {
       setDownloadingId(null);
     }
@@ -137,10 +137,10 @@ export default function SubscriptionBillingPage() {
     setIsCancelling(false);
     setShowCancelModal(false);
     if (res.success) {
-      setActionMsg("Auto-renewal cancelled. Your plan remains active until the end of this period.");
+      setActionMsg(tr("Auto-renewal cancelled. Your plan remains active until the end of this period."));
       await loadBilling();
     } else {
-      setBillingError(res.error?.message || "Unable to cancel subscription.");
+      setBillingError(tr(res.error?.message || "Unable to cancel subscription."));
     }
   };
 
@@ -152,10 +152,10 @@ export default function SubscriptionBillingPage() {
     });
     setIsResuming(false);
     if (res.success) {
-      setActionMsg("Subscription auto-renewal restored.");
+      setActionMsg(tr("Subscription auto-renewal restored."));
       await loadBilling();
     } else {
-      setBillingError(res.error?.message || "Unable to resume subscription.");
+      setBillingError(tr(res.error?.message || "Unable to resume subscription."));
     }
   };
 
@@ -245,7 +245,7 @@ export default function SubscriptionBillingPage() {
         ) : (
           <>
             {/* Active Plan Card */}
-            <div className="rounded-3xl border border-[#C18B58]/30 bg-gradient-to-r from-white via-[#FAF5EE] to-white p-6 shadow-sm md:p-8">
+            <div className="rounded-3xl border border-[#C18B58]/30 bg-gradient-to-r from-white via-[#FAF5EE] to-white dark:from-[#1D1814] dark:via-[#231D17] dark:to-[#1D1814] p-6 shadow-sm md:p-8">
               <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -360,7 +360,7 @@ export default function SubscriptionBillingPage() {
             </div>
 
             {/* Payment Transactions & Invoices History */}
-            <div className="mt-10 rounded-3xl border border-[#EAE3D6] bg-white shadow-sm overflow-hidden">
+            <div className="mt-10 rounded-3xl border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] shadow-sm overflow-hidden">
               <div className="border-b border-[#EAE3D6] px-6 py-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
