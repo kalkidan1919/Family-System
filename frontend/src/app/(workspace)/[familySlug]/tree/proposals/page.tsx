@@ -442,7 +442,7 @@ export default function TreeProposalsPage() {
       {loading ? (
         <div className="bg-white rounded-xl p-12 border border-[#EAE3D6] flex flex-col items-center justify-center text-xs text-[#5A5A5A]">
           <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
-          <span>Loading proposals...</span>
+          <span>{tr("Loading proposals...")}</span>
         </div>
       ) : activeTab === "pending" ? (
         <div className="space-y-4">
@@ -589,7 +589,7 @@ export default function TreeProposalsPage() {
                         className="px-4 py-2 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#7A7A7A] hover:text-red-600 transition-colors flex items-center space-x-1"
                       >
                         <X className="w-3.5 h-3.5" />
-                        <span>Reject</span>
+                        <span>{tr("Reject")}</span>
                       </button>
                       <button
                         type="button"
@@ -598,7 +598,7 @@ export default function TreeProposalsPage() {
                         className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>Approve &amp; Merge into Tree</span>
+                        <span>{tr("Approve & Merge into Tree")}</span>
                       </button>
                     </div>
                   </div>
@@ -611,17 +611,17 @@ export default function TreeProposalsPage() {
         <div className="bg-white rounded-xl border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] overflow-hidden">
           {historyList.length === 0 ? (
             <p className="p-8 text-center text-xs text-[#7A7A7A]">
-              No reviewed proposals recorded yet.
+              {tr("No reviewed proposals recorded yet.")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-[#EAE3D6] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A]">
-                    <th className="py-3 px-6 font-semibold">Change</th>
-                    <th className="py-3 px-4 font-semibold">Proposed By</th>
-                    <th className="py-3 px-4 font-semibold">Date</th>
-                    <th className="py-3 px-4 font-semibold">Status</th>
+                    <th className="py-3 px-6 font-semibold">{tr("Change")}</th>
+                    <th className="py-3 px-4 font-semibold">{tr("Proposed By")}</th>
+                    <th className="py-3 px-4 font-semibold">{tr("Date")}</th>
+                    <th className="py-3 px-4 font-semibold">{tr("Status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F6F1E9]">
@@ -632,7 +632,7 @@ export default function TreeProposalsPage() {
                         <p className="text-[11px] text-[#7A7A7A]">{item.relationshipSummary}</p>
                         {item.reviewNotes && (
                           <p className="text-[11px] text-[#5A5A5A] italic mt-0.5">
-                            Note: {item.reviewNotes}
+                            {tr("Note:")} {item.reviewNotes}
                           </p>
                         )}
                       </td>
@@ -646,7 +646,7 @@ export default function TreeProposalsPage() {
                               : "bg-red-100 text-red-800"
                           }`}
                         >
-                          {item.status}
+                          {tr(item.status)}
                         </span>
                       </td>
                     </tr>
@@ -663,22 +663,22 @@ export default function TreeProposalsPage() {
             <div className="flex items-center space-x-2 pb-2 border-b border-[#F6F1E9]">
               <Link2 className="w-4 h-4 text-[#C18B58]" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                Request Cross-Space Person Identity Connection
+                {tr("Request Cross-Space Person Identity Connection")}
               </h2>
             </div>
             <p className="text-xs text-[#5A5A5A] font-light">
-              Verify that two separate Person profiles in two Family Spaces you belong to represent the same real individual. Person records remain completely separate, and both Family Spaces must approve before the link becomes active.
+              {tr("Verify that two separate Person profiles in two Family Spaces you belong to represent the same real individual. Person records remain completely separate, and both Family Spaces must approve before the link becomes active.")}
             </p>
 
             {myFamilies.length < 2 ? (
               <p className="text-xs text-[#7A7A7A]">
-                You currently belong to only one Family Space. Join or create another Family Space to link shared person identities across spaces.
+                {tr("You currently belong to only one Family Space. Join or create another Family Space to link shared person identities across spaces.")}
               </p>
             ) : (
               <form onSubmit={handleRequestCrossSpaceLink} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-3.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6] space-y-2.5">
-                    <label className="block font-semibold text-[#2B2B2B]">Family Space A</label>
+                    <label className="block font-semibold text-[#2B2B2B]">{tr("Family Space A")}</label>
                     <select
                       value={spaceASlug}
                       onChange={(e) => setSpaceASlug(e.target.value)}
@@ -686,17 +686,17 @@ export default function TreeProposalsPage() {
                     >
                       {myFamilies.map((f) => (
                         <option key={f.id} value={f.slug}>
-                          {f.name} ({f.settings?.allow_cross_space_linking ? "Linking enabled" : "Linking disabled"})
+                          {f.name} ({f.settings?.allow_cross_space_linking ? tr("Linking enabled") : tr("Linking disabled")})
                         </option>
                       ))}
                     </select>
-                    <label className="block font-medium text-[#5A5A5A]">Person in Space A</label>
+                    <label className="block font-medium text-[#5A5A5A]">{tr("Person in Space A")}</label>
                     <select
                       value={personAId}
                       onChange={(e) => setPersonAId(e.target.value)}
                       className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
-                      <option value="">-- Select person --</option>
+                      <option value="">-- {tr("Select person")} --</option>
                       {spaceAPersons.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.full_name} {p.birth_year ? `(${p.birth_year})` : ""}
@@ -706,28 +706,28 @@ export default function TreeProposalsPage() {
                   </div>
 
                   <div className="p-3.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6] space-y-2.5">
-                    <label className="block font-semibold text-[#2B2B2B]">Family Space B</label>
+                    <label className="block font-semibold text-[#2B2B2B]">{tr("Family Space B")}</label>
                     <select
                       value={spaceBSlug}
                       onChange={(e) => setSpaceBSlug(e.target.value)}
                       className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
-                      <option value="">-- Select second Family Space --</option>
+                      <option value="">-- {tr("Select second Family Space")} --</option>
                       {myFamilies
                         .filter((f) => f.slug !== spaceASlug)
                         .map((f) => (
                           <option key={f.id} value={f.slug}>
-                            {f.name} ({f.settings?.allow_cross_space_linking ? "Linking enabled" : "Linking disabled"})
+                            {f.name} ({f.settings?.allow_cross_space_linking ? tr("Linking enabled") : tr("Linking disabled")})
                           </option>
                         ))}
                     </select>
-                    <label className="block font-medium text-[#5A5A5A]">Matching Person in Space B</label>
+                    <label className="block font-medium text-[#5A5A5A]">{tr("Matching Person in Space B")}</label>
                     <select
                       value={personBId}
                       onChange={(e) => setPersonBId(e.target.value)}
                       className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
-                      <option value="">-- Select person --</option>
+                      <option value="">-- {tr("Select person")} --</option>
                       {spaceBPersons.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.full_name} {p.birth_year ? `(${p.birth_year})` : ""}

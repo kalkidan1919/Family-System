@@ -124,19 +124,19 @@ export default function AdminSupportPage() {
           </div>
         ) : tickets.length === 0 ? (
           <div className="p-10 text-center text-xs text-[#736B5E]">
-            No support tickets matched the selected filters.
+            {tr("No support tickets matched the selected filters.")}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
                 <tr>
-                  <th className="py-3.5 pl-6 pr-3">Ticket #</th>
-                  <th className="px-3 py-3.5">Subject &amp; Category</th>
-                  <th className="px-3 py-3.5">Submitter / Workspace</th>
-                  <th className="px-3 py-3.5">Priority</th>
-                  <th className="px-3 py-3.5">Status</th>
-                  <th className="py-3.5 pl-3 pr-6 text-right">Manage</th>
+                  <th className="py-3.5 pl-6 pr-3">{tr("Ticket #")}</th>
+                  <th className="px-3 py-3.5">{tr("Subject & Category")}</th>
+                  <th className="px-3 py-3.5">{tr("Submitter / Workspace")}</th>
+                  <th className="px-3 py-3.5">{tr("Priority")}</th>
+                  <th className="px-3 py-3.5">{tr("Status")}</th>
+                  <th className="py-3.5 pl-3 pr-6 text-right">{tr("Manage")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EAE3D6]">
@@ -182,7 +182,7 @@ export default function AdminSupportPage() {
                         href={`/admin/support/${t.id}`}
                         className="inline-flex items-center gap-1 rounded-xl bg-[#FAF5EE] px-3 py-1.5 font-semibold text-[#C18B58] hover:bg-[#F3E9DC]"
                       >
-                        <span>Respond</span>
+                        <span>{tr("Respond")}</span>
                         <ChevronRight className="h-3.5 w-3.5" />
                       </Link>
                     </td>
@@ -197,7 +197,7 @@ export default function AdminSupportPage() {
       {pagination.total_pages > 1 && (
         <div className="mt-5 flex items-center justify-between text-xs text-[#736B5E]">
           <span>
-            Page {pagination.current_page} of {pagination.total_pages}
+            {tr("Page")} {pagination.current_page} {tr("of")} {pagination.total_pages}
           </span>
           <div className="flex gap-2">
             <button
@@ -206,7 +206,7 @@ export default function AdminSupportPage() {
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
             >
-              Previous
+              {tr("Previous")}
             </button>
             <button
               type="button"
@@ -214,7 +214,7 @@ export default function AdminSupportPage() {
               onClick={() => setPage((p) => p + 1)}
               className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
             >
-              Next
+              {tr("Next")}
             </button>
           </div>
         </div>

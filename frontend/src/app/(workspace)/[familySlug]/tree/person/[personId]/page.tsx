@@ -338,15 +338,15 @@ export default function PersonProfilePage() {
     });
     setRelBusy(false);
     if (res.success) {
-      setEditFeedback({ type: "success", text: res.message || "Relationship type updated." });
+      setEditFeedback({ type: "success", text: res.message || tr("Relationship type updated.") });
       await loadPerson();
     } else {
-      setEditFeedback({ type: "error", text: res.error?.message || "Failed to update relationship." });
+      setEditFeedback({ type: "error", text: res.error?.message || tr("Failed to update relationship.") });
     }
   };
 
   const handleRemoveRel = async (kind: "parent-child" | "partner", relationshipId: string, label: string) => {
-    if (!confirm(`Remove relationship with ${label}? Managers remove immediately; ordinary members submit a removal proposal.`)) {
+    if (!confirm(`${tr("Remove relationship with")} ${label}? ${tr("Managers remove immediately; ordinary members submit a removal proposal.")}`)) {
       return;
     }
     setRelBusy(true);
@@ -355,10 +355,10 @@ export default function PersonProfilePage() {
     });
     setRelBusy(false);
     if (res.success) {
-      setEditFeedback({ type: "success", text: res.message || "Relationship removed or queued for approval." });
+      setEditFeedback({ type: "success", text: res.message || tr("Relationship removed or queued for approval.") });
       await loadPerson();
     } else {
-      setEditFeedback({ type: "error", text: res.error?.message || "Failed to remove relationship." });
+      setEditFeedback({ type: "error", text: res.error?.message || tr("Failed to remove relationship.") });
     }
   };
 
@@ -746,17 +746,17 @@ export default function PersonProfilePage() {
               >
                 {newRelKind === "PARTNER" ? (
                   <>
-                    <option value="MARRIED">Married</option>
-                    <option value="PARTNER">Partner</option>
-                    <option value="ENGAGED">Engaged</option>
-                    <option value="DIVORCED">Divorced</option>
+                    <option value="MARRIED">{tr("Married")}</option>
+                    <option value="PARTNER">{tr("Partner")}</option>
+                    <option value="ENGAGED">{tr("Engaged")}</option>
+                    <option value="DIVORCED">{tr("Divorced")}</option>
                   </>
                 ) : (
                   <>
-                    <option value="BIOLOGICAL">Biological</option>
-                    <option value="ADOPTIVE">Adoptive</option>
-                    <option value="STEP">Step</option>
-                    <option value="FOSTER">Foster</option>
+                    <option value="BIOLOGICAL">{tr("Biological")}</option>
+                    <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                    <option value="STEP">{tr("Step")}</option>
+                    <option value="FOSTER">{tr("Foster")}</option>
                   </>
                 )}
               </select>
@@ -809,7 +809,7 @@ export default function PersonProfilePage() {
                           disabled={relBusy}
                           onClick={() => handleRemoveRel("parent-child", p.relationship_id, p.full_name)}
                           className="p-1 rounded text-red-700 hover:bg-red-50"
-                          title="Remove parent relationship"
+                          title={tr("Remove parent relationship")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -855,7 +855,7 @@ export default function PersonProfilePage() {
                           disabled={relBusy}
                           onClick={() => handleRemoveRel("partner", pt.relationship_id, pt.full_name)}
                           className="p-1 rounded text-red-700 hover:bg-red-50"
-                          title="Remove partner relationship"
+                          title={tr("Remove partner relationship")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -920,7 +920,7 @@ export default function PersonProfilePage() {
                           disabled={relBusy}
                           onClick={() => handleRemoveRel("parent-child", c.relationship_id, c.full_name)}
                           className="p-1 rounded text-red-700 hover:bg-red-50"
-                          title="Remove child relationship"
+                          title={tr("Remove child relationship")}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

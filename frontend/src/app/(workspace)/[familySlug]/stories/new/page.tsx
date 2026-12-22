@@ -77,7 +77,7 @@ export default function CreateStoryPage() {
     });
     setUploadingAudio(false);
     if (!res.success || !res.data?.url) {
-      setErrorMsg(res.error?.message || "Failed to upload audio recording.");
+      setErrorMsg(res.error?.message || tr("Failed to upload audio recording."));
       return;
     }
     setAudioUrl(res.data.url);
@@ -94,7 +94,7 @@ export default function CreateStoryPage() {
       return;
     }
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setErrorMsg("Microphone recording is not supported in this browser. Please upload an audio file instead.");
+      setErrorMsg(tr("Microphone recording is not supported in this browser. Please upload an audio file instead."));
       return;
     }
     try {
@@ -128,7 +128,7 @@ export default function CreateStoryPage() {
         }
       }, 1000);
     } catch {
-      setErrorMsg("Microphone permission denied or unavailable. You can upload an audio file instead.");
+      setErrorMsg(tr("Microphone permission denied or unavailable. You can upload an audio file instead."));
     }
   };
 
@@ -163,7 +163,7 @@ export default function CreateStoryPage() {
     if (res.success) {
       router.push(`/${slug}/stories`);
     } else {
-      setErrorMsg(res.error?.message || "Failed to publish story.");
+      setErrorMsg(res.error?.message || tr("Failed to publish story."));
     }
   };
 
@@ -277,7 +277,7 @@ export default function CreateStoryPage() {
               {uploadingAudio
                 ? tr("Uploading audio...")
                 : isRecording
-                ? `Recording: ${String(Math.floor(recordSeconds / 60)).padStart(2, "0")}:${String(recordSeconds % 60).padStart(2, "0")}`
+                ? `${tr("Recording")}: ${String(Math.floor(recordSeconds / 60)).padStart(2, "0")}:${String(recordSeconds % 60).padStart(2, "0")}`
                 : audioUrl
                 ? tr("Audio attached")
                 : tr("Optional Audio")}

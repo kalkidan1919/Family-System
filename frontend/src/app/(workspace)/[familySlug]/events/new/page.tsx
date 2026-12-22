@@ -841,11 +841,11 @@ export default function CreateEventPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <span>Publishing Event...</span>
+                  <span>{tr("Publishing Event...")}</span>
                 ) : step === 3 ? (
-                  <span>Publish &amp; Generate QR</span>
+                  <span>{tr("Publish & Generate QR")}</span>
                 ) : (
-                  <span>Continue to Step {step + 1}</span>
+                  <span>{tr("Continue to Step")} {step + 1}</span>
                 )}
               </button>
             </div>

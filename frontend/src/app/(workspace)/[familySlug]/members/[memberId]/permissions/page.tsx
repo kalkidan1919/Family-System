@@ -49,10 +49,10 @@ export default function MemberPermissionsPage() {
           setSelectedRole(found.role?.code || "FAMILY_VIEWER");
           setNickname(found.nickname || "");
         } else {
-          setErrorMsg("Family member record was not found.");
+          setErrorMsg(tr("Family member record was not found."));
         }
       } else {
-        setErrorMsg(res.error?.message || "Unable to load family member.");
+        setErrorMsg(res.error?.message || tr("Unable to load family member."));
       }
       setFetching(false);
     }
@@ -146,7 +146,7 @@ export default function MemberPermissionsPage() {
 
     setLoading(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Failed to update member role.");
+      setErrorMsg(res.error?.message || tr("Failed to update member role."));
       return;
     }
     setSaved(true);
@@ -216,8 +216,8 @@ export default function MemberPermissionsPage() {
                   type="text"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  placeholder="e.g. Maternal Aunt, Elder Cousin"
-                  className="w-full px-3.5 py-2 rounded-lg border border-border text-xs text-charcoal-900 bg-white focus:outline-none focus:ring-1 focus:ring-gold-500"
+                  placeholder={tr("e.g. Maternal Aunt, Elder Cousin")}
+                  className="w-full px-3.5 py-2 rounded-lg border border-border dark:border-[#2D2D34] text-xs text-charcoal-900 dark:text-[#FAFAFA] bg-white dark:bg-[#1C1C22] focus:outline-none focus:ring-1 focus:ring-gold-500"
                 />
               </div>
 

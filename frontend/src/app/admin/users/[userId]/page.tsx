@@ -94,7 +94,7 @@ export default function AdminUserDetailsPage() {
       <div className="p-6 md:p-10 space-y-4">
         <Link href="/admin/users" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E] hover:text-[#2B2B2B]">
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Users</span>
+          <span>{tr("Back to Users")}</span>
         </Link>
         <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-xs text-red-800 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -118,9 +118,9 @@ export default function AdminUserDetailsPage() {
         </Link>
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
-            <span>Platform</span>
+            <span>{tr("Platform")}</span>
             <span>/</span>
-            <span>Users</span>
+            <span>{tr("Users")}</span>
             <span>/</span>
             <span className="font-mono">{String(user.id).slice(0, 8)}</span>
           </div>
@@ -174,27 +174,27 @@ export default function AdminUserDetailsPage() {
 
           <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 text-xs">
             <div>
-              <span className="text-[#736B5E]">Registered:</span>
+              <span className="text-[#736B5E]">{tr("Registered:")}</span>
               <p className="mt-0.5 font-semibold text-[#2B2B2B]">
                 {new Date(user.created_at).toLocaleString()}
               </p>
             </div>
             <div>
-              <span className="text-[#736B5E]">Last Sign-In:</span>
+              <span className="text-[#736B5E]">{tr("Last Sign-In:")}</span>
               <p className="mt-0.5 font-semibold text-[#2B2B2B]">
-                {user.last_login_at ? new Date(user.last_login_at).toLocaleString() : "Never recorded"}
+                {user.last_login_at ? new Date(user.last_login_at).toLocaleString() : tr("Never recorded")}
               </p>
             </div>
             <div>
-              <span className="text-[#736B5E]">Email Verification:</span>
+              <span className="text-[#736B5E]">{tr("Email Verification:")}</span>
               <p className={`mt-0.5 font-semibold ${user.is_verified ? "text-[#4A7C59]" : "text-amber-700"}`}>
-                {user.is_verified ? "✓ Verified" : "Pending verification"}
+                {user.is_verified ? `✓ ${tr("Verified")}` : tr("Pending verification")}
               </p>
             </div>
             <div>
-              <span className="text-[#736B5E]">Phone / Preferred Language:</span>
+              <span className="text-[#736B5E]">{tr("Phone / Preferred Language:")}</span>
               <p className="mt-0.5 font-semibold text-[#2B2B2B]">
-                {user.phone_number || "Not provided"} · {String(user.preferred_language || "en").toUpperCase()}
+                {user.phone_number || tr("Not provided")} · {String(user.preferred_language || "en").toUpperCase()}
               </p>
             </div>
           </div>
@@ -205,7 +205,7 @@ export default function AdminUserDetailsPage() {
               className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
             >
               <Mail className="h-4 w-4" />
-              <span>Send Official Notice</span>
+              <span>{tr("Send Official Notice")}</span>
             </Link>
 
             <Link
@@ -299,7 +299,7 @@ export default function AdminUserDetailsPage() {
                     href={`/admin/workspaces/${ws.family_id}`}
                     className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:underline"
                   >
-                    <span>Workspace Info</span>
+                    <span>{tr("Workspace Info")}</span>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 </div>

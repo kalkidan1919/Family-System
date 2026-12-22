@@ -102,7 +102,7 @@ export default function AdminTicketDetailPage() {
       <div className="p-6 md:p-10 space-y-4">
         <Link href="/admin/support" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E]">
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Support Tickets</span>
+          <span>{tr("Back to Support Tickets")}</span>
         </Link>
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">{errorMsg}</div>
       </div>
@@ -169,13 +169,13 @@ export default function AdminTicketDetailPage() {
           </div>
 
           <div className="mt-4 rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 text-xs text-[#2B2B2B]">
-            <p className="font-semibold text-[#736B5E] mb-1">Initial Description</p>
+            <p className="font-semibold text-[#736B5E] mb-1">{tr("Initial Description")}</p>
             <p className="whitespace-pre-wrap">{ticket.description}</p>
           </div>
 
           <div className="mt-6 space-y-3">
             {messages.length === 0 ? (
-              <p className="text-xs text-[#736B5E]">No replies posted yet.</p>
+              <p className="text-xs text-[#736B5E]">{tr("No replies posted yet.")}</p>
             ) : (
               messages.map((m) => (
                 <div
@@ -191,7 +191,7 @@ export default function AdminTicketDetailPage() {
                       {m.sender_name}{" "}
                       {m.is_internal_note && (
                         <span className="ml-1 rounded bg-amber-200/70 px-1.5 py-0.5 text-[10px] text-amber-900">
-                          Internal Staff Note (Hidden from User)
+                          {tr("Internal Staff Note (Hidden from User)")}
                         </span>
                       )}
                     </span>
@@ -208,21 +208,21 @@ export default function AdminTicketDetailPage() {
           <form onSubmit={handleSubmitUpdate} className="mt-6 border-t border-[#F2ECE1] pt-5 space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold mb-1">Update Status</label>
+                <label className="block font-semibold mb-1">{tr("Update Status")}</label>
                 <select
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
                   className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs font-semibold"
                 >
-                  <option value="OPEN">OPEN</option>
-                  <option value="IN_PROGRESS">IN_PROGRESS</option>
-                  <option value="WAITING_USER">WAITING_USER</option>
-                  <option value="RESOLVED">RESOLVED</option>
-                  <option value="CLOSED">CLOSED</option>
+                  <option value="OPEN">{tr("OPEN")}</option>
+                  <option value="IN_PROGRESS">{tr("IN_PROGRESS")}</option>
+                  <option value="WAITING_USER">{tr("WAITING_USER")}</option>
+                  <option value="RESOLVED">{tr("RESOLVED")}</option>
+                  <option value="CLOSED">{tr("CLOSED")}</option>
                 </select>
               </div>
               <div>
-                <label className="block font-semibold mb-1">Visibility Mode</label>
+                <label className="block font-semibold mb-1">{tr("Visibility Mode")}</label>
                 <div className="grid grid-cols-1 gap-2">
                   <button
                     type="button"

@@ -260,7 +260,7 @@ export default function EventDetailsPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3.5 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
             >
               <QrCode className="h-4 w-4" />
-              <span>Event QR Card</span>
+              <span>{tr("Event QR Card")}</span>
             </Link>
             <button
               type="button"
@@ -269,7 +269,7 @@ export default function EventDetailsPage() {
               className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#9A3B3B] hover:bg-red-50 disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete</span>
+              <span>{tr("Delete")}</span>
             </button>
           </div>
         </div>

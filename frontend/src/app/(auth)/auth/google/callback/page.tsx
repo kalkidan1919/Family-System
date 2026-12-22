@@ -129,9 +129,14 @@ function GoogleCallbackContent() {
   );
 }
 
+function GoogleCallbackFallback() {
+  const { tr } = useLanguage();
+  return <div className="p-12 text-center text-sm text-[#5A5A5A]">{tr("Signing in with Google...")}</div>;
+}
+
 export default function GoogleCallbackPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-sm text-[#5A5A5A]">Signing in with Google...</div>}>
+    <Suspense fallback={<GoogleCallbackFallback />}>
       <GoogleCallbackContent />
     </Suspense>
   );

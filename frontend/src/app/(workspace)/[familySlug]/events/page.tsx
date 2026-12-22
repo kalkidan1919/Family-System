@@ -498,7 +498,7 @@ export default function FamilyEventsPage() {
                     href={`/${slug}/events/${evt.slug}`}
                     className="inline-flex items-center gap-1 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-medium text-white hover:bg-[#A97544]"
                   >
-                    <span>View Hub</span>
+                    <span>{tr("View Hub")}</span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>

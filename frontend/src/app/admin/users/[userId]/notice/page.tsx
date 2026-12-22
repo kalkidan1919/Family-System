@@ -103,7 +103,7 @@ export default function SendAccountNoticePage() {
         ) : user ? (
           <form onSubmit={handleSend} className="space-y-6 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
             <div>
-              <label className="block text-xs font-semibold text-[#2B2B2B]">Recipient Email</label>
+              <label className="block text-xs font-semibold text-[#2B2B2B]">{tr("Recipient Email")}</label>
               <input
                 type="email"
                 disabled
@@ -113,7 +113,7 @@ export default function SendAccountNoticePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#2B2B2B]">Subject Line *</label>
+              <label className="block text-xs font-semibold text-[#2B2B2B]">{tr("Subject Line")} *</label>
               <input
                 type="text"
                 required
@@ -124,7 +124,7 @@ export default function SendAccountNoticePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#2B2B2B]">Notice Body *</label>
+              <label className="block text-xs font-semibold text-[#2B2B2B]">{tr("Notice Body")} *</label>
               <textarea
                 rows={6}
                 required
@@ -139,7 +139,7 @@ export default function SendAccountNoticePage() {
                 href={`/admin/users/${userId}`}
                 className="rounded-xl border border-[#EAE3D6] px-4 py-2.5 text-xs font-semibold text-[#736B5E]"
               >
-                Cancel
+                {tr("Cancel")}
               </Link>
               <button
                 type="submit"
@@ -147,7 +147,7 @@ export default function SendAccountNoticePage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>{isSending ? "Sending..." : "Send Official Notice"}</span>
+                <span>{isSending ? tr("Sending...") : tr("Send Official Notice")}</span>
               </button>
             </div>
           </form>

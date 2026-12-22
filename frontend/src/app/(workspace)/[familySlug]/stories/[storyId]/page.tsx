@@ -33,7 +33,7 @@ export default function StoryReaderPage() {
       if (res.success && res.data) {
         setLiveStory(res.data);
       } else {
-        setErrorMsg(res.error?.message || "Story not found in this Family Space.");
+        setErrorMsg(res.error?.message || tr("Story not found in this Family Space."));
       }
       setLoading(false);
     }

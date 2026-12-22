@@ -213,19 +213,19 @@ export default function FamilyDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-8 space-y-6">
           {/* Recent Stories Card */}
-          <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-xs">
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#F6F1E9]">
+          <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] p-6 shadow-xs">
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#F6F1E9] dark:border-[#2D2D34]">
               <div>
-                <h3 className="font-serif text-xl font-bold text-[#2B2B2B]">
+                <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Recent Stories & Oral Histories")}
                 </h3>
-                <p className="text-xs text-[#5A5A5A] font-light mt-0.5">
+                <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light mt-0.5">
                   {tr("Biographies and family histories preserved in this workspace.")}
                 </p>
               </div>
               <Link
                 href={`/${slug}/stories`}
-                className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center"
+                className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center shrink-0"
               >
                 {tr("View all stories")} <ArrowRight className="w-3.5 h-3.5 ml-1" />
               </Link>
@@ -236,7 +236,7 @@ export default function FamilyDashboardPage() {
                 <Loader2 className="w-5 h-5 animate-spin text-[#C18B58]" />
               </div>
             ) : recentStories.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#EAE3D6] p-6 text-center text-xs text-[#736B5E]">
+              <div className="rounded-lg border border-dashed border-[#EAE3D6] dark:border-[#2D2D34] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("No stories recorded yet.")}{" "}
                 <Link href={`/${slug}/stories/new`} className="font-semibold text-[#C18B58] hover:underline">
                   {tr("Write the first family story")} &rarr;
@@ -248,13 +248,13 @@ export default function FamilyDashboardPage() {
                   <Link
                     key={st.id}
                     href={`/${slug}/stories/${st.id}`}
-                    className="block p-4 rounded-lg bg-[#F6F1E9]/50 border border-[#EAE3D6] hover:border-[#C18B58] transition"
+                    className="block p-4 rounded-lg bg-[#F6F1E9]/50 dark:bg-[#1C1C22] border border-[#EAE3D6] dark:border-[#2D2D34] hover:border-[#C18B58] transition"
                   >
-                    <h4 className="font-serif font-bold text-sm text-[#2B2B2B]">{st.title}</h4>
+                    <h4 className="font-serif font-bold text-sm text-[#2B2B2B] dark:text-[#FAFAFA]">{st.title}</h4>
                     {st.summary && (
-                      <p className="text-xs text-[#5A5A5A] mt-1 line-clamp-2 font-light">{st.summary}</p>
+                      <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] mt-1 line-clamp-2 font-light">{st.summary}</p>
                     )}
-                    <div className="flex items-center space-x-4 mt-2 text-[11px] text-[#7A7A7A]">
+                    <div className="flex items-center space-x-4 mt-2 text-[11px] text-[#7A7A7A] dark:text-[#9F9587]">
                       {st.author_name && <span>{st.author_name}</span>}
                       {st.created_at && <span>{new Date(st.created_at).toLocaleDateString()}</span>}
                     </div>
@@ -265,21 +265,21 @@ export default function FamilyDashboardPage() {
           </div>
 
           {/* Real Upcoming Events */}
-          <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-xs">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#F6F1E9]">
-              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+          <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] p-6 shadow-xs">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#F6F1E9] dark:border-[#2D2D34]">
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Upcoming Milestones & Celebrations")}
               </h3>
               <Link
                 href={`/${slug}/events/new`}
-                className="text-xs font-semibold text-[#C18B58] hover:underline"
+                className="text-xs font-semibold text-[#C18B58] hover:underline shrink-0"
               >
                 {tr("Create Event +")}
               </Link>
             </div>
 
             {upcomingEvents.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#EAE3D6] p-6 text-center text-xs text-[#736B5E]">
+              <div className="rounded-lg border border-dashed border-[#EAE3D6] dark:border-[#2D2D34] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("No upcoming events scheduled.")}{" "}
                 <Link href={`/${slug}/events/new`} className="font-semibold text-[#C18B58] hover:underline">
                   {tr("Schedule an event")} &rarr;
@@ -295,18 +295,18 @@ export default function FamilyDashboardPage() {
                     <Link
                       key={ev.id}
                       href={`/${slug}/events/${ev.slug || ev.id}`}
-                      className="p-3.5 rounded-lg border border-[#EAE3D6] hover:border-[#C18B58] flex items-start space-x-3 transition"
+                      className="p-3.5 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] hover:border-[#C18B58] dark:bg-[#1C1C22]/50 flex items-start space-x-3 transition"
                     >
-                      <div className="w-10 h-10 rounded-lg bg-[#F6F1E9] text-[#C18B58] flex flex-col items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-lg bg-[#F6F1E9] dark:bg-[#241E17] text-[#C18B58] flex flex-col items-center justify-center shrink-0">
                         <span className="text-[10px] font-bold uppercase">{month}</span>
                         <span className="text-sm font-serif font-bold leading-none">{day}</span>
                       </div>
                       <div className="min-w-0">
-                        <h5 className="font-serif font-bold text-xs text-[#2B2B2B] truncate">
+                        <h5 className="font-serif font-bold text-xs text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
                           {ev.title}
                         </h5>
                         {ev.location_name && (
-                          <p className="text-[11px] text-[#7A7A7A] mt-0.5 flex items-center gap-1 truncate">
+                          <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-0.5 flex items-center gap-1 truncate">
                             <MapPin className="w-3 h-3 text-[#C18B58] shrink-0" />
                             <span className="truncate">{ev.location_name}</span>
                           </p>
@@ -320,11 +320,66 @@ export default function FamilyDashboardPage() {
           </div>
         </div>
 
-        {/* Right Column: Recent Vault Uploads */}
+        {/* Right Column: Quick Actions & Recent Vault Uploads */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-xs">
+          <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] p-6 shadow-xs space-y-3">
+            <h3 className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mb-2 uppercase tracking-wider">
+              {tr("Quick Actions")}
+            </h3>
+            <Link
+              href={`/${slug}/tree`}
+              className="w-full py-2.5 px-3 rounded-lg border border-[#D5C9B8] dark:border-[#2D2D34] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:border-[#C18B58] transition-colors flex items-center justify-between"
+            >
+              <span className="flex items-center">
+                <Plus className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
+                {tr("Add Person to Tree")}
+              </span>
+              <span className="text-xs">&rarr;</span>
+            </Link>
+            {(access.loading ||
+              access.isOwner ||
+              access.isSteward ||
+              ["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(
+                access.roleCode
+              )) && (
+              <>
+                <Link
+                  href={`/${slug}/stories/new`}
+                  className="w-full py-2.5 px-3 rounded-lg border border-[#D5C9B8] dark:border-[#2D2D34] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:border-[#C18B58] transition-colors flex items-center justify-between"
+                >
+                  <span className="flex items-center">
+                    <BookOpen className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
+                    {tr("Write or Record Story")}
+                  </span>
+                  <span className="text-xs">&rarr;</span>
+                </Link>
+                <Link
+                  href={`/${slug}/memories/upload`}
+                  className="w-full py-2.5 px-3 rounded-lg border border-[#D5C9B8] dark:border-[#2D2D34] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:border-[#C18B58] transition-colors flex items-center justify-between"
+                >
+                  <span className="flex items-center">
+                    <Mic className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
+                    {tr("Upload Memory")}
+                  </span>
+                  <span className="text-xs">&rarr;</span>
+                </Link>
+                <Link
+                  href={`/${slug}/events/new`}
+                  className="w-full py-2.5 px-3 rounded-lg border border-[#D5C9B8] dark:border-[#2D2D34] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:border-[#C18B58] transition-colors flex items-center justify-between"
+                >
+                  <span className="flex items-center">
+                    <QrCode className="w-3.5 h-3.5 mr-2 text-[#C18B58]" />
+                    {tr("Create Event & QR")}
+                  </span>
+                  <span className="text-xs">&rarr;</span>
+                </Link>
+              </>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] p-6 shadow-xs">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-serif text-sm font-bold text-[#2B2B2B] uppercase tracking-wider">
+              <h3 className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA] uppercase tracking-wider">
                 {tr("Recent Memories")}
               </h3>
               <Link href={`/${slug}/memories`} className="text-[11px] font-semibold text-[#C18B58] hover:underline">
@@ -332,19 +387,19 @@ export default function FamilyDashboardPage() {
               </Link>
             </div>
             {recentMemories.length === 0 ? (
-              <p className="text-xs text-[#7A7A7A]">{tr("No memories uploaded yet.")}</p>
+              <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("No memories uploaded yet.")}</p>
             ) : (
               <div className="space-y-3 text-xs">
                 {recentMemories.map((m) => (
                   <Link
                     key={m.id}
                     href={`/${slug}/memories/${m.id}`}
-                    className="flex items-start space-x-3 pb-3 border-b border-[#F6F1E9] last:border-b-0 last:pb-0 hover:opacity-80"
+                    className="flex items-start space-x-3 pb-3 border-b border-[#F6F1E9] dark:border-[#2D2D34] last:border-b-0 last:pb-0 hover:opacity-80"
                   >
                     <div className="w-2 h-2 rounded-full bg-[#C18B58] mt-1.5 shrink-0" />
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#2B2B2B] truncate">{m.title}</p>
-                      <span className="text-[10px] text-[#7A7A7A]">
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{m.title}</p>
+                      <span className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
                         {m.uploader_name || tr("Family Member")} &bull;{" "}
                         {new Date(m.created_at).toLocaleDateString()}
                       </span>

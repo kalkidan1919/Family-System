@@ -905,11 +905,11 @@ export default function FamilyTreePage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between pb-6 border-b border-[#EAE3D6] gap-4">
         <div>
           <div className="flex items-center space-x-2 text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold mb-1">
-            <span>FAMILY CONNECTIONS</span>
+            <span>{tr("FAMILY CONNECTIONS")}</span>
             <span>·</span>
             <span className="text-[#C18B58]">
-              {persons.length} {persons.length === 1 ? "relative" : "relatives"} · {generationNumbers.length || 0}{" "}
-              {generationNumbers.length === 1 ? "generation" : "generations"}
+              {persons.length} {persons.length === 1 ? tr("relative") : tr("relatives")} · {generationNumbers.length || 0}{" "}
+              {generationNumbers.length === 1 ? tr("generation") : tr("generations")}
             </span>
           </div>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">{t("tree.title")}</h1>
@@ -967,12 +967,12 @@ export default function FamilyTreePage() {
             <UserCheck className="w-4 h-4 text-[#C18B58]" />
             <span>
               {callerPendingPersonId
-                ? `Your request to link your account to "${personById[callerPendingPersonId]?.fullName || "profile"}" is awaiting Owner verification.`
-                : "Your KinKeep account is not yet linked to your profile in this tree. Click your node below to link your account and unlock automatic \"Find My Relationship\"."}
+                ? `${tr("Your request to link your account to")} "${personById[callerPendingPersonId]?.fullName || tr("profile")}" ${tr("is awaiting Owner verification.")}`
+                : tr('Your KinKeep account is not yet linked to your profile in this tree. Click your node below to link your account and unlock automatic "Find My Relationship".')}
             </span>
           </div>
           <Link href={`/${slug}/tree/kinship`} className="font-semibold text-[#C18B58] hover:underline">
-            Go to Find My Relationship &rarr;
+            {tr("Go to Find My Relationship")} &rarr;
           </Link>
         </div>
       )}
@@ -991,7 +991,7 @@ export default function FamilyTreePage() {
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Dual-Side Ancestry View</span>
+            <span>{tr("Dual-Side Ancestry View")}</span>
           </button>
           <button
             type="button"
@@ -1003,7 +1003,7 @@ export default function FamilyTreePage() {
             }`}
           >
             <GitFork className="w-3.5 h-3.5" />
-            <span>Full Network Grid</span>
+            <span>{tr("Full Network Grid")}</span>
           </button>
         </div>
 
@@ -1107,7 +1107,7 @@ export default function FamilyTreePage() {
         {loading ? (
           <div className="min-h-[400px] flex flex-col items-center justify-center text-xs text-[#5A5A5A]">
             <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
-            <span>Loading family tree from database...</span>
+            <span>{tr("Loading family tree from database...")}</span>
           </div>
         ) : persons.length === 0 ? (
           <div className="min-h-[400px] flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-4">
@@ -1115,17 +1115,17 @@ export default function FamilyTreePage() {
               <GitFork className="w-7 h-7" />
             </div>
             <h2 className="font-serif text-2xl font-bold text-[#2B2B2B]">
-              Start building your family history.
+              {tr("Start building your family history.")}
             </h2>
             <p className="text-xs text-[#5A5A5A] leading-relaxed">
-              No relatives have been added to this Family Space yet. Add yourself, your parents, or grandparents to begin recording generations.
+              {tr("No relatives have been added to this Family Space yet. Add yourself, your parents, or grandparents to begin recording generations.")}
             </p>
             <button
               onClick={() => openAddModal()}
               className="inline-flex items-center px-5 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Add Your First Family Member</span>
+              <span>+ {tr("Add Your First Family Member")}</span>
             </button>
           </div>
         ) : viewMode === "DUAL_SIDE" && focusedPerson ? (
@@ -1193,12 +1193,12 @@ export default function FamilyTreePage() {
                       {isCollapsed ? (
                         <>
                           <ChevronDown className="w-3.5 h-3.5" />
-                          <span>Expand</span>
+                          <span>{tr("Expand")}</span>
                         </>
                       ) : (
                         <>
                           <ChevronUp className="w-3.5 h-3.5" />
-                          <span>Collapse</span>
+                          <span>{tr("Collapse")}</span>
                         </>
                       )}
                     </button>
@@ -1232,7 +1232,7 @@ export default function FamilyTreePage() {
 
             {filteredPersons.length === 0 && persons.length > 0 && (
               <p className="text-center text-xs text-[#7A7A7A] py-12">
-                No relatives match your search or generation filter.
+                {tr("No relatives match your search or generation filter.")}
               </p>
             )}
           </div>
@@ -1243,23 +1243,23 @@ export default function FamilyTreePage() {
           <div className="flex flex-wrap items-center space-x-5 gap-y-2">
             <div className="flex items-center space-x-2">
               <div className="w-4 h-[2px] bg-[#C18B58]" />
-              <span>Paternal lineage</span>
+              <span>{tr("Paternal lineage")}</span>
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-4 h-[2px] bg-[#2E6F64]" />
-              <span>Maternal lineage</span>
+              <span>{tr("Maternal lineage")}</span>
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-4 h-[2px] border-t-2 border-dashed border-[#7A7A7A]" />
-              <span>Spouse / Union or Non-biological edge</span>
+              <span>{tr("Spouse / Union or Non-biological edge")}</span>
             </div>
             <div className="flex items-center space-x-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-              <span>You (Linked Profile)</span>
+              <span>{tr("You (Linked Profile)")}</span>
             </div>
           </div>
           <span className="text-[11px] italic">
-            All sides and links strictly reflect confirmed database relationships relative to the focused person
+            {tr("All sides and links strictly reflect confirmed database relationships relative to the focused person")}
           </span>
         </div>
       </div>
@@ -1359,13 +1359,13 @@ export default function FamilyTreePage() {
                 {/* Recorded Connections */}
                 <div className="space-y-2">
                   <h4 className="text-[11px] uppercase font-bold tracking-wider text-[#7A7A7A]">
-                    Recorded Connections
+                    {tr("Recorded Connections")}
                   </h4>
                   <div className="p-3 bg-[#F6F1E9]/40 rounded-xl border border-[#EAE3D6] space-y-2">
                     <div>
-                      <strong>Parents:</strong>{" "}
+                      <strong>{tr("Parents:")}</strong>{" "}
                       {selectedPerson.parentIds.length === 0 ? (
-                        <span className="text-[#7A7A7A]">Not recorded</span>
+                        <span className="text-[#7A7A7A]">{tr("Not recorded")}</span>
                       ) : (
                         <div className="mt-1 space-y-1">
                           {selectedPerson.parentIds.map((pid) => {
@@ -1379,8 +1379,8 @@ export default function FamilyTreePage() {
                                   onClick={() => personById[pid] && setSelectedPerson(personById[pid])}
                                   className="text-[#2B2B2B] hover:text-[#C18B58] font-medium text-left"
                                 >
-                                  {personById[pid]?.fullName || "Unknown"}{" "}
-                                  {pcEdge ? `(${pcEdge.relationshipType.toLowerCase()})` : ""}
+                                  {personById[pid]?.fullName || tr("Unknown")}{" "}
+                                  {pcEdge ? `(${tr(pcEdge.relationshipType.toLowerCase())})` : ""}
                                 </button>
                                 {canDirectEdit && pcEdge && (
                                   <button
@@ -1388,7 +1388,7 @@ export default function FamilyTreePage() {
                                     onClick={() => handleRemoveEdge(pcEdge.id, false)}
                                     className="text-[10px] text-red-600 hover:underline"
                                   >
-                                    Remove
+                                    {tr("Remove")}
                                   </button>
                                 )}
                               </div>
@@ -1399,9 +1399,9 @@ export default function FamilyTreePage() {
                     </div>
 
                     <div>
-                      <strong>Partners:</strong>{" "}
+                      <strong>{tr("Partners:")}</strong>{" "}
                       {selectedPerson.partnerIds.length === 0 ? (
-                        <span className="text-[#7A7A7A]">None recorded</span>
+                        <span className="text-[#7A7A7A]">{tr("None recorded")}</span>
                       ) : (
                         <div className="mt-1 space-y-1">
                           {selectedPerson.partnerIds.map((pid) => {
@@ -1418,7 +1418,7 @@ export default function FamilyTreePage() {
                                   onClick={() => personById[pid] && setSelectedPerson(personById[pid])}
                                   className="text-[#2B2B2B] hover:text-[#C18B58] font-medium text-left"
                                 >
-                                  {personById[pid]?.fullName || "Unknown"}
+                                  {personById[pid]?.fullName || tr("Unknown")}
                                 </button>
                                 {canDirectEdit && ptEdge && (
                                   <button
@@ -1426,7 +1426,7 @@ export default function FamilyTreePage() {
                                     onClick={() => handleRemoveEdge(ptEdge.id, true)}
                                     className="text-[10px] text-red-600 hover:underline"
                                   >
-                                    Remove
+                                    {tr("Remove")}
                                   </button>
                                 )}
                               </div>
@@ -1437,12 +1437,12 @@ export default function FamilyTreePage() {
                     </div>
 
                     <div>
-                      <strong>Children:</strong>{" "}
+                      <strong>{tr("Children:")}</strong>{" "}
                       {selectedPerson.childIds.length === 0 ? (
-                        <span className="text-[#7A7A7A]">None recorded</span>
+                        <span className="text-[#7A7A7A]">{tr("None recorded")}</span>
                       ) : (
                         <span>
-                          {selectedPerson.childIds.map((id) => personById[id]?.fullName || "Unknown").join(", ")}
+                          {selectedPerson.childIds.map((id) => personById[id]?.fullName || tr("Unknown")).join(", ")}
                         </span>
                       )}
                     </div>
@@ -1539,14 +1539,14 @@ export default function FamilyTreePage() {
                       <form onSubmit={(e) => handleConnectExistingRelationship(e)} className="p-3 rounded-xl bg-[#F6F1E9]/50 border border-[#EAE3D6] space-y-2.5">
                         {connectConflictInfo && (
                           <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-2">
-                            <p className="font-semibold">Biological Parent Conflict Detected</p>
+                            <p className="font-semibold">{tr("Biological Parent Conflict Detected")}</p>
                             <p>{connectConflictInfo}</p>
                             <button
                               type="button"
                               onClick={(e) => handleConnectExistingRelationship(e as any, "QUEUE_CONFLICT")}
                               className="px-2.5 py-1 rounded bg-amber-700 text-white font-semibold hover:bg-amber-800"
                             >
-                              Queue Conflict for Manager Review (Preserve Existing)
+                              {tr("Queue Conflict for Manager Review (Preserve Existing)")}
                             </button>
                           </div>
                         )}
@@ -1559,10 +1559,10 @@ export default function FamilyTreePage() {
                           }}
                           className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
-                          <option value="CHILD_OF">{selectedPerson.firstName} is Child of...</option>
-                          <option value="PARENT_OF">{selectedPerson.firstName} is Parent of...</option>
-                          <option value="PARTNER">{selectedPerson.firstName} is Spouse/Partner of...</option>
-                          <option value="SIBLING_CLAIM">{selectedPerson.firstName} is Sibling of (when parents unknown)...</option>
+                          <option value="CHILD_OF">{selectedPerson.firstName} {tr("is Child of...")}</option>
+                          <option value="PARENT_OF">{selectedPerson.firstName} {tr("is Parent of...")}</option>
+                          <option value="PARTNER">{selectedPerson.firstName} {tr("is Spouse/Partner of...")}</option>
+                          <option value="SIBLING_CLAIM">{selectedPerson.firstName} {tr("is Sibling of (when parents unknown)...")}</option>
                         </select>
                         <select
                           value={connectTargetId}
@@ -1573,7 +1573,7 @@ export default function FamilyTreePage() {
                           }}
                           className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
-                          <option value="">-- Select relative explicitly --</option>
+                          <option value="">-- {tr("Select relative explicitly")} --</option>
                           {persons
                             .filter((p) => p.id !== selectedPerson.id)
                             .map((p) => (
@@ -1593,17 +1593,17 @@ export default function FamilyTreePage() {
                         >
                           {connectKind === "PARTNER" ? (
                             <>
-                              <option value="MARRIED">Married</option>
-                              <option value="PARTNER">Partner</option>
-                              <option value="DIVORCED">Divorced</option>
-                              <option value="WIDOWED">Widowed</option>
+                              <option value="MARRIED">{tr("Married")}</option>
+                              <option value="PARTNER">{tr("Partner")}</option>
+                              <option value="DIVORCED">{tr("Divorced")}</option>
+                              <option value="WIDOWED">{tr("Widowed")}</option>
                             </>
                           ) : (
                             <>
-                              <option value="BIOLOGICAL">Biological</option>
-                              <option value="ADOPTIVE">Adoptive</option>
-                              <option value="STEP">Step</option>
-                              <option value="FOSTER">Foster</option>
+                              <option value="BIOLOGICAL">{tr("Biological")}</option>
+                              <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                              <option value="STEP">{tr("Step")}</option>
+                              <option value="FOSTER">{tr("Foster")}</option>
                             </>
                           )}
                         </select>
@@ -1611,17 +1611,17 @@ export default function FamilyTreePage() {
                         {connectTargetId && personById[connectTargetId] && (
                           <div className="p-2.5 rounded-lg bg-white border border-[#EAE3D6] space-y-2">
                             <p className="text-[11px] text-[#2B2B2B]">
-                              Confirm:{" "}
+                              {tr("Confirm:")}{" "}
                               <strong>
                                 {connectKind === "CHILD_OF"
-                                  ? `${personById[connectTargetId].fullName} is parent of ${selectedPerson.fullName}`
+                                  ? `${personById[connectTargetId].fullName} ${tr("is parent of")} ${selectedPerson.fullName}`
                                   : connectKind === "PARENT_OF"
-                                  ? `${selectedPerson.fullName} is parent of ${personById[connectTargetId].fullName}`
+                                  ? `${selectedPerson.fullName} ${tr("is parent of")} ${personById[connectTargetId].fullName}`
                                   : connectKind === "SIBLING_CLAIM"
-                                  ? `${selectedPerson.fullName} & ${personById[connectTargetId].fullName} are siblings (parentage unconfirmed)`
-                                  : `${selectedPerson.fullName} & ${personById[connectTargetId].fullName} are partners`}
+                                  ? `${selectedPerson.fullName} & ${personById[connectTargetId].fullName} ${tr("are siblings (parentage unconfirmed)")}`
+                                  : `${selectedPerson.fullName} & ${personById[connectTargetId].fullName} ${tr("are partners")}`}
                               </strong>
-                              {connectKind !== "SIBLING_CLAIM" ? ` (${connectRelType.toLowerCase()})` : ""}.
+                              {connectKind !== "SIBLING_CLAIM" ? ` (${tr(connectRelType.toLowerCase())})` : ""}.
                             </p>
                             <label className="flex items-center space-x-2 text-[11px] text-[#2B2B2B] cursor-pointer">
                               <input
@@ -1630,7 +1630,7 @@ export default function FamilyTreePage() {
                                 onChange={(e) => setConnectConfirmed(e.target.checked)}
                                 className="rounded border-[#D5C9B8] text-[#C18B58]"
                               />
-                              <span>I confirm this relationship connection</span>
+                              <span>{tr("I confirm this relationship connection")}</span>
                             </label>
                           </div>
                         )}
@@ -1721,9 +1721,9 @@ export default function FamilyTreePage() {
                 <div className="flex items-start space-x-2 text-amber-900">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-bold">Possible Existing Relative Found</p>
+                    <p className="font-bold">{tr("Possible Existing Relative Found")}</p>
                     <p className="text-[11px] text-amber-800">
-                      To prevent duplicates, review these matches before creating a new person:
+                      {tr("To prevent duplicates, review these matches before creating a new person:")}
                     </p>
                   </div>
                 </div>
@@ -1737,31 +1737,31 @@ export default function FamilyTreePage() {
                         <p className="font-semibold text-[#2B2B2B]">
                           {dup.full_name}
                           {dup.amharic_name ? ` (${dup.amharic_name})` : ""}
-                          {dup.birth_year ? ` · Born ${dup.birth_year}` : ""}
+                          {dup.birth_year ? ` · ${tr("Born")} ${dup.birth_year}` : ""}
                           {dup.birth_place ? ` · ${dup.birth_place}` : ""}
                         </p>
                         {dup.aliases && (
-                          <p className="text-[11px] text-[#7A7A7A]">Aliases: {dup.aliases}</p>
+                          <p className="text-[11px] text-[#7A7A7A]">{tr("Aliases:")} {dup.aliases}</p>
                         )}
                         <p className="text-[11px] text-[#5A5A5A]">
-                          {dup.match_reasons.join(" · ")} ({dup.confidence_score}% match)
+                          {dup.match_reasons.join(" · ")} ({dup.confidence_score}% {tr("match")})
                         </p>
                         <div className="text-[11px] text-[#5A5A5A] flex flex-wrap gap-x-3 gap-y-0.5">
                           <span>
-                            <strong>Parents:</strong>{" "}
+                            <strong>{tr("Parents:")}</strong>{" "}
                             {dup.known_parents && dup.known_parents.length > 0
                               ? dup.known_parents.map((p) => p.full_name).join(", ")
-                              : "None recorded"}
+                              : tr("None recorded")}
                           </span>
                           {dup.known_partners && dup.known_partners.length > 0 && (
                             <span>
-                              <strong>Partners:</strong>{" "}
+                              <strong>{tr("Partners:")}</strong>{" "}
                               {dup.known_partners.map((p) => p.full_name).join(", ")}
                             </span>
                           )}
                           {dup.known_children && dup.known_children.length > 0 && (
                             <span>
-                              <strong>Children:</strong>{" "}
+                              <strong>{tr("Children:")}</strong>{" "}
                               {dup.known_children.map((c) => c.full_name).join(", ")}
                             </span>
                           )}
@@ -1772,7 +1772,7 @@ export default function FamilyTreePage() {
                           href={`/${slug}/tree/person/${dup.id}`}
                           className="px-2.5 py-1.5 rounded border border-[#D5C9B8] text-[#2B2B2B] text-[11px] font-semibold hover:bg-[#F6F1E9]"
                         >
-                          Inspect
+                          {tr("Inspect")}
                         </Link>
                         <button
                           type="button"
@@ -1997,11 +1997,11 @@ export default function FamilyTreePage() {
                         onChange={(e) => applyStartingPersonDirection(startingPersonId, e.target.value as any)}
                         className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs disabled:opacity-50"
                       >
-                        <option value="">-- Select relationship to starting person --</option>
-                        <option value="CHILD">Son / Daughter (child of starting person)</option>
-                        <option value="PARENT">Father / Mother (parent of starting person)</option>
-                        <option value="SIBLING">Brother / Sister (works even without parents)</option>
-                        <option value="PARTNER">Spouse / Partner</option>
+                        <option value="">-- {tr("Select relationship to starting person")} --</option>
+                        <option value="CHILD">{tr("Son / Daughter (child of starting person)")}</option>
+                        <option value="PARENT">{tr("Father / Mother (parent of starting person)")}</option>
+                        <option value="SIBLING">{tr("Brother / Sister (works even without parents)")}</option>
+                        <option value="PARTNER">{tr("Spouse / Partner")}</option>
                       </select>
                     </div>
                   </div>
@@ -2011,7 +2011,7 @@ export default function FamilyTreePage() {
                 {presetPrimaryParent && presetPrimaryParent.partnerIds.length > 0 && (
                   <div className="p-2.5 rounded-lg bg-white border border-[#EAE3D6] flex flex-wrap items-center gap-2 text-[11px]">
                     <span className="text-[#5A5A5A]">
-                      Recorded partner(s) of <strong>{presetPrimaryParent.firstName}</strong>:
+                      {tr("Recorded partner(s) of")} <strong>{presetPrimaryParent.firstName}</strong>:
                     </span>
                     {presetPrimaryParent.partnerIds.map((pid) => {
                       const pt = personById[pid];
@@ -2027,7 +2027,7 @@ export default function FamilyTreePage() {
                           }}
                           className="px-2 py-0.5 rounded bg-[#FAF5EE] border border-[#C18B58] text-[#9C6635] font-semibold hover:bg-[#F3E9DB]"
                         >
-                          + Also select {pt.fullName} as {fatherId === presetPrimaryParent.id ? "Mother" : "Father"}
+                          + {tr("Also select")} {pt.fullName} {tr("as")} {fatherId === presetPrimaryParent.id ? tr("Mother") : tr("Father")}
                         </button>
                       );
                     })}
@@ -2038,7 +2038,7 @@ export default function FamilyTreePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                   <div className="sm:col-span-7">
                     <div className="flex items-center justify-between mb-1">
-                      <label className="font-medium text-[#2B2B2B]">Father (Paternal Parent)</label>
+                      <label className="font-medium text-[#2B2B2B]">{tr("Father (Paternal Parent)")}</label>
                       {canDirectEdit && (
                         <button
                           type="button"
@@ -2048,7 +2048,7 @@ export default function FamilyTreePage() {
                           }}
                           className="text-[11px] font-semibold text-[#C18B58] hover:underline"
                         >
-                          {quickParentSlot === "FATHER" ? "Close quick add" : "+ New Father"}
+                          {quickParentSlot === "FATHER" ? tr("Close quick add") : `+ ${tr("New Father")}`}
                         </button>
                       )}
                     </div>
@@ -2060,7 +2060,7 @@ export default function FamilyTreePage() {
                       }}
                       className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
-                      <option value="">-- Not selected / Unknown --</option>
+                      <option value="">-- {tr("Not selected / Unknown")} --</option>
                       {[...persons]
                         .sort((a, b) => {
                           const rank = (g: string) => (g === "MALE" ? 0 : g === "UNKNOWN" ? 1 : 2);
@@ -2075,16 +2075,16 @@ export default function FamilyTreePage() {
                     </select>
                   </div>
                   <div className="sm:col-span-5">
-                    <label className="block font-medium text-[#5A5A5A] mb-1">Parent Type</label>
+                    <label className="block font-medium text-[#5A5A5A] mb-1">{tr("Parent Type")}</label>
                     <select
                       value={fatherRelType}
                       onChange={(e) => setFatherRelType(e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
-                      <option value="BIOLOGICAL">Biological</option>
-                      <option value="ADOPTIVE">Adoptive</option>
-                      <option value="STEP">Step</option>
-                      <option value="FOSTER">Foster</option>
+                      <option value="BIOLOGICAL">{tr("Biological")}</option>
+                      <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                      <option value="STEP">{tr("Step")}</option>
+                      <option value="FOSTER">{tr("Foster")}</option>
                     </select>
                   </div>
                 </div>
@@ -2093,7 +2093,7 @@ export default function FamilyTreePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                   <div className="sm:col-span-7">
                     <div className="flex items-center justify-between mb-1">
-                      <label className="font-medium text-[#2B2B2B]">Mother (Maternal Parent)</label>
+                      <label className="font-medium text-[#2B2B2B]">{tr("Mother (Maternal Parent)")}</label>
                       {canDirectEdit && (
                         <button
                           type="button"
@@ -2103,7 +2103,7 @@ export default function FamilyTreePage() {
                           }}
                           className="text-[11px] font-semibold text-[#2E6F64] hover:underline"
                         >
-                          {quickParentSlot === "MOTHER" ? "Close quick add" : "+ New Mother"}
+                          {quickParentSlot === "MOTHER" ? tr("Close quick add") : `+ ${tr("New Mother")}`}
                         </button>
                       )}
                     </div>
@@ -2115,7 +2115,7 @@ export default function FamilyTreePage() {
                       }}
                       className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
-                      <option value="">-- Not selected / Unknown --</option>
+                      <option value="">-- {tr("Not selected / Unknown")} --</option>
                       {[...persons]
                         .sort((a, b) => {
                           const rank = (g: string) => (g === "FEMALE" ? 0 : g === "UNKNOWN" ? 1 : 2);
@@ -2130,16 +2130,16 @@ export default function FamilyTreePage() {
                     </select>
                   </div>
                   <div className="sm:col-span-5">
-                    <label className="block font-medium text-[#5A5A5A] mb-1">Parent Type</label>
+                    <label className="block font-medium text-[#5A5A5A] mb-1">{tr("Parent Type")}</label>
                     <select
                       value={motherRelType}
                       onChange={(e) => setMotherRelType(e.target.value)}
                       className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                     >
-                      <option value="BIOLOGICAL">Biological</option>
-                      <option value="ADOPTIVE">Adoptive</option>
-                      <option value="STEP">Step</option>
-                      <option value="FOSTER">Foster</option>
+                      <option value="BIOLOGICAL">{tr("Biological")}</option>
+                      <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                      <option value="STEP">{tr("Step")}</option>
+                      <option value="FOSTER">{tr("Foster")}</option>
                     </select>
                   </div>
                 </div>
@@ -2233,10 +2233,10 @@ export default function FamilyTreePage() {
                         onChange={(e) => setExtraParentRelType(e.target.value)}
                         className="sm:col-span-5 px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                       >
-                        <option value="ADOPTIVE">Adoptive</option>
-                        <option value="STEP">Step</option>
-                        <option value="FOSTER">Foster</option>
-                        <option value="BIOLOGICAL">Biological</option>
+                        <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                        <option value="STEP">{tr("Step")}</option>
+                        <option value="FOSTER">{tr("Foster")}</option>
+                        <option value="BIOLOGICAL">{tr("Biological")}</option>
                       </select>
                     </div>
                   )}
@@ -2246,7 +2246,7 @@ export default function FamilyTreePage() {
                 {persons.length > 0 && (
                   <div className="pt-2 border-t border-[#EAE3D6] space-y-2">
                     <p className="font-medium text-[#2B2B2B]">
-                      Optional Partner / Child / Sibling Link
+                      {tr("Optional Partner / Child / Sibling Link")}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <select
@@ -2259,10 +2259,10 @@ export default function FamilyTreePage() {
                         }}
                         className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                       >
-                        <option value="">None (only parents above)</option>
-                        <option value="PARTNER">Spouse / Partner of</option>
-                        <option value="PARENT_OF">Parent of (existing relative)</option>
-                        <option value="SIBLING_OF">Sibling of (via shared parent)</option>
+                        <option value="">{tr("None (only parents above)")}</option>
+                        <option value="PARTNER">{tr("Spouse / Partner of")}</option>
+                        <option value="PARENT_OF">{tr("Parent of (existing relative)")}</option>
+                        <option value="SIBLING_OF">{tr("Sibling of (via shared parent)")}</option>
                       </select>
 
                       {extraRelKind && (
@@ -2275,7 +2275,7 @@ export default function FamilyTreePage() {
                             }}
                             className="px-2.5 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                           >
-                            <option value="">-- Select relative --</option>
+                            <option value="">-- {tr("Select relative")} --</option>
                             {persons.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.fullName}
@@ -2289,17 +2289,17 @@ export default function FamilyTreePage() {
                           >
                             {extraRelKind === "PARTNER" ? (
                               <>
-                                <option value="MARRIED">Married</option>
-                                <option value="PARTNER">Partner</option>
-                                <option value="DIVORCED">Divorced</option>
-                                <option value="WIDOWED">Widowed</option>
+                                <option value="MARRIED">{tr("Married")}</option>
+                                <option value="PARTNER">{tr("Partner")}</option>
+                                <option value="DIVORCED">{tr("Divorced")}</option>
+                                <option value="WIDOWED">{tr("Widowed")}</option>
                               </>
                             ) : (
                               <>
-                                <option value="BIOLOGICAL">Biological</option>
-                                <option value="ADOPTIVE">Adoptive</option>
-                                <option value="STEP">Step</option>
-                                <option value="FOSTER">Foster</option>
+                                <option value="BIOLOGICAL">{tr("Biological")}</option>
+                                <option value="ADOPTIVE">{tr("Adoptive")}</option>
+                                <option value="STEP">{tr("Step")}</option>
+                                <option value="FOSTER">{tr("Foster")}</option>
                               </>
                             )}
                           </select>
@@ -2369,11 +2369,11 @@ export default function FamilyTreePage() {
 
               {/* Profile Photo */}
               <div className="space-y-1.5">
-                <label className="block font-medium text-[#2B2B2B]">Profile Photo (Optional)</label>
+                <label className="block font-medium text-[#2B2B2B]">{tr("Profile Photo (Optional)")}</label>
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="inline-flex items-center px-3 py-1.5 rounded-md border border-[#D5C9B8] bg-[#F6F1E9]/60 hover:bg-[#F6F1E9] cursor-pointer text-xs font-medium text-[#2B2B2B] space-x-1.5">
                     <Upload className="w-3.5 h-3.5 text-[#C18B58]" />
-                    <span>{uploadingPhoto ? "Uploading..." : "Upload Image"}</span>
+                    <span>{uploadingPhoto ? tr("Uploading...") : tr("Upload Image")}</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -2416,7 +2416,7 @@ export default function FamilyTreePage() {
                     onChange={(e) => setLinkToMyAccount(e.target.checked)}
                     className="rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
                   />
-                  <span>This profile is me (link to my KinKeep account)</span>
+                  <span>{tr("This profile is me (link to my KinKeep account)")}</span>
                 </label>
               )}
 
@@ -2426,7 +2426,7 @@ export default function FamilyTreePage() {
                   onClick={() => setShowAddModal(false)}
                   className="px-4 py-2 rounded-md border border-[#D5C9B8] text-[#5A5A5A] hover:bg-[#F6F1E9]"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -2518,6 +2518,7 @@ function DualSideFamilyTreeView({
   onFocusPerson: (pid: string) => void;
   onQuickAddParent: (childId: string, gender: "MALE" | "FEMALE") => void;
 }) {
+  const { tr } = useLanguage();
   // Compute multi-generation ancestor levels strictly from ParentChild edges
   const { ancestorLevels, maxRecordedAncestorDepth } = useMemo(() => {
     const levels: Record<number, AncestorLevelEntry[]> = {};
@@ -2664,17 +2665,17 @@ function DualSideFamilyTreeView({
   }, [ancestorDepth, maxRecordedAncestorDepth]);
 
   const ancestorLabel = (depth: number) => {
-    if (depth === 1) return "PARENTS (FATHER & MOTHER)";
-    if (depth === 2) return "GRANDPARENTS (PATERNAL & MATERNAL)";
-    if (depth === 3) return "GREAT-GRANDPARENTS";
-    return `ANCESTORS (+${depth} GENERATIONS)`;
+    if (depth === 1) return tr("PARENTS (FATHER & MOTHER)");
+    if (depth === 2) return tr("GRANDPARENTS (PATERNAL & MATERNAL)");
+    if (depth === 3) return tr("GREAT-GRANDPARENTS");
+    return `${tr("ANCESTORS")} (+${depth} ${tr("GENERATIONS")})`;
   };
 
   const descendantLabel = (depth: number) => {
-    if (depth === 1) return "CHILDREN";
-    if (depth === 2) return "GRANDCHILDREN";
-    if (depth === 3) return "GREAT-GRANDCHILDREN";
-    return `DESCENDANTS (+${depth} GENERATIONS)`;
+    if (depth === 1) return tr("CHILDREN");
+    if (depth === 2) return tr("GRANDCHILDREN");
+    if (depth === 3) return tr("GREAT-GRANDCHILDREN");
+    return `${tr("DESCENDANTS")} (+${depth} ${tr("GENERATIONS")})`;
   };
 
   const hasFatherRecorded = (ancestorLevels[1] || []).some(
@@ -2689,9 +2690,9 @@ function DualSideFamilyTreeView({
       {/* Ancestor Expand/Collapse Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF5EE] border border-[#EAE3D6] text-xs">
         <div className="flex items-center space-x-2">
-          <span className="font-semibold text-[#2B2B2B]">Ancestor Generations Shown:</span>
+          <span className="font-semibold text-[#2B2B2B]">{tr("Ancestor Generations Shown:")}</span>
           <span className="px-2 py-0.5 rounded bg-white border border-[#D5C9B8] font-bold text-[#9C6635]">
-            {ancestorDepth} {maxRecordedAncestorDepth > 0 ? `/ ${maxRecordedAncestorDepth} recorded` : ""}
+            {ancestorDepth} {maxRecordedAncestorDepth > 0 ? `/ ${maxRecordedAncestorDepth} ${tr("recorded")}` : ""}
           </span>
         </div>
         <div className="flex items-center space-x-2">
@@ -2701,7 +2702,7 @@ function DualSideFamilyTreeView({
             onClick={() => onChangeAncestorDepth(Math.max(1, ancestorDepth - 1))}
             className="px-2.5 py-1 rounded border border-[#D5C9B8] bg-white hover:bg-[#F6F1E9] disabled:opacity-40"
           >
-            Collapse (-1)
+            {tr("Collapse (-1)")}
           </button>
           <button
             type="button"
@@ -2709,7 +2710,7 @@ function DualSideFamilyTreeView({
             onClick={() => onChangeAncestorDepth(ancestorDepth + 1)}
             className="px-2.5 py-1 rounded border border-[#C18B58] bg-white text-[#9C6635] font-semibold hover:bg-[#F6F1E9] disabled:opacity-40"
           >
-            Expand Ancestors (+1)
+            {tr("Expand Ancestors (+1)")}
           </button>
         </div>
       </div>
@@ -2736,7 +2737,7 @@ function DualSideFamilyTreeView({
                 <div className="p-4 rounded-xl bg-[#FAF5EE]/70 border border-[#C18B58]/30 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#C18B58] text-white">
-                      Paternal Side (Father&apos;s Line)
+                      {tr("Paternal Side (Father's Line)")}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-3">
@@ -2744,9 +2745,9 @@ function DualSideFamilyTreeView({
                       <div key={entry.person.id} className="space-y-1.5">
                         <PersonCard
                           person={entry.person}
-                          subtitle={`Parent of ${entry.viaChildName}${
+                          subtitle={`${tr("Parent of")} ${entry.viaChildName}${
                             entry.relationshipType !== "BIOLOGICAL"
-                              ? ` (${entry.relationshipType.toLowerCase()})`
+                              ? ` (${tr(entry.relationshipType.toLowerCase())})`
                               : ""
                           }`}
                           isFocused={false}
@@ -2758,7 +2759,7 @@ function DualSideFamilyTreeView({
                           onClick={() => onFocusPerson(entry.person.id)}
                           className="text-[10px] font-semibold text-[#9C6635] hover:underline pl-1"
                         >
-                          Focus tree on {entry.person.firstName} &rarr;
+                          {tr("Focus tree on")} {entry.person.firstName} &rarr;
                         </button>
                       </div>
                     ))}
@@ -2768,13 +2769,13 @@ function DualSideFamilyTreeView({
                         onClick={() => onQuickAddParent(focusedPerson.id, "MALE")}
                         className="p-4 rounded-xl border border-dashed border-[#C18B58]/60 bg-white/70 hover:bg-white text-left min-w-[205px] space-y-1"
                       >
-                        <p className="text-xs font-semibold text-[#9C6635]">Father not recorded</p>
-                        <p className="text-[11px] text-[#7A7A7A]">+ Add or connect Father</p>
+                        <p className="text-xs font-semibold text-[#9C6635]">{tr("Father not recorded")}</p>
+                        <p className="text-[11px] text-[#7A7A7A]">+ {tr("Add or connect Father")}</p>
                       </button>
                     )}
                     {depth > 1 && paternal.length === 0 && (
                       <p className="text-[11px] text-[#7A7A7A] italic">
-                        No paternal ancestors recorded at this generation yet.
+                        {tr("No paternal ancestors recorded at this generation yet.")}
                       </p>
                     )}
                   </div>
@@ -2784,7 +2785,7 @@ function DualSideFamilyTreeView({
                 <div className="p-4 rounded-xl bg-[#EBF5F2]/60 border border-[#2E6F64]/30 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#2E6F64] text-white">
-                      Maternal Side (Mother&apos;s Line)
+                      {tr("Maternal Side (Mother's Line)")}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-3">
@@ -2792,9 +2793,9 @@ function DualSideFamilyTreeView({
                       <div key={entry.person.id} className="space-y-1.5">
                         <PersonCard
                           person={entry.person}
-                          subtitle={`Parent of ${entry.viaChildName}${
+                          subtitle={`${tr("Parent of")} ${entry.viaChildName}${
                             entry.relationshipType !== "BIOLOGICAL"
-                              ? ` (${entry.relationshipType.toLowerCase()})`
+                              ? ` (${tr(entry.relationshipType.toLowerCase())})`
                               : ""
                           }`}
                           isFocused={false}
@@ -2806,7 +2807,7 @@ function DualSideFamilyTreeView({
                           onClick={() => onFocusPerson(entry.person.id)}
                           className="text-[10px] font-semibold text-[#2E6F64] hover:underline pl-1"
                         >
-                          Focus tree on {entry.person.firstName} &rarr;
+                          {tr("Focus tree on")} {entry.person.firstName} &rarr;
                         </button>
                       </div>
                     ))}
@@ -2816,13 +2817,13 @@ function DualSideFamilyTreeView({
                         onClick={() => onQuickAddParent(focusedPerson.id, "FEMALE")}
                         className="p-4 rounded-xl border border-dashed border-[#2E6F64]/60 bg-white/70 hover:bg-white text-left min-w-[205px] space-y-1"
                       >
-                        <p className="text-xs font-semibold text-[#2E6F64]">Mother not recorded</p>
-                        <p className="text-[11px] text-[#7A7A7A]">+ Add or connect Mother</p>
+                        <p className="text-xs font-semibold text-[#2E6F64]">{tr("Mother not recorded")}</p>
+                        <p className="text-[11px] text-[#7A7A7A]">+ {tr("Add or connect Mother")}</p>
                       </button>
                     )}
                     {depth > 1 && maternal.length === 0 && (
                       <p className="text-[11px] text-[#7A7A7A] italic">
-                        No maternal ancestors recorded at this generation yet.
+                        {tr("No maternal ancestors recorded at this generation yet.")}
                       </p>
                     )}
                   </div>
@@ -2836,8 +2837,8 @@ function DualSideFamilyTreeView({
                       key={entry.person.id}
                       person={entry.person}
                       subtitle={`${
-                        entry.side === "BOTH" ? "Both Sides · " : ""
-                      }Parent of ${entry.viaChildName}`}
+                        entry.side === "BOTH" ? `${tr("Both Sides")} · ` : ""
+                      }${tr("Parent of")} ${entry.viaChildName}`}
                       isFocused={false}
                       onSelect={() => onSelectPerson(entry.person)}
                     />
@@ -2853,18 +2854,18 @@ function DualSideFamilyTreeView({
       <div className="p-5 rounded-2xl bg-[#FAF5EE]/50 border-2 border-[#C18B58]/50 space-y-4">
         <div className="flex items-center space-x-2 text-[10px] uppercase font-bold tracking-[0.18em] text-[#C18B58]">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>FOCUSED GENERATION · {focusedPerson.fullName.toUpperCase()}</span>
+          <span>{tr("FOCUSED GENERATION")} · {focusedPerson.fullName.toUpperCase()}</span>
         </div>
 
         <div className="flex flex-wrap items-start gap-5">
           <div>
-            <p className="text-[10px] uppercase font-bold text-[#9C6635] mb-1">Focused Person</p>
+            <p className="text-[10px] uppercase font-bold text-[#9C6635] mb-1">{tr("Focused Person")}</p>
             <PersonCard
               person={focusedPerson}
               subtitle={
                 focusedPerson.parentNames.length > 0
-                  ? `Parents: ${focusedPerson.parentNames.join(" & ")}`
-                  : "Parents not recorded"
+                  ? `${tr("Parents:")} ${focusedPerson.parentNames.join(" & ")}`
+                  : tr("Parents not recorded")
               }
               isFocused={true}
               onSelect={() => onSelectPerson(focusedPerson)}
@@ -2874,7 +2875,7 @@ function DualSideFamilyTreeView({
           {partners.length > 0 && (
             <div>
               <p className="text-[10px] uppercase font-bold text-[#7A7A7A] mb-1">
-                Spouse / Partner{partners.length > 1 ? "s" : ""}
+                {partners.length > 1 ? tr("Spouses / Partners") : tr("Spouse / Partner")}
               </p>
               <div className="flex flex-wrap gap-3">
                 {partners.map((pt) => {
@@ -2885,8 +2886,8 @@ function DualSideFamilyTreeView({
                         person={pt}
                         subtitle={
                           ptMeta
-                            ? `Partner (${ptMeta.relationship_type.toLowerCase()})`
-                            : "Partner / Spouse"
+                            ? `${tr("Partner")} (${tr(ptMeta.relationship_type.toLowerCase())})`
+                            : tr("Partner / Spouse")
                         }
                         isFocused={false}
                         onSelect={() => onSelectPerson(pt)}
@@ -2896,7 +2897,7 @@ function DualSideFamilyTreeView({
                         onClick={() => onFocusPerson(pt.id)}
                         className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
                       >
-                        Focus tree on {pt.firstName} &rarr;
+                        {tr("Focus tree on")} {pt.firstName} &rarr;
                       </button>
                     </div>
                   );
@@ -2908,7 +2909,7 @@ function DualSideFamilyTreeView({
           {siblingsWithKind.length > 0 && (
             <div>
               <p className="text-[10px] uppercase font-bold text-[#7A7A7A] mb-1">
-                Siblings
+                {tr("Siblings")}
               </p>
               <div className="flex flex-wrap gap-3">
                 {siblingsWithKind.map(({ person: sib, label }) => (
@@ -2924,7 +2925,7 @@ function DualSideFamilyTreeView({
                       onClick={() => onFocusPerson(sib.id)}
                       className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
                     >
-                      Focus tree on {sib.firstName} &rarr;
+                      {tr("Focus tree on")} {sib.firstName} &rarr;
                     </button>
                   </div>
                 ))}
@@ -2939,8 +2940,8 @@ function DualSideFamilyTreeView({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F6F1E9]/60 border border-[#EAE3D6] text-xs">
             <span className="font-semibold text-[#2B2B2B]">
-              Descendant Generations Shown: {Math.min(descendantDepth, maxRecordedDescendantDepth)} /{" "}
-              {maxRecordedDescendantDepth} recorded
+              {tr("Descendant Generations Shown:")} {Math.min(descendantDepth, maxRecordedDescendantDepth)} /{" "}
+              {maxRecordedDescendantDepth} {tr("recorded")}
             </span>
             <div className="flex items-center space-x-2">
               <button
@@ -2949,7 +2950,7 @@ function DualSideFamilyTreeView({
                 onClick={() => onChangeDescendantDepth(Math.max(1, descendantDepth - 1))}
                 className="px-2.5 py-1 rounded border border-[#D5C9B8] bg-white hover:bg-[#F6F1E9] disabled:opacity-40"
               >
-                Collapse (-1)
+                {tr("Collapse (-1)")}
               </button>
               <button
                 type="button"
@@ -2957,7 +2958,7 @@ function DualSideFamilyTreeView({
                 onClick={() => onChangeDescendantDepth(descendantDepth + 1)}
                 className="px-2.5 py-1 rounded border border-[#C18B58] bg-white text-[#9C6635] font-semibold hover:bg-[#F6F1E9] disabled:opacity-40"
               >
-                Expand Descendants (+1)
+                {tr("Expand Descendants (+1)")}
               </button>
             </div>
           </div>
@@ -2983,8 +2984,8 @@ function DualSideFamilyTreeView({
                         person={child}
                         subtitle={
                           child.parentNames.length > 0
-                            ? `Parents: ${child.parentNames.join(" & ")}`
-                            : "Descendant"
+                            ? `${tr("Parents:")} ${child.parentNames.join(" & ")}`
+                            : tr("Descendant")
                         }
                         isFocused={false}
                         onSelect={() => onSelectPerson(child)}
@@ -2994,7 +2995,7 @@ function DualSideFamilyTreeView({
                         onClick={() => onFocusPerson(child.id)}
                         className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
                       >
-                        Focus tree on {child.firstName} &rarr;
+                        {tr("Focus tree on")} {child.firstName} &rarr;
                       </button>
                     </div>
                   ))}
@@ -3010,15 +3011,15 @@ function DualSideFamilyTreeView({
         <div className="space-y-4 pt-2">
           <div className="flex items-center space-x-3">
             <span className="text-[10px] uppercase font-bold tracking-[0.18em] text-[#7A7A7A]">
-              Other Recorded Family Members Not Yet Linked to {focusedPerson.firstName} (
+              {tr("Other Recorded Family Members Not Yet Linked to")} {focusedPerson.firstName} (
               {otherUnconnectedPersons.length})
             </span>
             <div className="flex-1 h-[1px] bg-[#EAE3D6]" />
           </div>
           <p className="text-xs text-[#6B6560]">
-            These relatives are saved in this Family Space but do not yet have a recorded connection path
-            to <span className="font-semibold text-[#2B2B2B]">{focusedPerson.fullName}</span>. Click a card
-            to link parents/partners/children or re-center the tree on them.
+            {tr("These relatives are saved in this Family Space but do not yet have a recorded connection path to")}{" "}
+            <span className="font-semibold text-[#2B2B2B]">{focusedPerson.fullName}</span>.{" "}
+            {tr("Click a card to link parents/partners/children or re-center the tree on them.")}
           </p>
           <div className="flex flex-wrap gap-4">
             {otherUnconnectedPersons.map((p) => (
@@ -3027,10 +3028,10 @@ function DualSideFamilyTreeView({
                   person={p}
                   subtitle={
                     p.parentNames.length > 0
-                      ? `Parents: ${p.parentNames.join(" & ")}`
+                      ? `${tr("Parents:")} ${p.parentNames.join(" & ")}`
                       : p.childIds.length > 0
-                      ? `${p.childIds.length} recorded child${p.childIds.length > 1 ? "ren" : ""}`
-                      : "Parents & branch links not recorded yet"
+                      ? `${p.childIds.length} ${p.childIds.length > 1 ? tr("recorded children") : tr("recorded child")}`
+                      : tr("Parents & branch links not recorded yet")
                   }
                   isFocused={false}
                   onSelect={() => onSelectPerson(p)}
@@ -3040,7 +3041,7 @@ function DualSideFamilyTreeView({
                   onClick={() => onFocusPerson(p.id)}
                   className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
                 >
-                  Focus tree on {p.firstName} &rarr;
+                  {tr("Focus tree on")} {p.firstName} &rarr;
                 </button>
               </div>
             ))}
@@ -3064,6 +3065,7 @@ function PersonCard({
   accentSide?: "PATERNAL" | "MATERNAL";
   onSelect: () => void;
 }) {
+  const { tr } = useLanguage();
   const borderClass = isFocused
     ? "border-[#C18B58] ring-2 ring-[#C18B58]/30 shadow-md"
     : accentSide === "PATERNAL"
@@ -3098,7 +3100,7 @@ function PersonCard({
             {person.fullName}
           </h4>
           <span className="text-[11px] text-[#7A7A7A] block">
-            {person.birthYear} – {person.isLiving ? "Present" : person.deathYear || "Deceased"}
+            {person.birthYear} – {person.isLiving ? tr("Present") : person.deathYear || tr("Deceased")}
           </span>
         </div>
       </div>
@@ -3109,7 +3111,7 @@ function PersonCard({
         </span>
         {person.isCurrentUser ? (
           <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold shrink-0">
-            You
+            {tr("You")}
           </span>
         ) : (
           <span className="text-[#C18B58] opacity-0 group-hover:opacity-100 transition-opacity shrink-0">

@@ -109,12 +109,12 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
     .toUpperCase();
 
   return (
-    <header className="h-18 bg-white border-b border-border px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-40">
+    <header className="h-18 bg-white dark:bg-[#141417] border-b border-border dark:border-[#242429] px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sticky top-0 z-40">
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event("kinkeep-toggle-mobile-sidebar"))}
-          className="md:hidden p-2 rounded-lg text-charcoal-600 hover:bg-ivory-100"
+          className="md:hidden p-2 rounded-lg text-charcoal-600 dark:text-[#A1A1AA] hover:bg-ivory-100 dark:hover:bg-[#1C1C22]"
           aria-label={tr("Toggle navigation menu")}
         >
           <Menu className="w-5 h-5" />
@@ -122,7 +122,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
 
         {/* Search Input */}
         <div className="w-44 sm:w-80 lg:w-96 relative">
-          <Search className="w-4 h-4 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-charcoal-400 dark:text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
@@ -134,7 +134,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
               }
             }}
             placeholder={t("nav.searchPlaceholder")}
-            className="w-full pl-9 pr-4 py-2 rounded-lg border border-border text-xs text-charcoal-900 bg-ivory-50/50 focus:outline-none focus:ring-2 focus:ring-gold-500"
+            className="w-full pl-9 pr-4 py-2 rounded-lg border border-border dark:border-[#2D2D34] text-xs text-charcoal-900 dark:text-[#FAFAFA] bg-ivory-50/50 dark:bg-[#1C1C22] placeholder:text-[#7A7A7A] dark:placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-gold-500"
           />
           {searchQuery.trim().length >= 2 && (
             <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto p-2 text-xs">
@@ -237,11 +237,11 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
           href={`/${familySlug}/notifications`}
           title={t("nav.notifications")}
           aria-label={t("nav.notifications")}
-          className="p-2 rounded-lg text-charcoal-600 hover:text-charcoal-900 hover:bg-ivory-100 relative transition-colors"
+          className="p-2 rounded-lg text-charcoal-600 dark:text-[#A1A1AA] hover:text-charcoal-900 dark:hover:text-[#FAFAFA] hover:bg-ivory-100 dark:hover:bg-[#1C1C22] relative transition-colors"
         >
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-gold-600 text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-white">
+            <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-gold-600 text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-white dark:ring-[#141417]">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -251,63 +251,63 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
         <div className="relative">
           <button
             onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-            className="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-ivory-100 transition-colors"
+            className="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-ivory-100 dark:hover:bg-[#1C1C22] transition-colors"
           >
             {me?.profile?.avatar_url ? (
               <img
                 src={resolveMediaUrl(me.profile.avatar_url)}
                 alt={me.full_name || "User"}
-                className="w-8 h-8 rounded-full object-cover border border-border"
+                className="w-8 h-8 rounded-full object-cover border border-border dark:border-[#2D2D34]"
               />
             ) : (
-              <div className="w-8 h-8 rounded-full bg-gold-200 text-gold-800 flex items-center justify-center font-bold text-xs">
+              <div className="w-8 h-8 rounded-full bg-gold-200 dark:bg-[#362A1D] text-gold-800 dark:text-[#E4BD88] flex items-center justify-center font-bold text-xs">
                 {me?.full_name ? initials : <UserIcon className="w-4 h-4" />}
               </div>
             )}
-            <span className="hidden sm:inline-block text-xs font-semibold text-charcoal-900 max-w-[120px] truncate">
+            <span className="hidden sm:inline-block text-xs font-semibold text-charcoal-900 dark:text-[#FAFAFA] max-w-[120px] truncate">
               {me?.full_name || t("nav.myAccount")}
             </span>
           </button>
 
           {userDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-border py-1 z-50">
+            <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-[#141417] rounded-xl shadow-lg border border-border dark:border-[#2D2D34] py-1 z-50">
               <Link
                 href="/profile"
                 onClick={() => setUserDropdownOpen(false)}
-                className="flex items-center px-4 py-2 text-xs text-charcoal-700 hover:bg-ivory-50 hover:text-charcoal-900"
+                className="flex items-center px-4 py-2 text-xs text-charcoal-700 dark:text-[#D4D4D8] hover:bg-ivory-50 dark:hover:bg-[#1C1C22] hover:text-charcoal-900 dark:hover:text-[#FAFAFA]"
               >
-                <UserIcon className="w-4 h-4 mr-2 text-charcoal-400" />
+                <UserIcon className="w-4 h-4 mr-2 text-charcoal-400 dark:text-[#71717A]" />
                 <span>{t("nav.personalProfile")}</span>
               </Link>
               <Link
                 href={`/support?family=${encodeURIComponent(familySlug)}`}
                 onClick={() => setUserDropdownOpen(false)}
-                className="flex items-center px-4 py-2 text-xs text-charcoal-700 hover:bg-ivory-50 hover:text-charcoal-900"
+                className="flex items-center px-4 py-2 text-xs text-charcoal-700 dark:text-[#D4D4D8] hover:bg-ivory-50 dark:hover:bg-[#1C1C22] hover:text-charcoal-900 dark:hover:text-[#FAFAFA]"
               >
-                <LifeBuoy className="w-4 h-4 mr-2 text-charcoal-400" />
+                <LifeBuoy className="w-4 h-4 mr-2 text-charcoal-400 dark:text-[#71717A]" />
                 <span>{t("nav.support")}</span>
               </Link>
               {!access.loading && access.canManageSettings && (
                 <Link
                   href={`/${familySlug}/settings`}
                   onClick={() => setUserDropdownOpen(false)}
-                  className="flex items-start px-4 py-2 text-xs text-charcoal-700 hover:bg-ivory-50 hover:text-charcoal-900"
+                  className="flex items-start px-4 py-2 text-xs text-charcoal-700 dark:text-[#D4D4D8] hover:bg-ivory-50 dark:hover:bg-[#1C1C22] hover:text-charcoal-900 dark:hover:text-[#FAFAFA]"
                 >
-                  <Settings className="w-4 h-4 mr-2 mt-0.5 text-charcoal-400 shrink-0" />
+                  <Settings className="w-4 h-4 mr-2 mt-0.5 text-charcoal-400 dark:text-[#71717A] shrink-0" />
                   <div className="min-w-0">
                     <span className="block">{t("nav.familySettings")}</span>
                     {access.familyName && (
-                      <span className="block text-[10px] text-charcoal-500 truncate max-w-[140px]">
+                      <span className="block text-[10px] text-charcoal-500 dark:text-[#A1A1AA] truncate max-w-[140px]">
                         {access.familyName}
                       </span>
                     )}
                   </div>
                 </Link>
               )}
-              <div className="border-t border-border my-1" />
+              <div className="border-t border-border dark:border-[#2D2D34] my-1" />
               <button
                 onClick={handleLogout}
-                className="w-full flex items-center px-4 py-2 text-xs text-red-600 hover:bg-red-50 text-left"
+                className="w-full flex items-center px-4 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 text-left"
               >
                 <LogOut className="w-4 h-4 mr-2" />
                 <span>{t("common.signOut")}</span>

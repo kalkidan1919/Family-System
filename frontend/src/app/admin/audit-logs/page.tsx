@@ -105,7 +105,7 @@ export default function AdminAuditLogsPage() {
             }}
             className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#736B5E]"
           >
-            <option value="ALL">All Actions</option>
+            <option value="ALL">{tr("All Actions")}</option>
             <option value="USER_SUSPEND">USER_SUSPEND</option>
             <option value="USER_ACTIVATE">USER_ACTIVATE</option>
             <option value="USER_NOTICE">USER_NOTICE</option>
@@ -125,15 +125,15 @@ export default function AdminAuditLogsPage() {
             }}
             className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#736B5E]"
           >
-            <option value="ALL">All Targets</option>
-            <option value="User">User</option>
-            <option value="UserRole">UserRole</option>
-            <option value="Family">Family</option>
-            <option value="Plan">Plan</option>
-            <option value="PaymentTransaction">PaymentTransaction</option>
-            <option value="PlatformNotice">PlatformNotice</option>
-            <option value="PlatformSetting">PlatformSetting</option>
-            <option value="SupportTicket">SupportTicket</option>
+            <option value="ALL">{tr("All Targets")}</option>
+            <option value="User">{tr("User")}</option>
+            <option value="UserRole">{tr("UserRole")}</option>
+            <option value="Family">{tr("Family")}</option>
+            <option value="Plan">{tr("Plan")}</option>
+            <option value="PaymentTransaction">{tr("PaymentTransaction")}</option>
+            <option value="PlatformNotice">{tr("PlatformNotice")}</option>
+            <option value="PlatformSetting">{tr("PlatformSetting")}</option>
+            <option value="SupportTicket">{tr("SupportTicket")}</option>
           </select>
         </div>
 
@@ -167,18 +167,18 @@ export default function AdminAuditLogsPage() {
           </div>
         ) : logs.length === 0 ? (
           <div className="p-10 text-center text-xs text-[#736B5E]">
-            No audit log entries matched your filters.
+            {tr("No audit log entries matched your filters.")}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
                 <tr>
-                  <th className="py-3.5 pl-6 pr-3">Timestamp</th>
-                  <th className="px-3 py-3.5">Actor</th>
-                  <th className="px-3 py-3.5">Action</th>
-                  <th className="px-3 py-3.5">Target</th>
-                  <th className="py-3.5 pl-3 pr-6">IP / Details</th>
+                  <th className="py-3.5 pl-6 pr-3">{tr("Timestamp")}</th>
+                  <th className="px-3 py-3.5">{tr("Actor")}</th>
+                  <th className="px-3 py-3.5">{tr("Action")}</th>
+                  <th className="px-3 py-3.5">{tr("Target")}</th>
+                  <th className="py-3.5 pl-3 pr-6">{tr("IP / Details")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EAE3D6]">

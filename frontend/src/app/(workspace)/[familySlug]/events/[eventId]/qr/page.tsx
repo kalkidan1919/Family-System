@@ -258,7 +258,7 @@ export default function EventQrManagementPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#A97544]"
               >
                 <ExternalLink className="h-4 w-4" />
-                <span>Open Portal</span>
+                <span>{tr("Open Portal")}</span>
               </Link>
             )}
           </div>
@@ -280,7 +280,7 @@ export default function EventQrManagementPage() {
                 }`}
               >
                 <QrCode className="h-3.5 w-3.5 text-[#C18B58]" />
-                <span>Printable Card</span>
+                <span>{tr("Printable Card")}</span>
               </button>
               <button
                 type="button"
@@ -292,7 +292,7 @@ export default function EventQrManagementPage() {
                 }`}
               >
                 <Tv className="h-3.5 w-3.5 text-[#C18B58]" />
-                <span>Projector Display</span>
+                <span>{tr("Projector Display")}</span>
               </button>
             </div>
 
@@ -306,7 +306,7 @@ export default function EventQrManagementPage() {
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
-                Guest Upload QR
+                {tr("Guest Upload QR")}
               </button>
               <button
                 type="button"
@@ -317,7 +317,7 @@ export default function EventQrManagementPage() {
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
-                Event Details Link QR
+                {tr("Event Details Link QR")}
               </button>
             </div>
           </div>
@@ -329,7 +329,7 @@ export default function EventQrManagementPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
             >
               {copiedLink ? <Check className="h-3.5 w-3.5 text-[#4A7C59]" /> : <Copy className="h-3.5 w-3.5 text-[#C18B58]" />}
-              <span>{copiedLink ? "Link Copied" : "Copy Link"}</span>
+              <span>{copiedLink ? tr("Link Copied") : tr("Copy Link")}</span>
             </button>
 
             <button
@@ -339,14 +339,14 @@ export default function EventQrManagementPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E] hover:text-[#9A3B3B] disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isRegenerating ? "animate-spin" : ""}`} />
-              <span>Reset Token</span>
+              <span>{tr("Reset Token")}</span>
             </button>
           </div>
         </div>
 
         {regenerateSuccess && (
           <div className="mt-4 rounded-xl bg-[#EAF3EC] p-3 text-center text-xs font-semibold text-[#4A7C59] print:hidden">
-            ✓ New scannable QR token generated!
+            ✓ {tr("New scannable QR token generated!")}
           </div>
         )}
 
@@ -356,7 +356,7 @@ export default function EventQrManagementPage() {
             <div className="relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-[#C18B58]/40 bg-white p-8 text-center shadow-xl print:border print:shadow-none">
               <div className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#FAF5EE] px-4 py-1 text-xs font-semibold text-[#C18B58]">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>KinKeep Family Archive</span>
+                <span>{tr("KinKeep Family Archive")}</span>
               </div>
 
               <h2 className="mt-4 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B]">

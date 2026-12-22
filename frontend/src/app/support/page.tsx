@@ -193,22 +193,22 @@ export default function UserSupportCenterPage() {
               />
               <div className="grid grid-cols-2 gap-2">
                 <select value={category} onChange={(e) => setCategory(e.target.value)} className="rounded-xl border border-[#EAE3D6] p-2">
-                  <option value="BILLING">Billing &amp; Payments</option>
-                  <option value="STORAGE">Storage Quota</option>
-                  <option value="ACCOUNT">Account Access</option>
-                  <option value="GENEALOGY">Genealogy</option>
-                  <option value="TECHNICAL">Technical Bug</option>
+                  <option value="BILLING">{tr("Billing & Payments")}</option>
+                  <option value="STORAGE">{tr("Storage Quota")}</option>
+                  <option value="ACCOUNT">{tr("Account Access")}</option>
+                  <option value="GENEALOGY">{tr("Genealogy")}</option>
+                  <option value="TECHNICAL">{tr("Technical Bug")}</option>
                 </select>
                 <select value={priority} onChange={(e) => setPriority(e.target.value)} className="rounded-xl border border-[#EAE3D6] p-2">
-                  <option value="LOW">Low Priority</option>
-                  <option value="MEDIUM">Medium</option>
-                  <option value="HIGH">High</option>
-                  <option value="URGENT">Urgent</option>
+                  <option value="LOW">{tr("Low Priority")}</option>
+                  <option value="MEDIUM">{tr("Medium")}</option>
+                  <option value="HIGH">{tr("High")}</option>
+                  <option value="URGENT">{tr("Urgent")}</option>
                 </select>
               </div>
               {families.length > 0 && (
                 <select value={familySlug} onChange={(e) => setFamilySlug(e.target.value)} className="w-full rounded-xl border border-[#EAE3D6] p-2">
-                  <option value="">General Account Question (Optional Workspace)</option>
+                  <option value="">{tr("General Account Question (Optional Workspace)")}</option>
                   {families.map((f: any) => (
                     <option key={f.id} value={f.slug}>{f.name}</option>
                   ))}
@@ -288,7 +288,7 @@ export default function UserSupportCenterPage() {
                   </div>
 
                   <div className="rounded-2xl bg-[#FAF8F5] border border-[#EAE3D6] p-4">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#736B5E] mb-1">Initial Request</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#736B5E] mb-1">{tr("Initial Request")}</p>
                     <p className="whitespace-pre-wrap">{selectedTicket.description}</p>
                   </div>
 
