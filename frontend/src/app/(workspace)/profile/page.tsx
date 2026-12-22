@@ -375,7 +375,7 @@ export default function UserProfilePage() {
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#7A7A7A]">PNG, JPG, or WEBP up to 5 MB.</p>
+                    <p className="text-[11px] text-[#7A7A7A]">{tr("PNG, JPG, or WEBP up to 5 MB.")}</p>
                   </div>
                 </div>
 
@@ -421,7 +421,7 @@ export default function UserProfilePage() {
                         }}
                         className="text-[11px] font-semibold text-[#C18B58] hover:underline"
                       >
-                        Detect
+                        {tr("Detect")}
                       </button>
                     </div>
                     <input
@@ -446,10 +446,10 @@ export default function UserProfilePage() {
                     </datalist>
                     {detectedTimezone && detectedTimezone !== timezone && !dismissTimezonePrompt && (
                       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#736B5E] bg-[#FAF5EE] px-2.5 py-1.5 rounded border border-[#EAE3D6]">
-                        <span>Detected: <strong>{detectedTimezone}</strong></span>
+                        <span>{tr("Detected:")} <strong>{detectedTimezone}</strong></span>
                         <div className="flex items-center gap-2">
-                          <button type="button" onClick={() => { setTimezone(detectedTimezone); setDismissTimezonePrompt(true); }} className="font-semibold text-[#C18B58] hover:underline">Use</button>
-                          <button type="button" onClick={() => setDismissTimezonePrompt(true)} className="text-[#736B5E] hover:underline">Dismiss</button>
+                          <button type="button" onClick={() => { setTimezone(detectedTimezone); setDismissTimezonePrompt(true); }} className="font-semibold text-[#C18B58] hover:underline">{tr("Use")}</button>
+                          <button type="button" onClick={() => setDismissTimezonePrompt(true)} className="text-[#736B5E] hover:underline">{tr("Dismiss")}</button>
                         </div>
                       </div>
                     )}
@@ -742,7 +742,7 @@ export default function UserProfilePage() {
                   <span>{t("profile.workspaces")}</span>
                 </h3>
                 {memberships.length === 0 ? (
-                  <p className="text-[#7A7A7A]">No family workspaces joined yet.</p>
+                  <p className="text-[#7A7A7A]">{tr("No family workspaces joined yet.")}</p>
                 ) : (
                   <div className="space-y-2">
                     {memberships.map((m) => (

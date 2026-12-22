@@ -402,7 +402,7 @@ export default function AdminBillingPage() {
       setErrorMsg(msg);
       return;
     }
-    setSuccessMsg(res.message || "Subscription plan saved.");
+    setSuccessMsg(res.message || tr("Subscription plan saved."));
     setShowPlanModal(false);
     loadPlans();
   };
@@ -467,25 +467,25 @@ export default function AdminBillingPage() {
         <div className="mt-8 space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-              <span className="text-xs text-[#736B5E]">Completed Revenue (ETB)</span>
+              <span className="text-xs text-[#736B5E]">{tr("Completed Revenue (ETB)")}</span>
               <p className="mt-1.5 font-serif text-2xl font-bold text-[#2B2B2B]">
                 {Number(paymentSummary.completed_etb || 0).toLocaleString()} ETB
               </p>
             </div>
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-              <span className="text-xs text-[#736B5E]">Completed Revenue (USD)</span>
+              <span className="text-xs text-[#736B5E]">{tr("Completed Revenue (USD)")}</span>
               <p className="mt-1.5 font-serif text-2xl font-bold text-[#2B2B2B]">
                 ${Number(paymentSummary.completed_usd || 0).toLocaleString()}
               </p>
             </div>
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-              <span className="text-xs text-[#736B5E]">Pending / Initiated</span>
+              <span className="text-xs text-[#736B5E]">{tr("Pending / Initiated")}</span>
               <p className="mt-1.5 font-serif text-2xl font-bold text-amber-700">
                 {paymentSummary.pending_count ?? 0}
               </p>
             </div>
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-              <span className="text-xs text-[#736B5E]">Failed Transactions</span>
+              <span className="text-xs text-[#736B5E]">{tr("Failed Transactions")}</span>
               <p className="mt-1.5 font-serif text-2xl font-bold text-[#9A3B3B]">
                 {paymentSummary.failed_count ?? 0}
               </p>
@@ -508,7 +508,7 @@ export default function AdminBillingPage() {
                       : "border border-[#EAE3D6] bg-white text-[#736B5E]"
                   }`}
                 >
-                  {st}
+                  {tr(st)}
                 </button>
               ))}
               <select
@@ -519,11 +519,11 @@ export default function AdminBillingPage() {
                 }}
                 className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E]"
               >
-                <option value="ALL">All Gateways</option>
+                <option value="ALL">{tr("All Gateways")}</option>
                 <option value="TELEBIRR">Telebirr</option>
                 <option value="CHAPA">Chapa</option>
                 <option value="STRIPE">Stripe</option>
-                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="BANK_TRANSFER">{tr("Bank Transfer")}</option>
               </select>
               <select
                 value={paymentCurrencyFilter}
@@ -533,7 +533,7 @@ export default function AdminBillingPage() {
                 }}
                 className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E]"
               >
-                <option value="ALL">All Currencies</option>
+                <option value="ALL">{tr("All Currencies")}</option>
                 <option value="ETB">ETB</option>
                 <option value="USD">USD</option>
               </select>
@@ -550,7 +550,7 @@ export default function AdminBillingPage() {
                   }}
                   className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5"
                 />
-                <span className="text-[#736B5E]">to</span>
+                <span className="text-[#736B5E]">{tr("to")}</span>
                 <input
                   type="date"
                   value={paymentDateTo}
@@ -596,20 +596,20 @@ export default function AdminBillingPage() {
               </div>
             ) : payments.length === 0 ? (
               <div className="p-10 text-center text-xs text-[#736B5E]">
-                No payment transactions matched the selected filters.
+                {tr("No payment transactions matched the selected filters.")}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
                     <tr>
-                      <th className="py-3.5 pl-6 pr-3">Reference</th>
-                      <th className="px-3 py-3.5">Family Workspace &amp; Plan</th>
-                      <th className="px-3 py-3.5">Amount</th>
-                      <th className="px-3 py-3.5">Gateway</th>
-                      <th className="px-3 py-3.5">Status</th>
-                      <th className="px-3 py-3.5">Created</th>
-                      <th className="py-3.5 pl-3 pr-6 text-right">Action</th>
+                      <th className="py-3.5 pl-6 pr-3">{tr("Reference")}</th>
+                      <th className="px-3 py-3.5">{tr("Family Workspace & Plan")}</th>
+                      <th className="px-3 py-3.5">{tr("Amount")}</th>
+                      <th className="px-3 py-3.5">{tr("Gateway")}</th>
+                      <th className="px-3 py-3.5">{tr("Status")}</th>
+                      <th className="px-3 py-3.5">{tr("Created")}</th>
+                      <th className="py-3.5 pl-3 pr-6 text-right">{tr("Action")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAE3D6]">
@@ -673,7 +673,7 @@ export default function AdminBillingPage() {
                               Verify / Reconcile
                             </button>
                           ) : (
-                            <span className="text-[11px] text-[#A89F91]">Settled</span>
+                            <span className="text-[11px] text-[#A89F91]">{tr("Settled")}</span>
                           )}
                         </td>
                       </tr>
@@ -767,12 +767,12 @@ export default function AdminBillingPage() {
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
                     <tr>
-                      <th className="py-3.5 pl-6 pr-3">Workspace</th>
-                      <th className="px-3 py-3.5">Plan Tier</th>
-                      <th className="px-3 py-3.5">Status</th>
-                      <th className="px-3 py-3.5">Currency</th>
-                      <th className="px-3 py-3.5">Period Ends</th>
-                      <th className="py-3.5 pl-3 pr-6 text-right">Action</th>
+                      <th className="py-3.5 pl-6 pr-3">{tr("Workspace")}</th>
+                      <th className="px-3 py-3.5">{tr("Plan Tier")}</th>
+                      <th className="px-3 py-3.5">{tr("Status")}</th>
+                      <th className="px-3 py-3.5">{tr("Currency")}</th>
+                      <th className="px-3 py-3.5">{tr("Period Ends")}</th>
+                      <th className="py-3.5 pl-3 pr-6 text-right">{tr("Action")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAE3D6]">
@@ -791,12 +791,12 @@ export default function AdminBillingPage() {
                                 : "bg-amber-50 text-amber-800"
                             }`}
                           >
-                            {s.status}
+                            {tr(s.status)}
                           </span>
                         </td>
                         <td className="px-3 py-4">{s.currency}</td>
                         <td className="px-3 py-4 text-[#736B5E]">
-                          {new Date(s.current_period_end).toLocaleDateString()} ({s.days_remaining}d left)
+                          {new Date(s.current_period_end).toLocaleDateString()} ({s.days_remaining}d {tr("left")})
                         </td>
                         <td className="py-4 pl-3 pr-6 text-right">
                           <button
@@ -810,7 +810,7 @@ export default function AdminBillingPage() {
                             }}
                             className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
                           >
-                            Manage
+                            {tr("Manage")}
                           </button>
                         </td>
                       </tr>
@@ -824,7 +824,7 @@ export default function AdminBillingPage() {
           {subPagination.total_pages > 1 && (
             <div className="flex items-center justify-between text-xs text-[#736B5E]">
               <span>
-                Page {subPagination.current_page} of {subPagination.total_pages}
+                {tr("Page")} {subPagination.current_page} {tr("of")} {subPagination.total_pages}
               </span>
               <div className="flex gap-2">
                 <button
@@ -833,7 +833,7 @@ export default function AdminBillingPage() {
                   onClick={() => setSubPage((p) => Math.max(1, p - 1))}
                   className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
                 >
-                  Previous
+                  {tr("Previous")}
                 </button>
                 <button
                   type="button"
@@ -841,7 +841,7 @@ export default function AdminBillingPage() {
                   onClick={() => setSubPage((p) => p + 1)}
                   className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
                 >
-                  Next
+                  {tr("Next")}
                 </button>
               </div>
             </div>
@@ -859,7 +859,7 @@ export default function AdminBillingPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
             >
               <Plus className="h-4 w-4" />
-              <span>Create New Plan</span>
+              <span>{tr("Create New Plan")}</span>
             </button>
           </div>
 
@@ -869,7 +869,7 @@ export default function AdminBillingPage() {
             </div>
           ) : plans.length === 0 ? (
             <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center text-xs text-[#736B5E]">
-              No subscription plans configured in PostgreSQL yet.
+              {tr("No subscription plans configured in PostgreSQL yet.")}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -889,28 +889,28 @@ export default function AdminBillingPage() {
                           p.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] text-[#736B5E]"
                         }`}
                       >
-                        {p.is_active ? "Active" : "Inactive"}
+                        {p.is_active ? tr("Active") : tr("Inactive")}
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-[#736B5E]">{p.tagline}</p>
                     <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                       <div className="rounded-xl bg-[#FAF8F5] p-3">
-                        <span className="text-[#736B5E]">Price:</span>
+                        <span className="text-[#736B5E]">{tr("Price:")}</span>
                         <p className="font-bold text-[#2B2B2B] mt-0.5">
                           {p.price_etb} ETB / ${p.price_usd} USD
                         </p>
                       </div>
                       <div className="rounded-xl bg-[#FAF8F5] p-3">
-                        <span className="text-[#736B5E]">Quotas:</span>
+                        <span className="text-[#736B5E]">{tr("Quotas:")}</span>
                         <p className="font-bold text-[#2B2B2B] mt-0.5">
-                          {p.storage_limit_gb} GB · {p.member_limit} members
+                          {p.storage_limit_gb} GB · {p.member_limit} {tr("members")}
                         </p>
                       </div>
                     </div>
                   </div>
                   <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] pt-3 text-xs">
                     <span className="text-[#736B5E]">
-                      Active subscribers: <strong>{p.active_subscriptions_count ?? 0}</strong>
+                      {tr("Active subscribers:")} <strong>{p.active_subscriptions_count ?? 0}</strong>
                     </span>
                     <button
                       type="button"
@@ -918,7 +918,7 @@ export default function AdminBillingPage() {
                       className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:underline"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
-                      <span>Edit Plan</span>
+                      <span>{tr("Edit Plan")}</span>
                     </button>
                   </div>
                 </div>
@@ -933,7 +933,7 @@ export default function AdminBillingPage() {
         <div className="mt-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs text-[#736B5E]">
-              Real media usage tracked from MediaAsset records (shared source of truth with Family Workspaces).
+              {tr("Real media usage tracked from MediaAsset records (shared source of truth with Family Workspaces).")}
             </div>
             <button
               type="button"
@@ -942,7 +942,7 @@ export default function AdminBillingPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B2B2B] px-4 py-2 text-xs font-semibold text-white hover:bg-black disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${reconcilingStorage ? "animate-spin" : ""}`} />
-              <span>{reconcilingStorage ? "Reconciling..." : "Reconcile Disk Storage"}</span>
+              <span>{reconcilingStorage ? tr("Reconciling...") : tr("Reconcile Disk Storage")}</span>
             </button>
           </div>
 
@@ -954,20 +954,20 @@ export default function AdminBillingPage() {
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-                  <span className="text-xs text-[#736B5E]">Total Used</span>
+                  <span className="text-xs text-[#736B5E]">{tr("Total Used")}</span>
                   <p className="mt-1 font-serif text-xl font-bold">{storageOverview.total_mb} MB</p>
                   <p className="text-[11px] text-[#736B5E]">
-                    {storageOverview.total_gb} GB · {storageOverview.total_files} files
+                    {storageOverview.total_gb} GB · {storageOverview.total_files} {tr("files")}
                   </p>
                 </div>
                 {(["IMAGE", "VIDEO", "AUDIO", "DOCUMENT"] as const).map((cat) => (
                   <div key={cat} className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-                    <span className="text-xs text-[#736B5E]">{cat}</span>
+                    <span className="text-xs text-[#736B5E]">{tr(cat)}</span>
                     <p className="mt-1 font-serif text-xl font-bold">
                       {storageOverview.by_type?.[cat]?.size_mb ?? 0} MB
                     </p>
                     <p className="text-[11px] text-[#736B5E]">
-                      {storageOverview.by_type?.[cat]?.count ?? 0} files
+                      {storageOverview.by_type?.[cat]?.count ?? 0} {tr("files")}
                     </p>
                   </div>
                 ))}
@@ -978,11 +978,11 @@ export default function AdminBillingPage() {
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
                       <tr>
-                        <th className="py-3.5 pl-6 pr-3">Workspace</th>
-                        <th className="px-3 py-3.5">Files</th>
-                        <th className="px-3 py-3.5">Used</th>
-                        <th className="px-3 py-3.5">Plan Quota</th>
-                        <th className="py-3.5 pl-3 pr-6 text-right">Utilization</th>
+                        <th className="py-3.5 pl-6 pr-3">{tr("Workspace")}</th>
+                        <th className="px-3 py-3.5">{tr("Files")}</th>
+                        <th className="px-3 py-3.5">{tr("Used")}</th>
+                        <th className="px-3 py-3.5">{tr("Plan Quota")}</th>
+                        <th className="py-3.5 pl-3 pr-6 text-right">{tr("Utilization")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#EAE3D6]">
@@ -1045,19 +1045,19 @@ export default function AdminBillingPage() {
                 )}
               </div>
               <div>
-                <label className="block font-semibold mb-1">Target Status</label>
+                <label className="block font-semibold mb-1">{tr("Target Status")}</label>
                 <select
                   value={targetStatus}
                   onChange={(e) => setTargetStatus(e.target.value as any)}
                   className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5 text-xs"
                 >
-                  <option value="COMPLETED">COMPLETED (Verified Paid)</option>
-                  <option value="FAILED">FAILED (Declined / Invalid)</option>
+                  <option value="COMPLETED">{tr("COMPLETED (Verified Paid)")}</option>
+                  <option value="FAILED">{tr("FAILED (Declined / Invalid)")}</option>
                 </select>
               </div>
               <div>
                 <label className="block font-semibold mb-1">
-                  Gateway / Bank Verification Reference *
+                  {tr("Gateway / Bank Verification Reference")} *
                 </label>
                 <input
                   type="text"
@@ -1086,14 +1086,14 @@ export default function AdminBillingPage() {
                   onClick={() => setReconcileTx(null)}
                   className="rounded-xl border border-[#EAE3D6] px-4 py-2 font-semibold text-[#736B5E]"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={reconciling}
                   className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
                 >
-                  {reconciling ? "Reconciling..." : "Confirm Reconciliation"}
+                  {reconciling ? tr("Reconciling...") : tr("Confirm Reconciliation")}
                 </button>
               </div>
             </form>
@@ -1107,7 +1107,7 @@ export default function AdminBillingPage() {
           <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#F2ECE1] pb-3">
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                Manage Subscription: {manageSub.family_name}
+                {tr("Manage Subscription:")} {manageSub.family_name}
               </h3>
               <button type="button" onClick={() => setManageSub(null)} className="text-[#736B5E]">
                 <X className="h-4 w-4" />
@@ -1115,22 +1115,22 @@ export default function AdminBillingPage() {
             </div>
             <form onSubmit={handleManageSubscription} className="mt-4 space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Action</label>
+                <label className="block font-semibold mb-1">{tr("Action")}</label>
                 <select
                   value={subAction}
                   onChange={(e) => setSubAction(e.target.value)}
                   className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5"
                 >
-                  <option value="RENEW">RENEW / Extend Period</option>
-                  <option value="CHANGE_PLAN">CHANGE_PLAN</option>
-                  <option value="ACTIVATE">ACTIVATE</option>
-                  <option value="CANCEL">CANCEL</option>
-                  <option value="EXPIRE">EXPIRE</option>
+                  <option value="RENEW">{tr("RENEW / Extend Period")}</option>
+                  <option value="CHANGE_PLAN">{tr("CHANGE_PLAN")}</option>
+                  <option value="ACTIVATE">{tr("ACTIVATE")}</option>
+                  <option value="CANCEL">{tr("CANCEL")}</option>
+                  <option value="EXPIRE">{tr("EXPIRE")}</option>
                 </select>
               </div>
               {subAction === "CHANGE_PLAN" && (
                 <div>
-                  <label className="block font-semibold mb-1">Target Plan</label>
+                  <label className="block font-semibold mb-1">{tr("Target Plan")}</label>
                   <select
                     value={subPlanSlug}
                     onChange={(e) => setSubPlanSlug(e.target.value)}
@@ -1146,7 +1146,7 @@ export default function AdminBillingPage() {
               )}
               {subAction === "RENEW" && (
                 <div>
-                  <label className="block font-semibold mb-1">Extend Days</label>
+                  <label className="block font-semibold mb-1">{tr("Extend Days")}</label>
                   <input
                     type="number"
                     min={1}
@@ -1157,7 +1157,7 @@ export default function AdminBillingPage() {
                 </div>
               )}
               <div>
-                <label className="block font-semibold mb-1">Audit Reason *</label>
+                <label className="block font-semibold mb-1">{tr("Audit Reason")} *</label>
                 <textarea
                   rows={2}
                   required
@@ -1187,7 +1187,7 @@ export default function AdminBillingPage() {
           <div className="max-w-lg w-full rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#F2ECE1] pb-3">
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                {editingPlan ? `Edit Plan: ${editingPlan.name}` : "Create Subscription Plan"}
+                {editingPlan ? `${tr("Edit Plan:")} ${editingPlan.name}` : tr("Create Subscription Plan")}
               </h3>
               <button
                 type="button"
@@ -1206,7 +1206,7 @@ export default function AdminBillingPage() {
               )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Plan Name *</label>
+                  <label className="block font-semibold mb-1">{tr("Plan Name")} *</label>
                   <input
                     type="text"
                     required
@@ -1224,7 +1224,7 @@ export default function AdminBillingPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Slug *</label>
+                  <label className="block font-semibold mb-1">{tr("Slug")} *</label>
                   <input
                     type="text"
                     required
@@ -1242,13 +1242,13 @@ export default function AdminBillingPage() {
                   />
                   {!editingPlan && (
                     <p className="mt-1 text-[10px] text-[#736B5E]">
-                      Auto-generated from name; lowercase letters, numbers, and hyphens only.
+                      {tr("Auto-generated from name; lowercase letters, numbers, and hyphens only.")}
                     </p>
                   )}
                 </div>
               </div>
               <div>
-                <label className="block font-semibold mb-1">Tagline</label>
+                <label className="block font-semibold mb-1">{tr("Tagline")}</label>
                 <input
                   type="text"
                   value={planForm.tagline}
@@ -1258,7 +1258,7 @@ export default function AdminBillingPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Price (ETB)</label>
+                  <label className="block font-semibold mb-1">{tr("Price (ETB)")}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1270,7 +1270,7 @@ export default function AdminBillingPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Price (USD)</label>
+                  <label className="block font-semibold mb-1">{tr("Price (USD)")}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1284,18 +1284,18 @@ export default function AdminBillingPage() {
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Interval</label>
+                  <label className="block font-semibold mb-1">{tr("Interval")}</label>
                   <select
                     value={planForm.billing_interval}
                     onChange={(e) => setPlanForm({ ...planForm, billing_interval: e.target.value })}
                     className="w-full rounded-xl border border-[#EAE3D6] p-2"
                   >
-                    <option value="MONTHLY">MONTHLY</option>
-                    <option value="ANNUAL">ANNUAL</option>
+                    <option value="MONTHLY">{tr("MONTHLY")}</option>
+                    <option value="ANNUAL">{tr("ANNUAL")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Storage (GB)</label>
+                  <label className="block font-semibold mb-1">{tr("Storage (GB)")}</label>
                   <input
                     type="number"
                     step="any"
@@ -1307,7 +1307,7 @@ export default function AdminBillingPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Member Limit</label>
+                  <label className="block font-semibold mb-1">{tr("Member Limit")}</label>
                   <input
                     type="number"
                     min="1"
@@ -1325,7 +1325,7 @@ export default function AdminBillingPage() {
                   onChange={(e) => setPlanForm({ ...planForm, is_active: e.target.checked })}
                   className="h-4 w-4 rounded border-[#D5C9B8]"
                 />
-                <span className="font-semibold">Plan is Active and Available for Checkout</span>
+                <span className="font-semibold">{tr("Plan is Active and Available for Checkout")}</span>
               </label>
               <div className="flex justify-end gap-2 pt-3">
                 <button
@@ -1333,14 +1333,14 @@ export default function AdminBillingPage() {
                   onClick={() => setShowPlanModal(false)}
                   className="rounded-xl border border-[#EAE3D6] px-4 py-2 font-semibold text-[#736B5E]"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={savingPlan}
                   className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
                 >
-                  {savingPlan ? "Saving..." : "Save Plan"}
+                  {savingPlan ? tr("Saving...") : tr("Save Plan")}
                 </button>
               </div>
             </form>

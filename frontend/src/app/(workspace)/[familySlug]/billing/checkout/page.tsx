@@ -276,12 +276,12 @@ function BillingCheckoutContent() {
               <Clock className="h-8 w-8" />
             </div>
             <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
-              Bank Transfer Submitted for Verification
+              {tr("Bank Transfer Submitted for Verification")}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#736B5E] dark:text-[#B9AA95]">
-              Reference <strong className="font-mono">{bankSubmittedTx.reference}</strong> is currently{" "}
-              <strong>PENDING</strong>. Your subscription will activate once a Platform Administrator verifies
-              the bank settlement reference.
+              {tr("Reference")} <strong className="font-mono">{bankSubmittedTx.reference}</strong>{" "}
+              {tr("is currently")} <strong>{tr("PENDING")}</strong>.{" "}
+              {tr("Your subscription will activate once a Platform Administrator verifies the bank settlement reference.")}
             </p>
             <Link
               href={`/${slug}/billing`}
@@ -380,22 +380,21 @@ function BillingCheckoutContent() {
                           Manual Bank Transfer Instructions
                         </p>
                         <p className="text-[#736B5E] dark:text-[#B9AA95]">
-                          Transfer <strong>{plan.price_etb} ETB</strong> to KinKeep Heritage PLC (CBE /
-                          Dashen / Awash) and enter your bank transaction reference below. An administrator will
-                          verify settlement before activating your plan.
+                          {tr("Transfer")} <strong>{plan.price_etb} ETB</strong>{" "}
+                          {tr("to KinKeep Heritage PLC (CBE / Dashen / Awash) and enter your bank transaction reference below. An administrator will verify settlement before activating your plan.")}
                         </p>
                         <div>
-                          <label className="mb-1 block font-semibold">Bank Used *</label>
+                          <label className="mb-1 block font-semibold">{tr("Bank Used")} *</label>
                           <select
                             value={bankName}
                             onChange={(e) => setBankName(e.target.value)}
                             className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5 dark:border-[#342B22] dark:bg-[#1D1814]"
                           >
                             <option value="Commercial Bank of Ethiopia (CBE)">
-                              Commercial Bank of Ethiopia (CBE)
+                              {tr("Commercial Bank of Ethiopia (CBE)")}
                             </option>
-                            <option value="Dashen Bank">Dashen Bank</option>
-                            <option value="Awash Bank">Awash Bank</option>
+                            <option value="Dashen Bank">{tr("Dashen Bank")}</option>
+                            <option value="Awash Bank">{tr("Awash Bank")}</option>
                           </select>
                         </div>
                         <div>
@@ -434,17 +433,20 @@ function BillingCheckoutContent() {
                           >
                             {gatewayStatus.chapa.configured ? (
                               <span>
-                                <strong>Real Chapa Hosted Checkout Active</strong> (
+                                <strong>{tr("Real Chapa Hosted Checkout Active")}</strong> (
                                 {gatewayStatus.chapa.mode === "chapa_live_api"
-                                  ? "Live Production Key"
-                                  : "Chapa Test API Key"}
-                                ) — You will be redirected directly to checkout.chapa.co to pay with Telebirr, CBEBirr, Awash, or Cards.
+                                  ? tr("Live Production Key")
+                                  : tr("Chapa Test API Key")}
+                                ) — {tr("You will be redirected directly to checkout.chapa.co to pay with Telebirr, CBEBirr, Awash, or Cards.")}
                               </span>
                             ) : (
                               <span>
-                                <strong>Chapa API Key Not Configured:</strong> Chapa checkout requires a real Chapa Test or Live key (
-                                <code>CHAPA_SECRET_KEY=CHASECK_TEST-...</code>) in backend environment variables so users redirect to{" "}
-                                <code>checkout.chapa.co</code> and payments verify with Chapa. Use <strong>Manual Bank Transfer</strong> until configured.
+                                <strong>{tr("Chapa API Key Not Configured:")}</strong>{" "}
+                                {tr("Chapa checkout requires a real Chapa Test or Live key (")}
+                                <code>CHAPA_SECRET_KEY=CHASECK_TEST-...</code>
+                                {tr(") in backend environment variables so users redirect to")}{" "}
+                                <code>checkout.chapa.co</code> {tr("and payments verify with Chapa. Use")}{" "}
+                                <strong>{tr("Manual Bank Transfer")}</strong> {tr("until configured.")}
                               </span>
                             )}
                           </div>
@@ -452,13 +454,13 @@ function BillingCheckoutContent() {
                         <div className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-5 text-[#736B5E] dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#B9AA95]">
                           {isFreePlan ? (
                             <span>
-                              This plan is currently priced at 0.00. Choose a paid subscription tier on the Plans page to run a Chapa checkout.
+                              {tr("This plan is currently priced at 0.00. Choose a paid subscription tier on the Plans page to run a Chapa checkout.")}
                             </span>
                           ) : (
                             <span>
-                              Clicking below creates an official server-side transaction record and prepares your{" "}
-                              <strong>{paymentMethod}</strong> checkout session (supports CBEBirr, Telebirr, Awash,
-                              and Cards via Chapa).
+                              {tr("Clicking below creates an official server-side transaction record and prepares your")}{" "}
+                              <strong>{paymentMethod}</strong>{" "}
+                              {tr("checkout session (supports CBEBirr, Telebirr, Awash, and Cards via Chapa).")}
                             </span>
                           )}
                         </div>
@@ -480,9 +482,9 @@ function BillingCheckoutContent() {
                           <span>{t("checkout.verifying", "Processing...")}</span>
                         </>
                       ) : paymentMethod === "BANK_TRANSFER" ? (
-                        <span>Submit Bank Transfer for Verification</span>
+                        <span>{tr("Submit Bank Transfer for Verification")}</span>
                       ) : (
-                        <span>Initiate {paymentMethod} Checkout</span>
+                        <span>{tr("Initiate Checkout")} ({paymentMethod})</span>
                       )}
                     </button>
 

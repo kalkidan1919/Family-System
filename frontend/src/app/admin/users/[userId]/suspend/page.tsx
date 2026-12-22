@@ -105,7 +105,7 @@ export default function AccountSuspensionPage() {
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">{successMsg}</h2>
-            <p className="mt-1 text-xs text-[#736B5E]">Audit log recorded. Returning to user profile...</p>
+            <p className="mt-1 text-xs text-[#736B5E]">{tr("Audit log recorded. Returning to user profile...")}</p>
           </div>
         ) : user ? (
           <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
@@ -114,20 +114,20 @@ export default function AccountSuspensionPage() {
             </div>
 
             <h2 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B]">
-              {isSuspended ? `Reactivate ${user.full_name}?` : `Suspend ${user.full_name}?`}
+              {isSuspended ? `${tr("Reactivate")} ${user.full_name}?` : `${tr("Suspend")} ${user.full_name}?`}
             </h2>
             <p className="mt-1 text-xs font-mono text-[#736B5E]">{user.email}</p>
 
             <p className="mt-3 text-xs leading-relaxed text-[#736B5E]">
               {isSuspended
-                ? "This account will regain authentication access immediately. Existing family memberships and subscriptions remain unchanged."
-                : "All active sessions for this user will be revoked immediately and sign-in will be blocked until reactivated. Family data is preserved."}
+                ? tr("This account will regain authentication access immediately. Existing family memberships and subscriptions remain unchanged.")
+                : tr("All active sessions for this user will be revoked immediately and sign-in will be blocked until reactivated. Family data is preserved.")}
             </p>
 
             <form onSubmit={handleAction} className="mt-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#2B2B2B]">
-                  Audit Reason
+                  {tr("Audit Reason")}
                 </label>
                 <input
                   type="text"
@@ -146,7 +146,10 @@ export default function AccountSuspensionPage() {
                   className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8]"
                 />
                 <span>
-                  I confirm I want to {isSuspended ? "reactivate" : "suspend"} <strong>{user.email}</strong> and record this in the platform audit log.
+                  {tr("I confirm I want to")}{" "}
+                  {isSuspended ? tr("reactivate") : tr("suspend")}{" "}
+                  <strong>{user.email}</strong>{" "}
+                  {tr("and record this in the platform audit log.")}
                 </span>
               </label>
 
@@ -155,7 +158,7 @@ export default function AccountSuspensionPage() {
                   href={`/admin/users/${userId}`}
                   className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </Link>
                 <button
                   type="submit"

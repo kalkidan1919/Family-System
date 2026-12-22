@@ -103,7 +103,7 @@ export default function MemoryDetailPage() {
     return (
       <div className="flex min-h-[420px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-        <p className="mt-3 text-xs text-[#736B5E]">Loading memory details...</p>
+        <p className="mt-3 text-xs text-[#736B5E]">{tr("Loading memory details...")}</p>
       </div>
     );
   }
@@ -113,15 +113,15 @@ export default function MemoryDetailPage() {
       <div className="rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-sm">
         <AlertCircle className="mx-auto h-10 w-10 text-[#9A3B3B]" />
         <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">
-          Memory Unavailable
+          {tr("Memory Unavailable")}
         </h2>
-        <p className="mt-1 text-xs text-[#736B5E]">{error || "This memory could not be loaded."}</p>
+        <p className="mt-1 text-xs text-[#736B5E]">{error || tr("This memory could not be loaded.")}</p>
         <Link
           href={`/${slug}/memories`}
           className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Return to Memory Vault</span>
+          <span>{tr("Return to Memory Vault")}</span>
         </Link>
       </div>
     );

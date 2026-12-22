@@ -164,7 +164,7 @@ export default function FamilyAlbumsPage() {
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
             >
               <Plus className="h-4 w-4" />
-              <span>Create First Album</span>
+              <span>{tr("Create First Album")}</span>
             </Link>
           </div>
         ) : (
@@ -188,13 +188,13 @@ export default function FamilyAlbumsPage() {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
 
                   <div className="absolute right-3.5 top-3.5 flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#2B2B2B] shadow-sm backdrop-blur-sm">
-                    <span>{album.itemCount} items</span>
+                    <span>{album.itemCount} {tr("items")}</span>
                   </div>
 
                   <div className="absolute bottom-3 left-4 right-4 text-white">
                     {album.createdAt && (
                       <p className="text-[11px] font-medium text-[#F6F1E9]/90">
-                        Created {album.createdAt}
+                        {tr("Created")} {album.createdAt}
                       </p>
                     )}
                     <h3 className="font-serif text-lg font-bold leading-tight">
@@ -205,13 +205,13 @@ export default function FamilyAlbumsPage() {
 
                 <div className="flex flex-1 flex-col justify-between p-5">
                   <p className="text-xs leading-relaxed text-[#736B5E] line-clamp-2">
-                    {album.description || "Curated family photo and document collection."}
+                    {album.description || tr("Curated family photo and document collection.")}
                   </p>
 
                   <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] pt-3 text-[11px] text-[#736B5E]">
-                    <span>{album.itemCount} preserved memories</span>
+                    <span>{album.itemCount} {tr("preserved memories")}</span>
                     <div className="flex items-center gap-1 font-semibold text-[#C18B58]">
-                      <span>Open Album</span>
+                      <span>{tr("Open Album")}</span>
                       <ChevronRight className="h-3.5 w-3.5" />
                     </div>
                   </div>

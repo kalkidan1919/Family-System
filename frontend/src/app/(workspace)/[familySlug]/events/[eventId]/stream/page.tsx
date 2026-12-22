@@ -281,8 +281,8 @@ export default function EventMemoryStreamPage() {
                       <p className="mt-1 line-clamp-2 text-xs text-[#736B5E]">{m.description}</p>
                     )}
                     <div className="mt-3 flex items-center justify-between text-[11px] text-[#A89F91]">
-                      <span>By {m.uploader_name || "Family Member"}</span>
-                      <span className="font-semibold text-[#C18B58]">Open &rarr;</span>
+                      <span>{tr("By")} {m.uploader_name || tr("Family Member")}</span>
+                      <span className="font-semibold text-[#C18B58]">{tr("Open")} &rarr;</span>
                     </div>
                   </div>
                 </Link>

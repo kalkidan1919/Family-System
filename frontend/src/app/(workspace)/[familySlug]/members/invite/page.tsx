@@ -268,10 +268,10 @@ export default function InviteMemberPage() {
               </div>
               {showRoleComparison && (
                 <div className="mb-3 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-[11px] text-[#5A5A5A] space-y-1">
-                  <p><strong>Admin:</strong> Invites members, moderates uploads, approves tree proposals, manages events &amp; workspace settings (no billing/steward transfer).</p>
-                  <p><strong>Editor:</strong> Adds/edits people &amp; relationships (subject to tree approval setting), publishes stories, and uploads memories/photos.</p>
-                  <p><strong>Reviewer:</strong> Views archive and reviews/approves proposed tree changes; cannot edit settings or delete archive records.</p>
-                  <p><strong>Viewer:</strong> Read-only access to the family tree, stories, memories, albums, and events.</p>
+                  <p><strong>{tr("Admin:")}</strong> {tr("Invites members, moderates uploads, approves tree proposals, manages events & workspace settings (no billing/steward transfer).")}</p>
+                  <p><strong>{tr("Editor:")}</strong> {tr("Adds/edits people & relationships (subject to tree approval setting), publishes stories, and uploads memories/photos.")}</p>
+                  <p><strong>{tr("Reviewer:")}</strong> {tr("Views archive and reviews/approves proposed tree changes; cannot edit settings or delete archive records.")}</p>
+                  <p><strong>{tr("Viewer:")}</strong> {tr("Read-only access to the family tree, stories, memories, albums, and events.")}</p>
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

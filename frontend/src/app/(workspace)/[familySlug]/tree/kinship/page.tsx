@@ -211,15 +211,15 @@ export default function FindMyRelationshipPage() {
       {loading ? (
         <div className="bg-white rounded-2xl p-12 border border-[#EAE3D6] flex flex-col items-center justify-center text-xs text-[#5A5A5A]">
           <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
-          <span>Loading family profiles...</span>
+          <span>{tr("Loading family profiles...")}</span>
         </div>
       ) : relatives.length === 0 ? (
         <div className="bg-white rounded-2xl p-10 border border-[#EAE3D6] text-center space-y-3">
           <p className="font-serif text-lg font-bold text-[#2B2B2B]">
-            No family tree profiles recorded yet.
+            {tr("No family tree profiles recorded yet.")}
           </p>
           <p className="text-xs text-[#5A5A5A]">
-            Add relatives to the Family Tree first to calculate family relationships.
+            {tr("Add relatives to the Family Tree first to calculate family relationships.")}
           </p>
           <Link
             href={`/${slug}/tree`}
@@ -446,7 +446,7 @@ export default function FindMyRelationshipPage() {
                       href={`/${slug}/tree/person/${targetPerson.id}`}
                       className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-md bg-white border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:border-[#C18B58] shrink-0"
                     >
-                      <span>Open Full Profile</span>
+                      <span>{tr("Open Full Profile")}</span>
                       <ExternalLink className="w-3.5 h-3.5 text-[#C18B58]" />
                     </Link>
                   </div>
@@ -462,11 +462,11 @@ export default function FindMyRelationshipPage() {
                       <AlertCircle className="w-4 h-4 text-[#C18B58] shrink-0 mt-0.5" />
                       <div>
                         <p className="font-semibold text-[#2B2B2B]">
-                          No confirmed relationship found in the recorded family tree.
+                          {tr("No confirmed relationship found in the recorded family tree.")}
                         </p>
                         <p className="text-[11px] text-[#7A7A7A] mt-0.5">
-                          This does not mean you are unrelated — parent or partner connections between{" "}
-                          {focalPerson?.full_name} and {targetPerson.full_name} have not been recorded and approved yet.
+                          {tr("This does not mean you are unrelated — parent or partner connections between")}{" "}
+                          {focalPerson?.full_name} {tr("and")} {targetPerson.full_name} {tr("have not been recorded and approved yet.")}
                         </p>
                         {result.ambiguity_notes && result.ambiguity_notes.length > 0 && (
                           <ul className="mt-1.5 list-disc list-inside text-[11px] text-[#5A5A5A]">
@@ -484,8 +484,8 @@ export default function FindMyRelationshipPage() {
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>
                             {personA === myVerifiedPersonId
-                              ? "YOUR RELATIONSHIP"
-                              : `RELATIONSHIP TO ${focalPerson?.full_name.toUpperCase()}`}
+                              ? tr("YOUR RELATIONSHIP")
+                              : `${tr("RELATIONSHIP TO")} ${focalPerson?.full_name.toUpperCase()}`}
                           </span>
                         </div>
                         <p className="font-serif text-2xl font-bold text-[#2B2B2B]">
@@ -514,7 +514,7 @@ export default function FindMyRelationshipPage() {
                       {result.path_nodes && result.path_nodes.length > 0 && (
                         <div className="space-y-2">
                           <span className="text-[11px] font-semibold text-[#7A7A7A] uppercase tracking-wider">
-                            Visual Relationship Path
+                            {tr("Visual Relationship Path")}
                           </span>
                           <div className="flex flex-wrap items-center gap-2">
                             {result.path_nodes.map((node, idx) => (
@@ -538,7 +538,7 @@ export default function FindMyRelationshipPage() {
                       {result.explanation_sentences && result.explanation_sentences.length > 0 && (
                         <div className="space-y-1.5 pt-2 border-t border-[#EAE3D6]">
                           <span className="text-[11px] font-semibold text-[#7A7A7A] uppercase tracking-wider">
-                            Connection Explanation
+                            {tr("Connection Explanation")}
                           </span>
                           <ul className="space-y-1 text-xs text-[#2B2B2B] list-disc list-inside">
                             {result.explanation_sentences.map((s, i) => (
@@ -554,7 +554,7 @@ export default function FindMyRelationshipPage() {
                         <div className="p-4 rounded-lg bg-amber-50/70 border border-amber-200 space-y-3 text-xs">
                           <div className="flex items-center space-x-1.5 text-amber-900 font-semibold">
                             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span>Multiple Paths or Missing Ancestry Notes</span>
+                            <span>{tr("Multiple Paths or Missing Ancestry Notes")}</span>
                           </div>
                           {result.ambiguity_notes && result.ambiguity_notes.length > 0 && (
                             <ul className="space-y-1 text-amber-900 list-disc list-inside">

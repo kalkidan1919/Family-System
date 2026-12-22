@@ -95,7 +95,7 @@ export default function FamilyTimelinePage() {
 
     setSaving(false);
     if (!res.success) {
-      setErrorMsg(res.error?.message || "Could not save milestone.");
+      setErrorMsg(res.error?.message || tr("Could not save milestone."));
       return;
     }
     setNewTitle("");
@@ -113,7 +113,7 @@ export default function FamilyTimelinePage() {
     if (res.success) {
       setMilestones((prev) => prev.filter((m) => m.id !== id));
     } else {
-      setErrorMsg(res.error?.message || "You do not have permission to delete this milestone.");
+      setErrorMsg(res.error?.message || tr("You do not have permission to delete this milestone."));
     }
   };
 

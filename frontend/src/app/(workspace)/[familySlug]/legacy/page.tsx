@@ -335,13 +335,13 @@ export default function FamilyLegacyPage() {
             </div>
             <div className="space-y-1 flex-1">
               <span className="text-[10px] uppercase tracking-wider font-bold text-[#C18B58]">
-                GENERATION {pendingForCaller.generation_number} STEWARDSHIP NOMINATION
+                {tr("GENERATION")} {pendingForCaller.generation_number} {tr("STEWARDSHIP NOMINATION")}
               </span>
               <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                You Have Been Nominated as Next Family Steward
+                {tr("You Have Been Nominated as Next Family Steward")}
               </h2>
               <p className="text-xs text-[#5A5A5A] leading-relaxed">
-                <strong>{pendingForCaller.nominator.full_name}</strong> designated you ({pendingForCaller.kinship_relation}) to carry forward {data.family_name}. Accepting grants you full creator-level access (members, tree, stories, memories, billing, and next-generation nomination) alongside the current steward.
+                <strong>{pendingForCaller.nominator.full_name}</strong> {tr("designated you")} ({pendingForCaller.kinship_relation}) {tr("to carry forward")} {data.family_name}. {tr("Accepting grants you full creator-level access (members, tree, stories, memories, billing, and next-generation nomination) alongside the current steward.")}
               </p>
               {pendingForCaller.message && (
                 <p className="text-xs font-serif italic text-[#343434] pt-1">
@@ -358,7 +358,7 @@ export default function FamilyLegacyPage() {
               className="px-5 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold flex items-center space-x-1.5 disabled:opacity-60"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Accept Stewardship Nomination</span>
+              <span>{tr("Accept Stewardship Nomination")}</span>
             </button>
             <button
               type="button"
@@ -367,7 +367,7 @@ export default function FamilyLegacyPage() {
               className="px-4 py-2.5 rounded-md border border-[#D5C9B8] bg-white text-xs font-medium text-[#5A5A5A] hover:text-red-600 flex items-center space-x-1.5 disabled:opacity-60"
             >
               <XCircle className="w-4 h-4" />
-              <span>Decline Nomination</span>
+              <span>{tr("Decline Nomination")}</span>
             </button>
           </div>
         </div>
@@ -486,9 +486,9 @@ export default function FamilyLegacyPage() {
             </>
           ) : (
             <>
-              <h3 className="font-serif text-lg font-bold text-[#7A7A7A]">Not Yet Designated</h3>
+              <h3 className="font-serif text-lg font-bold text-[#7A7A7A]">{tr("Not Yet Designated")}</h3>
               <p className="text-xs text-[#7A7A7A] font-light">
-                Nominate an eligible relative to prepare the next generation.
+                {tr("Nominate an eligible relative to prepare the next generation.")}
               </p>
             </>
           )}
@@ -503,19 +503,19 @@ export default function FamilyLegacyPage() {
             <div className="flex items-center space-x-2 pb-3 border-b border-[#F6F1E9]">
               <Crown className="w-4 h-4 text-[#C18B58]" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
-                Nominate Next Family Steward
+                {tr("Nominate Next Family Steward")}
               </h2>
             </div>
 
             {data.eligible_candidates.length === 0 ? (
               <p className="text-xs text-[#5A5A5A] leading-relaxed">
-                All registered non-steward members are either already stewards or no other active members have joined yet. You can also invite a new relative from Members &rarr; Invite Member and check &ldquo;Nominate this person as the future Family Steward&rdquo;.
+                {tr('All registered non-steward members are either already stewards or no other active members have joined yet. You can also invite a new relative from Members → Invite Member and check "Nominate this person as the future Family Steward".')}
               </p>
             ) : (
               <form onSubmit={handleNominate} className="space-y-4">
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    Select Registered Family Member
+                    {tr("Select Registered Family Member")}
                   </label>
                   <select
                     value={selectedCandidateId}
@@ -532,18 +532,18 @@ export default function FamilyLegacyPage() {
 
                 <div>
                   <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
-                    Kinship / Generational Role
+                    {tr("Kinship / Generational Role")}
                   </label>
                   <select
                     value={kinshipRelation}
                     onChange={(e) => setKinshipRelation(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
-                    <option value="Child">Child (Next Generation)</option>
-                    <option value="Grandchild">Grandchild</option>
-                    <option value="Sibling">Sibling</option>
-                    <option value="Spouse">Spouse</option>
-                    <option value="Extended Relative">Extended Relative</option>
+                    <option value="Child">{tr("Child (Next Generation)")}</option>
+                    <option value="Grandchild">{tr("Grandchild")}</option>
+                    <option value="Sibling">{tr("Sibling")}</option>
+                    <option value="Spouse">{tr("Spouse")}</option>
+                    <option value="Extended Relative">{tr("Extended Relative")}</option>
                   </select>
                 </div>
 
@@ -659,9 +659,9 @@ export default function FamilyLegacyPage() {
                           }}
                           className="w-full px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
                         >
-                          <option value="UNAVAILABLE">Current Steward Unavailable</option>
-                          <option value="INCAPACITATED">Current Steward Incapacitated</option>
-                          <option value="DECEASED">Passing of Current Steward</option>
+                          <option value="UNAVAILABLE">{tr("Current Steward Unavailable")}</option>
+                          <option value="INCAPACITATED">{tr("Current Steward Incapacitated")}</option>
+                          <option value="DECEASED">{tr("Passing of Current Steward")}</option>
                         </select>
                         <textarea
                           rows={2}
@@ -695,7 +695,7 @@ export default function FamilyLegacyPage() {
                             onChange={(e) => setRequestPlatformReview(e.target.checked)}
                             className="rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
                           />
-                          <span>Request Platform Administrator review</span>
+                          <span>{tr("Request Platform Administrator review")}</span>
                         </label>
                         <button
                           type="button"

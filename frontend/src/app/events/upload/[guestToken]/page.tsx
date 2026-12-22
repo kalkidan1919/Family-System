@@ -716,7 +716,7 @@ export default function PublicGuestUploadPage() {
               {cameraStarting && (
                 <div className="text-center text-white text-xs space-y-2">
                   <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#C18B58]" />
-                  <p>Starting camera...</p>
+                  <p>{tr("Starting camera...")}</p>
                 </div>
               )}
               {cameraError ? (

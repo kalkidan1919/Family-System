@@ -440,7 +440,7 @@ export default function FamilyMemoriesVaultPage() {
                     className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
                   >
                     <FolderPlus className="h-3.5 w-3.5 text-[#C18B58]" />
-                    <span>Add to Album</span>
+                    <span>{tr("Add to Album")}</span>
                   </button>
                 </>
               )}
@@ -450,7 +450,7 @@ export default function FamilyMemoriesVaultPage() {
                 className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
               >
                 <Download className="h-3.5 w-3.5 text-[#C18B58]" />
-                <span>Download Selected</span>
+                <span>{tr("Download Selected")}</span>
               </button>
               <button
                 type="button"
@@ -458,7 +458,7 @@ export default function FamilyMemoriesVaultPage() {
                 onClick={handleBatchTrash}
                 className="rounded-xl bg-[#9A3B3B] px-3 py-1.5 font-semibold text-white hover:bg-[#802E2E] disabled:opacity-50"
               >
-                Move to Trash
+                {tr("Move to Trash")}
               </button>
             </div>
           </div>

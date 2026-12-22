@@ -26,7 +26,7 @@ function formatSize(bytes: number): string {
 export default function StorageAllocationPage() {
   const params = useParams();
   const slug = (params?.familySlug as string) || "";
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [storageData, setStorageData] = useState<any>(null);
@@ -175,8 +175,8 @@ export default function StorageAllocationPage() {
                 <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
                   {formatSize(imageStats.size_bytes)}
                 </p>
-                <p className="text-xs font-semibold text-[#2B2B2B]">Photographs</p>
-                <p className="text-[11px] text-[#736B5E]">{imageStats.count} uploaded file(s)</p>
+                <p className="text-xs font-semibold text-[#2B2B2B]">{tr("Photographs")}</p>
+                <p className="text-[11px] text-[#736B5E]">{imageStats.count} {tr("uploaded file(s)")}</p>
               </div>
 
               <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
@@ -186,8 +186,8 @@ export default function StorageAllocationPage() {
                 <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
                   {formatSize(audioStats.size_bytes)}
                 </p>
-                <p className="text-xs font-semibold text-[#2B2B2B]">Audio Memoirs</p>
-                <p className="text-[11px] text-[#736B5E]">{audioStats.count} recording(s)</p>
+                <p className="text-xs font-semibold text-[#2B2B2B]">{tr("Audio Memoirs")}</p>
+                <p className="text-[11px] text-[#736B5E]">{audioStats.count} {tr("recording(s)")}</p>
               </div>
 
               <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
@@ -197,8 +197,8 @@ export default function StorageAllocationPage() {
                 <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
                   {formatSize(docStats.size_bytes)}
                 </p>
-                <p className="text-xs font-semibold text-[#2B2B2B]">Documents &amp; PDFs</p>
-                <p className="text-[11px] text-[#736B5E]">{docStats.count} file(s)</p>
+                <p className="text-xs font-semibold text-[#2B2B2B]">{tr("Documents & PDFs")}</p>
+                <p className="text-[11px] text-[#736B5E]">{docStats.count} {tr("file(s)")}</p>
               </div>
 
               <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
@@ -208,8 +208,8 @@ export default function StorageAllocationPage() {
                 <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
                   {formatSize(videoStats.size_bytes)}
                 </p>
-                <p className="text-xs font-semibold text-[#2B2B2B]">Videos</p>
-                <p className="text-[11px] text-[#736B5E]">{videoStats.count} video(s)</p>
+                <p className="text-xs font-semibold text-[#2B2B2B]">{tr("Videos")}</p>
+                <p className="text-[11px] text-[#736B5E]">{videoStats.count} {tr("video(s)")}</p>
               </div>
             </div>
 
@@ -217,10 +217,10 @@ export default function StorageAllocationPage() {
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-3xl border border-[#C18B58]/30 bg-white p-6 shadow-sm">
               <div>
                 <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
-                  Need More Family Archive Space?
+                  {tr("Need More Family Archive Space?")}
                 </h3>
                 <p className="text-xs text-[#736B5E]">
-                  Upgrade to Family Roots (25 GB), Dynasty Legacy (100 GB), or Ancestral Archive (1 TB) via Chapa.
+                  {tr("Upgrade to Family Roots (25 GB), Dynasty Legacy (100 GB), or Ancestral Archive (1 TB) via Chapa.")}
                 </p>
               </div>
               <Link
@@ -228,7 +228,7 @@ export default function StorageAllocationPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
               >
                 <Sparkles className="h-4 w-4" />
-                <span>Upgrade Storage Tier</span>
+                <span>{tr("Upgrade Storage Tier")}</span>
               </Link>
             </div>
           </>

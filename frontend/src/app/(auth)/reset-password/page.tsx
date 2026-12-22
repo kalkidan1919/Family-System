@@ -302,9 +302,14 @@ function ResetPasswordContent() {
   );
 }
 
+function ResetPasswordFallback() {
+  const { tr } = useLanguage();
+  return <div className="p-12 text-center text-sm text-[#5A5A5A]">{tr("Loading reset form...")}</div>;
+}
+
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-sm text-[#5A5A5A]">Loading reset form...</div>}>
+    <Suspense fallback={<ResetPasswordFallback />}>
       <ResetPasswordContent />
     </Suspense>
   );

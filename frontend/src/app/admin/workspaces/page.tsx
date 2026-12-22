@@ -293,17 +293,17 @@ export default function AdminWorkspacesPage() {
                   <div className="rounded-2xl bg-[#FAF8F5] p-3">
                     <div className="flex items-center gap-1.5 text-[11px] text-[#736B5E]">
                       <Users className="h-3.5 w-3.5 text-[#C18B58]" />
-                      <span>Active Members</span>
+                      <span>{tr("Active Members")}</span>
                     </div>
                     <p className="mt-1 font-serif text-base font-bold text-[#2B2B2B]">
-                      {ws.member_count} Members
+                      {ws.member_count} {tr("Members")}
                     </p>
                   </div>
 
                   <div className="rounded-2xl bg-[#FAF8F5] p-3">
                     <div className="flex items-center gap-1.5 text-[11px] text-[#736B5E]">
                       <HardDrive className="h-3.5 w-3.5 text-[#C18B58]" />
-                      <span>Vault Storage</span>
+                      <span>{tr("Vault Storage")}</span>
                     </div>
                     <p className="mt-1 font-serif text-base font-bold text-[#2B2B2B]">
                       {Number(ws.storage_used_gb).toFixed(2)} GB / {ws.storage_limit_gb} GB
@@ -314,13 +314,13 @@ export default function AdminWorkspacesPage() {
 
               <div className="mt-6 flex items-center justify-between border-t border-[#F2ECE1] pt-4 text-xs">
                 <span className="text-[#736B5E] truncate max-w-[65%]">
-                  Owner: <strong className="text-[#2B2B2B]">{ws.owner_email || "Unrecorded"}</strong>
+                  {tr("Owner:")} <strong className="text-[#2B2B2B]">{ws.owner_email || tr("Unrecorded")}</strong>
                 </span>
                 <Link
                   href={`/admin/workspaces/${ws.id}`}
                   className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:text-[#A97544]"
                 >
-                  <span>Manage</span>
+                  <span>{tr("Manage")}</span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
               </div>

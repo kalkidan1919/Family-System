@@ -200,7 +200,7 @@ export default function AdminSettingsPage() {
                   {t("admin.allowRegistrations", "Allow New User Registrations")}
                 </h4>
                 <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
-                  Controls public sign-up and new Google OAuth account creation. Existing users can always log in.
+                  {tr("Controls public sign-up and new Google OAuth account creation. Existing users can always log in.")}
                 </p>
               </div>
               <input
