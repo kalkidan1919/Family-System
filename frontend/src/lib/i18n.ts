@@ -2784,6 +2784,9 @@ export const PHRASES_AM: Record<string, string> = {
   "Ethiopian & Gregorian Calendars · EN & አማርኛ": "የኢትዮጵያ እና የግሪጎሪያን ዘመን አቆጣጠር · EN እና አማርኛ",
   "ETB (Chapa & Bank Transfer) · USD (Stripe)": "ETB (ቻፓ እና የባንክ ዝውውር) · USD (Stripe)",
   "Private tenant-isolated archives verified via email OTP or Google Sign-In.": "በኢሜይል OTP ወይም በGoogle መግቢያ የተረጋገጡ የግል የተለዩ የቤተሰብ ማህደሮች።",
+  "Scroll plans horizontally": "እቅዶችን ወደ ጎን ያንሸራትቱ",
+  "Scroll plans left": "እቅዶችን ወደ ግራ ያንሸራትቱ",
+  "Scroll plans right": "እቅዶችን ወደ ቀኝ ያንሸራትቱ",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -8,6 +8,8 @@ import {
   ArrowUpRight,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   GitFork,
   Heart,
   Lock,
@@ -109,6 +111,14 @@ export default function LandingPage() {
   const [activeStep, setActiveStep] = useState(0);
   const [pricingCurrency, setPricingCurrency] = useState<"ETB" | "USD">("ETB");
   const [plans, setPlans] = useState<LivePlan[]>(FALLBACK_PLANS);
+  const landingPlansScrollerRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollLandingPlans = (dir: "left" | "right") => {
+    landingPlansScrollerRef.current?.scrollBy({
+      left: dir === "left" ? -380 : 380,
+      behavior: "smooth",
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -152,7 +162,7 @@ export default function LandingPage() {
     },
   ];
 
-  const displayPlans = plans.slice(0, 3);
+  const displayPlans = plans;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] overflow-x-hidden">
@@ -592,7 +602,40 @@ export default function LandingPage() {
             </div>
           </RevealOnScroll>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto items-stretch">
+          {displayPlans.length > 3 && (
+            <div className="max-w-6xl mx-auto mb-4 flex items-center justify-between gap-3">
+              <p className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">
+                {tr("Scroll plans horizontally")}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollLandingPlans("left")}
+                  aria-label={tr("Scroll plans left")}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] transition-colors"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollLandingPlans("right")}
+                  aria-label={tr("Scroll plans right")}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] transition-colors"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div
+            ref={landingPlansScrollerRef}
+            className={
+              displayPlans.length > 3
+                ? "flex gap-8 max-w-6xl mx-auto overflow-x-auto pb-4 pt-1 snap-x snap-mandatory scroll-smooth items-stretch"
+                : "grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto items-stretch"
+            }
+          >
             {displayPlans.map((plan, idx) => {
               const isPopular = Boolean(plan.badge?.toLowerCase().includes("popular"));
               const isFree = Number(plan.price_etb) === 0 && Number(plan.price_usd) === 0;
@@ -604,7 +647,11 @@ export default function LandingPage() {
               const featureRows = Object.entries(plan.features || {});
 
               return (
-                <RevealOnScroll key={plan.slug} delayMs={idx * 100}>
+                <RevealOnScroll
+                  key={plan.slug}
+                  delayMs={idx * 100}
+                  className={displayPlans.length > 3 ? "w-[310px] sm:w-[350px] shrink-0 snap-start" : ""}
+                >
                   <div
                     className={`h-full rounded-2xl p-8 flex flex-col justify-between relative transition-all duration-300 hover:-translate-y-1.5 ${
                       isPopular
@@ -626,12 +673,12 @@ export default function LandingPage() {
                         {plan.tagline ? tr(plan.tagline) : ""}
                       </p>
 
-                      <div className="flex items-baseline gap-1.5 pb-6 border-b border-[#F2ECE1] dark:border-[#242429]">
-                        <span className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                      <div className="flex items-baseline gap-1.5 flex-wrap pb-6 border-b border-[#F2ECE1] dark:border-[#242429]">
+                        <span className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] whitespace-nowrap">
                           {priceLabel}
                         </span>
                         {!isFree && (
-                          <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
+                          <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA] whitespace-nowrap">
                             / {plan.billing_interval === "ANNUAL" ? tr("year") : tr("month")}
                           </span>
                         )}
