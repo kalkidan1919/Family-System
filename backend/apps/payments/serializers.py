@@ -1,3 +1,4 @@
+import os
 from rest_framework import serializers
 from apps.payments.models import PaymentTransaction
 
@@ -58,6 +59,11 @@ class PaymentTransactionSerializer(serializers.ModelSerializer):
 
     def get_chapa_receipt_url(self, obj):
         if obj.provider != PaymentTransaction.PaymentProvider.CHAPA:
+            return ""
+        secret_key = os.getenv('CHAPA_SECRET_KEY', '').strip()
+        # chapa.link/payment-receipt/<ref> only resolves for Chapa Live transactions;
+        # Test Mode (CHASECK_TEST-...) references return 404 on chapa.link.
+        if secret_key.startswith('CHASECK_TEST-'):
             return ""
         verified_payload = (obj.webhook_payload or {}).get('verified', {}) if isinstance(obj.webhook_payload, dict) else {}
         gw_ref = ""

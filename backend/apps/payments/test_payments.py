@@ -558,10 +558,23 @@ class PaymentAndCheckoutTests(TestCase):
             tx_data = verify_res.data['data']
             self.assertEqual(tx_data['status'], 'COMPLETED')
             self.assertEqual(tx_data['provider_tx_id'], 'APQ1TESTRECEIPT99')
-            self.assertEqual(tx_data['chapa_receipt_url'], 'https://chapa.link/payment-receipt/APQ1TESTRECEIPT99')
+            # Test keys (CHASECK_TEST-...) omit chapa.link receipt URL because chapa.link only serves live receipts
+            self.assertEqual(tx_data['chapa_receipt_url'], '')
             self.assertTrue(tx_data['invoice_id'])
             self.assertTrue(tx_data['invoice_number'].startswith('INV-'))
             self.assertIn(f"/invoices/{tx_data['invoice_id']}/receipt/", tx_data['invoice_pdf_url'])
+
+            with patch.dict(os.environ, {"CHAPA_SECRET_KEY": "CHASECK_LIVE-livekey123"}):
+                live_res = self.client.post(
+                    f"/api/v1/families/by-slug/{self.family.slug}/payments/verify/",
+                    {"reference": res['reference']},
+                    format='json',
+                )
+                self.assertEqual(live_res.status_code, 200)
+                self.assertEqual(
+                    live_res.data['data']['chapa_receipt_url'],
+                    'https://chapa.link/payment-receipt/APQ1TESTRECEIPT99',
+                )
 
     def test_bank_transfer_reconcile_upgrades_existing_subscription_and_unconfigured_providers(self):
         """Approving a manual Bank Transfer for an upgrade updates existing FamilySubscription and issues a PAID invoice."""

@@ -243,6 +243,12 @@ function BillingSuccessContent() {
             </div>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
+              {tx.provider === "CHAPA" && !tx.chapa_receipt_url && (
+                <p className="w-full text-center text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+                  {tr("Chapa Test Mode payments do not generate a public chapa.link page; download your official KinKeep PDF receipt below.")}
+                </p>
+              )}
+
               {tx.chapa_receipt_url && (
                 <a
                   href={tx.chapa_receipt_url}
