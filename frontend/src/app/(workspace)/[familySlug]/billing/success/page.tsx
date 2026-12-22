@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
@@ -16,6 +16,8 @@ import {
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
+
+const LAST_VERIFIED_TX_STORAGE_KEY = "kinkeep_last_verified_tx";
 
 interface TransactionRecord {
   id: string;
@@ -36,6 +38,22 @@ interface TransactionRecord {
   created_at?: string;
 }
 
+function readCachedVerifiedTx(refParam: string): TransactionRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(LAST_VERIFIED_TX_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as TransactionRecord;
+    if (!parsed?.reference) return null;
+    if (!refParam || parsed.reference === refParam) {
+      return parsed;
+    }
+  } catch {
+    // Ignore malformed cache
+  }
+  return null;
+}
+
 function BillingSuccessContent() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -49,56 +67,72 @@ function BillingSuccessContent() {
   const { t, tr } = useLanguage();
   const { refreshAccess } = useWorkspaceAccess();
 
-  const [loading, setLoading] = useState(true);
-  const [tx, setTx] = useState<TransactionRecord | null>(null);
+  const [tx, setTx] = useState<TransactionRecord | null>(() => readCachedVerifiedTx(refParam));
+  const [loading, setLoading] = useState(() => !readCachedVerifiedTx(refParam));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
+  const loadedKeyRef = useRef<string>("");
+  const hasCachedTxRef = useRef(Boolean(tx));
+  const refreshAccessRef = useRef(refreshAccess);
+  refreshAccessRef.current = refreshAccess;
+
   useEffect(() => {
+    const cacheKey = `${slug}::${refParam}`;
+    if (hasCachedTxRef.current) {
+      hasCachedTxRef.current = false;
+      loadedKeyRef.current = cacheKey;
+      setLoading(false);
+      return;
+    }
+    if (loadedKeyRef.current === cacheKey) return;
+    loadedKeyRef.current = cacheKey;
+
     let cancelled = false;
     async function loadSuccessTransaction() {
       setLoading(true);
       setErrorMsg(null);
 
-      // If we have a reference, ensure server verification has completed
+      // 1. Check recorded family payment transactions first (no redundant gateway call if already COMPLETED)
+      const listRes = await apiRequest(`/api/v1/families/by-slug/${slug}/payments/transactions/`);
+      if (cancelled) return;
+
+      if (listRes.success && Array.isArray(listRes.data)) {
+        const matched = refParam
+          ? listRes.data.find((item: TransactionRecord) => item.reference === refParam)
+          : listRes.data.find((item: TransactionRecord) => item.status === "COMPLETED");
+
+        if (matched && matched.status === "COMPLETED") {
+          setTx(matched);
+          setLoading(false);
+          return;
+        }
+      }
+
+      // 2. Only invoke server verification if a reference was provided and not yet COMPLETED
       if (refParam) {
         const verifyRes = await apiRequest(`/api/v1/families/by-slug/${slug}/payments/verify/`, {
           method: "POST",
           body: JSON.stringify({ reference: refParam }),
         });
-        if (!cancelled && verifyRes.success && verifyRes.data) {
+        if (cancelled) return;
+        if (verifyRes.success && verifyRes.data) {
           setTx(verifyRes.data);
-          refreshAccess();
+          refreshAccessRef.current();
           setLoading(false);
           return;
         }
       }
 
-      // Fallback: inspect family payment transactions
-      const listRes = await apiRequest(`/api/v1/families/by-slug/${slug}/payments/transactions/`);
-      if (cancelled) return;
-
-      if (listRes.success && Array.isArray(listRes.data)) {
-        const completed =
-          (refParam ? listRes.data.find((item: TransactionRecord) => item.reference === refParam) : null) ||
-          listRes.data.find((item: TransactionRecord) => item.status === "COMPLETED") ||
-          null;
-        if (completed) {
-          setTx(completed);
-          refreshAccess();
-          setLoading(false);
-          return;
-        }
-      }
-
-      setErrorMsg(tr("We could not find a completed payment record yet. Check Billing Hub for your latest status."));
+      setErrorMsg("We could not find a completed payment record yet. Check Billing Hub for your latest status.");
       setLoading(false);
     }
+
     loadSuccessTransaction();
     return () => {
       cancelled = true;
     };
-  }, [slug, refParam, refreshAccess, tr]);
+  }, [slug, refParam]);
 
   const handleDownloadPdf = async () => {
     if (!tx?.invoice_pdf_url) return;
@@ -112,7 +146,7 @@ function BillingSuccessContent() {
         credentials: "include",
       });
       if (!res.ok) {
-        setErrorMsg(tr("Unable to download invoice PDF receipt right now."));
+        setErrorMsg("Unable to download invoice PDF receipt right now.");
         return;
       }
       const blob = await res.blob();
@@ -125,7 +159,7 @@ function BillingSuccessContent() {
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
     } catch {
-      setErrorMsg(tr("Network error while downloading PDF receipt."));
+      setErrorMsg("Network error while downloading PDF receipt.");
     } finally {
       setDownloadingPdf(false);
     }
@@ -160,7 +194,7 @@ function BillingSuccessContent() {
 
             {errorMsg && (
               <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-                {errorMsg}
+                {tr(errorMsg)}
               </div>
             )}
 
@@ -254,7 +288,7 @@ function BillingSuccessContent() {
             <AlertCircle className="mx-auto h-9 w-9 text-[#C18B58]" />
             <h1 className="mt-4 font-serif text-xl font-bold">{tr("Payment Status Not Confirmed Yet")}</h1>
             <p className="mt-2 text-xs text-[#736B5E] dark:text-[#B9AA95]">
-              {errorMsg || tr("Please check your Billing Hub for transaction details.")}
+              {errorMsg ? tr(errorMsg) : tr("Please check your Billing Hub for transaction details.")}
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <Link
@@ -273,7 +307,15 @@ function BillingSuccessContent() {
 
 export default function BillingSuccessPage() {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-xs text-[#736B5E]">Loading receipt...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-[80vh] bg-[#F6F1E9] px-4 py-10 dark:bg-[#14110E]">
+          <div className="mx-auto max-w-2xl rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-lg dark:border-[#342B22] dark:bg-[#1D1814]">
+            <Loader2 className="mx-auto h-9 w-9 animate-spin text-[#C18B58]" />
+          </div>
+        </div>
+      }
+    >
       <BillingSuccessContent />
     </Suspense>
   );

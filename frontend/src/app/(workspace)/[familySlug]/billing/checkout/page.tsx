@@ -21,6 +21,7 @@ import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
 const PENDING_TX_STORAGE_KEY = "kinkeep_pending_tx_ref";
 const PENDING_TX_META_PREFIX = "kinkeep_pending_tx_";
+const LAST_VERIFIED_TX_STORAGE_KEY = "kinkeep_last_verified_tx";
 
 function readPendingTxRef(slug: string): string {
   if (typeof window === "undefined") return "";
@@ -121,6 +122,13 @@ function BillingCheckoutContent() {
       }
 
       clearPendingTxRef(slug);
+      if (typeof window !== "undefined" && verifyRes.data) {
+        try {
+          sessionStorage.setItem(LAST_VERIFIED_TX_STORAGE_KEY, JSON.stringify(verifyRes.data));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
       refreshAccess();
       setVerifiedTx(verifyRes.data);
       const refParam = encodeURIComponent(verifyRes.data?.reference || reference);

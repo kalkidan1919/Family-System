@@ -74,7 +74,8 @@ export function WorkspaceAccessProvider({
     async function loadAccess() {
       setState((prev) => ({
         ...prev,
-        loading: true,
+        // Keep existing UI visible during background refreshAccess() calls to prevent sidebar/guard flicker
+        loading: prev.familyName === fallbackName && !prev.roleCode ? true : prev.loading,
         familyName: prev.familyName || fallbackName,
       }));
       const res = await apiRequest<any>(`/api/v1/families/by-slug/${familySlug}`);
