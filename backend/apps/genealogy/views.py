@@ -30,8 +30,15 @@ from apps.genealogy.serializers import (
     PersonAccountLinkSerializer, RelationshipClaimSerializer,
 )
 from apps.genealogy.services import (
-    calculate_kinship, detect_potential_duplicates, export_family_tree_graph,
-    recompute_family_generations, would_create_parent_child_cycle,
+    MAX_WORKSPACE_GENERATIONS,
+    build_person_disambiguation_map,
+    calculate_kinship,
+    compute_family_generation_map,
+    detect_potential_duplicates,
+    export_family_tree_graph,
+    recompute_family_generations,
+    validate_seven_generation_limit,
+    would_create_parent_child_cycle,
 )
 from apps.heritage.models import Story
 from apps.memories.models import Memory
@@ -331,7 +338,45 @@ def _ensure_parent_child_link(family, parent: Person, child: Person, pc_type: st
         _resolve_sibling_claims_if_parent_added(family, parent, child)
 
 
+def _precheck_seven_generations_for_rels(family, subject_person_id, normalized_rels, candidate_generation_level=None):
+    """Simulates bundled parent-child edges to enforce Sebat Tiwlid (max 7 generations) before saving or queuing."""
+    extra_persons = []
+    if subject_person_id:
+        subj_id = str(subject_person_id)
+    else:
+        subj_id = "__new_person__"
+        extra_persons.append(subj_id)
+
+    sim_edges = []
+    for item in (normalized_rels or []):
+        rel_id = str(item.get('relative_id') or '')
+        inter_id = str(item.get('intermediate_person_id') or '')
+        kind = item.get('relation_kind')
+        if kind == 'CHILD_OF' and rel_id:
+            sim_edges.append((rel_id, subj_id))
+        elif kind == 'PARENT_OF' and rel_id:
+            sim_edges.append((subj_id, rel_id))
+        elif kind == 'GRANDCHILD_OF' and inter_id:
+            sim_edges.append((inter_id, subj_id))
+        elif kind == 'GRANDPARENT_OF' and inter_id:
+            sim_edges.append((subj_id, inter_id))
+        elif kind == 'SIBLING_OF':
+            for pid in (item.get('shared_parent_ids') or []):
+                if pid:
+                    sim_edges.append((str(pid), subj_id))
+        elif kind in ('NIECE', 'NEPHEW', 'COUSIN') and inter_id:
+            sim_edges.append((inter_id, subj_id))
+
+    validate_seven_generation_limit(
+        family.id,
+        candidate_generation_level=candidate_generation_level,
+        extra_person_ids=extra_persons or None,
+        extra_pc_edges=sim_edges or None,
+    )
+
+
 def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=None):
+    pre_max = max(compute_family_generation_map(family.id).values(), default=0) if normalized_rels else 0
     conflicts_created = []
     claims_created = []
     for item in normalized_rels:
@@ -623,6 +668,16 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
 
     if normalized_rels:
         recompute_family_generations(family.id)
+        post_max = max(
+            (p.generation_level or 1 for p in Person.objects.filter(family=family)),
+            default=0,
+        )
+        if post_max > MAX_WORKSPACE_GENERATIONS and post_max > pre_max:
+            raise ValueError(
+                f"KinKeep Family Workspaces support up to {MAX_WORKSPACE_GENERATIONS} generations (ሰባት ትውልድ / Sebat Tiwlid). "
+                f"This connection would expand the tree to {post_max} generations. "
+                "Use Cross-Space Identity Linking to connect earlier ancestral branches."
+            )
     return {'conflicts': conflicts_created, 'claims': claims_created}
 
 
@@ -631,15 +686,9 @@ class PersonListView(APIView):
 
     @extend_schema(responses={200: PersonSerializer(many=True)})
     def get(self, request, id=None, slug=None):
-        """Lists and searches confirmed people belonging to this family workspace."""
+        """Lists and searches confirmed people belonging to this family workspace with disambiguation & optional paging."""
         family = request.family
         queryset = Person.objects.filter(family=family)
-
-        query = request.query_params.get('search')
-        if query:
-            from apps.genealogy.services import search_family_persons
-            matched_ids = [p.id for p in search_family_persons(family.id, query)]
-            queryset = queryset.filter(id__in=matched_ids)
 
         gender = request.query_params.get('gender')
         if gender:
@@ -651,13 +700,52 @@ class PersonListView(APIView):
 
         generation = request.query_params.get('generation')
         if generation:
-            queryset = queryset.filter(generation_level=int(generation))
+            try:
+                queryset = queryset.filter(generation_level=int(generation))
+            except (TypeError, ValueError):
+                pass
 
-        serializer = PersonSerializer(queryset, many=True, context={'request': request})
-        masked_list = [
-            _apply_minor_privacy_to_person_dict(item, family, obj, request.family_membership)
-            for item, obj in zip(serializer.data, queryset)
-        ]
+        birth_place = (request.query_params.get('birth_place') or '').strip()
+        if birth_place:
+            queryset = queryset.filter(birth_place__icontains=birth_place)
+
+        query = (request.query_params.get('search') or request.query_params.get('q') or '').strip()
+        if query:
+            from apps.genealogy.services import search_family_persons
+            ranked = search_family_persons(family.id, query)
+            allowed_ids = set(queryset.values_list('id', flat=True))
+            person_objs = [p for p in ranked if p.id in allowed_ids]
+        else:
+            person_objs = list(queryset)
+
+        try:
+            offset = max(0, int(request.query_params.get('offset', 0) or 0))
+        except (TypeError, ValueError):
+            offset = 0
+        raw_limit = request.query_params.get('limit')
+        if raw_limit is not None and str(raw_limit).strip() != '':
+            try:
+                limit = max(1, min(200, int(raw_limit)))
+                person_objs = person_objs[offset:offset + limit]
+            except (TypeError, ValueError):
+                pass
+        elif offset:
+            person_objs = person_objs[offset:]
+
+        mask_minors = _should_mask_minors_for_viewer(family, request.family_membership)
+        disambig_map = build_person_disambiguation_map(family.id, person_objs, mask_minors=mask_minors)
+
+        serializer = PersonSerializer(person_objs, many=True, context={'request': request})
+        masked_list = []
+        for item, obj in zip(serializer.data, person_objs):
+            row = _apply_minor_privacy_to_person_dict(item, family, obj, request.family_membership)
+            meta = disambig_map.get(str(obj.id), {})
+            row['has_duplicate_name'] = bool(meta.get('has_duplicate_name'))
+            row['mother_name'] = meta.get('mother_name', '')
+            row['parents_summary'] = meta.get('parents_summary', '')
+            row['spouse_summary'] = meta.get('spouse_summary', '')
+            row['disambiguation_label'] = meta.get('disambiguation_label', '')
+            masked_list.append(row)
         return success_response(data=masked_list)
 
     @extend_schema(request=CreatePersonSerializer, responses={201: PersonSerializer})
@@ -673,6 +761,12 @@ class PersonListView(APIView):
 
         try:
             normalized_rels = _validate_bundled_relationships(family, raw_relationships)
+            _precheck_seven_generations_for_rels(
+                family,
+                subject_person_id=None,
+                normalized_rels=normalized_rels,
+                candidate_generation_level=serializer.validated_data.get('generation_level'),
+            )
         except ValueError as exc:
             return Response(
                 {"success": False, "error": {"code": "RELATIONSHIP_INVALID", "message": str(exc)}},
@@ -1019,6 +1113,16 @@ class PersonDetailView(APIView):
 
         serializer = CreatePersonSerializer(person, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        try:
+            validate_seven_generation_limit(
+                family.id,
+                candidate_generation_level=serializer.validated_data.get('generation_level'),
+            )
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "GENERATION_LIMIT_EXCEEDED", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         if _requires_approval(family, request.family_membership):
             proposal = PendingTreeChange.objects.create(
@@ -1153,6 +1257,18 @@ class ParentChildRelationshipView(APIView):
         explanation = str(request.data.get('explanation', '') or '').strip()
         conflict_action = str(request.data.get('conflict_action', '') or '').strip().upper()
         conflicts = _detect_biological_parent_conflict(family, parent, child, rel_type)
+
+        try:
+            validate_seven_generation_limit(
+                family.id,
+                extra_pc_edges=[(str(parent.id), str(child.id))],
+                replaced_pc_edge_ids=[c.id for c in conflicts] if conflict_action == 'REPLACE_EXISTING' else None,
+            )
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "GENERATION_LIMIT_EXCEEDED", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         if _requires_approval(family, request.family_membership):
             if conflicts:
@@ -1675,6 +1791,11 @@ class PendingTreeChangeActionView(APIView):
                             else:
                                 for ce in conflicts:
                                     ce.delete()
+                                validate_seven_generation_limit(
+                                    family.id,
+                                    extra_pc_edges=[(str(p_obj.id), str(c_obj.id))],
+                                    replaced_pc_edge_ids=[ce.id for ce in conflicts] if conflicts else None,
+                                )
                                 ParentChildRelationship.objects.create(
                                     family=family,
                                     parent=p_obj,
@@ -2209,6 +2330,11 @@ class RelationshipClaimActionView(APIView):
                         )
                         for ce in conflicts:
                             ce.delete()
+                        validate_seven_generation_limit(
+                            family.id,
+                            extra_pc_edges=[(str(claim.person_a_id), str(claim.person_b_id))],
+                            replaced_pc_edge_ids=[ce.id for ce in conflicts] if conflicts else None,
+                        )
                         if not ParentChildRelationship.objects.filter(family=family, parent=claim.person_a, child=claim.person_b).exists():
                             ParentChildRelationship.objects.create(
                                 family=family,
@@ -2220,6 +2346,10 @@ class RelationshipClaimActionView(APIView):
                         recompute_family_generations(family.id)
                         claim.status = RelationshipClaim.Status.RESOLVED
                     else:
+                        validate_seven_generation_limit(
+                            family.id,
+                            extra_pc_edges=[(str(claim.person_a_id), str(claim.person_b_id))],
+                        )
                         if not ParentChildRelationship.objects.filter(family=family, parent=claim.person_a, child=claim.person_b).exists():
                             ParentChildRelationship.objects.create(
                                 family=family,
@@ -2308,6 +2438,14 @@ class PersonAddRelativeView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            try:
+                _precheck_seven_generations_for_rels(family, target_person.id, normalized_rels)
+            except ValueError as exc:
+                return Response(
+                    {"success": False, "error": {"code": "GENERATION_LIMIT_EXCEEDED", "message": str(exc)}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             if _requires_approval(family, request.family_membership):
                 proposal = PendingTreeChange.objects.create(
                     family=family,
@@ -2367,6 +2505,19 @@ class PersonAddRelativeView(APIView):
 
         serializer = CreatePersonSerializer(data=person_payload)
         serializer.is_valid(raise_exception=True)
+
+        try:
+            _precheck_seven_generations_for_rels(
+                family,
+                subject_person_id=None,
+                normalized_rels=normalized_rels,
+                candidate_generation_level=serializer.validated_data.get('generation_level'),
+            )
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "GENERATION_LIMIT_EXCEEDED", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         if _requires_approval(family, request.family_membership):
             proposal = PendingTreeChange.objects.create(

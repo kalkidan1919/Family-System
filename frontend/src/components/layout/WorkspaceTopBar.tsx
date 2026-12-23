@@ -161,8 +161,24 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                           }}
                           className="block px-2 py-1.5 rounded-lg hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
                         >
-                          <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{p.full_name}</span>
-                          {p.amharic_name && <span className="ml-1.5 text-[#736B5E] dark:text-[#A1A1AA]">({p.amharic_name})</span>}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0 truncate">
+                              <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{p.full_name}</span>
+                              {p.amharic_name && (
+                                <span className="ml-1.5 text-[#736B5E] dark:text-[#A1A1AA]">({p.amharic_name})</span>
+                              )}
+                            </div>
+                            {p.has_duplicate_name && (
+                              <span className="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-[#FAF5EE] dark:bg-[#2A2218] text-[#9C6635] border border-[#EAE3D6] dark:border-[#3D3122] font-semibold">
+                                {tr("Same Name")}
+                              </span>
+                            )}
+                          </div>
+                          {p.disambiguation_label && (
+                            <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA] truncate mt-0.5">
+                              {p.disambiguation_label}
+                            </p>
+                          )}
                         </Link>
                       ))}
                     </div>

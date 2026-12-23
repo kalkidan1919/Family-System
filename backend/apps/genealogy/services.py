@@ -1,10 +1,13 @@
 import re
-from collections import deque
-from typing import Dict, List, Optional, Set, Tuple
+import datetime as _dt
+from collections import Counter, deque
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from django.db.models import Q
 from apps.genealogy.models import (
     Person, ParentChildRelationship, PartnerRelationship, RelationshipClaim
 )
+
+MAX_WORKSPACE_GENERATIONS = 7
 
 
 def would_create_parent_child_cycle(parent_id, child_id, family_id) -> bool:
@@ -38,34 +41,67 @@ def would_create_parent_child_cycle(parent_id, child_id, family_id) -> bool:
     return False
 
 
-def recompute_family_generations(family_id) -> None:
+def compute_family_generation_map(
+    family_id,
+    extra_person_ids: Optional[Iterable[str]] = None,
+    extra_pc_edges: Optional[Iterable[Tuple[str, str]]] = None,
+    extra_partner_edges: Optional[Iterable[Tuple[str, str]]] = None,
+    replaced_pc_edge_ids: Optional[Iterable[Any]] = None,
+    seed_person_levels: Optional[Dict[str, int]] = None,
+) -> Dict[str, int]:
     """
-    Recomputes topological generation_level tiers from recorded parent-child roots (starting at 1),
-    aligning partners, co-parents, and asymmetric maternal/paternal ancestor branches cleanly
-    while preserving gen[parent] < gen[child] for every recorded edge.
+    Pure topological + union-aligned generation calculator (1-based) supporting both
+    live database recomputation and in-memory what-if simulation for 7-generation enforcement.
     """
     persons = list(Person.objects.filter(family_id=family_id))
-    if not persons:
-        return
+    person_map: Dict[str, int] = {str(p.id): (p.generation_level or 1) for p in persons}
+    if extra_person_ids:
+        for pid in extra_person_ids:
+            spid = str(pid)
+            if spid not in person_map:
+                person_map[spid] = 1
+    if seed_person_levels:
+        for pid, lvl in seed_person_levels.items():
+            person_map[str(pid)] = max(1, int(lvl or 1))
 
-    person_map: Dict[str, Person] = {str(p.id): p for p in persons}
-    pc_edges = list(ParentChildRelationship.objects.filter(family_id=family_id))
-    partner_edges = list(PartnerRelationship.objects.filter(family_id=family_id))
+    if not person_map:
+        return {}
+
+    replaced_set = {str(rid) for rid in (replaced_pc_edge_ids or [])}
+    pc_pairs: List[Tuple[str, str]] = [
+        (str(e.parent_id), str(e.child_id))
+        for e in ParentChildRelationship.objects.filter(family_id=family_id)
+        if str(e.id) not in replaced_set
+    ]
+    if extra_pc_edges:
+        existing_pc = set(pc_pairs)
+        for p_id, c_id in extra_pc_edges:
+            pair = (str(p_id), str(c_id))
+            if pair not in existing_pc and pair[0] != pair[1]:
+                pc_pairs.append(pair)
+                existing_pc.add(pair)
+
+    partner_pairs: List[Tuple[str, str]] = [
+        (str(pe.person1_id), str(pe.person2_id))
+        for pe in PartnerRelationship.objects.filter(family_id=family_id)
+    ]
+    if extra_partner_edges:
+        for p1_id, p2_id in extra_partner_edges:
+            partner_pairs.append((str(p1_id), str(p2_id)))
 
     children_of: Dict[str, List[str]] = {pid: [] for pid in person_map}
     parents_of: Dict[str, List[str]] = {pid: [] for pid in person_map}
     in_degree: Dict[str, int] = {pid: 0 for pid in person_map}
 
-    for edge in pc_edges:
-        p_id = str(edge.parent_id)
-        c_id = str(edge.child_id)
+    for p_id, c_id in pc_pairs:
         if p_id in person_map and c_id in person_map:
             children_of[p_id].append(c_id)
             parents_of[c_id].append(p_id)
             in_degree[c_id] += 1
 
     # 1. Longest path from DAG roots determines base generation tier
-    gen: Dict[str, int] = {pid: 1 for pid in person_map}
+    gen: Dict[str, int] = {pid: (person_map[pid] if not parents_of[pid] and not children_of[pid] else 1) for pid in person_map}
+    # Isolated nodes with seed levels > 1 keep their relative seed unless DAG pulls them
     queue = deque([pid for pid, deg in in_degree.items() if deg == 0])
     processed = 0
 
@@ -81,8 +117,7 @@ def recompute_family_generations(family_id) -> None:
 
     # Collect partner, co-parent, and accepted unparented sibling claim pairs
     union_pairs: List[Tuple[str, str]] = []
-    for pe in partner_edges:
-        p1_id, p2_id = str(pe.person1_id), str(pe.person2_id)
+    for p1_id, p2_id in partner_pairs:
         if p1_id in gen and p2_id in gen:
             union_pairs.append((p1_id, p2_id))
     for sc in RelationshipClaim.objects.filter(
@@ -106,8 +141,7 @@ def recompute_family_generations(family_id) -> None:
         while changed and iterations < len(person_map):
             changed = False
             iterations += 1
-            for edge in pc_edges:
-                p_id, c_id = str(edge.parent_id), str(edge.child_id)
+            for p_id, c_id in pc_pairs:
                 if p_id in gen and c_id in gen and gen[c_id] <= gen[p_id]:
                     gen[c_id] = gen[p_id] + 1
                     changed = True
@@ -128,7 +162,6 @@ def recompute_family_generations(family_id) -> None:
         return False
 
     # 2. Align partners & co-parents onto the higher partner/co-parent tier
-    #    (supports e.g. Mother aligning with Father even when one side has more ancestor tiers)
     for _ in range(3):
         shifted = False
         for u_id, v_id in union_pairs:
@@ -142,8 +175,7 @@ def recompute_family_generations(family_id) -> None:
         else:
             break
 
-    # 3. Pull parents (and their other children/partners) up to meet lowered children
-    #    so maternal and paternal grandparents sit on the same visual generation tier.
+    # 3. Pull parents up to meet lowered children
     for _ in range(len(person_map)):
         pulled = False
         for pid in list(person_map.keys()):
@@ -168,17 +200,85 @@ def recompute_family_generations(family_id) -> None:
                 gen[v_id] = gen[u_id]
     _propagate_down()
 
-    # Normalize so minimum generation_level starts at 1
-    min_gen = min(gen.values())
-    if min_gen != 1:
-        offset = 1 - min_gen
-        for pid in gen:
-            gen[pid] += offset
+    # Normalize connected graph so minimum generation starts at 1
+    connected_ids = {
+        pid for pid in person_map
+        if children_of.get(pid) or parents_of.get(pid) or any(pid in pair for pair in union_pairs)
+    }
+    if connected_ids:
+        min_conn = min(gen[pid] for pid in connected_ids)
+        if min_conn != 1:
+            offset = 1 - min_conn
+            for pid in connected_ids:
+                gen[pid] += offset
+    else:
+        min_gen = min(gen.values())
+        if min_gen != 1:
+            offset = 1 - min_gen
+            for pid in gen:
+                gen[pid] += offset
+
+    return gen
+
+
+def validate_seven_generation_limit(
+    family_id,
+    candidate_generation_level: Optional[int] = None,
+    extra_person_ids: Optional[Iterable[str]] = None,
+    extra_pc_edges: Optional[Iterable[Tuple[str, str]]] = None,
+    extra_partner_edges: Optional[Iterable[Tuple[str, str]]] = None,
+    replaced_pc_edge_ids: Optional[Iterable[Any]] = None,
+) -> Dict[str, int]:
+    """
+    Enforces Ethiopian Sebat Tiwlid (ሰባት ትውልድ — up to 7 generations) per Family Workspace.
+    Raises ValueError with an actionable explanation if the proposed operation would exceed 7 tiers.
+    """
+    if candidate_generation_level is not None and int(candidate_generation_level) > MAX_WORKSPACE_GENERATIONS:
+        raise ValueError(
+            f"KinKeep Family Workspaces support up to {MAX_WORKSPACE_GENERATIONS} generations (ሰባት ትውልድ / Sebat Tiwlid). "
+            f"Generation {candidate_generation_level} exceeds the 7-generation workspace limit. "
+            "Use Cross-Space Identity Linking to connect earlier ancestral branches."
+        )
+
+    existing_map = compute_family_generation_map(family_id)
+    existing_max = max(existing_map.values(), default=0)
+
+    simulated_map = compute_family_generation_map(
+        family_id,
+        extra_person_ids=extra_person_ids,
+        extra_pc_edges=extra_pc_edges,
+        extra_partner_edges=extra_partner_edges,
+        replaced_pc_edge_ids=replaced_pc_edge_ids,
+    )
+    new_max = max(simulated_map.values(), default=0)
+
+    if new_max > MAX_WORKSPACE_GENERATIONS and (new_max > existing_max or bool(extra_person_ids)):
+        raise ValueError(
+            f"KinKeep Family Workspaces are scoped to {MAX_WORKSPACE_GENERATIONS} generations (ሰባት ትውልድ / Sebat Tiwlid). "
+            f"This change would expand the tree to {new_max} generations. "
+            "To preserve deeper ancestry beyond 7 generations, connect a separate branch workspace via Cross-Space Identity Linking."
+        )
+    return simulated_map
+
+
+def recompute_family_generations(family_id) -> None:
+    """
+    Recomputes topological generation_level tiers from recorded parent-child roots (starting at 1),
+    aligning partners, co-parents, and asymmetric maternal/paternal ancestor branches cleanly
+    while preserving gen[parent] < gen[child] for every recorded edge.
+    """
+    persons = list(Person.objects.filter(family_id=family_id))
+    if not persons:
+        return
+
+    person_map: Dict[str, Person] = {str(p.id): p for p in persons}
+    gen = compute_family_generation_map(family_id)
 
     to_update = []
     for pid, p in person_map.items():
-        if p.generation_level != gen[pid]:
-            p.generation_level = gen[pid]
+        new_gen = gen.get(pid, p.generation_level or 1)
+        if p.generation_level != new_gen:
+            p.generation_level = new_gen
             to_update.append(p)
     if to_update:
         Person.objects.bulk_update(to_update, ['generation_level'])
@@ -1470,20 +1570,131 @@ def _normalize_ethiopian_token(value: str) -> str:
     return s
 
 
-def search_family_persons(family_id, query: str) -> List[Person]:
+def build_person_disambiguation_map(
+    family_id,
+    persons: List[Person],
+    mask_minors: bool = False,
+) -> Dict[str, Dict[str, Any]]:
     """
-    Searches confirmed Person records within a single Family Space across full names,
-    multi-word patronymic strings, Amharic/Ge'ez script, aliases, nicknames, and Ethiopian transliterations.
+    Batched (2-query) disambiguation context builder for homonymous relatives (e.g. identical
+    First + Father + Grandfather names across branches): returns mother's name, recorded parents,
+    spouse(s), duplicate-name flag, and a concise minor-safe disambiguation label.
+    """
+    if not persons:
+        return {}
+
+    person_ids = [p.id for p in persons]
+    name_counts = Counter((p.full_name or '').strip().lower() for p in persons if p.full_name)
+
+    parents_by_child: Dict[str, List[Person]] = {}
+    for pc in ParentChildRelationship.objects.filter(
+        family_id=family_id, child_id__in=person_ids
+    ).select_related('parent'):
+        parents_by_child.setdefault(str(pc.child_id), []).append(pc.parent)
+
+    spouses_by_person: Dict[str, List[Person]] = {}
+    for part in PartnerRelationship.objects.filter(
+        family_id=family_id
+    ).filter(Q(person1_id__in=person_ids) | Q(person2_id__in=person_ids)).select_related('person1', 'person2'):
+        p1, p2 = str(part.person1_id), str(part.person2_id)
+        if part.person1_id in person_ids:
+            spouses_by_person.setdefault(p1, []).append(part.person2)
+        if part.person2_id in person_ids:
+            spouses_by_person.setdefault(p2, []).append(part.person1)
+
+    current_year = _dt.date.today().year
+    result: Dict[str, Dict[str, Any]] = {}
+
+    for p in persons:
+        pid = str(p.id)
+        byear = p.birth_year or (p.birth_date.year if p.birth_date else None)
+        dyear = p.death_year or (p.death_date.year if p.death_date else None)
+        is_minor_masked = bool(
+            mask_minors
+            and p.is_living
+            and (
+                p.privacy_level == Person.PrivacyLevel.RESTRICTED_MINORS
+                or (byear is not None and (current_year - int(byear)) < 18)
+            )
+        )
+
+        rec_parents = parents_by_child.get(pid, [])
+        mothers = [par for par in rec_parents if par.gender == Person.Gender.FEMALE]
+        fathers = [par for par in rec_parents if par.gender == Person.Gender.MALE]
+        other_parents = [par for par in rec_parents if par not in mothers and par not in fathers]
+
+        mother_name = mothers[0].full_name if mothers else ""
+        parent_labels = []
+        if mothers:
+            parent_labels.append(f"Mother: {mothers[0].full_name}")
+        if fathers:
+            parent_labels.append(f"Father: {fathers[0].full_name}")
+        elif p.father_name:
+            # Show recorded parent names cleanly when father is in patronymic or separate link
+            pass
+        if other_parents:
+            parent_labels.append("Parents: " + ", ".join(op.full_name for op in other_parents[:2]))
+        parents_summary = " • ".join(parent_labels)
+
+        rec_spouses = spouses_by_person.get(pid, [])
+        spouse_names = [sp.full_name for sp in rec_spouses if sp.full_name]
+        spouse_summary = f"Spouse: {', '.join(spouse_names[:2])}" if spouse_names else ""
+
+        parts: List[str] = []
+        if mother_name:
+            parts.append(f"Mother: {mother_name}")
+        elif rec_parents:
+            parts.append("Parent: " + ", ".join(par.full_name for par in rec_parents[:2]))
+        if spouse_names:
+            parts.append(f"Spouse: {spouse_names[0]}")
+        parts.append(f"Gen {p.generation_level or 1}")
+        if not is_minor_masked:
+            if byear and dyear:
+                parts.append(f"{byear}–{dyear}")
+            elif byear:
+                parts.append(f"b. {byear}")
+            if p.birth_place:
+                parts.append(p.birth_place)
+
+        has_duplicate = name_counts.get((p.full_name or '').strip().lower(), 0) > 1
+        result[pid] = {
+            "has_duplicate_name": has_duplicate,
+            "mother_name": mother_name,
+            "parents_summary": parents_summary,
+            "spouse_summary": spouse_summary,
+            "birth_year_display": None if is_minor_masked else byear,
+            "birth_place_display": "Protected (Minor)" if is_minor_masked else (p.birth_place or ""),
+            "disambiguation_label": " • ".join(parts),
+            "is_minor_masked": is_minor_masked,
+        }
+    return result
+
+
+def search_family_persons(
+    family_id,
+    query: str,
+    limit: Optional[int] = None,
+    offset: int = 0,
+) -> List[Person]:
+    """
+    Ranked workspace search across Person full names, patronymic chains, Amharic/Ge'ez script,
+    aliases, nicknames, maiden names, birth places, and Ethiopian phonetic transliterations.
+    Designed to stay deterministic and well-ordered even on workspaces with 1,000+ people.
     """
     cleaned = (query or '').strip()
     persons = list(Person.objects.filter(family_id=family_id).order_by('generation_level', 'first_name', 'created_at'))
     if not cleaned:
-        return persons
+        return persons[offset:offset + limit] if limit is not None else persons[offset:]
 
     q_lower = cleaned.lower()
     q_tokens = [tok for tok in re.split(r'\s+', cleaned) if tok]
-    matches: List[Person] = []
+    q_norms = [_normalize_ethiopian_token(tok) for tok in q_tokens]
+    scored: List[Tuple[int, int, str, Any, Person]] = []
+
     for p in persons:
+        patronymic = " ".join(
+            part for part in (p.first_name, p.father_name, p.grandfather_name) if part
+        ).strip()
         searchable_fields = [
             p.full_name,
             p.first_name,
@@ -1493,24 +1704,62 @@ def search_family_persons(family_id, query: str) -> List[Person]:
             p.aliases,
             p.nickname,
             p.maiden_name,
+            p.birth_place,
         ]
+        full_lower = (p.full_name or '').strip().lower()
+        amharic_lower = (p.amharic_name or '').strip().lower()
+        patronymic_lower = patronymic.lower()
         joined = " ".join(str(v or '') for v in searchable_fields).lower()
-        if q_lower in joined:
-            matches.append(p)
-            continue
 
-        person_tokens = [
-            tok
-            for field in searchable_fields
-            for tok in re.split(r'[\s,;/]+', str(field or ''))
-            if tok
-        ]
-        if q_tokens and all(
-            any(qt.lower() in pt.lower() or _tokens_similar(qt, pt) for pt in person_tokens)
-            for qt in q_tokens
-        ):
-            matches.append(p)
-    return matches
+        score = 0
+        if q_lower == full_lower or (amharic_lower and q_lower == amharic_lower) or (patronymic_lower and q_lower == patronymic_lower):
+            score = 120
+        elif full_lower.startswith(q_lower) or (p.first_name or '').lower().startswith(q_lower) or (amharic_lower and amharic_lower.startswith(q_lower)):
+            score = 95
+        elif q_lower in full_lower or (amharic_lower and q_lower in amharic_lower) or (patronymic_lower and q_lower in patronymic_lower):
+            score = 80
+        elif any(q_lower == (str(v or '').strip().lower()) for v in (p.father_name, p.grandfather_name, p.nickname, p.maiden_name)):
+            score = 70
+        elif q_lower in joined:
+            score = 60
+        else:
+            person_tokens = [
+                tok
+                for field in searchable_fields
+                for tok in re.split(r'[\s,;/]+', str(field or ''))
+                if tok
+            ]
+            if q_tokens and person_tokens:
+                token_points = 0
+                matched_all = True
+                for qt, q_norm in zip(q_tokens, q_norms):
+                    qt_l = qt.lower()
+                    best_tok = 0
+                    for pt in person_tokens:
+                        pt_l = pt.lower()
+                        if qt_l == pt_l:
+                            best_tok = max(best_tok, 15)
+                        elif pt_l.startswith(qt_l):
+                            best_tok = max(best_tok, 10)
+                        elif qt_l in pt_l:
+                            best_tok = max(best_tok, 7)
+                        elif q_norm and _tokens_similar(qt, pt):
+                            best_tok = max(best_tok, 5)
+                    if best_tok == 0:
+                        matched_all = False
+                        break
+                    token_points += best_tok
+                if matched_all:
+                    score = 40 + token_points
+
+        if score > 0:
+            scored.append((-score, p.generation_level or 1, (p.first_name or '').lower(), p.created_at, p))
+
+    scored.sort(key=lambda row: (row[0], row[1], row[2], row[3]))
+    ordered = [row[4] for row in scored]
+    if limit is not None:
+        return ordered[offset:offset + limit]
+    return ordered[offset:]
 
 
 def _tokens_similar(a: str, b: str) -> bool:
@@ -1886,6 +2135,8 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, m
     import datetime as _dt
     current_year = _dt.date.today().year
 
+    disambig_map = build_person_disambiguation_map(family_id, persons, mask_minors=mask_minors)
+
     for gen, tier_persons in ordered_tiers.items():
         total_in_tier = len(tier_persons)
         total_width = total_in_tier * NODE_WIDTH + (total_in_tier - 1) * HORIZONTAL_GAP
@@ -1904,6 +2155,7 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, m
                     or (byear is not None and (current_year - int(byear)) < 18)
                 )
             )
+            p_disambig = disambig_map.get(pid, {})
 
             nodes.append({
                 "id": pid,
@@ -1927,6 +2179,11 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, m
                     "avatarUrl": p.avatar_url,
                     "generationLevel": p.generation_level,
                     "isMinorMasked": is_minor,
+                    "hasDuplicateName": bool(p_disambig.get("has_duplicate_name")),
+                    "motherName": p_disambig.get("mother_name", ""),
+                    "parentsSummary": p_disambig.get("parents_summary", ""),
+                    "spouseSummary": p_disambig.get("spouse_summary", ""),
+                    "disambiguationLabel": p_disambig.get("disambiguation_label", ""),
                     "relativeSide": side_map.get(pid),
                     "parentIds": [x["person_id"] for x in parents_lookup.get(pid, [])],
                     "parentNames": [x["full_name"] for x in parents_lookup.get(pid, []) if x.get("full_name")],
@@ -1982,10 +2239,14 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, m
             "data": {"relationshipType": sc.claim_kind, "isPartner": False, "isClaim": True},
         })
 
+    max_generation = max(ordered_tiers.keys()) if ordered_tiers else 0
     return {
         "nodes": nodes,
         "edges": edges,
         "total_persons": len(nodes),
         "total_generations": len(ordered_tiers),
+        "max_generation": max_generation,
+        "generation_limit": MAX_WORKSPACE_GENERATIONS,
+        "generations_remaining": max(0, MAX_WORKSPACE_GENERATIONS - max_generation),
         "focal_person_id": str(focal_person_id) if focal_person_id else None,
     }

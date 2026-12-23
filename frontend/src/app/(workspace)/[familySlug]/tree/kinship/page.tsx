@@ -32,6 +32,11 @@ interface PersonOption {
   biography?: string;
   avatar_url?: string;
   generation_level?: number;
+  has_duplicate_name?: boolean;
+  mother_name?: string;
+  parents_summary?: string;
+  spouse_summary?: string;
+  disambiguation_label?: string;
 }
 
 interface PathNode {
@@ -173,7 +178,16 @@ export default function FindMyRelationshipPage() {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return relatives;
     return relatives.filter((r) =>
-      [r.full_name, r.amharic_name, r.aliases, r.nickname]
+      [
+        r.full_name,
+        r.amharic_name,
+        r.aliases,
+        r.nickname,
+        r.mother_name,
+        r.spouse_summary,
+        r.birth_place,
+        r.disambiguation_label,
+      ]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q))
     );
@@ -294,31 +308,50 @@ export default function FindMyRelationshipPage() {
                     setSearchQuery(q);
                     if (q.trim()) {
                       const matches = relatives.filter((r) =>
-                        [r.full_name, r.amharic_name, r.aliases, r.nickname]
+                        [
+                          r.full_name,
+                          r.amharic_name,
+                          r.aliases,
+                          r.nickname,
+                          r.mother_name,
+                          r.spouse_summary,
+                          r.birth_place,
+                          r.disambiguation_label,
+                        ]
                           .filter(Boolean)
                           .some((v) => String(v).toLowerCase().includes(q.toLowerCase()))
                       );
                       if (matches.length === 1) setPersonB(matches[0].id);
                     }
                   }}
-                  placeholder={tr("Type a relative's name...")}
+                  placeholder={tr("Search by name, Amharic name, mother's name, spouse, or birthplace...")}
                   className="w-full pl-9 pr-4 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>
               {searchQuery.trim() && filteredTargets.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {filteredTargets.slice(0, 6).map((r) => (
+                  {filteredTargets.slice(0, 8).map((r) => (
                     <button
                       key={r.id}
                       type="button"
                       onClick={() => setPersonB(r.id)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] border ${
+                      title={r.disambiguation_label || r.full_name}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] border text-left ${
                         personB === r.id
                           ? "bg-[#C18B58] text-white border-[#C18B58]"
                           : "bg-[#F6F1E9]/60 text-[#2B2B2B] border-[#EAE3D6] hover:border-[#C18B58]"
                       }`}
                     >
-                      {r.full_name}
+                      <span className="font-semibold block">{r.full_name}</span>
+                      {(r.has_duplicate_name || filteredTargets.length > 1) && r.disambiguation_label && (
+                        <span
+                          className={`text-[10px] block ${
+                            personB === r.id ? "text-white/90" : "text-[#7A7A7A]"
+                          }`}
+                        >
+                          {r.disambiguation_label}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -340,6 +373,7 @@ export default function FindMyRelationshipPage() {
                     <option key={r.id} value={r.id}>
                       {r.full_name}
                       {r.id === myVerifiedPersonId ? ` (${tr("You")})` : ""}
+                      {r.has_duplicate_name && r.disambiguation_label ? ` — ${r.disambiguation_label}` : ""}
                     </option>
                   ))}
                 </select>
@@ -358,6 +392,7 @@ export default function FindMyRelationshipPage() {
                   {filteredTargets.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.full_name}
+                      {r.has_duplicate_name && r.disambiguation_label ? ` — ${r.disambiguation_label}` : ""}
                     </option>
                   ))}
                 </select>
