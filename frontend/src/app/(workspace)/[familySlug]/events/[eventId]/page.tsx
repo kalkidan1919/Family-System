@@ -650,16 +650,16 @@ export default function EventDetailsPage() {
 
               <div className="mt-5 border-t border-[#F2ECE1] pt-4 text-xs text-[#736B5E]">
                 <div className="flex justify-between py-1">
-                  <span>{tr("Confirmed Attending:")}</span>
-                  <span className="font-bold text-[#2B2B2B]">{attendingCount}</span>
+                  <span>{tr("Coming (Confirmed):")}</span>
+                  <span className="font-bold text-[#4A7C59]">{attendingCount}</span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span>{tr("Maybe / Pending:")}</span>
+                  <span>{tr("Maybe / Waiting Reply:")}</span>
                   <span className="font-bold text-[#2B2B2B]">{pendingCount}</span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span>{tr("Declined:")}</span>
-                  <span className="font-bold text-[#2B2B2B]">{declinedCount}</span>
+                  <span>{tr("Not Coming (Declined):")}</span>
+                  <span className="font-bold text-[#9A3B3B]">{declinedCount}</span>
                 </div>
               </div>
 
@@ -667,7 +667,7 @@ export default function EventDetailsPage() {
                 href={`/${slug}/events/${eventData.slug || eventId}/attendance`}
                 className="mt-4 block w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] py-2 text-center text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
               >
-                {tr("Manage Attendance Roster")}
+                {tr("Invite Guests by Email & Attendance")}
               </Link>
             </div>
 

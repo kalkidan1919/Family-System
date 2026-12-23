@@ -275,3 +275,112 @@ class EventTests(TestCase):
             self.assertEqual(fallback_res.status_code, status.HTTP_200_OK)
             self.assertEqual(fallback_res.data['data'][0]['city'], 'Debre Birhan')
             self.assertEqual(fallback_res.data['data'][0]['country'], 'Ethiopia')
+
+    def test_host_email_invite_and_guest_accept_decline_flow(self):
+        """Host invites guests by email, guests accept/decline via public link, host sees who is coming."""
+        import re
+        from unittest.mock import patch
+        from apps.accounts.services import EmailDeliveryError
+        from apps.notifications.models import Notification
+
+        event = Event.objects.create(
+            family=self.family,
+            created_by=self.user,
+            title='Family Reunion Feast',
+            event_type='REUNION',
+            start_datetime=timezone.now() + timedelta(days=10),
+            location_name='Skylight Hotel',
+            location_city='Addis Ababa',
+        )
+
+        # 1. Host sends email invitation to Guest A
+        sent_emails = []
+
+        def fake_deliver(to_email, subject, text_body, html_body):
+            sent_emails.append((to_email, subject, text_body))
+
+        with patch('apps.events.services._deliver_email', side_effect=fake_deliver):
+            res_a = self.client.post(
+                f'/api/v1/families/by-slug/{self.family.slug}/events/{event.id}/guests/',
+                {
+                    'full_name': 'Tigist Alemu',
+                    'email': 'tigist@example.com',
+                    'party_size': 2,
+                    'send_invite': True,
+                    'personal_message': 'Please join our reunion!',
+                },
+                format='json',
+            )
+        self.assertEqual(res_a.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res_a.data['data']['rsvp_status'], 'PENDING')
+        self.assertIsNotNone(res_a.data['data']['invitation_sent_at'])
+        self.assertEqual(len(sent_emails), 1)
+        m_a = re.search(r'/events/rsvp/([A-Za-z0-9_\-]+)', sent_emails[0][2])
+        self.assertIsNotNone(m_a)
+        token_a = m_a.group(1)
+
+        # 2. Failed email delivery does not mark invitation_sent_at and returns clean 502
+        with patch('apps.events.services._deliver_email', side_effect=EmailDeliveryError('Brevo unverified sender')):
+            fail_res = self.client.post(
+                f'/api/v1/families/by-slug/{self.family.slug}/events/{event.id}/guests/',
+                {
+                    'full_name': 'Dawit Bekele',
+                    'email': 'dawit@example.com',
+                    'send_invite': True,
+                },
+                format='json',
+            )
+        self.assertEqual(fail_res.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertIsNone(fail_res.data['data']['invitation_sent_at'])
+        dawit_id = fail_res.data['data']['id']
+
+        # Resending after delivery works
+        with patch('apps.events.services._deliver_email', side_effect=fake_deliver):
+            resend_res = self.client.post(
+                f'/api/v1/families/by-slug/{self.family.slug}/events/{event.id}/guests/{dawit_id}/send-invite/',
+                {},
+                format='json',
+            )
+        self.assertEqual(resend_res.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(resend_res.data['data']['invitation_sent_at'])
+        m_b = re.search(r'/events/rsvp/([A-Za-z0-9_\-]+)', sent_emails[1][2])
+        self.assertIsNotNone(m_b)
+        token_b = m_b.group(1)
+
+        # 3. Guests (unauthenticated) inspect and respond Accept / Decline
+        self.client.force_authenticate(user=None)
+        inspect_a = self.client.get(f'/api/v1/event-rsvp/public/{token_a}/')
+        self.assertEqual(inspect_a.status_code, status.HTTP_200_OK)
+        self.assertEqual(inspect_a.data['data']['event']['title'], 'Family Reunion Feast')
+        self.assertEqual(inspect_a.data['data']['guest']['full_name'], 'Tigist Alemu')
+
+        accept_a = self.client.post(
+            f'/api/v1/event-rsvp/public/{token_a}/respond/',
+            {'rsvp_status': 'ATTENDING', 'party_size': 3, 'dietary_notes': 'Fasting food'},
+            format='json',
+        )
+        self.assertEqual(accept_a.status_code, status.HTTP_200_OK)
+        self.assertEqual(accept_a.data['data']['guest']['rsvp_status'], 'ATTENDING')
+
+        decline_b = self.client.post(
+            f'/api/v1/event-rsvp/public/{token_b}/respond/',
+            {'rsvp_status': 'DECLINED', 'dietary_notes': 'Out of town'},
+            format='json',
+        )
+        self.assertEqual(decline_b.status_code, status.HTTP_200_OK)
+        self.assertEqual(decline_b.data['data']['guest']['rsvp_status'], 'DECLINED')
+
+        # 4. Host sees who is coming and who is not, plus notifications
+        self.client.force_authenticate(user=self.user)
+        roster = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/{event.id}/guests/')
+        self.assertEqual(roster.status_code, status.HTTP_200_OK)
+        by_email = {g['email']: g for g in roster.data['data']}
+        self.assertEqual(by_email['tigist@example.com']['rsvp_status'], 'ATTENDING')
+        self.assertEqual(by_email['tigist@example.com']['party_size'], 3)
+        self.assertEqual(by_email['dawit@example.com']['rsvp_status'], 'DECLINED')
+
+        ev_detail = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/{event.id}/')
+        self.assertEqual(ev_detail.data['data']['attending_count'], 1)
+        self.assertEqual(ev_detail.data['data']['declined_count'], 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.user, category=Notification.Category.EVENT).count(), 2)
+

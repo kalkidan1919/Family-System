@@ -3,6 +3,7 @@ from django.urls import path, include
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from apps.families.urls import invitation_urlpatterns
 from apps.families.views import FamilyListCreateView
+from apps.events.urls import event_rsvp_public_urlpatterns
 from apps.genealogy.urls import network_urlpatterns
 from apps.platform_admin.views import HealthCheckView
 
@@ -36,5 +37,6 @@ urlpatterns = [
     path('api/v1/platform-admin/', include('apps.platform_admin.urls')),
     path('api/v1/network/', include(network_urlpatterns)),
     path('api/v1/invitations/', include(invitation_urlpatterns)),
+    path('api/v1/event-rsvp/', include(event_rsvp_public_urlpatterns)),
 
 ]

@@ -103,6 +103,8 @@ class EventGuest(models.Model):
     )
     party_size = models.PositiveIntegerField(default=1)
     dietary_notes = models.CharField(max_length=300, blank=True, default='')
+    rsvp_token_hash = models.CharField(max_length=128, blank=True, default='', db_index=True)
+    personal_message = models.CharField(max_length=500, blank=True, default='')
     invitation_sent_at = models.DateTimeField(null=True, blank=True)
     responded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

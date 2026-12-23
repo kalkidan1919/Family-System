@@ -21,6 +21,10 @@ from apps.events.serializers import (
     EventSerializer, CreateEventSerializer,
     EventGuestSerializer, EventGuestbookEntrySerializer
 )
+from apps.events.services import (
+    EmailDeliveryError, hash_rsvp_token, issue_and_send_event_guest_invite,
+)
+from apps.events.utils import gregorian_to_ethiopian
 
 
 SAFE_EVENT_COVER_RE = re.compile(r'^[a-f0-9-]+\.(png|jpe?g|jfif|webp|gif|heic|avif)$', re.IGNORECASE)
@@ -164,33 +168,256 @@ class EventGuestListView(APIView):
         return success_response(data=EventGuestSerializer(guests, many=True).data)
 
     def post(self, request, event_id, id=None, slug=None):
-        """Adds or updates a guest RSVP on the event invitation list."""
+        """Adds or updates a guest RSVP on the event invitation list, optionally sending an email invite."""
         event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
 
+        send_invite = request.data.get('send_invite') in (True, 'true', 'True', 1, '1')
         email = (request.data.get('email') or '').strip()
+        personal_message = (request.data.get('personal_message') or '').strip()
+
+        if send_invite:
+            is_host_or_manager = (
+                has_family_permission(request.family_membership, 'events.manage')
+                or event.created_by_id == request.user.id
+            )
+            if not is_host_or_manager:
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Only event hosts or managers can send email invitations."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if not email or '@' not in email:
+                return Response(
+                    {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "A valid guest email address is required to send an invitation."}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        guest = None
+        created = False
         if email:
             existing = EventGuest.objects.filter(event=event, email__iexact=email).first()
             if existing:
-                rsvp_status = (request.data.get('rsvp_status') or existing.rsvp_status).upper()
-                existing.rsvp_status = rsvp_status
-                existing.responded_at = timezone.now()
-                if request.data.get('full_name'):
-                    existing.full_name = request.data['full_name']
-                if 'party_size' in request.data:
-                    existing.party_size = int(request.data['party_size'])
-                existing.save()
-                return success_response(data=EventGuestSerializer(existing).data, message="RSVP updated.")
+                if send_invite:
+                    if request.data.get('full_name'):
+                        existing.full_name = str(request.data['full_name']).strip()
+                    if 'party_size' in request.data:
+                        existing.party_size = max(1, min(20, int(request.data['party_size'] or 1)))
+                    if personal_message:
+                        existing.personal_message = personal_message[:500]
+                    existing.save()
+                    guest = existing
+                else:
+                    rsvp_status = (request.data.get('rsvp_status') or existing.rsvp_status).upper()
+                    existing.rsvp_status = rsvp_status
+                    existing.responded_at = timezone.now()
+                    if request.data.get('full_name'):
+                        existing.full_name = request.data['full_name']
+                    if 'party_size' in request.data:
+                        existing.party_size = int(request.data['party_size'])
+                    existing.save()
+                    return success_response(data=EventGuestSerializer(existing).data, message="RSVP updated.")
 
-        serializer = EventGuestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        if guest is None:
+            payload = dict(request.data)
+            if send_invite and not payload.get('rsvp_status'):
+                payload['rsvp_status'] = EventGuest.RSVPStatus.PENDING
+            serializer = EventGuestSerializer(data=payload)
+            serializer.is_valid(raise_exception=True)
 
-        extra = {}
-        if serializer.validated_data.get('rsvp_status') and serializer.validated_data['rsvp_status'] != EventGuest.RSVPStatus.PENDING:
-            extra['responded_at'] = timezone.now()
-        guest = serializer.save(event=event, **extra)
+            extra = {}
+            if not send_invite and serializer.validated_data.get('rsvp_status') and serializer.validated_data['rsvp_status'] != EventGuest.RSVPStatus.PENDING:
+                extra['responded_at'] = timezone.now()
+            guest = serializer.save(event=event, **extra)
+            created = True
+
+        if send_invite:
+            try:
+                issue_and_send_event_guest_invite(
+                    guest,
+                    inviter=request.user,
+                    personal_message=personal_message,
+                )
+            except ValueError as exc:
+                return Response(
+                    {"success": False, "error": {"code": "VALIDATION_ERROR", "message": str(exc)}, "data": EventGuestSerializer(guest).data},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            except EmailDeliveryError as exc:
+                return Response(
+                    {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}, "data": EventGuestSerializer(guest).data},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+            return success_response(
+                data=EventGuestSerializer(guest).data,
+                message=f"Invitation email sent to {guest.email}.",
+                status_code=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
+
         return success_response(data=EventGuestSerializer(guest).data, message="Guest added to event roster.", status_code=status.HTTP_201_CREATED)
+
+
+class EventGuestSendInviteView(APIView):
+    """Sends or resends an event RSVP email invitation to an existing guest."""
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, event_id, guest_id, id=None, slug=None):
+        event = _resolve_family_event(request.family, event_id)
+        if not event:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
+
+        is_host_or_manager = (
+            has_family_permission(request.family_membership, 'events.manage')
+            or event.created_by_id == request.user.id
+        )
+        if not is_host_or_manager:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only event hosts or managers can send email invitations."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        guest = EventGuest.objects.filter(id=guest_id, event=event).first()
+        if not guest:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Guest not found."}}, status=status.HTTP_404_NOT_FOUND)
+
+        if not (guest.email or '').strip():
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Guest does not have an email address."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        personal_message = request.data.get('personal_message', None)
+        try:
+            issue_and_send_event_guest_invite(guest, inviter=request.user, personal_message=personal_message)
+        except EmailDeliveryError as exc:
+            return Response(
+                {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}, "data": EventGuestSerializer(guest).data},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        return success_response(
+            data=EventGuestSerializer(guest).data,
+            message=f"Invitation email sent to {guest.email}.",
+        )
+
+
+def _serialize_public_rsvp_payload(guest: EventGuest):
+    event = guest.event
+    et = gregorian_to_ethiopian(event.start_datetime) if event.start_datetime else {}
+    return {
+        "guest": {
+            "id": str(guest.id),
+            "full_name": guest.full_name,
+            "email": guest.email,
+            "rsvp_status": guest.rsvp_status,
+            "party_size": guest.party_size,
+            "dietary_notes": guest.dietary_notes,
+            "personal_message": guest.personal_message,
+            "responded_at": guest.responded_at,
+        },
+        "event": {
+            "id": str(event.id),
+            "title": event.title,
+            "title_amharic": event.title_amharic,
+            "event_type": event.event_type,
+            "start_datetime": event.start_datetime,
+            "end_datetime": event.end_datetime,
+            "ethiopian_date": event.ethiopian_date or et.get('formatted_amharic', ''),
+            "ethiopian_date_english": et.get('formatted_english', ''),
+            "location_name": event.location_name,
+            "location_address": event.location_address,
+            "location_city": event.location_city,
+            "location_country": event.location_country,
+            "location_latitude": str(event.location_latitude) if event.location_latitude is not None else None,
+            "location_longitude": str(event.location_longitude) if event.location_longitude is not None else None,
+            "description": event.description,
+            "family_name": event.family.name,
+            "host_name": (event.created_by.full_name or event.created_by.email) if event.created_by else "Family Host",
+        },
+    }
+
+
+class PublicEventRsvpView(APIView):
+    """Public token-authenticated view for an invited guest to inspect an event invitation."""
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, token):
+        token_hash = hash_rsvp_token(token)
+        guest = (
+            EventGuest.objects.select_related('event', 'event__family', 'event__created_by')
+            .filter(rsvp_token_hash=token_hash)
+            .first()
+        )
+        if not guest or not token_hash:
+            return Response(
+                {"success": False, "error": {"code": "INVALID_INVITATION", "message": "This event invitation link is invalid or no longer active."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return success_response(data=_serialize_public_rsvp_payload(guest))
+
+
+class PublicEventRsvpRespondView(APIView):
+    """Public token-authenticated endpoint allowing an invited guest to accept or decline."""
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, token):
+        token_hash = hash_rsvp_token(token)
+        guest = (
+            EventGuest.objects.select_related('event', 'event__family', 'event__created_by')
+            .filter(rsvp_token_hash=token_hash)
+            .first()
+        )
+        if not guest or not token_hash:
+            return Response(
+                {"success": False, "error": {"code": "INVALID_INVITATION", "message": "This event invitation link is invalid or no longer active."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        rsvp_status = str(request.data.get('rsvp_status') or '').strip().upper()
+        if rsvp_status not in (
+            EventGuest.RSVPStatus.ATTENDING,
+            EventGuest.RSVPStatus.DECLINED,
+            EventGuest.RSVPStatus.TENTATIVE,
+        ):
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Choose ATTENDING, TENTATIVE, or DECLINED."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        guest.rsvp_status = rsvp_status
+        guest.responded_at = timezone.now()
+        if 'party_size' in request.data:
+            try:
+                guest.party_size = max(1, min(20, int(request.data['party_size'])))
+            except (TypeError, ValueError):
+                pass
+        if 'dietary_notes' in request.data:
+            guest.dietary_notes = str(request.data['dietary_notes'] or '')[:300]
+        guest.save()
+
+        event = guest.event
+        if event.created_by:
+            from apps.notifications.models import Notification
+            status_label = (
+                "is coming (Attending)" if rsvp_status == EventGuest.RSVPStatus.ATTENDING
+                else "declined (Not Coming)" if rsvp_status == EventGuest.RSVPStatus.DECLINED
+                else "replied Maybe"
+            )
+            Notification.objects.create(
+                family=event.family,
+                recipient=event.created_by,
+                category=Notification.Category.EVENT,
+                title=f"Event RSVP: {guest.full_name}",
+                description=f"{guest.full_name} {status_label} for \"{event.title}\" (party of {guest.party_size}).",
+                action_url=f"/{event.family.slug}/events/{event.slug or event.id}/attendance",
+            )
+
+        return success_response(
+            data=_serialize_public_rsvp_payload(guest),
+            message="Your RSVP response has been recorded.",
+        )
 
 
 class EventGuestRSVPView(APIView):

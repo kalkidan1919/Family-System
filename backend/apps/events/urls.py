@@ -1,8 +1,9 @@
 from django.urls import path
 from apps.events.views import (
     EventListView, EventDetailView, EventGuestListView,
-    EventGuestRSVPView, EventGuestbookView,
+    EventGuestRSVPView, EventGuestSendInviteView, EventGuestbookView,
     EventCoverUploadView, EventCoverServeView, EventLocationSearchView,
+    PublicEventRsvpView, PublicEventRsvpRespondView,
 )
 
 urlpatterns = [
@@ -14,6 +15,7 @@ urlpatterns = [
     path('by-slug/<str:slug>/events/<str:event_id>/', EventDetailView.as_view(), name='slug-events-detail'),
     path('by-slug/<str:slug>/events/<str:event_id>/guests/', EventGuestListView.as_view(), name='slug-events-guests'),
     path('by-slug/<str:slug>/events/<str:event_id>/guests/<uuid:guest_id>/rsvp/', EventGuestRSVPView.as_view(), name='slug-events-guest-rsvp'),
+    path('by-slug/<str:slug>/events/<str:event_id>/guests/<uuid:guest_id>/send-invite/', EventGuestSendInviteView.as_view(), name='slug-events-guest-send-invite'),
     path('by-slug/<str:slug>/events/<str:event_id>/guestbook/', EventGuestbookView.as_view(), name='slug-events-guestbook'),
 
     # UUID-based routes
@@ -24,5 +26,11 @@ urlpatterns = [
     path('<uuid:id>/events/<str:event_id>/', EventDetailView.as_view(), name='events-detail'),
     path('<uuid:id>/events/<str:event_id>/guests/', EventGuestListView.as_view(), name='events-guests'),
     path('<uuid:id>/events/<str:event_id>/guests/<uuid:guest_id>/rsvp/', EventGuestRSVPView.as_view(), name='events-guest-rsvp'),
+    path('<uuid:id>/events/<str:event_id>/guests/<uuid:guest_id>/send-invite/', EventGuestSendInviteView.as_view(), name='events-guest-send-invite'),
     path('<uuid:id>/events/<str:event_id>/guestbook/', EventGuestbookView.as_view(), name='events-guestbook'),
+]
+
+event_rsvp_public_urlpatterns = [
+    path('public/<str:token>/', PublicEventRsvpView.as_view(), name='public-event-rsvp-inspect'),
+    path('public/<str:token>/respond/', PublicEventRsvpRespondView.as_view(), name='public-event-rsvp-respond'),
 ]

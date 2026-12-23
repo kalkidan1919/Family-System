@@ -14,6 +14,9 @@ import {
   UserPlus,
   Loader2,
   Users,
+  Mail,
+  Send,
+  XCircle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -26,6 +29,8 @@ interface GuestRsvp {
   status: "attending" | "maybe" | "declined" | "pending";
   partySize: number;
   dietaryNotes?: string;
+  personalMessage?: string;
+  invitationSentAt?: string;
   respondedAt?: string;
 }
 
@@ -44,9 +49,14 @@ export default function EventAttendancePage() {
 
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [newStatus, setNewStatus] = useState<"ATTENDING" | "TENTATIVE" | "DECLINED" | "PENDING">("ATTENDING");
+  const [newNote, setNewNote] = useState("");
+  const [sendEmailInvite, setSendEmailInvite] = useState(true);
+  const [newStatus, setNewStatus] = useState<"PENDING" | "ATTENDING" | "TENTATIVE" | "DECLINED">("PENDING");
   const [newPartySize, setNewPartySize] = useState(1);
   const [adding, setAdding] = useState(false);
+  const [sendingGuestId, setSendingGuestId] = useState<string | null>(null);
+  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const mapGuest = (g: any): GuestRsvp => {
     const raw = (g.rsvp_status || "PENDING").toUpperCase();
@@ -66,8 +76,19 @@ export default function EventAttendancePage() {
       status: mappedStatus,
       partySize: g.party_size || 1,
       dietaryNotes: g.dietary_notes || "",
+      personalMessage: g.personal_message || "",
+      invitationSentAt: g.invitation_sent_at
+        ? new Date(g.invitation_sent_at).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          })
+        : undefined,
       respondedAt: g.responded_at
-        ? new Date(g.responded_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+        ? new Date(g.responded_at).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })
         : undefined,
     };
   };
@@ -95,6 +116,7 @@ export default function EventAttendancePage() {
   }, [slug, eventId]);
 
   const handleUpdateRsvp = async (guestId: string, rsvp_status: string) => {
+    setErrorMsg(null);
     const res = await apiRequest(
       `/api/v1/families/by-slug/${slug}/events/${eventId}/guests/${guestId}/rsvp/`,
       {
@@ -104,31 +126,74 @@ export default function EventAttendancePage() {
     );
     if (res.success && res.data) {
       setGuests((prev) => prev.map((g) => (g.id === guestId ? mapGuest(res.data) : g)));
+    } else {
+      setErrorMsg(res.error?.message || tr("Unable to update guest status."));
+    }
+  };
+
+  const handleSendOrResendInvite = async (guestId: string) => {
+    setSendingGuestId(guestId);
+    setFeedbackMsg(null);
+    setErrorMsg(null);
+    const res = await apiRequest(
+      `/api/v1/families/by-slug/${slug}/events/${eventId}/guests/${guestId}/send-invite/`,
+      { method: "POST", body: JSON.stringify({}) }
+    );
+    setSendingGuestId(null);
+    if (res.success && res.data) {
+      setGuests((prev) => prev.map((g) => (g.id === guestId ? mapGuest(res.data) : g)));
+      setFeedbackMsg(res.message || tr("Invitation email sent."));
+    } else {
+      setErrorMsg(res.error?.message || tr("Unable to deliver event invitation email."));
     }
   };
 
   const handleAddGuest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    if (sendEmailInvite && !newEmail.trim()) {
+      setErrorMsg(tr("Enter the guest's email address to send an invitation."));
+      return;
+    }
+
     setAdding(true);
+    setFeedbackMsg(null);
+    setErrorMsg(null);
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}/events/${eventId}/guests/`, {
       method: "POST",
       body: JSON.stringify({
         full_name: newName.trim(),
         email: newEmail.trim(),
-        rsvp_status: newStatus,
+        rsvp_status: sendEmailInvite ? "PENDING" : newStatus,
         party_size: newPartySize,
+        send_invite: sendEmailInvite && Boolean(newEmail.trim()),
+        personal_message: newNote.trim(),
       }),
     });
     setAdding(false);
-    if (res.success && res.data) {
+
+    if (res.data?.id) {
       setGuests((prev) => {
         const exists = prev.some((x) => x.id === res.data.id);
-        return exists ? prev.map((x) => (x.id === res.data.id ? mapGuest(res.data) : x)) : [...prev, mapGuest(res.data)];
+        return exists
+          ? prev.map((x) => (x.id === res.data.id ? mapGuest(res.data) : x))
+          : [...prev, mapGuest(res.data)];
       });
+    }
+
+    if (res.success && res.data) {
       setNewName("");
       setNewEmail("");
+      setNewNote("");
       setNewPartySize(1);
+      setFeedbackMsg(
+        res.message ||
+          (sendEmailInvite
+            ? tr("Event invitation email sent with Accept / Decline link.")
+            : tr("Guest added to roster."))
+      );
+    } else {
+      setErrorMsg(res.error?.message || tr("Could not add or invite guest."));
     }
   };
 
@@ -160,8 +225,8 @@ export default function EventAttendancePage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
+    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B] dark:bg-[#14110E] dark:text-[#F4EDE2]">
+      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 dark:border-[#342B22] dark:bg-[#1D1814] md:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
@@ -171,11 +236,11 @@ export default function EventAttendancePage() {
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
-                {tr("RSVP & Attendance Tracking")}
+              <h1 className="font-serif text-xl font-bold">
+                {tr("Invite Guests & Track Attendance")}
               </h1>
-              <p className="text-xs text-[#736B5E]">
-                {eventTitle} · {tr("Total Attending Headcount:")} {totalHeadcount}
+              <p className="text-xs text-[#736B5E] dark:text-[#B9AA95]">
+                {eventTitle} · {tr("Total Coming Headcount:")} {totalHeadcount}
               </p>
             </div>
           </div>
@@ -183,7 +248,7 @@ export default function EventAttendancePage() {
           <button
             type="button"
             onClick={handleCopyLink}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold hover:bg-[#EAE3D6] dark:border-[#342B22] dark:bg-[#221C17]"
           >
             {copiedLink ? <Check className="h-4 w-4 text-[#4A7C59]" /> : <Copy className="h-4 w-4 text-[#C18B58]" />}
             <span>{copiedLink ? tr("Event Link Copied") : tr("Copy Event Link")}</span>
@@ -192,101 +257,159 @@ export default function EventAttendancePage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-6 py-8 md:px-10 space-y-6">
+        {/* Summary Stats */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#736B5E]">{tr("Confirmed")}</span>
+              <span className="text-xs font-medium text-[#736B5E] dark:text-[#B9AA95]">{tr("Coming")}</span>
               <CheckCircle2 className="h-4 w-4 text-[#4A7C59]" />
             </div>
             <p className="mt-2 font-serif text-2xl font-bold text-[#4A7C59]">{attendingCount}</p>
-            <p className="mt-0.5 text-[11px] text-[#736B5E]">{totalHeadcount} {tr("total headcount")}</p>
+            <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+              {totalHeadcount} {tr("total people")}
+            </p>
           </div>
-          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#736B5E]">{tr("Maybe")}</span>
+              <span className="text-xs font-medium text-[#736B5E] dark:text-[#B9AA95]">{tr("Maybe")}</span>
               <HelpCircle className="h-4 w-4 text-[#C18B58]" />
             </div>
-            <p className="mt-2 font-serif text-2xl font-bold text-[#C18B58]">{maybeCount}</p>
+            <p className="mt-2 font-serif text-2xl font-bold">{maybeCount}</p>
           </div>
-          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#736B5E]">{tr("Awaiting")}</span>
-              <Clock className="h-4 w-4 text-[#736B5E]" />
+              <span className="text-xs font-medium text-[#736B5E] dark:text-[#B9AA95]">{tr("Waiting Reply")}</span>
+              <Clock className="h-4 w-4 text-amber-600" />
             </div>
-            <p className="mt-2 font-serif text-2xl font-bold text-[#2B2B2B]">{pendingCount}</p>
+            <p className="mt-2 font-serif text-2xl font-bold">{pendingCount}</p>
           </div>
-          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#736B5E]">{tr("Declined")}</span>
-              <Users className="h-4 w-4 text-[#9A3B3B]" />
+              <span className="text-xs font-medium text-[#736B5E] dark:text-[#B9AA95]">{tr("Not Coming")}</span>
+              <XCircle className="h-4 w-4 text-[#9A3B3B]" />
             </div>
             <p className="mt-2 font-serif text-2xl font-bold text-[#9A3B3B]">{declinedCount}</p>
           </div>
         </div>
 
-        {/* Add Guest Form */}
+        {feedbackMsg && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+            {feedbackMsg}
+          </div>
+        )}
+        {errorMsg && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Invite Guest by Email Form */}
         <form
           onSubmit={handleAddGuest}
-          className="grid grid-cols-1 gap-3 rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm sm:grid-cols-5"
+          className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm space-y-4 dark:border-[#342B22] dark:bg-[#1D1814]"
         >
-          <input
-            type="text"
-            required
-            placeholder={tr("Guest full name *")}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none"
-          />
-          <input
-            type="email"
-            placeholder={tr("Email (optional)")}
-            value={newEmail}
-            onChange={(e) => setNewEmail(e.target.value)}
-            className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none"
-          />
-          <select
-            value={newStatus}
-            onChange={(e) => setNewStatus(e.target.value as any)}
-            className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none"
-          >
-            <option value="ATTENDING">{tr("Attending")}</option>
-            <option value="TENTATIVE">{tr("Maybe")}</option>
-            <option value="PENDING">{tr("Pending")}</option>
-            <option value="DECLINED">{tr("Declined")}</option>
-          </select>
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={newPartySize}
-            onChange={(e) => setNewPartySize(Number(e.target.value) || 1)}
-            className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={adding}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            <span>{adding ? tr("Adding...") : tr("Add Guest")}</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-base font-bold">{tr("Invite Guest by Email")}</h2>
+              <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+                {tr("Sends an email with Accept / Decline buttons so you can see who is coming and who is not.")}
+              </p>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={sendEmailInvite}
+                onChange={(e) => setSendEmailInvite(e.target.checked)}
+                className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
+              />
+              <span>{tr("Send email invitation (Accept / Decline link)")}</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+            <input
+              type="text"
+              required
+              placeholder={tr("Guest full name *")}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+            />
+            <input
+              type="email"
+              required={sendEmailInvite}
+              placeholder={sendEmailInvite ? tr("Guest email *") : tr("Email (optional)")}
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+            />
+            {sendEmailInvite ? (
+              <input
+                type="text"
+                placeholder={tr("Personal note in email (optional)")}
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+                className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+              />
+            ) : (
+              <select
+                value={newStatus}
+                onChange={(e) => setNewStatus(e.target.value as any)}
+                className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+              >
+                <option value="PENDING">{tr("Waiting Reply")}</option>
+                <option value="ATTENDING">{tr("Coming (Attending)")}</option>
+                <option value="TENTATIVE">{tr("Maybe")}</option>
+                <option value="DECLINED">{tr("Not Coming (Declined)")}</option>
+              </select>
+            )}
+            <input
+              type="number"
+              min={1}
+              max={20}
+              title={tr("Party size")}
+              value={newPartySize}
+              onChange={(e) => setNewPartySize(Number(e.target.value) || 1)}
+              className="sm:col-span-1 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+            />
+            <button
+              type="submit"
+              disabled={adding}
+              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+            >
+              {sendEmailInvite ? <Send className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
+              <span>
+                {adding
+                  ? tr("Sending...")
+                  : sendEmailInvite
+                  ? tr("Send Invite")
+                  : tr("Add Guest")}
+              </span>
+            </button>
+          </div>
         </form>
 
         {/* Filter & Search */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {["all", "attending", "maybe", "pending", "declined"].map((st) => (
+            {[
+              { id: "all", label: tr("All") },
+              { id: "attending", label: `${tr("Coming")} (${attendingCount})` },
+              { id: "maybe", label: `${tr("Maybe")} (${maybeCount})` },
+              { id: "pending", label: `${tr("Waiting Reply")} (${pendingCount})` },
+              { id: "declined", label: `${tr("Not Coming")} (${declinedCount})` },
+            ].map((st) => (
               <button
-                key={st}
+                key={st.id}
                 type="button"
-                onClick={() => setFilterStatus(st)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold capitalize ${
-                  filterStatus === st
+                onClick={() => setFilterStatus(st.id)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
+                  filterStatus === st.id
                     ? "bg-[#C18B58] text-white"
-                    : "border border-[#EAE3D6] bg-white text-[#736B5E]"
+                    : "border border-[#EAE3D6] bg-white text-[#736B5E] dark:border-[#342B22] dark:bg-[#1D1814] dark:text-[#B9AA95]"
                 }`}
               >
-                {tr(st.toUpperCase())}
+                {st.label}
               </button>
             ))}
           </div>
@@ -298,50 +421,114 @@ export default function EventAttendancePage() {
               placeholder={tr("Search guest...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-9 pr-3 text-xs focus:border-[#C18B58] focus:outline-none"
+              className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-9 pr-3 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#1D1814]"
             />
           </div>
         </div>
 
         {/* Table */}
-        <div className="overflow-hidden rounded-2xl border border-[#EAE3D6] bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-[#EAE3D6] bg-white shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
           {loading ? (
             <div className="flex justify-center p-10">
               <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
             </div>
           ) : filteredGuests.length === 0 ? (
-            <div className="p-10 text-center text-xs text-[#736B5E]">
-              {tr("No guests in this event roster yet. Add a guest above or update your RSVP on the event page.")}
+            <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#B9AA95]">
+              {tr("No guests in this view yet. Invite a guest by email above to track who is coming.")}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] text-[#736B5E]">
+                <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] text-[#736B5E] dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#B9AA95]">
                   <tr>
                     <th className="py-3 pl-5 pr-3">{tr("Guest")}</th>
-                    <th className="px-3 py-3">{tr("Party Size")}</th>
-                    <th className="px-3 py-3">{tr("Status")}</th>
-                    <th className="py-3 pl-3 pr-5 text-right">{tr("Update RSVP")}</th>
+                    <th className="px-3 py-3">{tr("Party")}</th>
+                    <th className="px-3 py-3">{tr("Invitation")}</th>
+                    <th className="px-3 py-3">{tr("Response")}</th>
+                    <th className="py-3 pl-3 pr-5 text-right">{tr("Actions")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EAE3D6]">
+                <tbody className="divide-y divide-[#EAE3D6] dark:divide-[#342B22]">
                   {filteredGuests.map((g) => (
                     <tr key={g.id}>
                       <td className="py-3.5 pl-5 pr-3">
-                        <p className="font-semibold text-[#2B2B2B]">{g.name}</p>
-                        {g.email && <p className="text-[11px] text-[#736B5E]">{g.email}</p>}
+                        <p className="font-semibold">{g.name}</p>
+                        {g.email && <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">{g.email}</p>}
+                        {g.dietaryNotes && (
+                          <p className="mt-0.5 text-[10px] italic text-[#736B5E] dark:text-[#B9AA95]">
+                            {tr("Note:")} {g.dietaryNotes}
+                          </p>
+                        )}
                       </td>
-                      <td className="px-3 py-3.5">{g.partySize}</td>
-                      <td className="px-3 py-3.5 capitalize font-semibold">{tr(g.status.toUpperCase())}</td>
-                      <td className="py-3.5 pl-3 pr-5 text-right space-x-1">
+                      <td className="px-3 py-3.5">
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="h-3 w-3 text-[#C18B58]" />
+                          {g.partySize}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3.5 text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+                        {g.invitationSentAt ? (
+                          <span className="inline-flex items-center gap-1 text-[#4A7C59] font-medium">
+                            <Mail className="h-3 w-3" />
+                            {tr("Sent")} {g.invitationSentAt}
+                          </span>
+                        ) : (
+                          <span>{tr("Not emailed")}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            g.status === "attending"
+                              ? "bg-[#EAF3EC] text-[#3B6448]"
+                              : g.status === "declined"
+                              ? "bg-red-50 text-[#9A3B3B]"
+                              : g.status === "maybe"
+                              ? "bg-[#FAF5EE] text-[#A97544]"
+                              : "bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {g.status === "attending"
+                            ? tr("Coming")
+                            : g.status === "declined"
+                            ? tr("Not Coming")
+                            : g.status === "maybe"
+                            ? tr("Maybe")
+                            : tr("Waiting Reply")}
+                        </span>
+                        {g.respondedAt && (
+                          <p className="mt-0.5 text-[10px] text-[#736B5E] dark:text-[#B9AA95]">
+                            {g.respondedAt}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3.5 pl-3 pr-5 text-right space-x-1 whitespace-nowrap">
+                        {g.email && (
+                          <button
+                            type="button"
+                            disabled={sendingGuestId === g.id}
+                            onClick={() => handleSendOrResendInvite(g.id)}
+                            className="rounded-lg border border-[#C18B58]/50 bg-[#FAF5EE] px-2.5 py-1 text-[11px] font-semibold text-[#A97544] hover:bg-[#F3E9D8] disabled:opacity-50"
+                          >
+                            {sendingGuestId === g.id
+                              ? tr("Sending...")
+                              : g.invitationSentAt
+                              ? tr("Resend Email")
+                              : tr("Email Invite")}
+                          </button>
+                        )}
                         {(["ATTENDING", "TENTATIVE", "DECLINED"] as const).map((s) => (
                           <button
                             key={s}
                             type="button"
                             onClick={() => handleUpdateRsvp(g.id, s)}
-                            className="rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-medium hover:border-[#C18B58]"
+                            className="rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-2 py-1 text-[11px] font-medium hover:border-[#C18B58] dark:border-[#342B22] dark:bg-[#221C17]"
                           >
-                            {s === "ATTENDING" ? tr("Attending") : s === "TENTATIVE" ? tr("Maybe") : tr("Declined")}
+                            {s === "ATTENDING"
+                              ? tr("Coming")
+                              : s === "TENTATIVE"
+                              ? tr("Maybe")
+                              : tr("Not Coming")}
                           </button>
                         ))}
                       </td>

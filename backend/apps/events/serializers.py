@@ -127,10 +127,10 @@ class EventGuestSerializer(serializers.ModelSerializer):
         model = EventGuest
         fields = [
             'id', 'event_id', 'full_name', 'email', 'phone_number',
-            'rsvp_status', 'party_size', 'dietary_notes',
+            'rsvp_status', 'party_size', 'dietary_notes', 'personal_message',
             'invitation_sent_at', 'responded_at', 'created_at'
         ]
-        read_only_fields = ['id', 'event_id', 'created_at']
+        read_only_fields = ['id', 'event_id', 'invitation_sent_at', 'created_at']
 
 
 class EventGuestbookEntrySerializer(serializers.ModelSerializer):
