@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   UserCheck,
   ExternalLink,
   AlertCircle,
+  X,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -93,7 +94,6 @@ export default function FindMyRelationshipPage() {
   const [claimPersonId, setClaimPersonId] = useState("");
   const [linkFeedback, setLinkFeedback] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
   const [personA, setPersonA] = useState("");
   const [personB, setPersonB] = useState("");
   const [calculating, setCalculating] = useState(false);
@@ -174,24 +174,10 @@ export default function FindMyRelationshipPage() {
     }
   };
 
-  const filteredTargets = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return relatives;
-    return relatives.filter((r) =>
-      [
-        r.full_name,
-        r.amharic_name,
-        r.aliases,
-        r.nickname,
-        r.mother_name,
-        r.spouse_summary,
-        r.birth_place,
-        r.disambiguation_label,
-      ]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q))
-    );
-  }, [relatives, searchQuery]);
+  const rememberSelectedOption = useCallback((picked: PersonOption | null) => {
+    if (!picked) return;
+    setRelatives((prev) => (prev.some((x) => x.id === picked.id) ? prev : [...prev, picked]));
+  }, []);
 
   const targetPerson = useMemo(
     () => relatives.find((r) => r.id === personB) || null,
@@ -266,24 +252,24 @@ export default function FindMyRelationshipPage() {
                 <p className="text-xs font-medium text-emerald-700">{linkFeedback}</p>
               )}
               {!myPendingLink && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <select
-                    value={claimPersonId}
-                    onChange={(e) => setClaimPersonId(e.target.value)}
-                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
-                  >
-                    <option value="">-- {tr("Select your profile in the tree")} --</option>
-                    {relatives.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.full_name}
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1">
+                  <div className="flex-1 min-w-[220px]">
+                    <SearchableRelativePicker
+                      slug={slug}
+                      relatives={relatives}
+                      selectedId={claimPersonId}
+                      onSelect={(id, opt) => {
+                        rememberSelectedOption(opt);
+                        setClaimPersonId(id);
+                      }}
+                      placeholder={tr("Search your name in the family tree...")}
+                    />
+                  </div>
                   <button
                     type="button"
                     disabled={linkClaimBusy || !claimPersonId}
                     onClick={handleRequestLink}
-                    className="px-4 py-1.5 rounded bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+                    className="px-4 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shrink-0 disabled:opacity-50"
                   >
                     {linkClaimBusy ? tr("Submitting...") : tr("Link My Account")}
                   </button>
@@ -292,110 +278,55 @@ export default function FindMyRelationshipPage() {
             </div>
           )}
 
-          {/* Search & Selectors */}
+          {/* Search Pickers (No Dropdown Lists) */}
           <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-6">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
-                {tr("Search for a Relative")}
-              </label>
-              <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#7A7A7A]" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    const q = e.target.value;
-                    setSearchQuery(q);
-                    if (q.trim()) {
-                      const matches = relatives.filter((r) =>
-                        [
-                          r.full_name,
-                          r.amharic_name,
-                          r.aliases,
-                          r.nickname,
-                          r.mother_name,
-                          r.spouse_summary,
-                          r.birth_place,
-                          r.disambiguation_label,
-                        ]
-                          .filter(Boolean)
-                          .some((v) => String(v).toLowerCase().includes(q.toLowerCase()))
-                      );
-                      if (matches.length === 1) setPersonB(matches[0].id);
-                    }
-                  }}
-                  placeholder={tr("Search by name, Amharic name, mother's name, spouse, or birthplace...")}
-                  className="w-full pl-9 pr-4 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-                />
-              </div>
-              {searchQuery.trim() && filteredTargets.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {filteredTargets.slice(0, 8).map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setPersonB(r.id)}
-                      title={r.disambiguation_label || r.full_name}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] border text-left ${
-                        personB === r.id
-                          ? "bg-[#C18B58] text-white border-[#C18B58]"
-                          : "bg-[#F6F1E9]/60 text-[#2B2B2B] border-[#EAE3D6] hover:border-[#C18B58]"
-                      }`}
-                    >
-                      <span className="font-semibold block">{r.full_name}</span>
-                      {(r.has_duplicate_name || filteredTargets.length > 1) && r.disambiguation_label && (
-                        <span
-                          className={`text-[10px] block ${
-                            personB === r.id ? "text-white/90" : "text-[#7A7A7A]"
-                          }`}
-                        >
-                          {r.disambiguation_label}
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
-                  {myVerifiedPersonId ? tr("From You (Verified Profile)") : tr("From Relative (Person 1)")}
-                </label>
-                <select
-                  value={personA}
-                  onChange={(e) => setPersonA(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-                >
-                  <option value="">-- {tr("Select starting person")} --</option>
-                  {relatives.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.full_name}
-                      {r.id === myVerifiedPersonId ? ` (${tr("You")})` : ""}
-                      {r.has_duplicate_name && r.disambiguation_label ? ` — ${r.disambiguation_label}` : ""}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A]">
+                    {myVerifiedPersonId && personA === myVerifiedPersonId
+                      ? tr("From You (Verified Profile)")
+                      : tr("From Relative (Person 1)")}
+                  </label>
+                  {myVerifiedPersonId && personA !== myVerifiedPersonId && (
+                    <button
+                      type="button"
+                      onClick={() => setPersonA(myVerifiedPersonId)}
+                      className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                    >
+                      {tr("Reset to Me")}
+                    </button>
+                  )}
+                </div>
+                <SearchableRelativePicker
+                  slug={slug}
+                  relatives={relatives}
+                  selectedId={personA}
+                  myVerifiedPersonId={myVerifiedPersonId}
+                  onSelect={(id, opt) => {
+                    rememberSelectedOption(opt);
+                    setPersonA(id);
+                  }}
+                  placeholder={tr("Search starting relative (name, mother, spouse, birthplace)...")}
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
                   {tr("Target Relative (Person 2)")}
                 </label>
-                <select
-                  value={personB}
-                  onChange={(e) => setPersonB(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-                >
-                  <option value="">-- {tr("Select target relative")} --</option>
-                  {filteredTargets.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.full_name}
-                      {r.has_duplicate_name && r.disambiguation_label ? ` — ${r.disambiguation_label}` : ""}
-                    </option>
-                  ))}
-                </select>
+                <SearchableRelativePicker
+                  slug={slug}
+                  relatives={relatives}
+                  selectedId={personB}
+                  excludeId={personA}
+                  myVerifiedPersonId={myVerifiedPersonId}
+                  onSelect={(id, opt) => {
+                    rememberSelectedOption(opt);
+                    setPersonB(id);
+                  }}
+                  placeholder={tr("Search target relative (name, mother, spouse, birthplace)...")}
+                />
               </div>
             </div>
 
@@ -671,6 +602,231 @@ export default function FindMyRelationshipPage() {
             </div>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+function SearchableRelativePicker({
+  slug,
+  relatives,
+  selectedId,
+  excludeId,
+  myVerifiedPersonId,
+  placeholder,
+  onSelect,
+}: {
+  slug: string;
+  relatives: PersonOption[];
+  selectedId: string;
+  excludeId?: string;
+  myVerifiedPersonId?: string | null;
+  placeholder: string;
+  onSelect: (id: string, picked: PersonOption | null) => void;
+}) {
+  const { tr } = useLanguage();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [remoteResults, setRemoteResults] = useState<PersonOption[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedPerson = useMemo(
+    () => relatives.find((r) => r.id === selectedId) || null,
+    [relatives, selectedId]
+  );
+
+  // Close suggestions dropdown on outside click
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  // Live backend ranked search for large trees (1,000+ records)
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) {
+      setRemoteResults(null);
+      setSearching(false);
+      return;
+    }
+    let active = true;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      const res = await apiRequest(
+        `/api/v1/families/by-slug/${slug}/persons/?search=${encodeURIComponent(q)}&limit=10`
+      );
+      if (!active) return;
+      setSearching(false);
+      if (res.success && Array.isArray(res.data)) {
+        setRemoteResults(res.data);
+      }
+    }, 180);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [slug, query]);
+
+  const localFallback = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return relatives
+      .filter((r) => r.id !== excludeId)
+      .filter((r) =>
+        [
+          r.full_name,
+          r.amharic_name,
+          r.aliases,
+          r.nickname,
+          r.mother_name,
+          r.spouse_summary,
+          r.birth_place,
+          r.disambiguation_label,
+        ]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(q))
+      )
+      .slice(0, 10);
+  }, [relatives, query, excludeId]);
+
+  const suggestions = useMemo(() => {
+    const source = remoteResults ?? localFallback;
+    return source.filter((r) => r.id !== excludeId).slice(0, 10);
+  }, [remoteResults, localFallback, excludeId]);
+
+  if (selectedPerson) {
+    return (
+      <div className="flex items-center justify-between gap-2.5 px-3.5 py-2 rounded-md border border-[#C18B58]/60 bg-[#FAF5EE]/70">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {selectedPerson.avatar_url ? (
+            <img
+              src={selectedPerson.avatar_url}
+              alt={selectedPerson.full_name}
+              className="w-7 h-7 rounded-full object-cover border border-[#EAE3D6] shrink-0"
+            />
+          ) : (
+            <div className="w-7 h-7 rounded-full bg-[#8B5E3C] text-white flex items-center justify-center font-serif font-bold text-xs shrink-0">
+              {selectedPerson.first_name.charAt(0)}
+            </div>
+          )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-[#2B2B2B] truncate">
+                {selectedPerson.full_name}
+              </span>
+              {selectedPerson.id === myVerifiedPersonId && (
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#C18B58] text-white font-semibold shrink-0">
+                  {tr("You")}
+                </span>
+              )}
+            </div>
+            {selectedPerson.disambiguation_label && (
+              <p className="text-[10px] text-[#7A7A7A] truncate">
+                {selectedPerson.disambiguation_label}
+              </p>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            onSelect("", null);
+            setQuery("");
+            setOpen(true);
+          }}
+          className="p-1 rounded hover:bg-white text-[#7A7A7A] hover:text-[#2B2B2B] shrink-0"
+          title={tr("Clear and search another relative")}
+          aria-label={tr("Clear selection")}
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={wrapperRef} className="relative">
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#7A7A7A]" />
+        <input
+          type="text"
+          value={query}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          placeholder={placeholder}
+          className="w-full pl-9 pr-8 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+        />
+        {searching && (
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C18B58] absolute right-2.5 top-2.5" />
+        )}
+      </div>
+
+      {open && (
+        <div className="absolute left-0 right-0 mt-1.5 z-30 bg-white border border-[#EAE3D6] rounded-xl shadow-lg max-h-64 overflow-y-auto">
+          {query.trim().length === 0 ? (
+            <div className="p-3 text-[11px] text-[#7A7A7A]">
+              {tr("Type a relative's name, mother's name, spouse, or birthplace to search...")}
+            </div>
+          ) : suggestions.length === 0 && !searching ? (
+            <div className="p-3 text-[11px] text-[#7A7A7A]">
+              {tr("No matching relative found for")} &ldquo;{query.trim()}&rdquo;.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F6F1E9]">
+              {suggestions.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    onSelect(r.id, r);
+                    setQuery("");
+                    setOpen(false);
+                  }}
+                  className="w-full px-3 py-2 text-left hover:bg-[#FAF5EE] transition-colors flex items-center gap-2.5"
+                >
+                  {r.avatar_url ? (
+                    <img
+                      src={r.avatar_url}
+                      alt={r.full_name}
+                      className="w-7 h-7 rounded-full object-cover border border-[#EAE3D6] shrink-0"
+                    />
+                  ) : (
+                    <div className="w-7 h-7 rounded-full bg-[#8B5E3C] text-white flex items-center justify-center font-serif font-bold text-xs shrink-0">
+                      {r.first_name.charAt(0)}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#2B2B2B] truncate">
+                        {r.full_name}
+                        {r.amharic_name ? ` (${r.amharic_name})` : ""}
+                      </span>
+                      {r.has_duplicate_name && (
+                        <span className="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-[#FAF5EE] text-[#9C6635] border border-[#EAE3D6] font-semibold">
+                          {tr("Same Name")}
+                        </span>
+                      )}
+                    </div>
+                    {r.disambiguation_label && (
+                      <p className="text-[10px] text-[#7A7A7A] truncate mt-0.5">
+                        {r.disambiguation_label}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
