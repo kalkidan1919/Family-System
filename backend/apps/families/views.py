@@ -722,6 +722,32 @@ class FamilyDiscoverView(APIView):
         return success_response(data=results)
 
 
+class EthiopiaLocationSearchView(APIView):
+    """Searches Ethiopian cities and towns via OpenStreetMap Nominatim for Family Space creation."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from apps.common.locations import search_nominatim_places
+
+        query = (request.query_params.get('q') or '').strip()
+        if len(query) < 2:
+            return success_response(data=[])
+
+        results, exc = search_nominatim_places(query, ethiopia_only=True)
+        if exc is not None:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "LOCATION_SEARCH_UNAVAILABLE",
+                        "message": f"Location search service unavailable: {exc}",
+                    },
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return success_response(data=results)
+
+
 class MyJoinRequestsView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsNonPlatformAdminUser]
 

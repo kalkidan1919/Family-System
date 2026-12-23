@@ -649,6 +649,20 @@ class MultiTenantWorkspaceTests(TestCase):
         self.assertFalse(err_res.data['success'])
         self.assertEqual(err_res.data['error']['code'], 'STORAGE_ERROR')
 
+    def test_ethiopia_location_search_endpoint_returns_ethiopia_results(self):
+        """Authenticated users creating a family space can search Ethiopian towns with fallback coordinates."""
+        import requests as py_requests
+
+        self.client.force_authenticate(user=self.user_a)
+        with patch('apps.common.locations.requests.get', side_effect=py_requests.Timeout("timeout")):
+            res = self.client.get("/api/v1/families/locations/search?q=Gondar")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['success'])
+        self.assertGreaterEqual(len(res.data['data']), 1)
+        self.assertEqual(res.data['data'][0]['city'], 'Gondar')
+        self.assertEqual(res.data['data'][0]['country'], 'Ethiopia')
+
+
 
 
 

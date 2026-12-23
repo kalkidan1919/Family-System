@@ -5,7 +5,7 @@ from apps.families.views import (
     FamilyInvitationActionView, InvitationInspectView, InvitationAcceptView,
     InvitationDeclineView, FamilyDashboardSummaryView, FamilyGlobalSearchView,
     FamilyCoverUploadView, FamilyCoverServeView,
-    FamilyDiscoverView, MyJoinRequestsView,
+    FamilyDiscoverView, EthiopiaLocationSearchView, MyJoinRequestsView,
     FamilyJoinRequestView, FamilyJoinRequestActionView,
 )
 from apps.families.legacy_views import (
@@ -19,6 +19,7 @@ from apps.families.legacy_views import (
 urlpatterns = [
     path('', FamilyListCreateView.as_view(), name='family-list-create'),
     path('discover', FamilyDiscoverView.as_view(), name='family-discover'),
+    path('locations/search', EthiopiaLocationSearchView.as_view(), name='family-ethiopia-locations'),
     path('my-join-requests', MyJoinRequestsView.as_view(), name='my-join-requests'),
     path('<uuid:id>', FamilyDetailView.as_view(), name='family-detail'),
     path('<uuid:id>/dashboard-summary', FamilyDashboardSummaryView.as_view(), name='family-dashboard-summary'),

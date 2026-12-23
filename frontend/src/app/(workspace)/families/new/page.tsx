@@ -1,12 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Plus, Trash2, Loader2, Camera, Lock, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Plus,
+  Trash2,
+  Loader2,
+  Camera,
+  Lock,
+  X,
+  MapPin,
+  Navigation,
+} from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
+import {
+  ETHIOPIAN_CITIES,
+  buildOsmEmbedUrl,
+  buildVenueNavigationUrl,
+  findEthiopianCityFallback,
+} from "@/lib/ethiopianCalendar";
+
+interface OriginSuggestion {
+  place_id: string;
+  name: string;
+  display_name: string;
+  city: string;
+  country: string;
+  latitude: string | null;
+  longitude: string | null;
+}
 
 interface RelativeInvite {
   email: string;
@@ -27,11 +55,72 @@ export default function CreateFamilyPage() {
   // Step 1 Fields
   const [familyName, setFamilyName] = useState("");
   const [ancestralCity, setAncestralCity] = useState("");
+  const [originSuggestions, setOriginSuggestions] = useState<OriginSuggestion[]>([]);
+  const [searchingOrigin, setSearchingOrigin] = useState(false);
+  const [originCoords, setOriginCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [showOriginDropdown, setShowOriginDropdown] = useState(false);
   const country = "Ethiopia";
   const [description, setDescription] = useState("");
-  const [privacyLevel, setPrivacyLevel] = useState<"PRIVATE" | "RESTRICTED" | "STRICT_PRIVATE">("PRIVATE");
+  const [privacyLevel, setPrivacyLevel] = useState<"PRIVATE" | "RESTRICTED">("PRIVATE");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string>("");
+
+  const fallbackOriginCenter = useMemo(
+    () => findEthiopianCityFallback(ancestralCity),
+    [ancestralCity]
+  );
+  const activeMapLat = originCoords ? originCoords.lat : fallbackOriginCenter.latitude;
+  const activeMapLng = originCoords ? originCoords.lng : fallbackOriginCenter.longitude;
+  const hasSelectedOriginCoords = Boolean(
+    originCoords ||
+      ETHIOPIAN_CITIES.some((c) => c.name.toLowerCase() === ancestralCity.trim().toLowerCase())
+  );
+  const ethiopiaMapUrl = useMemo(
+    () =>
+      buildOsmEmbedUrl(
+        activeMapLat,
+        activeMapLng,
+        true,
+        hasSelectedOriginCoords ? 0.045 : 0.14,
+        hasSelectedOriginCoords ? 0.032 : 0.095
+      ),
+    [activeMapLat, activeMapLng, hasSelectedOriginCoords]
+  );
+  const ethiopiaNavUrl = useMemo(
+    () =>
+      buildVenueNavigationUrl({
+        latitude: activeMapLat,
+        longitude: activeMapLng,
+        city: ancestralCity.trim() || fallbackOriginCenter.name,
+      }),
+    [activeMapLat, activeMapLng, ancestralCity, fallbackOriginCenter.name]
+  );
+
+  useEffect(() => {
+    const q = ancestralCity.trim();
+    if (!showOriginDropdown || q.length < 2) {
+      setOriginSuggestions([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSearchingOrigin(true);
+      const res = await apiRequest<OriginSuggestion[]>(
+        `/api/v1/families/locations/search?q=${encodeURIComponent(q)}`
+      );
+      if (!active) return;
+      setSearchingOrigin(false);
+      if (res.success && Array.isArray(res.data)) {
+        setOriginSuggestions(res.data);
+      } else {
+        setOriginSuggestions([]);
+      }
+    }, 350);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [ancestralCity, showOriginDropdown]);
 
   const handleCoverSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -326,39 +415,134 @@ export default function CreateFamilyPage() {
                 />
               </div>
 
-              {/* Ancestral Origin & Fixed Country (Ethiopia) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                    {tr("Ancestral City / Town")}
-                  </label>
-                  <input
-                    type="text"
-                    value={ancestralCity}
-                    onChange={(e) => setAncestralCity(e.target.value)}
-                    placeholder={tr("e.g. Gondar, Addis Ababa, Harar")}
-                    className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white dark:bg-[#1A1A1F] transition-all"
-                  />
+              {/* Ancestral Origin & Fixed Country (Ethiopia) + Ethiopia Map */}
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="relative">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
+                      {tr("Ancestral City / Town")}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={ancestralCity}
+                        onFocus={() => setShowOriginDropdown(true)}
+                        onBlur={() => setTimeout(() => setShowOriginDropdown(false), 180)}
+                        onChange={(e) => {
+                          setAncestralCity(e.target.value);
+                          setOriginCoords(null);
+                          setShowOriginDropdown(true);
+                        }}
+                        placeholder={tr("e.g. Gondar, Addis Ababa, Harar")}
+                        className="w-full px-3.5 py-2.5 pr-9 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white dark:bg-[#1A1A1F] transition-all"
+                      />
+                      {searchingOrigin && (
+                        <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-[#C18B58]" />
+                      )}
+                    </div>
+                    {showOriginDropdown && originSuggestions.length > 0 && (
+                      <div className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] shadow-lg">
+                        {originSuggestions.map((loc) => (
+                          <button
+                            key={loc.place_id}
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              setAncestralCity(loc.city || loc.name);
+                              const latNum = loc.latitude ? Number(loc.latitude) : NaN;
+                              const lngNum = loc.longitude ? Number(loc.longitude) : NaN;
+                              if (!Number.isNaN(latNum) && !Number.isNaN(lngNum)) {
+                                setOriginCoords({ lat: latNum, lng: lngNum });
+                              }
+                              setOriginSuggestions([]);
+                              setShowOriginDropdown(false);
+                            }}
+                            className="flex w-full items-start gap-2 border-b border-[#F2ECE1] dark:border-[#242429] px-3 py-2 text-left text-xs hover:bg-[#FAF5EE] dark:hover:bg-[#242429]"
+                          >
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-[#C18B58]" />
+                            <div>
+                              <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{loc.name}</p>
+                              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] line-clamp-1">{loc.display_name}</p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <label className="flex items-center justify-between text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
+                      <span>{tr("Country of Origin")}</span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C18B58]">
+                        <Lock className="w-3 h-3" />
+                        {tr("Fixed")}
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      aria-readonly="true"
+                      data-keyboard-mode="latin"
+                      value={tr(country)}
+                      className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#5A5A5A] dark:text-[#D4D4D8] bg-[#FAF8F5] dark:bg-[#1A1A1F] cursor-not-allowed"
+                    />
+                    <p className="mt-1 text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                      {tr("KinKeep is currently built specifically for Ethiopia. Country of origin is fixed to Ethiopia.")}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <label className="flex items-center justify-between text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                    <span>{tr("Country of Origin")}</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C18B58]">
-                      <Lock className="w-3 h-3" />
-                      {tr("Fixed")}
+
+                {/* Quick Ethiopian City Pills + Live Ethiopia Map */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mr-1">
+                      {tr("Quick Ethiopia city map:")}
                     </span>
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    aria-readonly="true"
-                    data-keyboard-mode="latin"
-                    value={tr(country)}
-                    className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#5A5A5A] dark:text-[#D4D4D8] bg-[#FAF8F5] dark:bg-[#1A1A1F] cursor-not-allowed"
-                  />
-                  <p className="mt-1 text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
-                    {tr("KinKeep is currently built specifically for Ethiopia. Country of origin is fixed to Ethiopia.")}
-                  </p>
+                    {ETHIOPIAN_CITIES.map((c) => (
+                      <button
+                        key={c.name}
+                        type="button"
+                        onClick={() => {
+                          setAncestralCity(c.name);
+                          setOriginCoords({ lat: c.latitude, lng: c.longitude });
+                          setOriginSuggestions([]);
+                          setShowOriginDropdown(false);
+                        }}
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                          ancestralCity.trim().toLowerCase() === c.name.toLowerCase()
+                            ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] font-semibold text-[#C18B58]"
+                            : "border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
+                        }`}
+                      >
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="overflow-hidden rounded-xl border border-[#D5C9B8] dark:border-[#34343C]">
+                    <iframe
+                      title={tr("Ethiopian family origin map")}
+                      src={ethiopiaMapUrl}
+                      className="h-44 w-full border-0"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2 text-[11px]">
+                      <span className="text-[#736B5E] dark:text-[#A1A1AA]">
+                        {hasSelectedOriginCoords
+                          ? `${ancestralCity.trim() || fallbackOriginCenter.name}, Ethiopia (${activeMapLat.toFixed(4)}, ${activeMapLng.toFixed(4)})`
+                          : `${tr("Ethiopia-centered map:")} ${fallbackOriginCenter.name}, Ethiopia`}
+                      </span>
+                      {ethiopiaNavUrl && (
+                        <a
+                          href={ethiopiaNavUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:underline"
+                        >
+                          <Navigation className="h-3 w-3" />
+                          <span>{tr("Open in Maps")}</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -395,7 +579,7 @@ export default function CreateFamilyPage() {
                         {tr("Private Family Circle (Recommended)")}
                       </span>
                       <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
-                        {tr("Only members explicitly invited by you can view or contribute to the tree and memory vault. Hidden from discovery searches.")}
+                        {tr("Invite-only and hidden from discovery searches. Admin review for tree edits and minor protection are enabled automatically.")}
                       </span>
                     </div>
                   </label>
@@ -413,25 +597,7 @@ export default function CreateFamilyPage() {
                         {tr("Extended Kinship Discoverable")}
                       </span>
                       <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
-                        {tr("Relatives can find this family name in Join Family and submit a request to join (still requires Admin/Owner approval to see any data).")}
-                      </span>
-                    </div>
-                  </label>
-
-                  <label className="flex items-start p-3.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] cursor-pointer hover:bg-[#F6F1E9]/50 dark:hover:bg-[#1A1A1F] transition-colors">
-                    <input
-                      type="radio"
-                      name="privacy"
-                      checked={privacyLevel === "STRICT_PRIVATE"}
-                      onChange={() => setPrivacyLevel("STRICT_PRIVATE")}
-                      className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
-                    />
-                    <div className="ml-3">
-                      <span className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                        {tr("Strict Private (Admin Approval + Masked Minors)")}
-                      </span>
-                      <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
-                        {tr("Invite-only, enforces mandatory admin review for tree edits, masks living minor details from ordinary viewers, and blocks cross-space discovery.")}
+                        {tr("Relatives can find this family name in Join Family and submit a request to join. Your tree, members, stories, and photos stay hidden until an Admin approves them.")}
                       </span>
                     </div>
                   </label>
