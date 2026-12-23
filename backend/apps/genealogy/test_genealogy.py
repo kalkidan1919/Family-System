@@ -1328,3 +1328,216 @@ class AuditGenealogyExtensionsTests(TestCase):
         self.assertEqual(approve_del.status_code, status.HTTP_200_OK)
         self.assertFalse(Person.objects.filter(id=orphan.id).exists())
 
+    def test_search_disambiguation_ranking_pagination_and_minor_masking(self):
+        """
+        Tests homonymous relatives (same First + Father + Grandfather names) receive mother,
+        spouse, birthplace, and generation disambiguation labels across both PersonListView
+        and FamilyGlobalSearchView, respects ranked matching & paging, and hides minor birth details.
+        """
+        self.family.settings = {'privacy': 'STRICT_PRIVATE', 'approval_mode': 'IMMEDIATE'}
+        self.family.save()
+        base = f'/api/v1/families/by-slug/{self.family.slug}'
+
+        dad = Person.objects.create(
+            family=self.family, first_name='Bekele', father_name='Tadesse',
+            gender='MALE', is_living=True, generation_level=1,
+        )
+        mom_one = Person.objects.create(
+            family=self.family, first_name='Almaz', father_name='Haile',
+            gender='FEMALE', is_living=True, generation_level=1,
+        )
+        mom_two = Person.objects.create(
+            family=self.family, first_name='Tigist', father_name='Kebede',
+            gender='FEMALE', is_living=True, generation_level=1,
+        )
+        spouse_one = Person.objects.create(
+            family=self.family, first_name='Aster', father_name='Desta',
+            gender='FEMALE', is_living=True, generation_level=2,
+        )
+
+        homonym_one = Person.objects.create(
+            family=self.family,
+            first_name='Abebe', father_name='Bekele', grandfather_name='Tadesse',
+            amharic_name='አበበ በቀለ ታደሰ',
+            gender='MALE', is_living=True, birth_year=1985, birth_place='Bahir Dar',
+            generation_level=2,
+        )
+        homonym_two = Person.objects.create(
+            family=self.family,
+            first_name='Abebe', father_name='Bekele', grandfather_name='Tadesse',
+            amharic_name='አበበ በቀለ ታደሰ',
+            gender='MALE', is_living=True, birth_year=2014, birth_place='Addis Ababa',
+            privacy_level=Person.PrivacyLevel.RESTRICTED_MINORS,
+            generation_level=2,
+        )
+        partial_match = Person.objects.create(
+            family=self.family,
+            first_name='Abebech', father_name='Bekele', grandfather_name='Tadesse',
+            gender='FEMALE', is_living=True, birth_year=1988, birth_place='Gondar',
+            generation_level=2,
+        )
+
+        ParentChildRelationship.objects.create(family=self.family, parent=dad, child=homonym_one)
+        ParentChildRelationship.objects.create(family=self.family, parent=mom_one, child=homonym_one)
+        PartnerRelationship.objects.create(family=self.family, person1=homonym_one, person2=spouse_one)
+
+        ParentChildRelationship.objects.create(family=self.family, parent=dad, child=homonym_two)
+        ParentChildRelationship.objects.create(family=self.family, parent=mom_two, child=homonym_two)
+
+        # Viewer sees disambiguation with Mother/Spouse while minor's birth_year/birth_place are protected
+        viewer_user = User.objects.create_user(
+            email='search.viewer@kinkeep.com', password='StrongPassword123!', full_name='Search Viewer'
+        )
+        FamilyMembership.objects.create(
+            family=self.family, user=viewer_user, role=self.viewer_role,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        )
+        self.client.force_authenticate(user=viewer_user)
+
+        search_res = self.client.get(f'{base}/persons/?search=Abebe+Bekele+Tadesse')
+        self.assertEqual(search_res.status_code, status.HTTP_200_OK)
+        rows = search_res.data['data']
+        # Exact full-name homonyms rank ahead of prefix match 'Abebech Bekele Tadesse'
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[-1]['id'], str(partial_match.id))
+        by_id = {r['id']: r for r in rows}
+
+        r1 = by_id[str(homonym_one.id)]
+        self.assertTrue(r1['has_duplicate_name'])
+        self.assertEqual(r1['mother_name'], 'Almaz Haile')
+        self.assertIn('Mother: Almaz Haile', r1['disambiguation_label'])
+        self.assertIn('Spouse: Aster Desta', r1['disambiguation_label'])
+        self.assertIn('Bahir Dar', r1['disambiguation_label'])
+
+        r2 = by_id[str(homonym_two.id)]
+        self.assertTrue(r2['has_duplicate_name'])
+        self.assertEqual(r2['mother_name'], 'Tigist Kebede')
+        self.assertIn('Mother: Tigist Kebede', r2['disambiguation_label'])
+        self.assertIsNone(r2['birth_year'])
+        self.assertEqual(r2['birth_place'], 'Protected (Minor)')
+        self.assertNotIn('2014', r2['disambiguation_label'])
+        self.assertNotIn('Addis Ababa', r2['disambiguation_label'])
+
+        # Ranked global search returns exact Abebe Bekele Tadesse before prefix/partial match & respects minor masking
+        global_res = self.client.get(f'{base}/search/?q=Abebe&limit=2')
+        self.assertEqual(global_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(global_res.data['data']['total_persons'], 3)
+        g_persons = global_res.data['data']['persons']
+        self.assertEqual(len(g_persons), 2)
+        g_by_id = {p['id']: p for p in g_persons}
+        self.assertIn(str(homonym_one.id), g_by_id)
+        self.assertIn(str(homonym_two.id), g_by_id)
+        self.assertIsNone(g_by_id[str(homonym_two.id)]['birth_year'])
+
+        # Birthplace filter + limit/offset paging on large lists
+        bp_res = self.client.get(f'{base}/persons/?birth_place=Bahir&limit=1&offset=0')
+        self.assertEqual(bp_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(bp_res.data['data']), 1)
+        self.assertEqual(bp_res.data['data'][0]['id'], str(homonym_one.id))
+
+        # Exact prefix ranking puts Abebe exact match ahead of Abebech
+        all_abebe = self.client.get(f'{base}/persons/?search=Abebe')
+        self.assertEqual(all_abebe.status_code, status.HTTP_200_OK)
+        self.assertEqual(all_abebe.data['data'][-1]['id'], str(partial_match.id))
+
+    def test_seven_generation_sebat_tiwlid_enforcement(self):
+        """
+        Tests Sebat Tiwlid (ሰባት ትውልድ): allows up to 7 generations in a Family Workspace
+        and rejects creating/connecting an 8th generation (both downward & upward above Gen 1).
+        """
+        base = f'/api/v1/families/by-slug/{self.family.slug}'
+        self.client.force_authenticate(user=self.owner)
+
+        gen_ids = []
+        for idx in range(1, 8):
+            payload = {
+                'first_name': f'Gen{idx}',
+                'gender': 'MALE',
+                'is_living': idx >= 5,
+            }
+            if gen_ids:
+                payload['relationships'] = [
+                    {
+                        'relative_id': gen_ids[-1],
+                        'relation_kind': 'CHILD_OF',
+                        'relationship_type': 'BIOLOGICAL',
+                    }
+                ]
+            res = self.client.post(f'{base}/persons/', payload, format='json')
+            self.assertEqual(res.status_code, status.HTTP_201_CREATED, msg=res.data)
+            self.assertEqual(res.data['data']['generation_level'], idx)
+            gen_ids.append(res.data['data']['id'])
+
+        # Tree metadata reports 7 / 7 generations
+        tree_res = self.client.get(f'{base}/tree/')
+        self.assertEqual(tree_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(tree_res.data['data']['generation_limit'], 7)
+        self.assertEqual(tree_res.data['data']['max_generation'], 7)
+        self.assertEqual(tree_res.data['data']['generations_remaining'], 0)
+
+        # Adding an 8th generation child under Gen7 is rejected cleanly (400)
+        gen8_child = self.client.post(
+            f'{base}/persons/',
+            {
+                'first_name': 'Gen8Blocked',
+                'gender': 'FEMALE',
+                'relationships': [
+                    {
+                        'relative_id': gen_ids[-1],
+                        'relation_kind': 'CHILD_OF',
+                        'relationship_type': 'BIOLOGICAL',
+                    }
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(gen8_child.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('7', gen8_child.data['error']['message'])
+        self.assertFalse(Person.objects.filter(family=self.family, first_name='Gen8Blocked').exists())
+
+        # Adding a parent ABOVE Gen1 (which would shift everyone to 8 generations) is also rejected
+        gen0_parent = self.client.post(
+            f'{base}/persons/',
+            {
+                'first_name': 'Gen0Blocked',
+                'gender': 'MALE',
+                'relationships': [
+                    {
+                        'relative_id': gen_ids[0],
+                        'relation_kind': 'PARENT_OF',
+                        'relationship_type': 'BIOLOGICAL',
+                    }
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(gen0_parent.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Person.objects.filter(family=self.family, first_name='Gen0Blocked').exists())
+
+        # Standalone ParentChildRelationship edge creating 8th tier is rejected too
+        standalone = Person.objects.create(family=self.family, first_name='StandaloneNode', gender='MALE')
+        edge_res = self.client.post(
+            f'{base}/relationships/parent-child/',
+            {'parent_id': gen_ids[-1], 'child_id': str(standalone.id), 'relationship_type': 'BIOLOGICAL'},
+            format='json',
+        )
+        self.assertEqual(edge_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(edge_res.data['error']['code'], 'GENERATION_LIMIT_EXCEEDED')
+        self.assertFalse(ParentChildRelationship.objects.filter(family=self.family, child=standalone).exists())
+
+        # PersonAddRelativeView adding an 8th generation child is rejected
+        add_rel_res = self.client.post(
+            f'{base}/persons/{gen_ids[-1]}/relatives/',
+            {
+                'mode': 'NEW',
+                'relation_kind': 'CHILD_OF',
+                'relationship_type': 'BIOLOGICAL',
+                'first_name': 'RelGen8Blocked',
+                'gender': 'MALE',
+            },
+            format='json',
+        )
+        self.assertEqual(add_rel_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Person.objects.filter(family=self.family, first_name='RelGen8Blocked').exists())
+
+

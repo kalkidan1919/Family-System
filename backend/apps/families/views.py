@@ -596,9 +596,10 @@ class FamilyGlobalSearchView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, id=None, slug=None):
-        """Scoped workspace search across confirmed Persons, Stories, Memories, and Events."""
+        """Scoped workspace search across confirmed Persons, Stories, Memories, and Events with disambiguation."""
         from django.db.models import Q
-        from apps.genealogy.services import search_family_persons
+        from apps.genealogy.services import build_person_disambiguation_map, search_family_persons
+        from apps.genealogy.views import _should_mask_minors_for_viewer
         from apps.heritage.models import Story
         from apps.memories.models import Memory
         from apps.events.models import Event
@@ -606,9 +607,18 @@ class FamilyGlobalSearchView(APIView):
         family = request.family
         query = (request.query_params.get('q') or request.query_params.get('search') or '').strip()
         if not query:
-            return success_response(data={"persons": [], "stories": [], "memories": [], "events": []})
+            return success_response(data={"persons": [], "stories": [], "memories": [], "events": [], "total_persons": 0})
 
-        persons = search_family_persons(family.id, query)[:8]
+        try:
+            person_limit = max(1, min(25, int(request.query_params.get('limit') or 10)))
+        except (TypeError, ValueError):
+            person_limit = 10
+
+        all_matching_persons = search_family_persons(family.id, query)
+        persons = all_matching_persons[:person_limit]
+        mask_minors = _should_mask_minors_for_viewer(family, request.family_membership)
+        disambig_map = build_person_disambiguation_map(family.id, persons, mask_minors=mask_minors)
+
         stories = Story.objects.filter(family=family, status=Story.StoryStatus.PUBLISHED).filter(
             Q(title__icontains=query) | Q(title_amharic__icontains=query) | Q(narrator_name__icontains=query) | Q(summary__icontains=query)
         )[:6]
@@ -620,12 +630,20 @@ class FamilyGlobalSearchView(APIView):
         )[:6]
 
         return success_response(data={
+            "total_persons": len(all_matching_persons),
             "persons": [
                 {
                     "id": str(p.id),
                     "full_name": p.full_name,
                     "amharic_name": p.amharic_name,
-                    "birth_year": p.birth_year,
+                    "generation_level": p.generation_level,
+                    "birth_year": disambig_map.get(str(p.id), {}).get("birth_year_display"),
+                    "birth_place": disambig_map.get(str(p.id), {}).get("birth_place_display", ""),
+                    "has_duplicate_name": bool(disambig_map.get(str(p.id), {}).get("has_duplicate_name")),
+                    "mother_name": disambig_map.get(str(p.id), {}).get("mother_name", ""),
+                    "parents_summary": disambig_map.get(str(p.id), {}).get("parents_summary", ""),
+                    "spouse_summary": disambig_map.get(str(p.id), {}).get("spouse_summary", ""),
+                    "disambiguation_label": disambig_map.get(str(p.id), {}).get("disambiguation_label", ""),
                     "url": f"/{family.slug}/tree/person/{p.id}",
                 }
                 for p in persons
