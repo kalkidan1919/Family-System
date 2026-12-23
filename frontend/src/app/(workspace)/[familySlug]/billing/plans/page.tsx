@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -15,6 +15,8 @@ import {
   Users,
   ShieldCheck,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
@@ -41,6 +43,14 @@ export default function PlansPricingPage() {
   const [subSummary, setSubSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const plansScrollerRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollPlans = (dir: "left" | "right") => {
+    plansScrollerRef.current?.scrollBy({
+      left: dir === "left" ? -370 : 370,
+      behavior: "smooth",
+    });
+  };
 
   useEffect(() => {
     if (!slug) return;
@@ -168,8 +178,41 @@ export default function PlansPricingPage() {
           </div>
         ) : (
           <>
-            {/* Redesigned Plan Cards */}
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 items-stretch">
+            {/* Redesigned Plan Cards (horizontal scroll when > 3 plans so cards stay uncompressed) */}
+            {plans.length > 3 && (
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">
+                  {tr("Scroll plans horizontally")}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollPlans("left")}
+                    aria-label={tr("Scroll plans left")}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] transition-colors"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollPlans("right")}
+                    aria-label={tr("Scroll plans right")}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] transition-colors"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div
+              ref={plansScrollerRef}
+              className={
+                plans.length > 3
+                  ? "flex gap-6 overflow-x-auto pb-4 pt-1 snap-x snap-mandatory scroll-smooth items-stretch"
+                  : "grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 items-stretch"
+              }
+            >
               {plans.map((plan) => {
                 const isCurrent = plan.slug === activePlanSlug;
                 const isPopular = plan.badge?.toLowerCase().includes("popular");
@@ -180,6 +223,8 @@ export default function PlansPricingPage() {
                   <div
                     key={plan.id || plan.slug}
                     className={`group relative flex flex-col justify-between rounded-3xl border p-7 transition-all duration-300 hover:-translate-y-1.5 ${
+                      plans.length > 3 ? "w-[310px] sm:w-[350px] shrink-0 snap-start" : ""
+                    } ${
                       isPopular
                         ? "bg-white dark:bg-[#181512] border-2 border-[#C18B58] shadow-[0_14px_34px_rgba(193,139,88,0.16)]"
                         : isCurrent
@@ -217,8 +262,8 @@ export default function PlansPricingPage() {
                       </p>
 
                       {/* Price Display */}
-                      <div className="mt-5 pb-5 border-b border-[#F2ECE1] dark:border-[#242429] flex items-baseline gap-1.5">
-                        <span className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                      <div className="mt-5 pb-5 border-b border-[#F2ECE1] dark:border-[#242429] flex items-baseline gap-1.5 flex-wrap">
+                        <span className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] whitespace-nowrap">
                           {isFree
                             ? tr("Free")
                             : currency === "USD"
@@ -226,7 +271,7 @@ export default function PlansPricingPage() {
                             : `${Number(plan.price_etb).toLocaleString()} ETB`}
                         </span>
                         {!isFree && (
-                          <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
+                          <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA] whitespace-nowrap">
                             / {plan.billing_interval === "ANNUAL" ? tr("year") : tr("month")}
                           </span>
                         )}

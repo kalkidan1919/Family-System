@@ -124,7 +124,7 @@ function BillingSuccessContent() {
         }
       }
 
-      setErrorMsg("We could not find a completed payment record yet. Check Billing Hub for your latest status.");
+      setErrorMsg(tr("We could not find a completed payment record yet. Check Billing Hub for your latest status."));
       setLoading(false);
     }
 
@@ -146,7 +146,7 @@ function BillingSuccessContent() {
         credentials: "include",
       });
       if (!res.ok) {
-        setErrorMsg("Unable to download invoice PDF receipt right now.");
+        setErrorMsg(tr("Unable to download invoice PDF receipt right now."));
         return;
       }
       const blob = await res.blob();
@@ -159,7 +159,7 @@ function BillingSuccessContent() {
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
     } catch {
-      setErrorMsg("Network error while downloading PDF receipt.");
+      setErrorMsg(tr("Network error while downloading PDF receipt."));
     } finally {
       setDownloadingPdf(false);
     }
