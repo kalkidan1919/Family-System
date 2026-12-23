@@ -20,7 +20,7 @@ import {
   Volume2,
   RefreshCw,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -342,18 +342,18 @@ export default function PublicGuestUploadPage() {
   const ethLabel = eventInfo?.ethiopian_date || localEth?.formattedAmharic || "";
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA]">
       {/* Mobile-First Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-5 py-4">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4">
         <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#C18B58] text-xs font-serif font-bold text-white">
               K
             </div>
-            <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B]">
+            <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
               KinKeep
             </span>
-            <span className="rounded-full bg-[#FAF5EE] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
+            <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
               {t("qr.guestPortal", "Guest Portal")}
             </span>
           </div>
@@ -363,26 +363,26 @@ export default function PublicGuestUploadPage() {
 
       <div className="mx-auto max-w-lg px-5 py-6">
         {inspectLoading ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-sm">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-12 text-center shadow-sm">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
-            <p className="mt-3 text-xs text-[#736B5E]">
+            <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {t("qr.loadingEvent", "Loading event details from KinKeep...")}
             </p>
           </div>
         ) : inspectError || !eventInfo ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center shadow-sm">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FDF2F2] text-[#9A3B3B]">
               <AlertTriangle className="h-7 w-7" />
             </div>
-            <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B]">
+            <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {t("qr.unavailableTitle", "Event QR Link Unavailable")}
             </h1>
-            <p className="mt-2 text-xs leading-relaxed text-[#736B5E]">
+            <p className="mt-2 text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA]">
               {inspectError || "This QR code could not be verified."}
             </p>
           </div>
         ) : isSubmitted ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center shadow-lg">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-lg">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
@@ -390,15 +390,15 @@ export default function PublicGuestUploadPage() {
             <p className="mt-4 font-serif text-xs font-semibold text-[#C18B58] uppercase tracking-wider">
               እንኳን አደረሳችሁ!
             </p>
-            <h2 className="mt-1 font-serif text-2xl font-bold text-[#2B2B2B]">
+            <h2 className="mt-1 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {t("qr.thankYou", "Thank You")}, {uploaderName}!
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-[#736B5E]">
+            <p className="mt-2 text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA]">
               Your {uploadedCount} upload{uploadedCount === 1 ? "" : "s"} for{" "}
               <strong>{eventInfo.event_title}</strong> ({eventInfo.family_name}) have been received.
             </p>
 
-            <div className="mt-6 rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 text-xs text-[#736B5E]">
+            <div className="mt-6 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               <div className="flex items-center justify-center gap-1.5 font-semibold text-[#4A7C59]">
                 <Sparkles className="h-4 w-4" />
                 <span>
@@ -430,22 +430,22 @@ export default function PublicGuestUploadPage() {
         ) : (
           <div className="space-y-6">
             {/* Real Event Hero Header Card */}
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white overflow-hidden shadow-sm">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] overflow-hidden shadow-sm">
               {eventInfo.cover_image_url && (
                 <div className="h-44 w-full bg-[#EAE3D6]">
                   <img
-                    src={eventInfo.cover_image_url}
+                    src={resolveMediaUrl(eventInfo.cover_image_url)}
                     alt={eventInfo.event_title}
                     className="h-full w-full object-cover"
                   />
                 </div>
               )}
               <div className="p-6 text-center">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
                   <Camera className="h-3.5 w-3.5" />
                   <span>{eventInfo.family_name}</span>
                 </span>
-                <h1 className="mt-3 font-serif text-2xl font-bold text-[#2B2B2B]">
+                <h1 className="mt-3 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {eventInfo.event_title}
                 </h1>
                 {eventInfo.title_amharic && (
@@ -454,7 +454,7 @@ export default function PublicGuestUploadPage() {
                   </p>
                 )}
 
-                <div className="mt-3 flex flex-col items-center gap-1.5 text-xs text-[#736B5E]">
+                <div className="mt-3 flex flex-col items-center gap-1.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {formattedGregDate && (
                     <div className="inline-flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5 text-[#C18B58]" />
@@ -475,7 +475,7 @@ export default function PublicGuestUploadPage() {
                 </div>
 
                 {eventInfo.description && (
-                  <p className="mt-3 text-xs leading-relaxed text-[#736B5E]">
+                  <p className="mt-3 text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA]">
                     {eventInfo.description}
                   </p>
                 )}
@@ -492,11 +492,11 @@ export default function PublicGuestUploadPage() {
             {/* Main Upload Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Step 1: Two Clear Options — Camera Directly OR Upload from Gallery */}
-              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-                <h2 className="font-serif text-base font-bold text-[#2B2B2B]">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
+                <h2 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   1. Capture or Choose Photos ({files.length})
                 </h2>
-                <p className="mt-1 text-[11px] text-[#736B5E]">
+                <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                   Take a live photo with your camera or choose existing photos &amp; videos from your gallery.
                 </p>
 
@@ -536,15 +536,15 @@ export default function PublicGuestUploadPage() {
                   <button
                     type="button"
                     onClick={handleOpenCameraOption}
-                    className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#C18B58] bg-[#FAF5EE] p-5 text-center transition hover:bg-[#F3EAD9]"
+                    className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] p-5 text-center transition hover:bg-[#F3EAD9]"
                   >
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#C18B58] text-white shadow-sm">
                       <Camera className="h-5 w-5" />
                     </div>
-                    <p className="mt-2.5 text-xs font-bold text-[#2B2B2B]">
+                    <p className="mt-2.5 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {t("qr.takeCamera", "Take Photo with Camera")}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#736B5E]">
+                    <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {t("qr.takeCameraHint", "Open camera to snap & upload now")}
                     </p>
                   </button>
@@ -553,15 +553,15 @@ export default function PublicGuestUploadPage() {
                   <button
                     type="button"
                     onClick={() => galleryInputRef.current?.click()}
-                    className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#D5C9B8] bg-[#FAF8F5] p-5 text-center transition hover:border-[#C18B58] hover:bg-[#FAF5EE]"
+                    className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-5 text-center transition hover:border-[#C18B58] hover:bg-[#FAF5EE] dark:hover:bg-[#241E17]"
                   >
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#C18B58] border border-[#EAE3D6] shadow-sm">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white dark:bg-[#141417] text-[#C18B58] border border-[#EAE3D6] dark:border-[#242429] shadow-sm">
                       <Upload className="h-5 w-5" />
                     </div>
-                    <p className="mt-2.5 text-xs font-bold text-[#2B2B2B]">
+                    <p className="mt-2.5 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {t("qr.uploadGallery", "Upload from Gallery")}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#736B5E]">
+                    <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {t("qr.uploadGalleryHint", "Pick existing photos, videos, or audio")}
                     </p>
                   </button>
@@ -572,7 +572,7 @@ export default function PublicGuestUploadPage() {
                     {files.map((file) => (
                       <div
                         key={file.id}
-                        className="relative overflow-hidden rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] group"
+                        className="relative overflow-hidden rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] group"
                       >
                         <div className="relative h-24 w-full flex items-center justify-center bg-[#EAE3D6]">
                           {file.kind === "IMAGE" ? (
@@ -597,10 +597,10 @@ export default function PublicGuestUploadPage() {
                           </button>
                         </div>
                         <div className="p-2">
-                          <p className="truncate text-[10px] font-medium text-[#2B2B2B]">
+                          <p className="truncate text-[10px] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                             {file.name}
                           </p>
-                          <p className="text-[9px] text-[#736B5E]">{file.sizeLabel}</p>
+                          <p className="text-[9px] text-[#736B5E] dark:text-[#A1A1AA]">{file.sizeLabel}</p>
                         </div>
                       </div>
                     ))}
@@ -609,13 +609,13 @@ export default function PublicGuestUploadPage() {
               </div>
 
               {/* Step 2: Guest Identity & Blessing */}
-              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm space-y-4">
-                <h2 className="font-serif text-base font-bold text-[#2B2B2B]">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm space-y-4">
+                <h2 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   2. {tr("Sign Your Contribution")}
                 </h2>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Your Name")} *
                   </label>
                   <input
@@ -624,18 +624,18 @@ export default function PublicGuestUploadPage() {
                     placeholder={tr("e.g. Selamawit Tadesse")}
                     value={uploaderName}
                     onChange={(e) => setUploaderName(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Relation to")} {eventInfo.family_name}
                   </label>
                   <select
                     value={kinshipRelation}
                     onChange={(e) => setKinshipRelation(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
                     <option value="Relative">{tr("Family Member / Relative")}</option>
                     <option value="Friend">{tr("Close Family Friend")}</option>
@@ -645,7 +645,7 @@ export default function PublicGuestUploadPage() {
                 </div>
 
                 <div>
-                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#2B2B2B]">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     <MessageSquare className="h-3.5 w-3.5 text-[#C18B58]" />
                     <span>{tr("Blessing or Memory Caption (Optional)")}</span>
                   </label>
@@ -654,7 +654,7 @@ export default function PublicGuestUploadPage() {
                     placeholder={tr("Share a note about these photos or a blessing for the event...")}
                     value={blessingMessage}
                     onChange={(e) => setBlessingMessage(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -680,7 +680,7 @@ export default function PublicGuestUploadPage() {
               </button>
 
               {eventInfo.require_moderation && (
-                <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#736B5E]">
+                <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                   <ImageIcon className="h-3.5 w-3.5 text-[#C18B58]" />
                   <span>
                     Submissions appear in the host&apos;s Event review section before public display.
@@ -695,18 +695,18 @@ export default function PublicGuestUploadPage() {
       {/* Live Camera Capture Modal */}
       {cameraModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#EAE3D6] px-5 py-3.5">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#EAE3D6] dark:border-[#242429] px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <Camera className="h-4 w-4 text-[#C18B58]" />
-                <span className="font-serif text-sm font-bold text-[#2B2B2B]">
+                <span className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {t("qr.takeCamera", "Take Photo with Camera")}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleCloseCameraModal}
-                className="rounded-lg p-1 text-[#736B5E] hover:bg-[#FAF8F5]"
+                className="rounded-lg p-1 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -735,11 +735,11 @@ export default function PublicGuestUploadPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 p-4 bg-[#FAF8F5]">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4 bg-[#FAF8F5] dark:bg-[#1A1A1F]">
               <button
                 type="button"
                 onClick={handleFlipCamera}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#2B2B2B] hover:border-[#C18B58]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
               >
                 <RefreshCw className="h-3.5 w-3.5 text-[#C18B58]" />
                 <span>{t("qr.switchCamera", "Flip Camera")}</span>
@@ -751,7 +751,7 @@ export default function PublicGuestUploadPage() {
                   handleCloseCameraModal();
                   cameraInputRef.current?.click();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#736B5E] hover:border-[#C18B58]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:border-[#C18B58]"
               >
                 <span>{t("qr.useDeviceCamera", "Use Phone Camera App")}</span>
               </button>

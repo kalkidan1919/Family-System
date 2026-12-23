@@ -510,7 +510,7 @@ export default function PersonProfilePage() {
             )}
             {!person.is_living && person.death_place && (
               <span className="flex items-center">
-                <MapPin className="w-3.5 h-3.5 mr-1 text-[#7A7A7A]" />
+                <MapPin className="w-3.5 h-3.5 mr-1 text-[#7A7A7A] dark:text-[#A1A1AA]" />
                 {tr("Passed in")} {person.death_place}
               </span>
             )}
@@ -587,7 +587,7 @@ export default function PersonProfilePage() {
                   <div key={`${node.id}-${idx}`} className="flex items-center space-x-2">
                     <Link
                       href={`/${slug}/tree/person/${node.id}`}
-                      className="px-2.5 py-1 rounded bg-white border border-[#D5C9B8] hover:border-[#C18B58] font-medium text-[#2B2B2B]"
+                      className="px-2.5 py-1 rounded bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] hover:border-[#C18B58] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
                     >
                       {node.full_name}
                     </Link>
@@ -600,7 +600,7 @@ export default function PersonProfilePage() {
             )}
 
             {Array.isArray(rel.explanation_sentences) && rel.explanation_sentences.length > 0 && (
-              <ul className="list-disc list-inside text-[#5A5A5A] space-y-0.5 pt-1">
+              <ul className="list-disc list-inside text-[#5A5A5A] dark:text-[#A1A1AA] space-y-0.5 pt-1">
                 {rel.explanation_sentences.map((s: string, i: number) => (
                   <li key={i}>{s}</li>
                 ))}
@@ -707,8 +707,8 @@ export default function PersonProfilePage() {
           </div>
 
           {/* Connect / Propose Relationship Form */}
-          <form onSubmit={handleAddRelationship} className="rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] p-4 space-y-3 text-xs">
-            <p className="font-semibold text-[#2B2B2B] flex items-center gap-1.5">
+          <form onSubmit={handleAddRelationship} className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE] dark:bg-[#241E17] p-4 space-y-3 text-xs">
+            <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-1.5">
               <Plus className="w-3.5 h-3.5 text-[#C18B58]" />
               <span>Add or Propose Connection for {person.full_name}</span>
             </p>
@@ -720,7 +720,7 @@ export default function PersonProfilePage() {
                   setNewRelKind(val);
                   setNewRelType(val === "PARTNER" ? "MARRIED" : "BIOLOGICAL");
                 }}
-                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] bg-white"
+                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417]"
               >
                 <option value="CHILD_OF">Selected person is PARENT of {person.first_name}</option>
                 <option value="PARENT_OF">Selected person is CHILD of {person.first_name}</option>
@@ -730,7 +730,7 @@ export default function PersonProfilePage() {
                 value={newRelTargetId}
                 onChange={(e) => setNewRelTargetId(e.target.value)}
                 required
-                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] bg-white sm:col-span-2"
+                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] sm:col-span-2"
               >
                 <option value="">-- Choose relative in tree --</option>
                 {allPersons.map((p) => (
@@ -742,13 +742,13 @@ export default function PersonProfilePage() {
               <select
                 value={newRelType}
                 onChange={(e) => setNewRelType(e.target.value)}
-                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] bg-white"
+                className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417]"
               >
                 {newRelKind === "PARTNER" ? (
                   <>
                     <option value="MARRIED">{tr("Married")}</option>
                     <option value="PARTNER">{tr("Partner")}</option>
-                    <option value="ENGAGED">{tr("Engaged")}</option>
+                    <option value="WIDOWED">{tr("Widowed")}</option>
                     <option value="DIVORCED">{tr("Divorced")}</option>
                   </>
                 ) : (
@@ -762,7 +762,7 @@ export default function PersonProfilePage() {
               </select>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-[#736B5E]">
+              <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                 Direction &amp; permissions are validated on the server; ordinary members create a pending proposal.
               </span>
               <button
@@ -847,7 +847,7 @@ export default function PersonProfilePage() {
                         >
                           <option value="MARRIED">{tr("Married")}</option>
                           <option value="PARTNER">{tr("Partner")}</option>
-                          <option value="ENGAGED">{tr("Engaged")}</option>
+                          <option value="WIDOWED">{tr("Widowed")}</option>
                           <option value="DIVORCED">{tr("Divorced")}</option>
                         </select>
                         <button
@@ -977,7 +977,7 @@ export default function PersonProfilePage() {
                   href={`/${slug}/memories/${m.id}`}
                   className="bg-white dark:bg-[#1A1A1F] rounded-xl overflow-hidden border border-[#EAE3D6] dark:border-[#2D2D34] hover:border-[#C18B58] shadow-xs"
                 >
-                  <div className="aspect-[4/3] bg-[#EAE3D6] dark:bg-[#242429] overflow-hidden flex items-center justify-center text-[#7A7A7A]">
+                  <div className="aspect-[4/3] bg-[#EAE3D6] dark:bg-[#242429] overflow-hidden flex items-center justify-center text-[#7A7A7A] dark:text-[#A1A1AA]">
                     {m.file_url ? (
                       <img src={resolveMediaUrl(m.file_url)} alt={m.title} className="w-full h-full object-cover" />
                     ) : (
@@ -1024,7 +1024,7 @@ export default function PersonProfilePage() {
                   {tr("Managers save directly; ordinary members submit an edit proposal for approval.")}
                 </p>
               </div>
-              <button type="button" onClick={() => setShowEditModal(false)} aria-label={tr("Close")} className="text-[#7A7A7A] hover:text-[#2B2B2B] dark:hover:text-white">
+              <button type="button" onClick={() => setShowEditModal(false)} aria-label={tr("Close")} className="text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1248,10 +1248,10 @@ export default function PersonProfilePage() {
                     <img
                       src={resolveMediaUrl(editAvatarUrl)}
                       alt={editFirstName || "Preview"}
-                      className="w-10 h-10 rounded-full object-cover border border-[#D5C9B8] shrink-0"
+                      className="w-10 h-10 rounded-full object-cover border border-[#D5C9B8] dark:border-[#34343C] shrink-0"
                     />
                   )}
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] cursor-pointer hover:bg-[#FAF5EE] font-semibold shrink-0">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] cursor-pointer hover:bg-[#FAF5EE] dark:hover:bg-[#241E17] font-semibold shrink-0">
                     <Upload className="w-3.5 h-3.5 text-[#C18B58]" />
                     <span>{uploadingPhoto ? tr("Uploading...") : tr("Upload Profile Photo")}</span>
                     <input

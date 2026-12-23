@@ -63,7 +63,10 @@ class Story(models.Model):
     audio_duration_seconds = models.IntegerField(null=True, blank=True)
     cover_image_url = models.CharField(max_length=1000, blank=True, default='')
 
-    # Linked People in the Genealogy Graph
+    # Linked Event & People in the Genealogy Graph
+    event = models.ForeignKey(
+        'events.Event', on_delete=models.SET_NULL, null=True, blank=True, related_name='stories'
+    )
     linked_persons = models.ManyToManyField(
         Person, through='StoryPersonLink', related_name='linked_stories', blank=True
     )
@@ -108,6 +111,25 @@ class StoryPersonLink(models.Model):
 
     def __str__(self):
         return f"{self.story.title} -> {self.person.full_name} ({self.role_in_story})"
+
+
+class StoryAttachment(models.Model):
+    """Supporting images, documents, or recordings attached to a Heritage Story."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    story = models.ForeignKey(Story, on_delete=models.CASCADE, related_name='attachments')
+    media_asset = models.ForeignKey(
+        'media_storage.MediaAsset', on_delete=models.SET_NULL, null=True, blank=True, related_name='story_attachments'
+    )
+    file_name = models.CharField(max_length=255)
+    file_url = models.CharField(max_length=1000)
+    media_type = models.CharField(max_length=20, default='DOCUMENT')
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
 
 
 class TimelineMilestone(models.Model):

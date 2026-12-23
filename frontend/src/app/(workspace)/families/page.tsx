@@ -213,13 +213,13 @@ export default function FamilySelectionPage() {
         {viewState === "loading" && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <span className="text-xs uppercase tracking-wider text-[#7A7A7A] font-medium">
+              <span className="text-xs uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-medium">
                 {tr("Your Family Spaces · Loading…")}
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-white rounded-xl p-6 border border-[#EAE3D6] space-y-4">
+                <div key={i} className="bg-white dark:bg-[#141417] rounded-xl p-6 border border-[#EAE3D6] dark:border-[#242429] space-y-4">
                   <div className="w-12 h-12 rounded-full bg-[#EAE3D6]" />
                   <div className="w-3/4 h-5 bg-[#EAE3D6] rounded" />
                   <div className="w-1/2 h-3 bg-[#EAE3D6] rounded" />
@@ -284,7 +284,7 @@ export default function FamilySelectionPage() {
                   className="inline-flex items-center text-xs text-[#5A5A5A] dark:text-[#D4D4D8] bg-white dark:bg-[#141417] px-3 py-1.5 rounded-md border border-[#EAE3D6] dark:border-[#2D2D34] hover:text-[#2B2B2B] dark:hover:text-white"
                 >
                   {filterSort === "recently_opened" ? tr("Recently opened") : tr("Name (A–Z)")}
-                  <ChevronDown className="w-3.5 h-3.5 ml-1 text-[#7A7A7A]" />
+                  <ChevronDown className="w-3.5 h-3.5 ml-1 text-[#7A7A7A] dark:text-[#A1A1AA]" />
                 </button>
               </div>
             </div>

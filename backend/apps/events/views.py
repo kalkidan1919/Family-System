@@ -130,9 +130,15 @@ class EventDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        old_cover = event.cover_image_url or ''
         serializer = CreateEventSerializer(event, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()
+
+        new_cover = updated.cover_image_url or ''
+        if old_cover and new_cover != old_cover and '/events/cover/' in old_cover:
+            from apps.media_storage.services import delete_storage_asset_by_url
+            delete_storage_asset_by_url(request.family, old_cover, expected_prefix='event_covers')
 
         return success_response(data=EventSerializer(updated).data, message="Event updated.")
 
@@ -151,7 +157,11 @@ class EventDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        old_cover = event.cover_image_url or ''
         event.delete()
+        if old_cover and '/events/cover/' in old_cover:
+            from apps.media_storage.services import delete_storage_asset_by_url
+            delete_storage_asset_by_url(request.family, old_cover, expected_prefix='event_covers')
         return success_response(message="Event removed.")
 
 
@@ -208,13 +218,24 @@ class EventGuestListView(APIView):
                     existing.save()
                     guest = existing
                 else:
-                    rsvp_status = (request.data.get('rsvp_status') or existing.rsvp_status).upper()
+                    rsvp_status = str(request.data.get('rsvp_status') or existing.rsvp_status).strip().upper()
+                    if rsvp_status not in EventGuest.RSVPStatus.values:
+                        return Response(
+                            {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Invalid RSVP status."}},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
                     existing.rsvp_status = rsvp_status
                     existing.responded_at = timezone.now()
                     if request.data.get('full_name'):
-                        existing.full_name = request.data['full_name']
+                        existing.full_name = str(request.data['full_name']).strip() or existing.full_name
                     if 'party_size' in request.data:
-                        existing.party_size = int(request.data['party_size'])
+                        try:
+                            existing.party_size = max(1, min(20, int(request.data['party_size'])))
+                        except (TypeError, ValueError):
+                            return Response(
+                                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Party size must be a whole number between 1 and 20."}},
+                                status=status.HTTP_400_BAD_REQUEST,
+                            )
                     existing.save()
                     return success_response(data=EventGuestSerializer(existing).data, message="RSVP updated.")
 
@@ -332,7 +353,7 @@ def _serialize_public_rsvp_payload(guest: EventGuest):
             "location_longitude": str(event.location_longitude) if event.location_longitude is not None else None,
             "description": event.description,
             "family_name": event.family.name,
-            "host_name": (event.created_by.full_name or event.created_by.email) if event.created_by else "Family Host",
+            "host_name": (event.created_by.full_name or "Family Host") if event.created_by else "Family Host",
         },
     }
 
@@ -435,12 +456,24 @@ class EventGuestRSVPView(APIView):
 
         rsvp_status = request.data.get('rsvp_status')
         if rsvp_status:
-            guest.rsvp_status = rsvp_status.upper()
+            normalized_status = str(rsvp_status).strip().upper()
+            if normalized_status not in EventGuest.RSVPStatus.values:
+                return Response(
+                    {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Invalid RSVP status."}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            guest.rsvp_status = normalized_status
             guest.responded_at = timezone.now()
         if 'party_size' in request.data:
-            guest.party_size = int(request.data['party_size'])
+            try:
+                guest.party_size = max(1, min(20, int(request.data['party_size'])))
+            except (TypeError, ValueError):
+                return Response(
+                    {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Party size must be a whole number between 1 and 20."}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         if 'dietary_notes' in request.data:
-            guest.dietary_notes = request.data['dietary_notes']
+            guest.dietary_notes = str(request.data['dietary_notes'] or '')[:255]
 
         guest.save()
         return success_response(data=EventGuestSerializer(guest).data, message="RSVP updated.")
@@ -515,22 +548,45 @@ class EventCoverUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        from apps.media_storage.services import check_family_storage_quota
-        quota_ok, quota_err = check_family_storage_quota(family, file_obj.size)
-        if not quota_ok:
-            return Response(
-                {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": quota_err}},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        from django.db import transaction
+        from apps.families.models import Family
+        from apps.media_storage.services import check_family_storage_quota, record_cover_photo_asset
+        from apps.media_storage.object_store import put_storage_object, delete_storage_object
 
         filename = f"{uuid.uuid4()}.{ext}"
         storage_key = f"event_covers/{family.id}/{filename}"
-        from apps.media_storage.object_store import put_storage_object
-
         content_type = getattr(file_obj, 'content_type', '') or f"image/{'jpeg' if ext == 'jpg' else ext}"
-        put_storage_object(storage_key, file_obj, content_type=content_type)
-
         cover_url = f"/api/v1/families/by-slug/{family.slug}/events/cover/{filename}/"
+
+        with transaction.atomic():
+            locked_family = Family.objects.select_for_update().get(id=family.id)
+            quota_ok, quota_err = check_family_storage_quota(locked_family, file_obj.size)
+            if not quota_ok:
+                return Response(
+                    {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": quota_err}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            checksum_hex, actual_bytes = put_storage_object(storage_key, file_obj, content_type=content_type)
+            quota_ok_after, quota_err_after = check_family_storage_quota(locked_family, actual_bytes)
+            if not quota_ok_after:
+                delete_storage_object(storage_key)
+                return Response(
+                    {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": quota_err_after}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            record_cover_photo_asset(
+                family=locked_family,
+                storage_key=storage_key,
+                filename=filename,
+                mime_type=content_type,
+                file_size_bytes=actual_bytes,
+                checksum_sha256=checksum_hex,
+                public_url=cover_url,
+                user=request.user,
+            )
+
         return success_response(data={"url": cover_url, "filename": filename}, status_code=status.HTTP_201_CREATED)
 
 

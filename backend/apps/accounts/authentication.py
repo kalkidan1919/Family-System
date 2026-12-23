@@ -1,7 +1,7 @@
 import jwt
 from django.conf import settings
 from rest_framework import authentication, exceptions
-from apps.accounts.models import User
+from apps.accounts.models import User, UserSession
 
 class JWTAuthentication(authentication.BaseAuthentication):
     """
@@ -35,6 +35,9 @@ class JWTAuthentication(authentication.BaseAuthentication):
                 raise exceptions.AuthenticationFailed('Invalid access token.')
             return None
 
+        if payload.get('token_type') != 'access':
+            raise exceptions.AuthenticationFailed('Invalid token type.')
+
         user_id = payload.get('user_id')
         if not user_id:
             raise exceptions.AuthenticationFailed('Token payload missing user_id.')
@@ -48,6 +51,15 @@ class JWTAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed('Account has been suspended by platform administration.')
         if user.status == User.AccountStatus.DEACTIVATED:
             raise exceptions.AuthenticationFailed('Account has been deactivated.')
+        if user.status == User.AccountStatus.PENDING or not user.is_active:
+            raise exceptions.AuthenticationFailed('Account email verification is required before accessing protected resources.')
+
+        if 'token_version' in payload and int(payload.get('token_version') or 0) != int(user.token_version or 1):
+            raise exceptions.AuthenticationFailed('Session token has been invalidated. Please sign in again.')
+
+        sid = payload.get('sid')
+        if sid and UserSession.objects.filter(id=sid, user=user, is_revoked=True).exists():
+            raise exceptions.AuthenticationFailed('Session has been revoked.')
 
         return (user, token)
 

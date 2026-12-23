@@ -66,6 +66,12 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDModel, TimestampedModel):
     )
     last_login_at = models.DateTimeField(null=True, blank=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
+    token_version = models.PositiveIntegerField(default=1)
+    identity_verification_status = models.CharField(
+        max_length=20,
+        default='UNVERIFIED',
+        db_index=True,
+    )
 
     objects = CustomUserManager()
 
@@ -138,6 +144,7 @@ class EmailVerificationToken(UUIDModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='verification_tokens')
     token_hash = models.CharField(max_length=255, unique=True)
     code = models.CharField(max_length=6, blank=True, null=True) # 6-digit OTP option
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

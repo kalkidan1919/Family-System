@@ -73,7 +73,7 @@ export default function FamilyDashboardPage() {
       }
       if (eventsRes.success && Array.isArray(eventsRes.data)) {
         const upcoming = eventsRes.data
-          .filter((e: any) => e.status !== "PAST" && e.status !== "CANCELED")
+          .filter((e: any) => !["PAST", "COMPLETED", "CANCELED", "CANCELLED"].includes(String(e.status || "").toUpperCase()))
           .slice(0, 4);
         setUpcomingEvents(upcoming);
       }
@@ -238,9 +238,16 @@ export default function FamilyDashboardPage() {
             ) : recentStories.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[#EAE3D6] dark:border-[#2D2D34] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("No stories recorded yet.")}{" "}
-                <Link href={`/${slug}/stories/new`} className="font-semibold text-[#C18B58] hover:underline">
-                  {tr("Write the first family story")} &rarr;
-                </Link>
+                {(!access.loading &&
+                  (access.isOwner ||
+                    access.isSteward ||
+                    ["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(
+                      access.roleCode
+                    ))) && (
+                  <Link href={`/${slug}/stories/new`} className="font-semibold text-[#C18B58] hover:underline">
+                    {tr("Write the first family story")} &rarr;
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="space-y-4">
@@ -270,20 +277,34 @@ export default function FamilyDashboardPage() {
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Upcoming Milestones & Celebrations")}
               </h3>
-              <Link
-                href={`/${slug}/events/new`}
-                className="text-xs font-semibold text-[#C18B58] hover:underline shrink-0"
-              >
-                {tr("Create Event +")}
-              </Link>
+              {(!access.loading &&
+                (access.isOwner ||
+                  access.isSteward ||
+                  ["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(
+                    access.roleCode
+                  ))) && (
+                <Link
+                  href={`/${slug}/events/new`}
+                  className="text-xs font-semibold text-[#C18B58] hover:underline shrink-0"
+                >
+                  {tr("Create Event +")}
+                </Link>
+              )}
             </div>
 
             {upcomingEvents.length === 0 ? (
               <div className="rounded-lg border border-dashed border-[#EAE3D6] dark:border-[#2D2D34] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("No upcoming events scheduled.")}{" "}
-                <Link href={`/${slug}/events/new`} className="font-semibold text-[#C18B58] hover:underline">
-                  {tr("Schedule an event")} &rarr;
-                </Link>
+                {(!access.loading &&
+                  (access.isOwner ||
+                    access.isSteward ||
+                    ["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(
+                      access.roleCode
+                    ))) && (
+                  <Link href={`/${slug}/events/new`} className="font-semibold text-[#C18B58] hover:underline">
+                    {tr("Schedule an event")} &rarr;
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

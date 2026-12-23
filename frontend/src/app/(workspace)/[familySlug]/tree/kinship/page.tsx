@@ -13,7 +13,7 @@ import {
   ExternalLink,
   AlertCircle,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 
@@ -192,33 +192,33 @@ export default function FindMyRelationshipPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-8 pb-16">
       {/* Header */}
-      <div className="pb-4 border-b border-[#EAE3D6]">
+      <div className="pb-4 border-b border-[#EAE3D6] dark:border-[#242429]">
         <Link
           href={`/${slug}/tree`}
-          className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center mb-2"
+          className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] flex items-center mb-2"
         >
           <ArrowLeft className="w-3.5 h-3.5 mr-1" />
           Back to Family Tree Canvas
         </Link>
-        <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">
+        <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
           Find My Relationship
         </h1>
-        <p className="text-xs text-[#5A5A5A] font-light mt-1">
+        <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light mt-1">
           Search for any relative in your Family Space to discover your exact recorded relationship, lineage side, and connection path.
         </p>
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-2xl p-12 border border-[#EAE3D6] flex flex-col items-center justify-center text-xs text-[#5A5A5A]">
+        <div className="bg-white dark:bg-[#141417] rounded-2xl p-12 border border-[#EAE3D6] dark:border-[#242429] flex flex-col items-center justify-center text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
           <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
           <span>{tr("Loading family profiles...")}</span>
         </div>
       ) : relatives.length === 0 ? (
-        <div className="bg-white rounded-2xl p-10 border border-[#EAE3D6] text-center space-y-3">
-          <p className="font-serif text-lg font-bold text-[#2B2B2B]">
+        <div className="bg-white dark:bg-[#141417] rounded-2xl p-10 border border-[#EAE3D6] dark:border-[#242429] text-center space-y-3">
+          <p className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("No family tree profiles recorded yet.")}
           </p>
-          <p className="text-xs text-[#5A5A5A]">
+          <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
             {tr("Add relatives to the Family Tree first to calculate family relationships.")}
           </p>
           <Link
@@ -232,16 +232,16 @@ export default function FindMyRelationshipPage() {
         <>
           {/* Account-to-Person Linking Helper when not verified */}
           {!myVerifiedPersonId && (
-            <div className="bg-[#FAF5EE] rounded-xl p-5 border border-[#EAE3D6] space-y-3 text-xs">
+            <div className="bg-[#FAF5EE] dark:bg-[#241E17] rounded-xl p-5 border border-[#EAE3D6] dark:border-[#242429] space-y-3 text-xs">
               <div className="flex items-start space-x-2.5">
                 <UserCheck className="w-4 h-4 text-[#C18B58] shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold text-[#2B2B2B]">
+                  <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {myPendingLink
                       ? `Pending Link Verification: ${myPendingLink.person_name}`
                       : "Connect Your Account to Your Tree Profile"}
                   </p>
-                  <p className="text-[#5A5A5A] mt-0.5">
+                  <p className="text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
                     {myPendingLink
                       ? "Your account link request is awaiting verification by the Family Owner or Steward. You can still compare any two relatives below."
                       : "Request to link your KinKeep account to your Person record so KinKeep always calculates relationships from your perspective automatically."}
@@ -256,7 +256,7 @@ export default function FindMyRelationshipPage() {
                   <select
                     value={claimPersonId}
                     onChange={(e) => setClaimPersonId(e.target.value)}
-                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded border border-[#D5C9B8] bg-white text-xs"
+                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs"
                   >
                     <option value="">-- {tr("Select your profile in the tree")} --</option>
                     {relatives.map((r) => (
@@ -279,13 +279,13 @@ export default function FindMyRelationshipPage() {
           )}
 
           {/* Search & Selectors */}
-          <div className="bg-white rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-6">
+          <div className="bg-white dark:bg-[#141417] rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-6">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] mb-1.5">
                 {tr("Search for a Relative")}
               </label>
               <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#7A7A7A]" />
+                <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#7A7A7A] dark:text-[#A1A1AA]" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -302,7 +302,7 @@ export default function FindMyRelationshipPage() {
                     }
                   }}
                   placeholder={tr("Type a relative's name...")}
-                  className="w-full pl-9 pr-4 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  className="w-full pl-9 pr-4 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#141417] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>
               {searchQuery.trim() && filteredTargets.length > 0 && (
@@ -315,7 +315,7 @@ export default function FindMyRelationshipPage() {
                       className={`px-2.5 py-1 rounded-full text-[11px] border ${
                         personB === r.id
                           ? "bg-[#C18B58] text-white border-[#C18B58]"
-                          : "bg-[#F6F1E9]/60 text-[#2B2B2B] border-[#EAE3D6] hover:border-[#C18B58]"
+                          : "bg-[#F6F1E9]/60 text-[#2B2B2B] dark:text-[#FAFAFA] border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58]"
                       }`}
                     >
                       {r.full_name}
@@ -327,13 +327,13 @@ export default function FindMyRelationshipPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] mb-1.5">
                   {myVerifiedPersonId ? tr("From You (Verified Profile)") : tr("From Relative (Person 1)")}
                 </label>
                 <select
                   value={personA}
                   onChange={(e) => setPersonA(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#141417] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 >
                   <option value="">-- {tr("Select starting person")} --</option>
                   {relatives.map((r) => (
@@ -346,13 +346,13 @@ export default function FindMyRelationshipPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] mb-1.5">
                   {tr("Target Relative (Person 2)")}
                 </label>
                 <select
                   value={personB}
                   onChange={(e) => setPersonB(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] text-xs font-medium text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#141417] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 >
                   <option value="">-- {tr("Select target relative")} --</option>
                   {filteredTargets.map((r) => (
@@ -365,28 +365,28 @@ export default function FindMyRelationshipPage() {
             </div>
 
             {(!personA || !personB) && (
-              <div className="p-5 rounded-xl bg-[#FAF5EE] border border-[#EAE3D6] text-xs text-[#5A5A5A]">
+              <div className="p-5 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
                 {tr("Select both Person 1 and Target Relative above to calculate their confirmed relationship path.")}
               </div>
             )}
 
             {/* Result Card */}
             {calculating ? (
-              <div className="p-6 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] flex items-center space-x-2 text-xs text-[#5A5A5A]">
+              <div className="p-6 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] dark:border-[#242429] flex items-center space-x-2 text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
                 <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
                 <span>{tr("Calculating relationship path...")}</span>
               </div>
             ) : (
               result &&
               targetPerson && (
-                <div className="p-6 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] space-y-5">
+                <div className="p-6 rounded-xl bg-[#F6F1E9]/70 border border-[#EAE3D6] dark:border-[#242429] space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center space-x-3.5">
                       {targetPerson.avatar_url ? (
                         <img
-                          src={targetPerson.avatar_url}
+                          src={resolveMediaUrl(targetPerson.avatar_url)}
                           alt={targetPerson.full_name}
-                          className="w-14 h-14 rounded-full object-cover border border-[#EAE3D6]"
+                          className="w-14 h-14 rounded-full object-cover border border-[#EAE3D6] dark:border-[#242429]"
                         />
                       ) : (
                         <div className="w-14 h-14 rounded-full bg-[#8B5E3C] text-white flex items-center justify-center font-serif font-bold text-xl shrink-0">
@@ -395,7 +395,7 @@ export default function FindMyRelationshipPage() {
                       )}
                       <div>
                         <div className="flex items-center flex-wrap gap-2">
-                          <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">
+                          <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                             {targetPerson.full_name}
                           </h2>
                           <span
@@ -411,7 +411,7 @@ export default function FindMyRelationshipPage() {
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
                                 result.side === "PATERNAL"
-                                  ? "bg-[#FAF5EE] border-[#C18B58]/40 text-[#9C6635]"
+                                  ? "bg-[#FAF5EE] dark:bg-[#241E17] border-[#C18B58]/40 text-[#9C6635]"
                                   : result.side === "MATERNAL"
                                   ? "bg-[#EBF5F2] border-[#2E6F64]/40 text-[#2E6F64]"
                                   : result.side === "BOTH"
@@ -430,7 +430,7 @@ export default function FindMyRelationshipPage() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#7A7A7A] mt-0.5">
+                        <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] mt-0.5">
                           {targetPerson.birth_year || "Birth year unknown"}
                           {!targetPerson.is_living && targetPerson.death_year
                             ? ` – ${targetPerson.death_year}`
@@ -444,7 +444,7 @@ export default function FindMyRelationshipPage() {
 
                     <Link
                       href={`/${slug}/tree/person/${targetPerson.id}`}
-                      className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-md bg-white border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:border-[#C18B58] shrink-0"
+                      className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-md bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] shrink-0"
                     >
                       <span>{tr("Open Full Profile")}</span>
                       <ExternalLink className="w-3.5 h-3.5 text-[#C18B58]" />
@@ -452,24 +452,24 @@ export default function FindMyRelationshipPage() {
                   </div>
 
                   {targetPerson.biography && (
-                    <p className="text-xs text-[#5A5A5A] leading-relaxed">
+                    <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] leading-relaxed">
                       {targetPerson.biography}
                     </p>
                   )}
 
                   {result.relationship_code === "UNLINKED" ? (
-                    <div className="p-4 rounded-lg bg-white border border-[#EAE3D6] flex items-start space-x-2.5 text-xs text-[#5A5A5A]">
+                    <div className="p-4 rounded-lg bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#242429] flex items-start space-x-2.5 text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
                       <AlertCircle className="w-4 h-4 text-[#C18B58] shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold text-[#2B2B2B]">
+                        <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           {tr("No confirmed relationship found in the recorded family tree.")}
                         </p>
-                        <p className="text-[11px] text-[#7A7A7A] mt-0.5">
+                        <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-0.5">
                           {tr("This does not mean you are unrelated — parent or partner connections between")}{" "}
                           {focalPerson?.full_name} {tr("and")} {targetPerson.full_name} {tr("have not been recorded and approved yet.")}
                         </p>
                         {result.ambiguity_notes && result.ambiguity_notes.length > 0 && (
-                          <ul className="mt-1.5 list-disc list-inside text-[11px] text-[#5A5A5A]">
+                          <ul className="mt-1.5 list-disc list-inside text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
                             {result.ambiguity_notes.map((n, i) => (
                               <li key={i}>{n}</li>
                             ))}
@@ -479,7 +479,7 @@ export default function FindMyRelationshipPage() {
                     </div>
                   ) : (
                     <>
-                      <div className="p-4 rounded-lg bg-white border border-[#EAE3D6] space-y-1">
+                      <div className="p-4 rounded-lg bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#242429] space-y-1">
                         <div className="flex items-center space-x-1.5 text-[10px] uppercase tracking-widest text-[#C18B58] font-bold">
                           <Sparkles className="w-3.5 h-3.5" />
                           <span>
@@ -488,7 +488,7 @@ export default function FindMyRelationshipPage() {
                               : `${tr("RELATIONSHIP TO")} ${focalPerson?.full_name.toUpperCase()}`}
                           </span>
                         </div>
-                        <p className="font-serif text-2xl font-bold text-[#2B2B2B]">
+                        <p className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           {access.languageMode === "AMHARIC_ONLY"
                             ? result.relationship_am || result.detailed_title || result.relationship_en
                             : personA === myVerifiedPersonId
@@ -501,11 +501,11 @@ export default function FindMyRelationshipPage() {
                           </p>
                         )}
                         {access.languageMode === "AMHARIC_ONLY" && (
-                          <p className="text-[11px] text-[#7A7A7A]">
+                          <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
                             {result.detailed_title || result.relationship_en}
                           </p>
                         )}
-                        <p className="text-xs text-[#5A5A5A] pt-0.5">
+                        <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] pt-0.5">
                           {result.summary || result.description}
                         </p>
                       </div>
@@ -513,7 +513,7 @@ export default function FindMyRelationshipPage() {
                       {/* Visual Relationship Path */}
                       {result.path_nodes && result.path_nodes.length > 0 && (
                         <div className="space-y-2">
-                          <span className="text-[11px] font-semibold text-[#7A7A7A] uppercase tracking-wider">
+                          <span className="text-[11px] font-semibold text-[#7A7A7A] dark:text-[#A1A1AA] uppercase tracking-wider">
                             {tr("Visual Relationship Path")}
                           </span>
                           <div className="flex flex-wrap items-center gap-2">
@@ -521,7 +521,7 @@ export default function FindMyRelationshipPage() {
                               <div key={`${node.id}-${idx}`} className="flex items-center space-x-2 text-xs">
                                 <Link
                                   href={`/${slug}/tree/person/${node.id}`}
-                                  className="px-3 py-1.5 rounded-lg bg-white border border-[#D5C9B8] hover:border-[#C18B58] font-medium text-[#2B2B2B]"
+                                  className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] hover:border-[#C18B58] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
                                 >
                                   {node.full_name}
                                 </Link>
@@ -536,11 +536,11 @@ export default function FindMyRelationshipPage() {
 
                       {/* Connection Explanation Sentences */}
                       {result.explanation_sentences && result.explanation_sentences.length > 0 && (
-                        <div className="space-y-1.5 pt-2 border-t border-[#EAE3D6]">
-                          <span className="text-[11px] font-semibold text-[#7A7A7A] uppercase tracking-wider">
+                        <div className="space-y-1.5 pt-2 border-t border-[#EAE3D6] dark:border-[#242429]">
+                          <span className="text-[11px] font-semibold text-[#7A7A7A] dark:text-[#A1A1AA] uppercase tracking-wider">
                             {tr("Connection Explanation")}
                           </span>
-                          <ul className="space-y-1 text-xs text-[#2B2B2B] list-disc list-inside">
+                          <ul className="space-y-1 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] list-disc list-inside">
                             {result.explanation_sentences.map((s, i) => (
                               <li key={i}>{s}</li>
                             ))}
@@ -569,9 +569,9 @@ export default function FindMyRelationshipPage() {
                                 Additional Recorded Relationship Paths
                               </span>
                               {result.alternative_paths.map((alt, aIdx) => (
-                                <div key={aIdx} className="p-3 rounded-lg bg-white border border-amber-200/80 space-y-1.5">
+                                <div key={aIdx} className="p-3 rounded-lg bg-white dark:bg-[#141417] border border-amber-200/80 space-y-1.5">
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-serif font-bold text-[#2B2B2B]">
+                                    <span className="font-serif font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                                       {access.languageMode === "AMHARIC_ONLY"
                                         ? alt.relationship_am || alt.detailed_title || alt.relationship_en
                                         : access.languageMode === "AMHARIC_ENGLISH" && alt.relationship_am
@@ -579,19 +579,19 @@ export default function FindMyRelationshipPage() {
                                         : alt.detailed_title || alt.relationship_en}
                                     </span>
                                     {alt.side_label && (
-                                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF5EE] border border-[#EAE3D6] text-[#9C6635] font-medium">
+                                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] text-[#9C6635] font-medium">
                                         {alt.side_label}
                                       </span>
                                     )}
                                   </div>
-                                  <p className="text-[#5A5A5A]">{alt.summary}</p>
+                                  <p className="text-[#5A5A5A] dark:text-[#A1A1AA]">{alt.summary}</p>
                                   {alt.path_nodes && alt.path_nodes.length > 0 && (
                                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                       {alt.path_nodes.map((pn, pIdx) => (
                                         <span key={`${pn.id}-${pIdx}`} className="inline-flex items-center gap-1.5">
                                           <Link
                                             href={`/${slug}/tree/person/${pn.id}`}
-                                            className="px-2 py-0.5 rounded bg-[#FAF5EE] border border-[#D5C9B8] text-[11px] font-medium text-[#2B2B2B]"
+                                            className="px-2 py-0.5 rounded bg-[#FAF5EE] dark:bg-[#241E17] border border-[#D5C9B8] dark:border-[#34343C] text-[11px] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
                                           >
                                             {pn.full_name}
                                           </Link>
@@ -616,22 +616,22 @@ export default function FindMyRelationshipPage() {
           </div>
 
           {/* Cultural Ethiopian Reference Table */}
-          <div className="bg-white rounded-xl p-6 border border-[#EAE3D6] space-y-3">
-            <h3 className="font-serif text-sm font-bold text-[#2B2B2B] uppercase tracking-wider">
+          <div className="bg-white dark:bg-[#141417] rounded-xl p-6 border border-[#EAE3D6] dark:border-[#242429] space-y-3">
+            <h3 className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA] uppercase tracking-wider">
               Traditional Ethiopian Kinship Terminology Reference
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
-                <span className="font-bold text-[#2B2B2B]">አያት (Ayat)</span> &rarr; Grandparent (Maternal or Paternal)
+              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6] dark:border-[#242429]">
+                <span className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">አያት (Ayat)</span> &rarr; Grandparent (Maternal or Paternal)
               </div>
-              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
-                <span className="font-bold text-[#2B2B2B]">አክስት (Akist)</span> &rarr; Aunt (Father&apos;s or Mother&apos;s Sister)
+              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6] dark:border-[#242429]">
+                <span className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">አክስት (Akist)</span> &rarr; Aunt (Father&apos;s or Mother&apos;s Sister)
               </div>
-              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
-                <span className="font-bold text-[#2B2B2B]">አጎት (Agot)</span> &rarr; Uncle (Father&apos;s or Mother&apos;s Brother)
+              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6] dark:border-[#242429]">
+                <span className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">አጎት (Agot)</span> &rarr; Uncle (Father&apos;s or Mother&apos;s Brother)
               </div>
-              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6]">
-                <span className="font-bold text-[#2B2B2B]">የአጎት/የአክስት ልጅ</span> &rarr; First Cousin
+              <div className="p-2.5 rounded-lg bg-[#F6F1E9]/40 border border-[#EAE3D6] dark:border-[#242429]">
+                <span className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">የአጎት/የአክስት ልጅ</span> &rarr; First Cousin
               </div>
             </div>
           </div>

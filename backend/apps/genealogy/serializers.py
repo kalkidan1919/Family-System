@@ -226,7 +226,15 @@ class PendingTreeChangeSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'family_id', 'status', 'reviewed_by_id', 'created_at', 'reviewed_at']
 
     def get_reviewed_by_email(self, obj):
+        if not self.context.get('include_emails', True):
+            return None
         return obj.reviewed_by.email if obj.reviewed_by else None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self.context.get('include_emails', True):
+            data['proposed_by_email'] = None
+        return data
 
 
 class PersonAccountLinkSerializer(serializers.ModelSerializer):
@@ -245,7 +253,15 @@ class PersonAccountLinkSerializer(serializers.ModelSerializer):
         ]
 
     def get_verified_by_email(self, obj):
+        if not self.context.get('include_emails', True):
+            return None
         return obj.verified_by.email if obj.verified_by else None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self.context.get('include_emails', True):
+            data['user_email'] = None
+        return data
 
 
 class RelationshipClaimSerializer(serializers.ModelSerializer):
@@ -267,4 +283,12 @@ class RelationshipClaimSerializer(serializers.ModelSerializer):
         ]
 
     def get_reviewed_by_email(self, obj):
+        if not self.context.get('include_emails', True):
+            return None
         return obj.reviewed_by.email if obj.reviewed_by else None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self.context.get('include_emails', True):
+            data['proposed_by_email'] = None
+        return data

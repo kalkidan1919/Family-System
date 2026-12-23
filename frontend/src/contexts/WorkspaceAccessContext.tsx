@@ -12,6 +12,9 @@ export interface SubscriptionStatusSummary {
 
 export interface WorkspaceAccessState {
   loading: boolean;
+  accessDenied: boolean;
+  accessErrorCode: string;
+  accessErrorMessage: string;
   familyName: string;
   coverImageUrl: string;
   roleCode: string;
@@ -32,6 +35,9 @@ export interface WorkspaceAccessState {
 
 const DEFAULT_ACCESS: WorkspaceAccessState = {
   loading: true,
+  accessDenied: false,
+  accessErrorCode: "",
+  accessErrorMessage: "",
   familyName: "",
   coverImageUrl: "",
   roleCode: "",
@@ -85,6 +91,9 @@ export function WorkspaceAccessProvider({
         const access = res.data.my_access || {};
         setState({
           loading: false,
+          accessDenied: false,
+          accessErrorCode: "",
+          accessErrorMessage: "",
           familyName: res.data.name || fallbackName,
           coverImageUrl: res.data.cover_image_url || "",
           roleCode: access.role_code || "",
@@ -108,6 +117,9 @@ export function WorkspaceAccessProvider({
         setState({
           ...DEFAULT_ACCESS,
           loading: false,
+          accessDenied: true,
+          accessErrorCode: res.error?.code || "ACCESS_DENIED",
+          accessErrorMessage: res.error?.message || "You do not have access to this family workspace.",
           familyName: fallbackName,
         });
       }

@@ -324,7 +324,7 @@ export default function PublicEventRsvpPage() {
                     className={`flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-xs font-semibold transition ${
                       guest.rsvp_status === "TENTATIVE"
                         ? "bg-[#C18B58] text-white shadow-sm"
-                        : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:border-[#C18B58]"
+                        : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
                     }`}
                   >
                     <HelpCircle className="h-4 w-4" />

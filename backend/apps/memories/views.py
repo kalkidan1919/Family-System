@@ -159,7 +159,27 @@ class MemoryTrashView(APIView):
                     {"success": False, "error": {"code": "FORBIDDEN", "message": "Admin authorization required to permanently purge."}},
                     status=status.HTTP_403_FORBIDDEN,
                 )
-            Memory.objects.filter(family=family, status=Memory.MemoryStatus.TRASHED).delete()
+            trashed_qs = Memory.objects.filter(family=family, status=Memory.MemoryStatus.TRASHED)
+            trashed_items = list(trashed_qs.values('id', 'media_asset_id', 'media_url'))
+            asset_ids = {row['media_asset_id'] for row in trashed_items if row['media_asset_id']}
+            trashed_urls = [row['media_url'] for row in trashed_items if row['media_url']]
+
+            from apps.media_storage.models import MediaAsset
+            from apps.media_storage.services import delete_media_asset_and_file
+            if trashed_urls:
+                extra_asset_ids = MediaAsset.objects.filter(
+                    family=family,
+                    public_url__in=trashed_urls,
+                ).values_list('id', flat=True)
+                asset_ids.update(extra_asset_ids)
+
+            trashed_qs.delete()
+
+            for aid in asset_ids:
+                asset = MediaAsset.objects.filter(id=aid, family=family).first()
+                if asset and not asset.memories.exists():
+                    delete_media_asset_and_file(asset)
+
             return success_response(message="Archive trash permanently emptied.")
 
         memory = Memory.objects.filter(id=memory_id, family=family, status=Memory.MemoryStatus.TRASHED).first()
@@ -349,6 +369,9 @@ def store_memory_media_file(
             is_quarantined=is_quarantined,
         )
 
+    from apps.media_storage.services import emit_storage_threshold_notifications
+    emit_storage_threshold_notifications(family, actor=user)
+
     return {
         "media_asset_id": str(asset.id),
         "url": media_url,
@@ -413,9 +436,20 @@ class MemoryMediaServeView(APIView):
         if not family:
             raise Http404("Family not found.")
 
+        from apps.media_storage.models import MediaAsset
         from apps.media_storage.object_store import open_storage_response
+
+        storage_key = f"memories/{family.id}/{filename}"
+        asset = MediaAsset.objects.filter(family=family, storage_key=storage_key).first()
+        resolved_mime = None
+        if asset and asset.mime_type and asset.mime_type != 'application/octet-stream':
+            resolved_mime = asset.mime_type.split(';')[0].strip()
+        elif asset and asset.media_type == MediaAsset.MediaType.AUDIO and filename.lower().endswith('.webm'):
+            resolved_mime = 'audio/webm'
+
         return open_storage_response(
-            f"memories/{family.id}/{filename}",
+            storage_key,
+            content_type=resolved_mime,
             range_header=request.headers.get('Range'),
         )
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, Bell, User as UserIcon, LogOut, Settings, LifeBuoy, Menu } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
@@ -30,21 +30,29 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
     events: any[];
   } | null>(null);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const userMenuContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 2) {
       setSearchResults(null);
+      setSearchError(null);
       return;
     }
     let active = true;
     const timer = setTimeout(async () => {
       setSearching(true);
+      setSearchError(null);
       const res = await apiRequest(`/api/v1/families/by-slug/${familySlug}/search/?q=${encodeURIComponent(q)}`);
       if (!active) return;
       setSearching(false);
       if (res.success && res.data) {
         setSearchResults(res.data);
+      } else {
+        setSearchResults(null);
+        setSearchError(tr(res.error?.message || "Search temporarily unavailable."));
       }
     }, 250);
     return () => {
@@ -52,6 +60,33 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
       clearTimeout(timer);
     };
   }, [searchQuery, familySlug]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (searchContainerRef.current && target && !searchContainerRef.current.contains(target)) {
+        setSearchResults(null);
+        setSearchError(null);
+      }
+      if (userMenuContainerRef.current && target && !userMenuContainerRef.current.contains(target)) {
+        setUserDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSearchResults(null);
+        setSearchError(null);
+        setUserDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   const loadTopBar = useCallback(async () => {
     const [uRes, mRes] = await Promise.all([
@@ -121,7 +156,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
         </button>
 
         {/* Search Input */}
-        <div className="w-44 sm:w-80 lg:w-96 relative">
+        <div ref={searchContainerRef} className="w-44 sm:w-80 lg:w-96 relative">
           <Search className="w-4 h-4 text-charcoal-400 dark:text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -131,15 +166,18 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
               if (e.key === "Escape") {
                 setSearchQuery("");
                 setSearchResults(null);
+                setSearchError(null);
               }
             }}
             placeholder={t("nav.searchPlaceholder")}
             className="w-full pl-9 pr-4 py-2 rounded-lg border border-border dark:border-[#2D2D34] text-xs text-charcoal-900 dark:text-[#FAFAFA] bg-ivory-50/50 dark:bg-[#1C1C22] placeholder:text-[#7A7A7A] dark:placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-gold-500"
           />
-          {searchQuery.trim().length >= 2 && (
+          {searchQuery.trim().length >= 2 && (searching || searchError || searchResults !== null) && (
             <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto p-2 text-xs">
               {searching ? (
                 <p className="p-3 text-center text-[#736B5E] dark:text-[#A1A1AA]">{tr("Searching...")}</p>
+              ) : searchError ? (
+                <p className="p-3 text-center text-red-600 dark:text-red-400">{searchError}</p>
               ) : !searchResults ||
                 (searchResults.persons.length === 0 &&
                   searchResults.stories.length === 0 &&
@@ -248,7 +286,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
         </Link>
 
         {/* User Profile Menu */}
-        <div className="relative">
+        <div ref={userMenuContainerRef} className="relative">
           <button
             onClick={() => setUserDropdownOpen(!userDropdownOpen)}
             className="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-ivory-100 dark:hover:bg-[#1C1C22] transition-colors"

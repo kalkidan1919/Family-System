@@ -51,12 +51,11 @@ export default function EventQrManagementPage() {
         const cached = typeof window !== "undefined" ? localStorage.getItem(`kinkeep_event_qr_${evUuid}`) : null;
         if (cached) {
           // Verify the cached token is still active (not revoked, expired, or maxed out)
-          const inspectRes = await apiRequest(`/api/v1/guest-uploads/public/qr/inspect/`, {
-            method: "POST",
-            body: JSON.stringify({ qr_token: cached }),
-          });
+          const inspectRes = await apiRequest(
+            `/api/v1/guest-uploads/public/qr/${encodeURIComponent(cached)}/`
+          );
           if (!mounted) return;
-          if (inspectRes.success && inspectRes.data?.is_valid) {
+          if (inspectRes.success && inspectRes.data?.valid) {
             setGuestToken(cached);
             setLoading(false);
             return;
@@ -201,7 +200,7 @@ export default function EventQrManagementPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9] dark:bg-[#0B0B0D]">
         <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
       </div>
     );
@@ -213,14 +212,14 @@ export default function EventQrManagementPage() {
   const gregLabel = start.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA]">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 print:hidden">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/events/${eventData?.slug || eventId}`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -267,7 +266,7 @@ export default function EventQrManagementPage() {
 
       <div className="mx-auto max-w-5xl px-6 py-8 md:px-10">
         {/* Controls Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EAE3D6] pb-6 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-6 print:hidden">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 rounded-xl bg-[#EFE9DF] p-1">
               <button
@@ -275,7 +274,7 @@ export default function EventQrManagementPage() {
                 onClick={() => setCardMode("tent")}
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
                   cardMode === "tent"
-                    ? "bg-white text-[#2B2B2B] shadow-sm"
+                    ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
@@ -287,7 +286,7 @@ export default function EventQrManagementPage() {
                 onClick={() => setCardMode("slideshow")}
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
                   cardMode === "slideshow"
-                    ? "bg-white text-[#2B2B2B] shadow-sm"
+                    ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
@@ -302,7 +301,7 @@ export default function EventQrManagementPage() {
                 onClick={() => setQrTarget("upload")}
                 className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
                   qrTarget === "upload"
-                    ? "bg-white text-[#2B2B2B] shadow-sm"
+                    ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
@@ -313,7 +312,7 @@ export default function EventQrManagementPage() {
                 onClick={() => setQrTarget("event")}
                 className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
                   qrTarget === "event"
-                    ? "bg-white text-[#2B2B2B] shadow-sm"
+                    ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
                     : "text-[#736B5E] hover:text-[#2B2B2B]"
                 }`}
               >
@@ -326,7 +325,7 @@ export default function EventQrManagementPage() {
             <button
               type="button"
               onClick={handleCopyLink}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
             >
               {copiedLink ? <Check className="h-3.5 w-3.5 text-[#4A7C59]" /> : <Copy className="h-3.5 w-3.5 text-[#C18B58]" />}
               <span>{copiedLink ? tr("Link Copied") : tr("Copy Link")}</span>
@@ -336,7 +335,7 @@ export default function EventQrManagementPage() {
               type="button"
               onClick={handleRegenerate}
               disabled={isRegenerating}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E] hover:text-[#9A3B3B] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#9A3B3B] disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isRegenerating ? "animate-spin" : ""}`} />
               <span>{tr("Reset Token")}</span>
@@ -353,13 +352,13 @@ export default function EventQrManagementPage() {
         {/* Printable Card Area */}
         <div className="mt-8 flex justify-center">
           {cardMode === "tent" ? (
-            <div className="relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-[#C18B58]/40 bg-white p-8 text-center shadow-xl print:border print:shadow-none">
-              <div className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#FAF5EE] px-4 py-1 text-xs font-semibold text-[#C18B58]">
+            <div className="relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-[#C18B58]/40 bg-white dark:bg-[#141417] p-8 text-center shadow-xl print:border print:shadow-none">
+              <div className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-4 py-1 text-xs font-semibold text-[#C18B58]">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>{tr("KinKeep Family Archive")}</span>
               </div>
 
-              <h2 className="mt-4 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B]">
+              <h2 className="mt-4 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {eventData?.title}
               </h2>
               {eventData?.title_amharic && (
@@ -367,11 +366,11 @@ export default function EventQrManagementPage() {
                   {eventData.title_amharic}
                 </p>
               )}
-              <p className="mt-1 text-[11px] text-[#736B5E]">
+              <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                 {gregLabel} · {ethLabel}
               </p>
               {eventData?.location_name && (
-                <p className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] text-[#736B5E]">
+                <p className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                   <MapPin className="h-3 w-3 text-[#C18B58]" />
                   <span>{eventData.location_name}</span>
                 </p>
@@ -379,23 +378,23 @@ export default function EventQrManagementPage() {
 
               <div className="mx-auto my-5 h-px w-24 bg-[#EAE3D6]" />
 
-              <div className="mx-auto flex w-fit items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-white p-4 shadow-inner">
+              <div className="mx-auto flex w-fit items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-white dark:bg-[#141417] p-4 shadow-inner">
                 <RealQRCode value={activeQrUrl} size={220} />
               </div>
 
               <div className="mt-5 space-y-1">
-                <p className="font-serif text-sm font-bold text-[#2B2B2B]">
+                <p className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {qrTarget === "upload"
                     ? "Point Your Phone Camera to Upload Photos"
                     : "Scan to Open Event Details & Directions"}
                 </p>
-                <p className="text-[11px] text-[#736B5E]">
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                   Hosted by {eventData?.host?.full_name || eventData?.host_name || "Family Host"}
                 </p>
               </div>
 
-              <div className="mt-5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-2.5 text-[10px] text-[#736B5E] break-all">
-                <span className="font-mono font-semibold text-[#2B2B2B]">{activeQrUrl}</span>
+              <div className="mt-5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 text-[10px] text-[#736B5E] dark:text-[#A1A1AA] break-all">
+                <span className="font-mono font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{activeQrUrl}</span>
               </div>
             </div>
           ) : (
@@ -410,7 +409,7 @@ export default function EventQrManagementPage() {
                 {gregLabel} · {ethLabel}
               </p>
 
-              <div className="mt-8 flex items-center justify-center rounded-2xl bg-white p-6 shadow-2xl">
+              <div className="mt-8 flex items-center justify-center rounded-2xl bg-white dark:bg-[#141417] p-6 shadow-2xl">
                 <RealQRCode value={activeQrUrl} size={260} />
               </div>
 

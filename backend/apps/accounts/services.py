@@ -40,12 +40,16 @@ class GoogleAuthError(Exception):
         self.status_code = status_code
 
 
+def _jwt_secret() -> str:
+    return getattr(settings, 'SECRET_KEY', 'dev_jwt_secret')
+
+
 def hash_token(token: str) -> str:
     """Computes SHA-256 hash of a raw token string for secure database storage."""
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 
-def generate_access_token(user: User) -> str:
+def generate_access_token(user: User, session_id: str | None = None) -> str:
     """Issues a short-lived signed JWT access token containing user claims."""
     now = timezone.now()
     payload = {
@@ -54,14 +58,22 @@ def generate_access_token(user: User) -> str:
         'full_name': user.full_name,
         'is_staff': user.is_staff,
         'is_superuser': user.is_superuser,
+        'token_version': int(user.token_version or 1),
         'iat': int(now.timestamp()),
         'exp': int((now + ACCESS_LIFETIME).timestamp()),
         'token_type': 'access',
     }
-    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    if session_id:
+        payload['sid'] = str(session_id)
+    return jwt.encode(payload, _jwt_secret(), algorithm=JWT_ALGORITHM)
 
 
-def create_user_session(user: User, ip_address=None, user_agent=None) -> tuple[str, str]:
+def create_user_session(
+    user: User,
+    ip_address=None,
+    user_agent=None,
+    remember_me: bool = False,
+) -> tuple[str, str]:
     """
     Creates a new authenticated session:
     Returns (raw_refresh_token, access_token).
@@ -69,9 +81,20 @@ def create_user_session(user: User, ip_address=None, user_agent=None) -> tuple[s
     """
     raw_refresh_token = secrets.token_urlsafe(64)
     token_hash = hash_token(raw_refresh_token)
-    expires_at = timezone.now() + REFRESH_LIFETIME
+    if remember_me:
+        lifetime = timedelta(days=30)
+    else:
+        lifetime = REFRESH_LIFETIME
+        try:
+            from apps.platform_admin.services import get_platform_settings_dict
+            hours = int(get_platform_settings_dict().get('session_timeout_hours') or 0)
+            if hours > 0:
+                lifetime = timedelta(hours=hours)
+        except Exception:
+            pass
+    expires_at = timezone.now() + lifetime
 
-    UserSession.objects.create(
+    session = UserSession.objects.create(
         user=user,
         refresh_token_hash=token_hash,
         ip_address=ip_address,
@@ -79,7 +102,7 @@ def create_user_session(user: User, ip_address=None, user_agent=None) -> tuple[s
         expires_at=expires_at,
     )
 
-    access_token = generate_access_token(user)
+    access_token = generate_access_token(user, session_id=str(session.id))
     return raw_refresh_token, access_token
 
 
@@ -90,7 +113,7 @@ def rotate_refresh_token(raw_refresh_token: str, ip_address=None, user_agent=Non
     """
     old_hash = hash_token(raw_refresh_token)
     try:
-        session = UserSession.objects.get(
+        session = UserSession.objects.select_related('user').get(
             refresh_token_hash=old_hash,
             is_revoked=False,
             expires_at__gt=timezone.now()
@@ -98,24 +121,33 @@ def rotate_refresh_token(raw_refresh_token: str, ip_address=None, user_agent=Non
     except UserSession.DoesNotExist:
         raise ValueError("Invalid or expired refresh token.")
 
-    # Check if user is active
     if not session.user.is_active:
         session.is_revoked = True
         session.save(update_fields=['is_revoked'])
-        raise ValueError("Account is suspended or deactivated.")
+        raise ValueError("Account is suspended, deactivated, or unverified.")
 
-    # Revoke old session immediately
+    # Preserve extended remember-me window across rotations if original TTL > 7 days
+    remaining = session.expires_at - timezone.now()
+    remember_me = remaining > timedelta(days=8)
+
     session.is_revoked = True
     session.save(update_fields=['is_revoked'])
 
-    # Issue new session
-    return create_user_session(session.user, ip_address=ip_address, user_agent=user_agent)
+    return create_user_session(session.user, ip_address=ip_address, user_agent=user_agent, remember_me=remember_me)
 
 
 def revoke_session(raw_refresh_token: str) -> bool:
     """Revokes a session by refresh token hash (used on logout)."""
     token_hash = hash_token(raw_refresh_token)
     updated = UserSession.objects.filter(refresh_token_hash=token_hash).update(is_revoked=True)
+    return updated > 0
+
+
+def revoke_session_by_id(user: User, session_id: str) -> bool:
+    """Revokes an active session by its UUID id (derived from JWT sid claim)."""
+    if not session_id:
+        return False
+    updated = UserSession.objects.filter(id=session_id, user=user, is_revoked=False).update(is_revoked=True)
     return updated > 0
 
 
@@ -384,19 +416,24 @@ def send_password_reset_email(user: User, raw_token: str) -> None:
 
 
 def verify_email_token_or_code(token_or_code: str, email: str | None = None) -> User:
-    """Verifies user email via 6-digit OTP code or URL token string."""
+    """Verifies user email via 6-digit OTP code (bound to email + brute-force lockout) or URL token string."""
     now = timezone.now()
     cleaned = (token_or_code or '').strip()
     if not cleaned:
         raise ValueError("Verification code or token is required.")
 
+    is_otp = len(cleaned) == 6 and cleaned.isdigit()
+    cleaned_email = (email or '').strip().lower()
+    if is_otp and not cleaned_email:
+        raise ValueError("Email address is required when verifying with a 6-digit verification code.")
+
     base_qs = EmailVerificationToken.objects.select_related('user').filter(
         user__deleted_at__isnull=True
     )
-    if email:
-        base_qs = base_qs.filter(user__email=email.strip().lower())
+    if cleaned_email:
+        base_qs = base_qs.filter(user__email=cleaned_email)
 
-    if len(cleaned) == 6 and cleaned.isdigit():
+    if is_otp:
         matching_qs = base_qs.filter(code=cleaned)
     else:
         hashed = hash_token(cleaned)
@@ -405,6 +442,20 @@ def verify_email_token_or_code(token_or_code: str, email: str | None = None) -> 
     token_rec = matching_qs.filter(used_at__isnull=True, expires_at__gt=now).order_by('-created_at').first()
 
     if not token_rec:
+        if is_otp and cleaned_email:
+            active_token = (
+                base_qs.filter(used_at__isnull=True, expires_at__gt=now)
+                .order_by('-created_at')
+                .first()
+            )
+            if active_token:
+                active_token.failed_attempts = int(active_token.failed_attempts or 0) + 1
+                if active_token.failed_attempts >= 5:
+                    active_token.used_at = now
+                    active_token.save(update_fields=['failed_attempts', 'used_at'])
+                    raise ValueError("Too many invalid verification attempts. Please request a new code.")
+                active_token.save(update_fields=['failed_attempts'])
+
         latest_match = matching_qs.order_by('-created_at').first()
         if latest_match:
             if latest_match.used_at is not None:
@@ -617,7 +668,12 @@ def authenticate_or_register_google_user(
             if not user.is_verified or user.status == User.AccountStatus.PENDING:
                 user.is_verified = True
                 user.status = User.AccountStatus.ACTIVE
-                update_fields.extend(['is_verified', 'status'])
+                # Clear any attacker-planted unverified password before Google verification
+                user.set_unusable_password()
+                update_fields.extend(['is_verified', 'status', 'password'])
+                EmailVerificationToken.objects.filter(
+                    user=user, used_at__isnull=True
+                ).update(used_at=timezone.now())
             if not user.full_name:
                 user.full_name = full_name
                 update_fields.append('full_name')
@@ -677,11 +733,22 @@ def reset_password_with_token(raw_token: str, new_password: str) -> User:
 
     user = token_rec.user
     user.set_password(new_password)
-    user.save(update_fields=['password'])
+    user.token_version = int(user.token_version or 1) + 1
+    user.save(update_fields=['password', 'token_version'])
 
     token_rec.used_at = now
     token_rec.save(update_fields=['used_at'])
 
-    # Security measure: Revoke all existing sessions on password change
+    # Security measure: Revoke all existing sessions and access tokens on password reset
     UserSession.objects.filter(user=user, is_revoked=False).update(is_revoked=True)
     return user
+
+
+def change_user_password(user: User, new_password: str, ip_address=None, user_agent=None) -> tuple[str, str]:
+    """Updates password, invalidates prior sessions/JWTs, and issues a fresh session for current client."""
+    with transaction.atomic():
+        user.set_password(new_password)
+        user.token_version = int(user.token_version or 1) + 1
+        user.save(update_fields=['password', 'token_version', 'updated_at'])
+        UserSession.objects.filter(user=user, is_revoked=False).update(is_revoked=True)
+    return create_user_session(user, ip_address=ip_address, user_agent=user_agent)

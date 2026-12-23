@@ -303,7 +303,7 @@ function VerifyEmailContent() {
 
 function VerifyEmailFallback() {
   const { tr } = useLanguage();
-  return <div className="p-12 text-center text-sm text-[#5A5A5A]">{tr("Loading verification...")}</div>;
+  return <div className="p-12 text-center text-sm text-[#5A5A5A] dark:text-[#A1A1AA]">{tr("Loading verification...")}</div>;
 }
 
 export default function VerifyEmailPage() {

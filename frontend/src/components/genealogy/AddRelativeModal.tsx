@@ -208,7 +208,7 @@ export function AddRelativeModal({
             type="button"
             onClick={onClose}
             aria-label={tr("Close")}
-            className="text-[#7A7A7A] hover:text-[#2B2B2B] dark:hover:text-white"
+            className="text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>

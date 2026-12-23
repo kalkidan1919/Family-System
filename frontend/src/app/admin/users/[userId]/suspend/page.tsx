@@ -77,7 +77,7 @@ export default function AccountSuspensionPage() {
       <div className="flex items-center gap-3">
         <Link
           href={`/admin/users/${userId}`}
-          className="rounded-lg p-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+          className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
@@ -85,7 +85,7 @@ export default function AccountSuspensionPage() {
           <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
             {tr("Security & Access Controls")}
           </p>
-          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">
+          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {isSuspended ? tr("Restore Account Access") : tr("Suspend Account Access")}
           </h1>
         </div>
@@ -100,25 +100,25 @@ export default function AccountSuspensionPage() {
         )}
 
         {successMsg ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center shadow-sm">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-6 w-6" />
             </div>
-            <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">{successMsg}</h2>
-            <p className="mt-1 text-xs text-[#736B5E]">{tr("Audit log recorded. Returning to user profile...")}</p>
+            <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{successMsg}</h2>
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Audit log recorded. Returning to user profile...")}</p>
           </div>
         ) : user ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FAF5EE] text-[#C18B58]">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
               <ShieldAlert className="h-6 w-6" />
             </div>
 
-            <h2 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B]">
+            <h2 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {isSuspended ? `${tr("Reactivate")} ${user.full_name}?` : `${tr("Suspend")} ${user.full_name}?`}
             </h2>
-            <p className="mt-1 text-xs font-mono text-[#736B5E]">{user.email}</p>
+            <p className="mt-1 text-xs font-mono text-[#736B5E] dark:text-[#A1A1AA]">{user.email}</p>
 
-            <p className="mt-3 text-xs leading-relaxed text-[#736B5E]">
+            <p className="mt-3 text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA]">
               {isSuspended
                 ? tr("This account will regain authentication access immediately. Existing family memberships and subscriptions remain unchanged.")
                 : tr("All active sessions for this user will be revoked immediately and sign-in will be blocked until reactivated. Family data is preserved.")}
@@ -126,7 +126,7 @@ export default function AccountSuspensionPage() {
 
             <form onSubmit={handleAction} className="mt-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Audit Reason")}
                 </label>
                 <input
@@ -134,16 +134,16 @@ export default function AccountSuspensionPage() {
                   required
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
 
-              <label className="flex items-start gap-2 text-xs text-[#5A5A5A]">
+              <label className="flex items-start gap-2 text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
                 <input
                   type="checkbox"
                   checked={confirmed}
                   onChange={(e) => setConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8]"
+                  className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C]"
                 />
                 <span>
                   {tr("I confirm I want to")}{" "}
@@ -156,7 +156,7 @@ export default function AccountSuspensionPage() {
               <div className="flex items-center justify-end gap-3 pt-4">
                 <Link
                   href={`/admin/users/${userId}`}
-                  className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
                 >
                   {tr("Cancel")}
                 </Link>

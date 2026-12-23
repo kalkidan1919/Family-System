@@ -148,7 +148,10 @@ export default function WorkspaceSettingsPage() {
 
     const effectiveApproval = privacyMode === "STRICT_PRIVATE" ? "ADMIN_APPROVAL" : approvalMode;
     const effectiveMaskMinors = privacyMode === "STRICT_PRIVATE" ? true : maskMinors;
-    const effectiveCrossDiscovery = privacyMode === "RESTRICTED" ? true : false;
+    const effectiveCrossDiscovery =
+      privacyMode === "STRICT_PRIVATE" || privacyMode === "PRIVATE"
+        ? false
+        : allowCrossSpaceDiscovery;
     const effectiveCrossLinking = privacyMode === "STRICT_PRIVATE" ? false : allowCrossSpaceLinking;
 
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}`, {
@@ -431,17 +434,17 @@ export default function WorkspaceSettingsPage() {
                     <option value="RESTRICTED">{tr("Extended Kinship Discoverable (Search & Join Requests)")}</option>
                     <option value="STRICT_PRIVATE">{tr("Strict Private (Admin Approval + Masked Minors)")}</option>
                   </select>
-                  <p className="text-[11px] text-[#7A7A7A] mt-1">
+                  <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-1">
                     {tr("All KinKeep Family Spaces are invite-only and isolated from non-members.")}
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2B2B] mb-2">
+                  <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-2">
                     {tr("Tree Edit Verification Policy")}
                   </label>
                   <div className="space-y-2">
-                    <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/40">
+                    <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] dark:border-[#34343C] cursor-pointer hover:bg-[#F6F1E9]/40">
                       <input
                         type="radio"
                         name="approval"
@@ -450,16 +453,16 @@ export default function WorkspaceSettingsPage() {
                         className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
                       />
                       <div className="ml-3 text-xs">
-                        <span className="font-semibold text-[#2B2B2B]">
+                        <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           {tr("Require Admin Review for Tree Changes (Recommended)")}
                         </span>
-                        <p className="text-[11px] text-[#5A5A5A] mt-0.5">
+                        <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
                           {tr("Changes by contributors enter a review proposal queue before merging into the main tree.")}
                         </p>
                       </div>
                     </label>
 
-                    <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] cursor-pointer hover:bg-[#F6F1E9]/40">
+                    <label className="flex items-start p-3 rounded-md border border-[#D5C9B8] dark:border-[#34343C] cursor-pointer hover:bg-[#F6F1E9]/40">
                       <input
                         type="radio"
                         name="approval"
@@ -468,10 +471,10 @@ export default function WorkspaceSettingsPage() {
                         className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
                       />
                       <div className="ml-3 text-xs">
-                        <span className="font-semibold text-[#2B2B2B]">
+                        <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           {tr("Immediate Merge (Collaborative Mode)")}
                         </span>
-                        <p className="text-[11px] text-[#5A5A5A] mt-0.5">
+                        <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
                           {tr("Editors can directly update the family tree without waiting for approval.")}
                         </p>
                       </div>
@@ -485,9 +488,9 @@ export default function WorkspaceSettingsPage() {
                       type="checkbox"
                       checked={maskMinors}
                       onChange={(e) => setMaskMinors(e.target.checked)}
-                      className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                      className="h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
                     />
-                    <span className="text-xs text-[#2B2B2B] font-medium">
+                    <span className="text-xs text-[#2B2B2B] dark:text-[#FAFAFA] font-medium">
                       {tr("Mask exact birth dates and location for living minors from non-admin relatives")}
                     </span>
                   </label>
@@ -497,13 +500,13 @@ export default function WorkspaceSettingsPage() {
                       type="checkbox"
                       checked={allowCrossSpaceLinking}
                       onChange={(e) => setAllowCrossSpaceLinking(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
                     />
                     <div className="text-xs">
-                      <span className="text-[#2B2B2B] font-medium block">
+                      <span className="text-[#2B2B2B] dark:text-[#FAFAFA] font-medium block">
                         {tr("Allow Cross-Space Person Identity Linking")}
                       </span>
-                      <span className="text-[11px] text-[#5A5A5A]">
+                      <span className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
                         {tr("Permits verified cross-family identity links without sharing private stories, media, or billing.")}
                       </span>
                     </div>
@@ -514,13 +517,13 @@ export default function WorkspaceSettingsPage() {
                       type="checkbox"
                       checked={allowCrossSpaceDiscovery}
                       onChange={(e) => setAllowCrossSpaceDiscovery(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
                     />
                     <div className="text-xs">
-                      <span className="text-[#2B2B2B] font-medium block">
+                      <span className="text-[#2B2B2B] dark:text-[#FAFAFA] font-medium block">
                         {tr("Allow Cross-Space Family Relationship Discovery")}
                       </span>
-                      <span className="text-[11px] text-[#5A5A5A]">
+                      <span className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
                         {tr("Optional cross-space path hints only between verified linked workspaces (off by default; does not expose private records).")}
                       </span>
                     </div>
@@ -529,19 +532,19 @@ export default function WorkspaceSettingsPage() {
               </div>
 
               {/* 3. CULTURAL HERITAGE PREFERENCES */}
-              <div className="bg-white rounded-xl p-6 sm:p-8 border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
-                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] pb-3 border-b border-[#F6F1E9]">
+              <div className="bg-white dark:bg-[#141417] rounded-xl p-6 sm:p-8 border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
+                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] pb-3 border-b border-[#F6F1E9] dark:border-[#242429]">
                   {tr("Ethiopian Heritage & Localization")}
                 </h2>
 
                 <div>
-                  <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                  <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                     {tr("Kinship Naming Display")}
                   </label>
                   <select
                     value={languageMode}
                     onChange={(e) => setLanguageMode(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                    className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#141417] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
                     <option value="AMHARIC_ENGLISH">{tr("Dual: English & Amharic (e.g. Grandmother / አያት)")}</option>
                     <option value="ENGLISH_ONLY">{tr("English Only (e.g. Grandmother)")}</option>
@@ -582,14 +585,14 @@ export default function WorkspaceSettingsPage() {
                   <div className="pt-2 flex flex-wrap gap-3">
                     <Link
                       href={`/${slug}/legacy`}
-                      className="px-3.5 py-2 rounded-md border border-red-300 text-xs font-medium text-red-800 bg-white hover:bg-red-50 transition-colors"
+                      className="px-3.5 py-2 rounded-md border border-red-300 text-xs font-medium text-red-800 bg-white dark:bg-[#141417] hover:bg-red-50 transition-colors"
                     >
                       {tr("Manage Ownership Succession")} &rarr;
                     </Link>
                     <button
                       type="button"
                       onClick={handleArchiveWorkspace}
-                      className="px-3.5 py-2 rounded-md border border-red-400 bg-white hover:bg-red-50 text-red-700 text-xs font-medium transition-colors"
+                      className="px-3.5 py-2 rounded-md border border-red-400 bg-white dark:bg-[#141417] hover:bg-red-50 text-red-700 text-xs font-medium transition-colors"
                     >
                       {tr("Archive Family Workspace")}
                     </button>

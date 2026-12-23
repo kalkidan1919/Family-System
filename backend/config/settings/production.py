@@ -1,8 +1,12 @@
 import os
+from django.core.exceptions import ImproperlyConfigured
 import dj_database_url
 from .base import *
 
 DEBUG = False
+
+if not SECRET_KEY or SECRET_KEY.startswith('django-insecure-'):
+    raise ImproperlyConfigured("A strong non-default SECRET_KEY environment variable must be configured in production.")
 
 # Strict production / staging security settings
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

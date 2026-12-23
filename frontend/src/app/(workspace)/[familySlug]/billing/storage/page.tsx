@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { StorageQuotaBanner } from "@/components/billing/StorageQuotaBanner";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -96,21 +97,22 @@ export default function StorageAllocationPage() {
 
       <div className="mx-auto max-w-5xl px-6 py-8 md:px-10 space-y-8">
         {loading ? (
-          <div className="flex justify-center rounded-3xl border border-[#EAE3D6] bg-white p-14">
+          <div className="flex justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-14">
             <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
           </div>
         ) : (
           <>
+            <StorageQuotaBanner slug={slug} storageData={storageData} />
             {/* Live Storage Gauge Card */}
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <span className="text-xs font-semibold text-[#736B5E]">
+                  <span className="text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA]">
                     Total Vault Utilization ({storageData?.plan_name || "Free Heritage"})
                   </span>
-                  <h2 className="mt-1 font-serif text-3xl font-bold text-[#2B2B2B]">
+                  <h2 className="mt-1 font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {formatSize(usedBytes)}{" "}
-                    <span className="text-base font-normal text-[#736B5E]">
+                    <span className="text-base font-normal text-[#736B5E] dark:text-[#A1A1AA]">
                       used of {limitGb} GB
                     </span>
                   </h2>
@@ -145,7 +147,7 @@ export default function StorageAllocationPage() {
                   />
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-6 text-xs text-[#736B5E]">
+                <div className="mt-4 flex flex-wrap items-center gap-6 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   <div className="flex items-center gap-2">
                     <span className="h-3 w-3 rounded-full bg-[#C18B58]" />
                     <span>Photographs ({formatSize(imageStats.size_bytes)})</span>
@@ -168,58 +170,58 @@ export default function StorageAllocationPage() {
 
             {/* Real Media Breakdown Cards */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] text-[#C18B58]">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
                   <Camera className="h-5 w-5" />
                 </div>
-                <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
+                <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {formatSize(imageStats.size_bytes)}
                 </p>
-                <p className="text-xs font-semibold text-[#2B2B2B]">{tr("Photographs")}</p>
-                <p className="text-[11px] text-[#736B5E]">{imageStats.count} {tr("uploaded file(s)")}</p>
+                <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Photographs")}</p>
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{imageStats.count} {tr("uploaded file(s)")}</p>
               </div>
 
-              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EAF3EC] text-[#4A7C59]">
                   <Volume2 className="h-5 w-5" />
                 </div>
-                <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
+                <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {formatSize(audioStats.size_bytes)}
                 </p>
-                <p className="text-xs font-semibold text-[#2B2B2B]">{tr("Audio Memoirs")}</p>
-                <p className="text-[11px] text-[#736B5E]">{audioStats.count} {tr("recording(s)")}</p>
+                <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Audio Memoirs")}</p>
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{audioStats.count} {tr("recording(s)")}</p>
               </div>
 
-              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] text-[#7B5E7B]">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#7B5E7B]">
                   <FileText className="h-5 w-5" />
                 </div>
-                <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
+                <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {formatSize(docStats.size_bytes)}
                 </p>
-                <p className="text-xs font-semibold text-[#2B2B2B]">{tr("Documents & PDFs")}</p>
-                <p className="text-[11px] text-[#736B5E]">{docStats.count} {tr("file(s)")}</p>
+                <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Documents & PDFs")}</p>
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{docStats.count} {tr("file(s)")}</p>
               </div>
 
-              <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] text-[#B8860B]">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#B8860B]">
                   <Film className="h-5 w-5" />
                 </div>
-                <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
+                <p className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {formatSize(videoStats.size_bytes)}
                 </p>
-                <p className="text-xs font-semibold text-[#2B2B2B]">{tr("Videos")}</p>
-                <p className="text-[11px] text-[#736B5E]">{videoStats.count} {tr("video(s)")}</p>
+                <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Videos")}</p>
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{videoStats.count} {tr("video(s)")}</p>
               </div>
             </div>
 
             {/* Expand Storage CTA */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-3xl border border-[#C18B58]/30 bg-white p-6 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-3xl border border-[#C18B58]/30 bg-white dark:bg-[#141417] p-6 shadow-sm">
               <div>
-                <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
+                <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Need More Family Archive Space?")}
                 </h3>
-                <p className="text-xs text-[#736B5E]">
+                <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Upgrade to Family Roots (25 GB), Dynasty Legacy (100 GB), or Ancestral Archive (1 TB) via Chapa.")}
                 </p>
               </div>

@@ -1,7 +1,17 @@
 import os
+import sys
 from .base import *
 
 DEBUG = True
+
+# Local Windows / developer workstations and automated tests do not run Redis by default.
+if 'test' in sys.argv or os.getenv('USE_REDIS', '').lower() not in ('true', '1'):
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'kinkeep-local-cache',
+        }
+    }
 
 # Check if PostgreSQL driver is available and configured
 HAS_POSTGRES_DRIVER = False

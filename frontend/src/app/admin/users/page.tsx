@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Search,
   Loader2,
@@ -91,15 +92,16 @@ export default function AdminUsersPage() {
   const [noticeBusy, setNoticeBusy] = useState(false);
   const [noticeSentDone, setNoticeSentDone] = useState(false);
 
+  const searchParams = useSearchParams();
+
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const q = new URLSearchParams(window.location.search).get("search");
-      if (q) {
-        setDraftSearch(q);
-        setAppliedFilters((prev) => ({ ...prev, search: q.trim() }));
-      }
+    const q = searchParams.get("search");
+    if (q !== null) {
+      setDraftSearch(q);
+      setAppliedFilters((prev) => ({ ...prev, search: q.trim() }));
+      setPage(1);
     }
-  }, []);
+  }, [searchParams]);
 
   const buildParams = useCallback(
     (includePage = true) => {
@@ -384,7 +386,7 @@ export default function AdminUsersPage() {
             onClick={handleExportCsv}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#E4E4E7] hover:border-[#C18B58] disabled:opacity-50"
           >
-            <Download className="h-3.5 w-3.5 text-[#736B5E]" />
+            <Download className="h-3.5 w-3.5 text-[#736B5E] dark:text-[#A1A1AA]" />
             <span>{exporting ? tr("Exporting...") : tr("Export users")}</span>
           </button>
         </div>
@@ -814,7 +816,7 @@ export default function AdminUsersPage() {
                 type="button"
                 onClick={() => setSuspendModalUser(null)}
                 aria-label={tr("Close")}
-                className="w-7 h-7 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] flex items-center justify-center text-[#736B5E]"
+                className="w-7 h-7 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] flex items-center justify-center text-[#736B5E] dark:text-[#A1A1AA]"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -912,7 +914,7 @@ export default function AdminUsersPage() {
                     type="button"
                     onClick={() => setNoticeModalUser(null)}
                     aria-label={tr("Close")}
-                    className="w-7 h-7 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] flex items-center justify-center text-[#736B5E]"
+                    className="w-7 h-7 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] flex items-center justify-center text-[#736B5E] dark:text-[#A1A1AA]"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>

@@ -17,6 +17,8 @@ class Notification(models.Model):
         INVITE = 'INVITE', 'Invitation'
         EVENT = 'EVENT', 'Family Event'
         PAYMENT = 'PAYMENT', 'Billing & Payments'
+        STORAGE = 'STORAGE', 'Storage Quota'
+        VERIFICATION = 'VERIFICATION', 'Identity & Record Verification'
         PLATFORM_NOTICE = 'PLATFORM_NOTICE', 'Platform Notice'
         SUPPORT = 'SUPPORT', 'Support Update'
 

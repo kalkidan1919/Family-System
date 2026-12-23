@@ -46,7 +46,7 @@ function GoogleCallbackContent() {
       }
 
       const expectedState = getStoredGoogleOAuthState();
-      if (expectedState && state !== expectedState) {
+      if (!expectedState || state !== expectedState) {
         clearStoredGoogleOAuthState();
         setErrorMsg(tr("Security verification failed for Google sign-in. Please try again."));
         return;
@@ -85,9 +85,9 @@ function GoogleCallbackContent() {
   }, [router, searchParams]);
 
   return (
-    <div className="bg-white py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] text-center">
+    <div className="bg-white dark:bg-[#141417] py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] dark:border-[#242429] text-center">
       <Link href="/" className="inline-block mb-4">
-        <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
+        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">KinKeep</span>
       </Link>
 
       {errorMsg ? (
@@ -107,7 +107,7 @@ function GoogleCallbackContent() {
             <div>
               <Link
                 href="/register"
-                className="text-xs font-medium text-[#7A7A7A] hover:text-[#2B2B2B] transition-colors"
+                className="text-xs font-medium text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
               >
                 {tr("Create Account")}
               </Link>
@@ -117,10 +117,10 @@ function GoogleCallbackContent() {
       ) : (
         <div className="space-y-4 py-6">
           <Loader2 className="w-8 h-8 animate-spin text-[#C18B58] mx-auto" />
-          <h2 className="font-serif text-xl font-bold text-[#2B2B2B]">
+          <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Completing Google Sign-In")}
           </h2>
-          <p className="text-xs text-[#5A5A5A] font-light">
+          <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
             {tr("Verifying your Google account and preparing your family workspace...")}
           </p>
         </div>
@@ -131,7 +131,7 @@ function GoogleCallbackContent() {
 
 function GoogleCallbackFallback() {
   const { tr } = useLanguage();
-  return <div className="p-12 text-center text-sm text-[#5A5A5A]">{tr("Signing in with Google...")}</div>;
+  return <div className="p-12 text-center text-sm text-[#5A5A5A] dark:text-[#A1A1AA]">{tr("Signing in with Google...")}</div>;
 }
 
 export default function GoogleCallbackPage() {

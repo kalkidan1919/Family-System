@@ -28,6 +28,7 @@ export default function EventGuestbookPage() {
   const [authorName, setAuthorName] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug || !eventId) return;
@@ -55,7 +56,11 @@ export default function EventGuestbookPage() {
 
   const handleAddEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!authorName.trim() || !message.trim()) return;
+    if (!authorName.trim() || !message.trim()) {
+      setErrorMsg(tr("Please enter your name and blessing message."));
+      return;
+    }
+    setErrorMsg(null);
     setSubmitting(true);
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}/events/${eventId}/guestbook/`, {
       method: "POST",
@@ -69,17 +74,19 @@ export default function EventGuestbookPage() {
       setEntries((prev) => [res.data, ...prev]);
       setMessage("");
       setIsModalOpen(false);
+    } else {
+      setErrorMsg(tr(res.error?.message || "Failed to post your guestbook entry. Please try again."));
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA]">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/events/${eventId}`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -88,7 +95,7 @@ export default function EventGuestbookPage() {
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>{tr("Event Guestbook")}</span>
               </div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {eventTitle} — {tr("Blessings & Wishes")}
               </h1>
             </div>
@@ -111,12 +118,12 @@ export default function EventGuestbookPage() {
             <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
           </div>
         ) : entries.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white p-12 text-center">
+          <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white dark:bg-[#141417] p-12 text-center">
             <BookOpen className="mx-auto h-10 w-10 text-[#C18B58]/60" />
-            <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B]">
+            <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("No guestbook messages yet")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E]">
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("Be the first to leave a blessing or message for this event.")}
             </p>
           </div>
@@ -125,10 +132,10 @@ export default function EventGuestbookPage() {
             {entries.map((entry) => (
               <div
                 key={entry.id}
-                className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm"
+                className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
+                  <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {entry.author_name}
                   </h3>
                   <span className="text-[11px] text-[#A89F91]">
@@ -139,7 +146,7 @@ export default function EventGuestbookPage() {
                     })}
                   </span>
                 </div>
-                <p className="mt-3 font-serif text-xs italic leading-relaxed text-[#2B2B2B]">
+                <p className="mt-3 font-serif text-xs italic leading-relaxed text-[#2B2B2B] dark:text-[#FAFAFA]">
                   &ldquo;{entry.message}&rdquo;
                 </p>
               </div>
@@ -150,40 +157,45 @@ export default function EventGuestbookPage() {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">{tr("Sign Event Guestbook")}</h3>
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Sign Event Guestbook")}</h3>
               <button type="button" onClick={() => setIsModalOpen(false)}>
-                <X className="h-4 w-4 text-[#736B5E]" />
+                <X className="h-4 w-4 text-[#736B5E] dark:text-[#A1A1AA]" />
               </button>
             </div>
             <form onSubmit={handleAddEntry} className="mt-4 space-y-4">
+              {errorMsg && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {errorMsg}
+                </div>
+              )}
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B]">{tr("Your Name")} *</label>
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Your Name")} *</label>
                 <input
                   type="text"
                   required
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs"
+                  className="mt-1 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B]">{tr("Message / Blessing")} *</label>
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Message / Blessing")} *</label>
                 <textarea
                   rows={4}
                   required
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder={tr("Write your congratulations or blessing...")}
-                  className="mt-1 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs"
+                  className="mt-1 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-xs"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 text-xs font-semibold"
                 >
                   {tr("Cancel")}
                 </button>

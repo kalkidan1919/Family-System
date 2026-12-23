@@ -266,7 +266,7 @@ function BillingSuccessContent() {
                   type="button"
                   disabled={downloadingPdf}
                   onClick={handleDownloadPdf}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#EAE3D6] bg-white px-5 py-3 text-xs font-semibold text-[#2B2B2B] transition hover:bg-[#FAF8F5] disabled:opacity-50 dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#F4EDE2]"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#EAE3D6] bg-white px-5 py-3 text-xs font-semibold text-[#2B2B2B] transition hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] disabled:opacity-50 dark:border-[#342B22] dark:bg-[#221C17] dark:text-[#F4EDE2]"
                 >
                   {downloadingPdf ? (
                     <Loader2 className="h-4 w-4 animate-spin text-[#C18B58]" />

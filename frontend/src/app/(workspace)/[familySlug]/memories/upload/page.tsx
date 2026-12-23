@@ -18,6 +18,7 @@ import {
 import { apiRequest } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { StorageQuotaBanner } from "@/components/billing/StorageQuotaBanner";
 
 interface TreePersonOption {
   id: string;
@@ -217,14 +218,14 @@ function UploadMemoryContent() {
   };
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/memories`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -242,14 +243,14 @@ function UploadMemoryContent() {
 
       <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
         {createdMemoryId ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center shadow-lg">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center shadow-lg">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B]">
+            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               Memory Preserved in Vault!
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E]">
+            <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               &ldquo;{title}&rdquo; has been saved to your family archive.
             </p>
 
@@ -262,7 +263,7 @@ function UploadMemoryContent() {
               </Link>
               <Link
                 href={`/${slug}/memories`}
-                className="rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
               >
                 Return to Vault
               </Link>
@@ -270,19 +271,32 @@ function UploadMemoryContent() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-8">
+            <StorageQuotaBanner slug={slug} alwaysShowSummary />
             {error && (
-              <div className="flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
-                <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{error}</span>
+              <div className="rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] dark:bg-red-950/35 px-4 py-3 text-xs text-[#9A3B3B] dark:text-red-200 space-y-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+                {error.toLowerCase().includes("quota") && (
+                  <div className="flex flex-wrap gap-3 pl-6 pt-1">
+                    <Link href={`/${slug}/billing/plans`} className="font-semibold underline hover:text-[#C18B58]">
+                      {tr("Upgrade Plan")}
+                    </Link>
+                    <Link href={`/${slug}/memories/trash`} className="font-semibold underline hover:text-[#C18B58]">
+                      {tr("Manage Trash")}
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
 
             {/* 1. Real File Picker */}
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-              <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 1. Select File to Preserve *
               </h2>
-              <p className="text-xs text-[#736B5E]">
+              <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 Supports PNG, JPG, WebP, GIF, PDF, MP3, WAV, OGG, M4A, MP4, MOV, and WebM up to 50 MB
               </p>
 
@@ -302,20 +316,20 @@ function UploadMemoryContent() {
                     e.preventDefault();
                     handleFileChosen(e.dataTransfer.files?.[0]);
                   }}
-                  className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-[#FAF5EE] p-8 text-center transition hover:border-[#C18B58] hover:bg-[#F3EAD9]"
+                  className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-[#FAF5EE] dark:bg-[#241E17] p-8 text-center transition hover:border-[#C18B58] hover:bg-[#F3EAD9]"
                 >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#C18B58] shadow-sm">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white dark:bg-[#141417] text-[#C18B58] shadow-sm">
                     <Upload className="h-6 w-6" />
                   </div>
-                  <p className="mt-3 text-sm font-semibold text-[#2B2B2B]">
+                  <p className="mt-3 text-sm font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     Drag and drop a file here, or click to choose from your computer
                   </p>
-                  <p className="mt-1 text-xs text-[#736B5E]">
+                  <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                     Real photos, documents, audio memos, or family videos
                   </p>
                 </div>
               ) : (
-                <div className="mt-4 flex items-center justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3">
+                <div className="mt-4 flex items-center justify-between rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3">
                   <div className="flex items-center gap-3">
                     <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg bg-[#EAE3D6]">
                       {mediaType === "IMAGE" && previewUrl ? (
@@ -333,10 +347,10 @@ function UploadMemoryContent() {
                       )}
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-[#2B2B2B]">
+                      <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {selectedFile.name}
                       </p>
-                      <p className="text-[11px] text-[#736B5E]">
+                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                         {formatFileSize(selectedFile.size)} &bull; {mediaType} &bull; Ready to upload
                       </p>
                     </div>
@@ -345,7 +359,7 @@ function UploadMemoryContent() {
                   <button
                     type="button"
                     onClick={handleRemoveFile}
-                    className="rounded-full p-1 text-[#736B5E] hover:bg-white hover:text-[#9A3B3B]"
+                    className="rounded-full p-1 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-white dark:hover:bg-[#1C1C22] hover:text-[#9A3B3B]"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -354,17 +368,17 @@ function UploadMemoryContent() {
             </div>
 
             {/* 2. Metadata & Calendar */}
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-              <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("2. Memory Details & Timeline Context")}
               </h2>
-              <p className="text-xs text-[#736B5E]">
+              <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Anchor this moment in your family history with real dates, locations, and notes")}
               </p>
 
               <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Memory Title *")}
                   </label>
                   <input
@@ -373,12 +387,12 @@ function UploadMemoryContent() {
                     placeholder={tr("Enter a descriptive title for this memory...")}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Memory Type")}
                   </label>
                   <select
@@ -386,7 +400,7 @@ function UploadMemoryContent() {
                     onChange={(e) =>
                       setMediaType(e.target.value as "IMAGE" | "DOCUMENT" | "AUDIO" | "VIDEO")
                     }
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
                     <option value="IMAGE">{tr("Photograph (ፎቶ)")}</option>
                     <option value="DOCUMENT">{tr("Historical Document / Certificate (ሰነድ)")}</option>
@@ -396,7 +410,7 @@ function UploadMemoryContent() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Location / Place Taken")}
                   </label>
                   <input
@@ -404,41 +418,41 @@ function UploadMemoryContent() {
                     placeholder={tr("Addis Ababa, Gondar...")}
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Date Taken (Gregorian)")}
                   </label>
                   <input
                     type="date"
                     value={dateGregorian}
                     onChange={(e) => setDateGregorian(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
-                  <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#736B5E]">
+                  <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                     <input
                       type="checkbox"
                       checked={isApproximateDate}
                       onChange={(e) => setIsApproximateDate(e.target.checked)}
-                      className="rounded border-[#EAE3D6] text-[#C18B58]"
+                      className="rounded border-[#EAE3D6] dark:border-[#242429] text-[#C18B58]"
                     />
                     <span>{tr("Approximate historical date")}</span>
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Ethiopian Calendar Equivalent (Auto-Calculated)")}
                   </label>
-                  <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] px-3.5 py-2.5 text-xs text-[#2B2B2B]">
+                  <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA]">
                     <Calendar className="h-4 w-4 text-[#C18B58] shrink-0" />
                     {ethiopianDate ? (
                       <span>
                         <strong>{ethiopianDate.formattedAmharic}</strong>{" "}
-                        <span className="text-[#736B5E]">({ethiopianDate.formattedEnglish})</span>
+                        <span className="text-[#736B5E] dark:text-[#A1A1AA]">({ethiopianDate.formattedEnglish})</span>
                       </span>
                     ) : (
                       <span className="text-[#A89F91]">
@@ -449,34 +463,34 @@ function UploadMemoryContent() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Story Behind This Memory")}
                   </label>
                   <textarea
                     rows={3}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
             {/* 3. Tag Relatives, Album, and Event */}
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-              <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("3. Tag Relatives, Album & Event")}
               </h2>
 
-              <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[#EAE3D6] pt-5 md:grid-cols-2">
+              <div className="mt-6 grid grid-cols-1 gap-5 border-t border-[#EAE3D6] dark:border-[#242429] pt-5 md:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Assign to Album (Optional)")}
                   </label>
                   <select
                     value={selectedAlbumId}
                     onChange={(e) => setSelectedAlbumId(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
                     <option value="">{tr("No Album (Vault Only)")}</option>
                     {albumOptions.map((alb) => (
@@ -488,13 +502,13 @@ function UploadMemoryContent() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Link to Family Event (Optional)")}
                   </label>
                   <select
                     value={selectedEventId}
                     onChange={(e) => setSelectedEventId(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   >
                     <option value="">{tr("No Event Linked")}</option>
                     {eventOptions.map((ev) => (
@@ -511,7 +525,7 @@ function UploadMemoryContent() {
             <div className="flex items-center justify-between">
               <Link
                 href={`/${slug}/memories`}
-                className="rounded-xl border border-[#EAE3D6] bg-white px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 {tr("Cancel")}
               </Link>

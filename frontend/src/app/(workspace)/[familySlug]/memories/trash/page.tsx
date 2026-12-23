@@ -13,7 +13,7 @@ import {
   AlertCircle,
   FileText,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TrashedItem {
@@ -117,14 +117,14 @@ export default function ArchiveTrashPage() {
   };
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/memories`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -133,7 +133,7 @@ export default function ArchiveTrashPage() {
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>{tr("Archive Trash & Retention")}</span>
               </div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Archive Trash")} ({trashItems.length})
               </h1>
             </div>
@@ -159,10 +159,10 @@ export default function ArchiveTrashPage() {
         )}
 
         {/* Retention Policy Banner */}
-        <div className="flex items-start gap-3 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
+        <div className="flex items-start gap-3 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
           <Info className="mt-0.5 h-5 w-5 text-[#C18B58] flex-shrink-0" />
-          <div className="text-xs text-[#736B5E] leading-relaxed">
-            <p className="font-semibold text-[#2B2B2B]">{tr("30-Day Recovery Guarantee")}</p>
+          <div className="text-xs text-[#736B5E] dark:text-[#A1A1AA] leading-relaxed">
+            <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("30-Day Recovery Guarantee")}</p>
             <p className="mt-1">
               {tr("Items moved to the trash remain recoverable for 30 days before permanent purge. Restoring an item returns it directly to your Memory Vault.")}
             </p>
@@ -171,17 +171,17 @@ export default function ArchiveTrashPage() {
 
         {/* Loading / Empty / Trash List */}
         {loading ? (
-          <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white/80 p-12 text-center">
+          <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/80 p-12 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-            <p className="mt-3 text-xs text-[#736B5E]">{tr("Loading Archive Trash...")}</p>
+            <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading Archive Trash...")}</p>
           </div>
         ) : trashItems.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
             <Trash2 className="mx-auto h-12 w-12 text-[#A89F91]" />
-            <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
+            <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Trash is Empty")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E]">
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("No deleted memories are currently in the trash.")}
             </p>
             <Link
@@ -196,13 +196,13 @@ export default function ArchiveTrashPage() {
             {trashItems.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col gap-4 rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-4 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex items-center gap-4">
                   <div className="flex h-20 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#EAE3D6]">
                     {item.imageUrl ? (
                       <img
-                        src={item.imageUrl}
+                        src={resolveMediaUrl(item.imageUrl)}
                         alt={item.title}
                         className="h-full w-full object-cover opacity-80"
                       />
@@ -211,10 +211,10 @@ export default function ArchiveTrashPage() {
                     )}
                   </div>
                   <div>
-                    <h3 className="font-serif text-sm font-bold text-[#2B2B2B]">
+                    <h3 className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-[#736B5E]">
+                    <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("Deleted")} {item.deletedAt} &bull;{" "}
                       <span className="font-semibold text-[#9A3B3B]">
                         {item.daysRemaining} {tr("days left before purge")}
@@ -238,7 +238,7 @@ export default function ArchiveTrashPage() {
                     type="button"
                     disabled={busyId === item.id}
                     onClick={() => handlePermanentDelete(item.id)}
-                    className="rounded-xl p-2 text-[#736B5E] hover:bg-[#FDF2F2] hover:text-[#9A3B3B] disabled:opacity-50"
+                    className="rounded-xl p-2 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FDF2F2] hover:text-[#9A3B3B] disabled:opacity-50"
                     title={tr("Delete permanently")}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -253,14 +253,14 @@ export default function ArchiveTrashPage() {
       {/* Empty Trash Confirmation Modal */}
       {showEmptyConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-2xl">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FDF2F2] text-[#9A3B3B]">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
+            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Permanently Empty Trash?")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E]">
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("This will permanently delete all items from your family storage. This action cannot be undone.")}
             </p>
 
@@ -268,7 +268,7 @@ export default function ArchiveTrashPage() {
               <button
                 type="button"
                 onClick={() => setShowEmptyConfirm(false)}
-                className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 {tr("Cancel")}
               </button>

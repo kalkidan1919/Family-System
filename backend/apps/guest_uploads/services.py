@@ -39,6 +39,12 @@ def generate_event_qr_token(
     return token_obj, raw_token
 
 
+def _ensure_family_allows_guest_uploads(family):
+    fam_settings = (family.settings or {}) if family else {}
+    if str(fam_settings.get('privacy') or '').upper() == 'STRICT_PRIVATE' or fam_settings.get('allow_guest_uploads') is False:
+        raise ValueError("Guest photo uploads are disabled by this family workspace's privacy settings.")
+
+
 def inspect_event_qr_token(raw_token: str) -> Dict:
     """
     Inspects and validates an event QR token publicly.
@@ -49,6 +55,8 @@ def inspect_event_qr_token(raw_token: str) -> Dict:
 
     if not qr_token or not qr_token.is_valid:
         raise ValueError("This QR code is invalid, expired, or has reached its upload limit.")
+
+    _ensure_family_allows_guest_uploads(qr_token.family)
 
     event = qr_token.event
     if not event.enable_guest_uploads:
@@ -95,10 +103,12 @@ def create_guest_upload_session(
     Initializes a temporary guest upload session for an attendee without requiring an account.
     """
     token_h = hash_token(raw_token)
-    qr_token = EventQRToken.objects.filter(token_hash=token_h).select_related('event').first()
+    qr_token = EventQRToken.objects.filter(token_hash=token_h).select_related('event', 'family').first()
 
     if not qr_token or not qr_token.is_valid:
         raise ValueError("Cannot establish guest session: invalid or expired QR code.")
+
+    _ensure_family_allows_guest_uploads(qr_token.family)
 
     if not qr_token.event.enable_guest_uploads:
         raise ValueError("Guest photo uploads are currently disabled for this event.")

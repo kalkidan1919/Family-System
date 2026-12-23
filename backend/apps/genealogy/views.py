@@ -983,12 +983,13 @@ class PersonDetailView(APIView):
 
         # Account link status for this Person
         link = PersonAccountLink.objects.filter(family=family, person=person).select_related('user').first()
+        can_see_emails = _has_tree_permission(request.family_membership, 'members.view')
         data['account_link'] = (
             {
                 "id": str(link.id),
                 "user_id": str(link.user_id),
                 "user_name": link.user.full_name,
-                "user_email": link.user.email,
+                "user_email": link.user.email if (can_see_emails or link.user_id == request.user.id) else None,
                 "is_verified": link.is_verified,
             }
             if link
@@ -1074,6 +1075,13 @@ class PersonDetailView(APIView):
                     payload={'person_id': str(person.id), 'full_name': person.full_name},
                     status=PendingTreeChange.Status.PENDING,
                 )
+                _notify_tree_managers(
+                    family=family,
+                    actor=request.user,
+                    title="Person Deletion Proposal Submitted",
+                    description=f"{request.user.full_name} proposed removing {person.full_name} from the family tree.",
+                    action_url=f"/{family.slug}/tree/proposals",
+                )
                 return success_response(
                     data=PendingTreeChangeSerializer(proposal).data,
                     message="Person deletion proposal submitted for administrator approval.",
@@ -1086,7 +1094,11 @@ class PersonDetailView(APIView):
 
         person_name = person.full_name
         person_uid = str(person.id)
+        old_avatar = person.avatar_url or ''
         person.delete()
+        if old_avatar and '/person-photo/' in old_avatar:
+            from apps.media_storage.services import delete_storage_asset_by_url
+            delete_storage_asset_by_url(family, old_avatar, expected_prefix='person_photos')
         recompute_family_generations(family.id)
         log_audit_event(
             action=AuditLog.ActionCategory.TREE_PERSON_ADDED,
@@ -1316,6 +1328,13 @@ class ParentChildRelationshipView(APIView):
                 },
                 status=PendingTreeChange.Status.PENDING,
             )
+            _notify_tree_managers(
+                family=family,
+                actor=request.user,
+                title="Relationship Edit Proposal Submitted",
+                description=f"{request.user.full_name} proposed updating {edge.parent.full_name} -> {edge.child.full_name}.",
+                action_url=f"/{family.slug}/tree/proposals",
+            )
             return success_response(
                 data=PendingTreeChangeSerializer(proposal).data,
                 message="Relationship edit proposal submitted for administrator approval.",
@@ -1350,6 +1369,13 @@ class ParentChildRelationshipView(APIView):
                         'child_name': edge.child.full_name,
                     },
                     status=PendingTreeChange.Status.PENDING,
+                )
+                _notify_tree_managers(
+                    family=family,
+                    actor=request.user,
+                    title="Relationship Removal Proposal Submitted",
+                    description=f"{request.user.full_name} proposed removing the link between {edge.parent.full_name} and {edge.child.full_name}.",
+                    action_url=f"/{family.slug}/tree/proposals",
                 )
                 return success_response(
                     data=PendingTreeChangeSerializer(proposal).data,
@@ -1491,6 +1517,13 @@ class PartnerRelationshipView(APIView):
                 }),
                 status=PendingTreeChange.Status.PENDING,
             )
+            _notify_tree_managers(
+                family=family,
+                actor=request.user,
+                title="Partner Relationship Edit Proposed",
+                description=f"{request.user.full_name} proposed updating {edge.person1.full_name} & {edge.person2.full_name}.",
+                action_url=f"/{family.slug}/tree/proposals",
+            )
             return success_response(
                 data=PendingTreeChangeSerializer(proposal).data,
                 message="Partner relationship edit proposal submitted for approval.",
@@ -1527,6 +1560,13 @@ class PartnerRelationshipView(APIView):
                         'person2_name': edge.person2.full_name,
                     },
                     status=PendingTreeChange.Status.PENDING,
+                )
+                _notify_tree_managers(
+                    family=family,
+                    actor=request.user,
+                    title="Partner Removal Proposal Submitted",
+                    description=f"{request.user.full_name} proposed removing the partner link between {edge.person1.full_name} & {edge.person2.full_name}.",
+                    action_url=f"/{family.slug}/tree/proposals",
                 )
                 return success_response(
                     data=PendingTreeChangeSerializer(proposal).data,
@@ -1588,7 +1628,8 @@ class PendingTreeChangeListView(APIView):
         proposals = PendingTreeChange.objects.filter(family=family).select_related('proposed_by', 'reviewed_by', 'target_person')
         if status_filter and status_filter.upper() in PendingTreeChange.Status.values:
             proposals = proposals.filter(status=status_filter.upper())
-        serializer = PendingTreeChangeSerializer(proposals, many=True)
+        can_see_emails = _has_tree_permission(request.family_membership, 'members.view')
+        serializer = PendingTreeChangeSerializer(proposals, many=True, context={'include_emails': can_see_emails})
         return success_response(data=serializer.data)
 
 
@@ -1649,6 +1690,7 @@ class PendingTreeChangeActionView(APIView):
                         ser = CreatePersonSerializer(proposal.target_person, data=proposal.payload, partial=True)
                         ser.is_valid(raise_exception=True)
                         ser.save()
+                        recompute_family_generations(family.id)
 
                     elif proposal.change_type == PendingTreeChange.ChangeType.ADD_RELATIONSHIP:
                         payload = proposal.payload or {}
@@ -1707,12 +1749,20 @@ class PendingTreeChangeActionView(APIView):
                             )
                             recompute_family_generations(family.id)
                         elif kind == 'PARENT_CHILD_EDIT':
-                            edge = ParentChildRelationship.objects.filter(
+                            edge = ParentChildRelationship.objects.select_related('parent', 'child').filter(
                                 id=payload.get('relationship_id'), family=family
                             ).first()
                             if not edge:
                                 raise ValueError("Target parent-child relationship no longer exists.")
-                            edge.relationship_type = payload.get('relationship_type', edge.relationship_type)
+                            new_pc_type = payload.get('relationship_type', edge.relationship_type)
+                            if new_pc_type != edge.relationship_type and new_pc_type == ParentChildRelationship.RelationshipType.BIOLOGICAL:
+                                conflicts = [
+                                    c for c in _detect_biological_parent_conflict(family, edge.parent, edge.child, new_pc_type)
+                                    if c.id != edge.id
+                                ]
+                                if conflicts:
+                                    raise ValueError("Cannot approve edit: another biological parent of this role already exists.")
+                            edge.relationship_type = new_pc_type
                             edge.save(update_fields=['relationship_type'])
                             recompute_family_generations(family.id)
                         elif kind == 'PARTNER_EDIT':
@@ -1836,9 +1886,10 @@ class PersonAccountLinkListCreateView(APIView):
         family = request.family
         my_link = PersonAccountLink.objects.filter(family=family, user=request.user).select_related('person', 'user', 'verified_by').first()
         all_links = PersonAccountLink.objects.filter(family=family).select_related('person', 'user', 'verified_by')
+        can_see_emails = _has_tree_permission(request.family_membership, 'members.view')
         return success_response(data={
-            'my_link': PersonAccountLinkSerializer(my_link).data if my_link else None,
-            'links': PersonAccountLinkSerializer(all_links, many=True).data,
+            'my_link': PersonAccountLinkSerializer(my_link, context={'include_emails': True}).data if my_link else None,
+            'links': PersonAccountLinkSerializer(all_links, many=True, context={'include_emails': can_see_emails}).data,
         })
 
     def post(self, request, id=None, slug=None):
@@ -2093,7 +2144,8 @@ class RelationshipClaimListCreateView(APIView):
         claims = RelationshipClaim.objects.filter(family=family).select_related(
             'person_a', 'person_b', 'proposed_by', 'reviewed_by'
         )
-        return success_response(data=RelationshipClaimSerializer(claims, many=True).data)
+        can_see_emails = _has_tree_permission(request.family_membership, 'members.view')
+        return success_response(data=RelationshipClaimSerializer(claims, many=True, context={'include_emails': can_see_emails}).data)
 
     def post(self, request, id=None, slug=None):
         """

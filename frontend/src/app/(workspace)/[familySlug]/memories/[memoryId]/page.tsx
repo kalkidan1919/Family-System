@@ -19,7 +19,7 @@ import {
   Loader2,
   AlertCircle,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -101,21 +101,21 @@ export default function MemoryDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[420px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center">
+      <div className="flex min-h-[420px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-12 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-        <p className="mt-3 text-xs text-[#736B5E]">{tr("Loading memory details...")}</p>
+        <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading memory details...")}</p>
       </div>
     );
   }
 
   if (error || !memory) {
     return (
-      <div className="rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-sm">
+      <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-12 text-center shadow-sm">
         <AlertCircle className="mx-auto h-10 w-10 text-[#9A3B3B]" />
-        <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">
+        <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
           {tr("Memory Unavailable")}
         </h2>
-        <p className="mt-1 text-xs text-[#736B5E]">{error || tr("This memory could not be loaded.")}</p>
+        <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{error || tr("This memory could not be loaded.")}</p>
         <Link
           href={`/${slug}/memories`}
           className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
@@ -145,14 +145,14 @@ export default function MemoryDetailPage() {
     /\.(png|jpe?g|webp|gif)(\?|$)/i.test(memory.media_url);
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/memories`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -166,7 +166,7 @@ export default function MemoryDetailPage() {
                   </>
                 )}
               </div>
-              <h1 className="font-serif text-lg font-bold text-[#2B2B2B] sm:text-xl">
+              <h1 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] sm:text-xl">
                 {memory.title}
               </h1>
             </div>
@@ -175,7 +175,7 @@ export default function MemoryDetailPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={handleCopyShare}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
             >
               {copiedShare ? (
                 <Check className="h-4 w-4 text-[#4A7C59]" />
@@ -187,7 +187,7 @@ export default function MemoryDetailPage() {
 
             <Link
               href={`/${slug}/memories/${memory.id}/edit`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
             >
               <Edit3 className="h-4 w-4 text-[#C18B58]" />
               <span>{tr("Edit Details")}</span>
@@ -203,20 +203,20 @@ export default function MemoryDetailPage() {
             <div className="relative flex min-h-[420px] items-center justify-center overflow-hidden rounded-3xl border border-[#EAE3D6] bg-[#1E1E1E] p-4 shadow-md md:min-h-[560px]">
               {(memory.media_type === "IMAGE" || isImageDocument) && memory.media_url ? (
                 <img
-                  src={memory.media_url}
+                  src={resolveMediaUrl(memory.media_url)}
                   alt={memory.title}
                   className="max-h-[520px] w-auto rounded-xl object-contain"
                 />
               ) : memory.media_type === "VIDEO" && memory.media_url ? (
                 <video
                   controls
-                  src={memory.media_url}
+                  src={resolveMediaUrl(memory.media_url)}
                   className="max-h-[520px] w-full rounded-xl"
                 />
               ) : memory.media_type === "AUDIO" && memory.media_url ? (
-                <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-lg">
-                  <p className="font-serif text-base font-bold text-[#2B2B2B]">{memory.title}</p>
-                  <audio controls src={memory.media_url} className="mt-4 w-full" />
+                <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#141417] p-6 text-center shadow-lg">
+                  <p className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{memory.title}</p>
+                  <audio controls src={resolveMediaUrl(memory.media_url)} className="mt-4 w-full" />
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center p-8 text-center text-white">
@@ -224,7 +224,7 @@ export default function MemoryDetailPage() {
                   <p className="mt-3 font-serif text-lg font-semibold">{memory.title}</p>
                   {memory.media_url && (
                     <a
-                      href={memory.media_url}
+                      href={resolveMediaUrl(memory.media_url)}
                       target="_blank"
                       rel="noreferrer"
                       className="mt-4 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
@@ -254,14 +254,14 @@ export default function MemoryDetailPage() {
             </div>
 
             {/* Bottom Actions under Media */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAE3D6] bg-white px-6 py-3.5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-3.5 shadow-sm">
               {memory.media_url ? (
                 <a
                   href={memory.media_url}
                   download={memory.title || "kinkeep-memory"}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E] hover:text-[#2B2B2B]"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                 >
                   <Download className="h-4 w-4 text-[#C18B58]" />
                   <span>{tr("Download Original File")}</span>
@@ -270,7 +270,7 @@ export default function MemoryDetailPage() {
                 <span className="text-xs text-[#A89F91]">{tr("No downloadable file attached")}</span>
               )}
 
-              <div className="text-[11px] text-[#736B5E]">
+              <div className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Uploaded by")} {memory.uploader_name} ·{" "}
                 {new Date(memory.created_at).toLocaleDateString()}
               </div>
@@ -279,19 +279,19 @@ export default function MemoryDetailPage() {
 
           {/* Right Sidebar: Context & Connections */}
           <div className="space-y-6">
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-              <span className="rounded-full bg-[#FAF5EE] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
+              <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
                 {tr(memory.media_type)}
               </span>
-              <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">
+              <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {memory.title}
               </h2>
 
-              <div className="mt-5 space-y-3 text-xs text-[#736B5E]">
+              <div className="mt-5 space-y-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 <div className="flex items-start gap-2.5">
                   <Calendar className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
                   <div>
-                    <p className="font-semibold text-[#2B2B2B]">
+                    <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {gregorianText}
                       {memory.taken_at_is_approximate ? ` (${tr("Approximate")})` : ""}
                     </p>
@@ -307,7 +307,7 @@ export default function MemoryDetailPage() {
                 {memory.location_name && (
                   <div className="flex items-start gap-2.5">
                     <MapPin className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
-                    <p className="font-semibold text-[#2B2B2B]">{memory.location_name}</p>
+                    <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{memory.location_name}</p>
                   </div>
                 )}
 
@@ -315,7 +315,7 @@ export default function MemoryDetailPage() {
                   <div className="flex items-start gap-2.5">
                     <Layers className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
                     <div>
-                      <p className="font-semibold text-[#2B2B2B]">
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {tr("Album")}: {memory.albums[0].title}
                       </p>
                       <Link
@@ -332,7 +332,7 @@ export default function MemoryDetailPage() {
                   <div className="flex items-start gap-2.5">
                     <Calendar className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
                     <div>
-                      <p className="font-semibold text-[#2B2B2B]">{tr("Event")}: {memory.event_title}</p>
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Event")}: {memory.event_title}</p>
                       <Link
                         href={`/${slug}/events/${memory.event_id}`}
                         className="text-[11px] text-[#C18B58] hover:underline"
@@ -345,23 +345,23 @@ export default function MemoryDetailPage() {
               </div>
 
               {memory.description && (
-                <div className="mt-5 border-t border-[#F2ECE1] pt-4 text-xs leading-relaxed text-[#736B5E]">
+                <div className="mt-5 border-t border-[#F2ECE1] dark:border-[#242429] pt-4 text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA]">
                   <p>{memory.description}</p>
                 </div>
               )}
             </div>
 
             {/* Tagged Relatives */}
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-[#C18B58]" />
-                <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
+                <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Tagged Family Members")} ({memory.linked_persons.length})
                 </h3>
               </div>
 
               {memory.linked_persons.length === 0 ? (
-                <p className="mt-2 text-xs text-[#736B5E]">
+                <p className="mt-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("No relatives tagged yet. Click Edit Details to tag family members.")}
                 </p>
               ) : (
@@ -370,10 +370,10 @@ export default function MemoryDetailPage() {
                     <Link
                       key={person.id}
                       href={`/${slug}/tree/person/${person.id}`}
-                      className="flex items-center justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 transition hover:border-[#C18B58]"
+                      className="flex items-center justify-between rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 transition hover:border-[#C18B58]"
                     >
                       <div>
-                        <p className="text-xs font-bold text-[#2B2B2B]">
+                        <p className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           {`${person.first_name || ""} ${person.father_name || ""}`.trim()}
                         </p>
                         {person.birth_year && (

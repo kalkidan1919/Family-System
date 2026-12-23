@@ -189,8 +189,8 @@ export default function AdminSettingsPage() {
 
       <div className="mt-8 max-w-3xl space-y-8">
         <form onSubmit={handleSaveSettings} className="space-y-6">
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8 space-y-5">
-            <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8 space-y-5">
+            <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               Platform Operations &amp; Access Controls
             </h3>
 
@@ -236,14 +236,14 @@ export default function AdminSettingsPage() {
                   type="text"
                   value={maintenanceMessage}
                   onChange={(e) => setMaintenanceMessage(e.target.value)}
-                  className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs text-[#2B2B2B]"
+                  className="w-full rounded-xl border border-amber-200 bg-white dark:bg-[#141417] px-3 py-2 text-xs text-[#2B2B2B] dark:text-[#FAFAFA]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <label className="block font-semibold text-[#2B2B2B] mb-1">
+                <label className="block font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                   Default Free Storage Quota (GB)
                 </label>
                 <input
@@ -252,11 +252,11 @@ export default function AdminSettingsPage() {
                   required
                   value={defaultStorageQuota}
                   onChange={(e) => setDefaultStorageQuota(Number(e.target.value))}
-                  className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-2"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-[#2B2B2B] mb-1">
+                <label className="block font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                   Session Timeout (Hours)
                 </label>
                 <input
@@ -265,7 +265,7 @@ export default function AdminSettingsPage() {
                   required
                   value={sessionTimeoutHours}
                   onChange={(e) => setSessionTimeoutHours(Number(e.target.value))}
-                  className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-2"
                 />
               </div>
             </div>
@@ -284,20 +284,20 @@ export default function AdminSettingsPage() {
         </form>
 
         {/* Platform Notices Manager */}
-        <div id="notices" className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8 space-y-6">
+        <div id="notices" className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8 space-y-6">
           <div className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-[#C18B58]" />
             <div>
-              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 Platform Announcements &amp; In-App Delivery
               </h3>
-              <p className="text-xs text-[#736B5E]">
+              <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 Automatically dispatches deduplicated in-app notifications to the selected audience and tracks delivery counts.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleCreateNotice} className="rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 space-y-3 text-xs">
+          <form onSubmit={handleCreateNotice} className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4 space-y-3 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input
                 type="text"
@@ -305,12 +305,12 @@ export default function AdminSettingsPage() {
                 value={noticeTitle}
                 onChange={(e) => setNoticeTitle(e.target.value)}
                 placeholder={tr("Notice headline...")}
-                className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-white px-3 py-2"
+                className="sm:col-span-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2"
               />
               <select
                 value={noticeType}
                 onChange={(e) => setNoticeType(e.target.value)}
-                className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 font-semibold"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2 font-semibold"
               >
                 <option value="FEATURE">{tr("FEATURE")}</option>
                 <option value="MAINTENANCE">{tr("MAINTENANCE")}</option>
@@ -321,11 +321,11 @@ export default function AdminSettingsPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold mb-1 text-[#736B5E]">{tr("Target Audience")}</label>
+                <label className="block font-semibold mb-1 text-[#736B5E] dark:text-[#A1A1AA]">{tr("Target Audience")}</label>
                 <select
                   value={targetAudience}
                   onChange={(e) => setTargetAudience(e.target.value)}
-                  className="w-full rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 font-semibold"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2 font-semibold"
                 >
                   <option value="ALL_USERS">{tr("All Active Users")}</option>
                   <option value="FAMILY_OWNERS">{tr("Family Owners & Stewards")}</option>
@@ -334,14 +334,14 @@ export default function AdminSettingsPage() {
                 </select>
               </div>
               <div>
-                <label className="block font-semibold mb-1 text-[#736B5E]">
+                <label className="block font-semibold mb-1 text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Schedule Delivery (Optional — Leave blank for Immediate)")}
                 </label>
                 <input
                   type="datetime-local"
                   value={scheduledFor}
                   onChange={(e) => setScheduledFor(e.target.value)}
-                  className="w-full rounded-xl border border-[#EAE3D6] bg-white px-3 py-2"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2"
                 />
               </div>
             </div>
@@ -352,7 +352,7 @@ export default function AdminSettingsPage() {
               value={noticeBody}
               onChange={(e) => setNoticeBody(e.target.value)}
               placeholder={tr("Notice message body...")}
-              className="w-full rounded-xl border border-[#EAE3D6] bg-white p-3"
+              className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-3"
             />
             <div className="flex justify-end">
               <button
@@ -367,29 +367,29 @@ export default function AdminSettingsPage() {
           </form>
 
           {notices.length === 0 ? (
-            <p className="text-xs text-[#736B5E]">{tr("No platform notices created yet.")}</p>
+            <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("No platform notices created yet.")}</p>
           ) : (
-            <div className="divide-y divide-[#EAE3D6] text-xs">
+            <div className="divide-y divide-[#EAE3D6] dark:divide-[#242429] text-xs">
               {notices.map((n) => (
                 <div key={n.id} className="py-3.5 flex items-start justify-between gap-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-[#FAF5EE] px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
+                      <span className="rounded bg-[#FAF5EE] dark:bg-[#241E17] px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
                         {n.notice_type}
                       </span>
-                      <span className="rounded bg-white border border-[#EAE3D6] px-2 py-0.5 text-[10px] font-semibold text-[#736B5E]">
+                      <span className="rounded bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#242429] px-2 py-0.5 text-[10px] font-semibold text-[#736B5E] dark:text-[#A1A1AA]">
                         {n.target_audience}
                       </span>
-                      <span className="font-semibold text-[#2B2B2B]">{n.title}</span>
+                      <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{n.title}</span>
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          n.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] text-[#736B5E]"
+                          n.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#736B5E] dark:text-[#A1A1AA]"
                         }`}
                       >
                         {n.is_active ? tr("Published") : tr("Unpublished")}
                       </span>
                     </div>
-                    <p className="mt-1 text-[#736B5E]">{n.message}</p>
+                    <p className="mt-1 text-[#736B5E] dark:text-[#A1A1AA]">{n.message}</p>
                     <p className="mt-1 text-[10px] text-[#A89F91]">
                       {tr("Delivered to")} <strong>{n.delivered_count ?? 0}</strong> {tr("accounts")}
                       {n.scheduled_for ? ` · ${tr("Scheduled:")} ${new Date(n.scheduled_for).toLocaleString()}` : ""}
@@ -400,7 +400,7 @@ export default function AdminSettingsPage() {
                     <button
                       type="button"
                       onClick={() => handleToggleNotice(n)}
-                      className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold text-[#736B5E] hover:text-[#2B2B2B]"
+                      className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                     >
                       {n.is_active ? tr("Unpublish") : tr("Publish")}
                     </button>

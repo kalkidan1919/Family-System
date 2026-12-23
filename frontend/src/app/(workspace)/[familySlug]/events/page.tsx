@@ -189,13 +189,13 @@ export default function FamilyEventsPage() {
       {/* Main Container */}
       <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
         {/* Controls Bar: Tabs, Search, View Switcher */}
-        <div className="flex flex-col gap-4 border-b border-[#EAE3D6] pb-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-2 rounded-xl bg-[#EFE9DF] p-1">
             <button
               onClick={() => setActiveTab("all")}
               className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
                 activeTab === "all"
-                  ? "bg-white text-[#2B2B2B] shadow-sm"
+                  ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
@@ -205,7 +205,7 @@ export default function FamilyEventsPage() {
               onClick={() => setActiveTab("upcoming")}
               className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
                 activeTab === "upcoming"
-                  ? "bg-white text-[#2B2B2B] shadow-sm"
+                  ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
@@ -215,7 +215,7 @@ export default function FamilyEventsPage() {
               onClick={() => setActiveTab("past")}
               className={`rounded-lg px-4 py-2 text-xs font-semibold transition ${
                 activeTab === "past"
-                  ? "bg-white text-[#2B2B2B] shadow-sm"
+                  ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
                   : "text-[#736B5E] hover:text-[#2B2B2B]"
               }`}
             >
@@ -231,16 +231,16 @@ export default function FamilyEventsPage() {
                 placeholder={tr("Search events, venues, hosts...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-9 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] transition focus:border-[#C18B58] focus:outline-none"
+                className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] py-2 pl-9 pr-4 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder-[#A89F91] transition focus:border-[#C18B58] focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center rounded-xl border border-[#EAE3D6] bg-white p-1">
+            <div className="flex items-center rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-1">
               <button
                 onClick={() => setViewMode("cards")}
                 title={tr("Grid Cards")}
                 className={`rounded-lg p-1.5 transition ${
-                  viewMode === "cards" ? "bg-[#F6F1E9] text-[#C18B58]" : "text-[#736B5E]"
+                  viewMode === "cards" ? "bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#C18B58]" : "text-[#736B5E] dark:text-[#A1A1AA]"
                 }`}
               >
                 <CalendarDays className="h-4 w-4" />
@@ -249,7 +249,7 @@ export default function FamilyEventsPage() {
                 onClick={() => setViewMode("list")}
                 title={tr("List View")}
                 className={`rounded-lg p-1.5 transition ${
-                  viewMode === "list" ? "bg-[#F6F1E9] text-[#C18B58]" : "text-[#736B5E]"
+                  viewMode === "list" ? "bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#C18B58]" : "text-[#736B5E] dark:text-[#A1A1AA]"
                 }`}
               >
                 <List className="h-4 w-4" />
@@ -260,7 +260,7 @@ export default function FamilyEventsPage() {
 
         {/* Category Pills */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[#736B5E]">{tr("Filter by:")}</span>
+          <span className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">{tr("Filter by:")}</span>
           {[
             { id: "all", label: "All Types" },
             { id: "holiday", label: "Holidays (በዓላት)" },
@@ -276,7 +276,7 @@ export default function FamilyEventsPage() {
               className={`rounded-full px-3 py-1 text-xs font-medium transition ${
                 selectedCategory === cat.id
                   ? "bg-[#C18B58] text-white"
-                  : "border border-[#EAE3D6] bg-white text-[#736B5E] hover:border-[#C18B58]"
+                  : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA] hover:border-[#C18B58]"
               }`}
             >
               {tr(cat.label)}
@@ -292,17 +292,17 @@ export default function FamilyEventsPage() {
 
         {/* Events Grid / List */}
         {loading ? (
-          <div className="mt-12 flex flex-col items-center justify-center rounded-2xl border border-[#EAE3D6] bg-white/80 p-12 text-center">
+          <div className="mt-12 flex flex-col items-center justify-center rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white/80 p-12 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-            <p className="mt-3 text-xs text-[#736B5E]">{tr("Loading family events...")}</p>
+            <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading family events...")}</p>
           </div>
         ) : filteredEvents.length === 0 ? (
           <div className="mt-12 rounded-2xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
             <CalendarIcon className="mx-auto h-12 w-12 text-[#C18B58]/60" />
-            <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B]">
+            <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {events.length === 0 ? tr("No family events created yet") : tr("No matching events")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E]">
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {events.length === 0
                 ? tr("Create your first real family occasion with date conversion, venue map navigation, and a scannable guest QR code.")
                 : tr("Try adjusting your search query or filter tags.")}
@@ -330,7 +330,7 @@ export default function FamilyEventsPage() {
               return (
                 <div
                   key={evt.id}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#EAE3D6] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm transition hover:-translate-y-1 hover:shadow-md"
                 >
                   {/* Event Cover Image */}
                   <div className="relative h-48 w-full bg-[#EAE3D6]">
@@ -347,7 +347,7 @@ export default function FamilyEventsPage() {
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
 
-                    <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#2B2B2B] backdrop-blur-sm">
+                    <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] backdrop-blur-sm">
                       <span className="capitalize">{tr(evt.category)}</span>
                     </div>
 
@@ -369,7 +369,7 @@ export default function FamilyEventsPage() {
                   {/* Card Body */}
                   <div className="flex flex-1 flex-col p-5">
                     <div className="mb-2">
-                      <h3 className="font-serif text-lg font-bold text-[#2B2B2B] group-hover:text-[#C18B58] transition">
+                      <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-[#C18B58] transition">
                         {evt.title}
                       </h3>
                       {evt.titleAmharic && (
@@ -380,12 +380,12 @@ export default function FamilyEventsPage() {
                     </div>
 
                     {evt.description && (
-                      <p className="line-clamp-2 text-xs text-[#736B5E]">
+                      <p className="line-clamp-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                         {evt.description}
                       </p>
                     )}
 
-                    <div className="mt-4 space-y-2 border-t border-[#F2ECE1] pt-3 text-xs text-[#736B5E]">
+                    <div className="mt-4 space-y-2 border-t border-[#F2ECE1] dark:border-[#242429] pt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                       <div className="flex items-center gap-2">
                         <Clock className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
                         <span>{evt.time}</span>
@@ -402,7 +402,7 @@ export default function FamilyEventsPage() {
                             href={navUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FAF5EE] px-2 py-0.5 text-[10px] font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FAF5EE] dark:bg-[#241E17] px-2 py-0.5 text-[10px] font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
                           >
                             <Navigation className="h-3 w-3" />
                             <span>{tr("Directions")}</span>
@@ -418,7 +418,7 @@ export default function FamilyEventsPage() {
                           <Users className="h-3.5 w-3.5 text-[#C18B58]" />
                           <span>{evt.rsvpdYesCount} {tr("Attending")} ({evt.attendeesCount})</span>
                         </div>
-                        <div className="flex items-center gap-1 text-[11px] font-medium text-[#736B5E]">
+                        <div className="flex items-center gap-1 text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA]">
                           <Camera className="h-3.5 w-3.5 text-[#C18B58]" />
                           <span>{evt.memoryUploadsCount} {tr("uploads")}</span>
                         </div>
@@ -426,10 +426,10 @@ export default function FamilyEventsPage() {
                     </div>
 
                     {/* Actions Bar */}
-                    <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] pt-4">
+                    <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-4">
                       <Link
                         href={`/${slug}/events/${evt.slug}/qr`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-[#2B2B2B] transition hover:bg-[#EAE3D6]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-1.5 text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] transition hover:bg-[#EAE3D6]"
                       >
                         <QrCode className="h-3.5 w-3.5 text-[#C18B58]" />
                         <span>{tr("Event QR")}</span>
@@ -449,11 +449,11 @@ export default function FamilyEventsPage() {
             })}
           </div>
         ) : (
-          <div className="mt-8 divide-y divide-[#EAE3D6] rounded-2xl border border-[#EAE3D6] bg-white">
+          <div className="mt-8 divide-y divide-[#EAE3D6] dark:divide-[#242429] rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417]">
             {filteredEvents.map((evt) => (
               <div
                 key={evt.id}
-                className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between transition hover:bg-[#FAF8F5]"
+                className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between transition hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 <div className="flex items-start gap-4">
                   <div className="relative h-16 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-[#EAE3D6]">
@@ -467,20 +467,20 @@ export default function FamilyEventsPage() {
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[#F6F1E9] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[#C18B58]">
+                      <span className="rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] px-2.5 py-0.5 text-[10px] font-semibold uppercase text-[#C18B58]">
                         {evt.category}
                       </span>
-                      <span className="text-xs font-medium text-[#736B5E]">
+                      <span className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">
                         {evt.dateFormatted} · {evt.ethiopianDate}
                       </span>
                     </div>
                     <Link
                       href={`/${slug}/events/${evt.slug}`}
-                      className="mt-0.5 block font-serif text-base font-bold text-[#2B2B2B] hover:text-[#C18B58]"
+                      className="mt-0.5 block font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] hover:text-[#C18B58]"
                     >
                       {evt.title}
                     </Link>
-                    <p className="text-xs text-[#736B5E]">
+                    <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                       Host: {evt.hostName} • {evt.location}{evt.city ? `, ${evt.city}` : ""} • {evt.rsvpdYesCount} attending
                     </p>
                   </div>
@@ -489,7 +489,7 @@ export default function FamilyEventsPage() {
                 <div className="flex items-center gap-3">
                   <Link
                     href={`/${slug}/events/${evt.slug}/qr`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] px-3 py-1.5 text-xs font-medium text-[#2B2B2B] hover:bg-[#EAE3D6]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] dark:border-[#242429] px-3 py-1.5 text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
                   >
                     <QrCode className="h-3.5 w-3.5 text-[#C18B58]" />
                     <span>QR</span>

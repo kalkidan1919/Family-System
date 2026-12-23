@@ -32,41 +32,64 @@ export interface ApiResponse<T = any> {
 
 let inFlightRefresh: Promise<string | null> | null = null;
 
+async function performRefreshCall(): Promise<string | null> {
+  const prevAccess = localStorage.getItem("kinkeep_access_token");
+  const refreshToken = localStorage.getItem("kinkeep_refresh_token");
+  if (!refreshToken) return null;
+
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      credentials: "include",
+    });
+    const raw = await res.text();
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (res.ok && parsed?.success && parsed?.data?.access_token) {
+      localStorage.setItem("kinkeep_access_token", parsed.data.access_token);
+      if (parsed.data.refresh_token) {
+        localStorage.setItem("kinkeep_refresh_token", parsed.data.refresh_token);
+      }
+      return parsed.data.access_token as string;
+    }
+  } catch {
+    // Refresh failed; check if another tab just rotated tokens before clearing
+  }
+
+  // If another tab completed a rotation while this call was in flight, reuse the new access token
+  const latestAccess = localStorage.getItem("kinkeep_access_token");
+  if (latestAccess && latestAccess !== prevAccess) {
+    return latestAccess;
+  }
+
+  localStorage.removeItem("kinkeep_access_token");
+  localStorage.removeItem("kinkeep_refresh_token");
+  localStorage.removeItem("kinkeep_user");
+  window.dispatchEvent(new Event("kinkeep-auth-changed"));
+  return null;
+}
+
 async function refreshAccessToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
   if (inFlightRefresh) return inFlightRefresh;
 
-  const refreshToken = localStorage.getItem("kinkeep_refresh_token");
-  if (!refreshToken) return null;
-
+  const initialAccess = localStorage.getItem("kinkeep_access_token");
   inFlightRefresh = (async () => {
-    try {
-      const res = await fetch(`${BACKEND_URL}/api/v1/auth/refresh`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-        credentials: "include",
-      });
-      const raw = await res.text();
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (res.ok && parsed?.success && parsed?.data?.access_token) {
-        localStorage.setItem("kinkeep_access_token", parsed.data.access_token);
-        if (parsed.data.refresh_token) {
-          localStorage.setItem("kinkeep_refresh_token", parsed.data.refresh_token);
+    const locksApi = typeof navigator !== "undefined" ? (navigator as any).locks : null;
+    if (locksApi && typeof locksApi.request === "function") {
+      return await locksApi.request("kinkeep-token-refresh", async () => {
+        const currentAccess = localStorage.getItem("kinkeep_access_token");
+        if (currentAccess && initialAccess && currentAccess !== initialAccess) {
+          return currentAccess;
         }
-        return parsed.data.access_token as string;
-      }
-    } catch {
-      // Refresh failed; caller handles clearing stale session
+        return await performRefreshCall();
+      });
     }
-    localStorage.removeItem("kinkeep_access_token");
-    localStorage.removeItem("kinkeep_refresh_token");
-    localStorage.removeItem("kinkeep_user");
-    window.dispatchEvent(new Event("kinkeep-auth-changed"));
-    return null;
+    return await performRefreshCall();
   })();
 
   try {

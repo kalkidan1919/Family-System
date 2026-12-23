@@ -105,7 +105,13 @@ class MediaFileServeView(APIView):
         asset = MediaAsset.objects.filter(id=asset_id, family=request.family).first()
         if not asset:
             raise Http404("Media file not found.")
-        return open_storage_response(asset.storage_key, content_type=asset.mime_type or 'application/octet-stream')
+        return open_storage_response(
+            asset.storage_key,
+            content_type=asset.mime_type or 'application/octet-stream',
+            range_header=request.headers.get('Range'),
+            is_private=True,
+            bucket_name=asset.storage_bucket if asset.storage_bucket != 'local-media-vault' else None,
+        )
 
 
 class MediaAssetDetailView(APIView):

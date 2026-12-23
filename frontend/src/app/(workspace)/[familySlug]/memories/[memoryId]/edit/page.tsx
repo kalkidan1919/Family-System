@@ -168,30 +168,30 @@ export default function EditMemoryMetadataPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[380px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center">
+      <div className="flex min-h-[380px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-12 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-        <p className="mt-3 text-xs text-[#736B5E]">{tr("Loading memory metadata...")}</p>
+        <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading memory metadata...")}</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/memories/${memoryId}`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Edit Memory Details")}
               </h1>
-              <p className="text-xs text-[#736B5E]">
+              <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Update dates, locations, tagged relatives, or album assignment")}
               </p>
             </div>
@@ -217,23 +217,23 @@ export default function EditMemoryMetadataPage() {
         )}
 
         {saveSuccess ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center shadow-sm">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-6 w-6" />
             </div>
-            <h2 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
+            <h2 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Changes Saved!")}
             </h2>
-            <p className="text-xs text-[#736B5E]">{tr("Redirecting to memory view...")}</p>
+            <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Redirecting to memory view...")}</p>
           </div>
         ) : (
           <form
             onSubmit={handleSave}
-            className="space-y-6 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8"
+            className="space-y-6 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8"
           >
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div className="md:col-span-2">
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Memory Title")} *
                 </label>
                 <input
@@ -241,41 +241,41 @@ export default function EditMemoryMetadataPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Date Taken (Gregorian)")}
                 </label>
                 <input
                   type="date"
                   value={dateGregorian}
                   onChange={(e) => setDateGregorian(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
-                <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#736B5E]">
+                <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                   <input
                     type="checkbox"
                     checked={isApproximateDate}
                     onChange={(e) => setIsApproximateDate(e.target.checked)}
-                    className="rounded border-[#EAE3D6] text-[#C18B58]"
+                    className="rounded border-[#EAE3D6] dark:border-[#242429] text-[#C18B58]"
                   />
                   <span>{tr("Approximate historical date")}</span>
                 </label>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Ethiopian Calendar Equivalent")}
                 </label>
-                <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] px-3.5 py-2.5 text-xs text-[#2B2B2B]">
+                <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA]">
                   <Calendar className="h-4 w-4 text-[#C18B58] shrink-0" />
                   {ethiopianDate ? (
                     <span>
                       <strong>{ethiopianDate.formattedAmharic}</strong>{" "}
-                      <span className="text-[#736B5E]">({ethiopianDate.formattedEnglish})</span>
+                      <span className="text-[#736B5E] dark:text-[#A1A1AA]">({ethiopianDate.formattedEnglish})</span>
                     </span>
                   ) : (
                     <span className="text-[#A89F91]">{tr("Select a Gregorian date")}</span>
@@ -284,7 +284,7 @@ export default function EditMemoryMetadataPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Location / Landmark")}
                 </label>
                 <input
@@ -292,18 +292,18 @@ export default function EditMemoryMetadataPage() {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder={tr("Enter location...")}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Assigned Album")}
                 </label>
                 <select
                   value={selectedAlbumId}
                   onChange={(e) => setSelectedAlbumId(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 >
                   <option value="">{tr("No Album (Vault Only)")}</option>
                   {albums.map((alb) => (
@@ -315,13 +315,13 @@ export default function EditMemoryMetadataPage() {
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Linked Family Event")}
                 </label>
                 <select
                   value={selectedEventId}
                   onChange={(e) => setSelectedEventId(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 >
                   <option value="">{tr("No Event Linked")}</option>
                   {events.map((ev) => (
@@ -334,7 +334,7 @@ export default function EditMemoryMetadataPage() {
 
               {people.length > 0 && (
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Tagged Relatives")} ({selectedPersonIds.length})
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -348,7 +348,7 @@ export default function EditMemoryMetadataPage() {
                           className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                             active
                               ? "bg-[#C18B58] text-white"
-                              : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:border-[#C18B58]"
+                              : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
                           }`}
                         >
                           {active && "✓ "}
@@ -361,7 +361,7 @@ export default function EditMemoryMetadataPage() {
               )}
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Story & Historical Notes")}
                 </label>
                 <textarea
@@ -369,15 +369,15 @@ export default function EditMemoryMetadataPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={tr("Describe this memory...")}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t border-[#EAE3D6] pt-5">
+            <div className="flex items-center justify-between border-t border-[#EAE3D6] dark:border-[#242429] pt-5">
               <Link
                 href={`/${slug}/memories/${memoryId}`}
-                className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-4 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 {tr("Cancel")}
               </Link>
@@ -398,14 +398,14 @@ export default function EditMemoryMetadataPage() {
       {/* Trash Confirmation Modal */}
       {showTrashConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-2xl">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FDF2F2] text-[#9A3B3B]">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
+            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Move Memory to Trash?")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E]">
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("This memory will be removed from the Memory Vault and kept in Archive Trash for 30 days.")}
             </p>
 
@@ -413,7 +413,7 @@ export default function EditMemoryMetadataPage() {
               <button
                 type="button"
                 onClick={() => setShowTrashConfirm(false)}
-                className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 {tr("Keep Memory")}
               </button>

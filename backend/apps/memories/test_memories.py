@@ -157,6 +157,7 @@ class MemoryTests(TestCase):
                         'media_type': 'IMAGE',
                         'media_url': media_url,
                         'thumbnail_url': media_url,
+                        'media_asset': res_up.data['data']['media_asset_id'],
                         'taken_at': '2026-12-15',
                     },
                     format='json',
@@ -185,8 +186,9 @@ class MemoryTests(TestCase):
                 self.assertEqual(Memory.objects.filter(id=mem_id).count(), 0)
 
                 res_serve = self.client.get(media_url)
-                self.assertEqual(res_serve.status_code, status.HTTP_200_OK)
-                res_serve.close()
+                self.assertEqual(res_serve.status_code, status.HTTP_404_NOT_FOUND)
+                from apps.media_storage.services import get_family_storage_usage_bytes
+                self.assertEqual(get_family_storage_usage_bytes(self.family), 0)
 
     def test_heic_blob_upload_range_serve_and_viewer_rbac(self):
         """Tests extensionless HEIC camera blob upload, 206 Range serving, and Viewer 403 upload rejection."""

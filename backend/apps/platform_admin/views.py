@@ -495,7 +495,8 @@ class AdminUserSuspendView(APIView):
         reason = (request.data.get('reason') or '').strip() or 'Administrative suspension'
         with transaction.atomic():
             user.status = User.AccountStatus.SUSPENDED
-            user.save(update_fields=['status'])
+            user.token_version = int(user.token_version or 1) + 1
+            user.save(update_fields=['status', 'token_version'])
             revoked_sessions = UserSession.objects.filter(user=user, is_revoked=False).update(is_revoked=True)
 
             log_audit_event(
@@ -523,10 +524,22 @@ class AdminUserActivateView(APIView):
             return _error_response("NOT_FOUND", "User not found.", status.HTTP_404_NOT_FOUND)
 
         old_status = user.status
+        if old_status == User.AccountStatus.PENDING and not user.is_verified:
+            if not bool(request.data.get('verify_email', False)):
+                return _error_response(
+                    "EMAIL_VERIFICATION_REQUIRED",
+                    "Cannot activate a pending unverified user without explicit email verification override.",
+                    status.HTTP_400_BAD_REQUEST,
+                )
+
         reason = (request.data.get('reason') or '').strip() or 'Administrative reactivation'
         with transaction.atomic():
+            update_fields = ['status']
             user.status = User.AccountStatus.ACTIVE
-            user.save(update_fields=['status'])
+            if old_status == User.AccountStatus.PENDING and not user.is_verified:
+                user.is_verified = True
+                update_fields.append('is_verified')
+            user.save(update_fields=update_fields)
 
             log_audit_event(
                 action=AuditLog.ActionCategory.USER_ACTIVATE,

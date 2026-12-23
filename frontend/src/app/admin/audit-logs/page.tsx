@@ -76,10 +76,10 @@ export default function AdminAuditLogsPage() {
     <div className="p-6 md:p-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
+          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] md:text-3xl">
             {tr("Platform Security Audit Logs")}
           </h1>
-          <p className="mt-1 text-xs text-[#736B5E]">
+          <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             {tr("Immutable accountability trail")} ({pagination.count} {tr("matching records")}).
           </p>
         </div>
@@ -87,7 +87,7 @@ export default function AdminAuditLogsPage() {
           type="button"
           disabled={exporting}
           onClick={handleExportCsv}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-4 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] disabled:opacity-50"
         >
           <Download className="h-4 w-4 text-[#C18B58]" />
           <span>{exporting ? tr("Exporting...") : tr("Export CSV")}</span>
@@ -103,7 +103,7 @@ export default function AdminAuditLogsPage() {
               setPage(1);
               setActionFilter(e.target.value);
             }}
-            className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#736B5E]"
+            className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA]"
           >
             <option value="ALL">{tr("All Actions")}</option>
             <option value="USER_SUSPEND">USER_SUSPEND</option>
@@ -123,7 +123,7 @@ export default function AdminAuditLogsPage() {
               setPage(1);
               setTargetTypeFilter(e.target.value);
             }}
-            className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-2 text-xs font-semibold text-[#736B5E]"
+            className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA]"
           >
             <option value="ALL">{tr("All Targets")}</option>
             <option value="User">{tr("User")}</option>
@@ -147,7 +147,7 @@ export default function AdminAuditLogsPage() {
               setSearchQuery(e.target.value);
             }}
             placeholder={tr("Search actor email, target, ID...")}
-            className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
+            className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] py-2 pl-8 pr-4 text-xs"
           />
         </div>
       </div>
@@ -160,19 +160,19 @@ export default function AdminAuditLogsPage() {
       )}
 
       {/* Logs Table */}
-      <div className="mt-6 overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
+      <div className="mt-6 overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm">
         {loading ? (
           <div className="p-10 flex justify-center">
             <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
           </div>
         ) : logs.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[#736B5E]">
+          <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             {tr("No audit log entries matched your filters.")}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
+              <thead className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] font-medium text-[#736B5E] dark:text-[#A1A1AA]">
                 <tr>
                   <th className="py-3.5 pl-6 pr-3">{tr("Timestamp")}</th>
                   <th className="px-3 py-3.5">{tr("Actor")}</th>
@@ -181,28 +181,28 @@ export default function AdminAuditLogsPage() {
                   <th className="py-3.5 pl-3 pr-6">{tr("IP / Details")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EAE3D6]">
+              <tbody className="divide-y divide-[#EAE3D6] dark:divide-[#242429]">
                 {logs.map((l) => (
-                  <tr key={l.id} className="hover:bg-[#FAF8F5]">
-                    <td className="py-4 pl-6 pr-3 text-[#736B5E] whitespace-nowrap">
+                  <tr key={l.id} className="hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]">
+                    <td className="py-4 pl-6 pr-3 text-[#736B5E] dark:text-[#A1A1AA] whitespace-nowrap">
                       {new Date(l.created_at).toLocaleString()}
                     </td>
-                    <td className="px-3 py-4 font-semibold text-[#2B2B2B]">
+                    <td className="px-3 py-4 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {l.actor_email || "System"}
                     </td>
                     <td className="px-3 py-4">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#9C6635]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[11px] font-semibold text-[#9C6635]">
                         <ShieldCheck className="h-3 w-3" />
                         {l.action}
                       </span>
                     </td>
                     <td className="px-3 py-4">
-                      <p className="font-semibold text-[#2B2B2B]">
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {l.target_type}: {l.target_label || l.target_id}
                       </p>
-                      <p className="font-mono text-[10px] text-[#736B5E]">{l.target_id}</p>
+                      <p className="font-mono text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{l.target_id}</p>
                     </td>
-                    <td className="py-4 pl-3 pr-6 text-[11px] text-[#736B5E]">
+                    <td className="py-4 pl-3 pr-6 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                       <p>{l.ip_address || "Internal"}</p>
                       {l.details && Object.keys(l.details).length > 0 && (
                         <p className="font-mono text-[10px] truncate max-w-xs">
@@ -219,7 +219,7 @@ export default function AdminAuditLogsPage() {
       </div>
 
       {pagination.total_pages > 1 && (
-        <div className="mt-5 flex items-center justify-between text-xs text-[#736B5E]">
+        <div className="mt-5 flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
           <span>
             Page {pagination.current_page} of {pagination.total_pages}
           </span>
@@ -228,7 +228,7 @@ export default function AdminAuditLogsPage() {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+              className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold disabled:opacity-40"
             >
               Previous
             </button>
@@ -236,7 +236,7 @@ export default function AdminAuditLogsPage() {
               type="button"
               disabled={page >= pagination.total_pages}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+              className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold disabled:opacity-40"
             >
               Next
             </button>

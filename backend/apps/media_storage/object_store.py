@@ -186,8 +186,12 @@ def _build_local_file_response(
     guessed_type: str,
     cache_seconds: int,
     range_header: Optional[str] = None,
+    cache_control_override: Optional[str] = None,
+    content_disposition: Optional[str] = None,
+    nosniff: bool = False,
 ):
     total_size = os.path.getsize(local_path)
+    cache_hdr = cache_control_override or f'public, max-age={cache_seconds}'
     if range_header and range_header.strip().lower().startswith('bytes=') and total_size > 0:
         spec = range_header.strip()[6:].split(',')[0].strip()
         if '-' in spec:
@@ -211,13 +215,21 @@ def _build_local_file_response(
                     resp['Content-Range'] = f'bytes {start}-{end}/{total_size}'
                     resp['Content-Length'] = str(length)
                     resp['Accept-Ranges'] = 'bytes'
-                    resp['Cache-Control'] = f'public, max-age={cache_seconds}'
+                    resp['Cache-Control'] = cache_hdr
+                    if content_disposition:
+                        resp['Content-Disposition'] = content_disposition
+                    if nosniff:
+                        resp['X-Content-Type-Options'] = 'nosniff'
                     return resp
             except ValueError:
                 pass
     resp = FileResponse(open(local_path, 'rb'), content_type=guessed_type)
     resp['Accept-Ranges'] = 'bytes'
-    resp['Cache-Control'] = f'public, max-age={cache_seconds}'
+    resp['Cache-Control'] = cache_hdr
+    if content_disposition:
+        resp['Content-Disposition'] = content_disposition
+    if nosniff:
+        resp['X-Content-Type-Options'] = 'nosniff'
     return resp
 
 
@@ -226,18 +238,28 @@ def open_storage_response(
     content_type: Optional[str] = None,
     cache_seconds: int = 3600,
     range_header: Optional[str] = None,
+    is_private: bool = False,
+    bucket_name: Optional[str] = None,
+    content_disposition: Optional[str] = None,
+    no_store: bool = False,
 ):
     """
     Serves a stored media file cleanly from S3-compatible object storage or local MEDIA_ROOT.
-    Supports HTTP Range requests for video/audio seeking and falls back to local MEDIA_ROOT
-    if an object was created locally before migrating to S3.
+    Supports HTTP Range requests and strict private/no-store caching for protected files.
     """
     guessed_type = content_type or mimetypes.guess_type(storage_key)[0] or 'application/octet-stream'
+    if no_store:
+        cache_hdr = 'private, no-store, no-cache, must-revalidate, max-age=0'
+    elif is_private:
+        cache_hdr = f'private, max-age={cache_seconds}'
+    else:
+        cache_hdr = f'public, max-age={cache_seconds}'
 
     if is_object_storage_enabled():
         try:
             client = get_s3_client()
-            get_kwargs = {'Bucket': settings.S3_BUCKET_NAME, 'Key': storage_key}
+            target_bucket = bucket_name or settings.S3_BUCKET_NAME
+            get_kwargs = {'Bucket': target_bucket, 'Key': storage_key}
             if range_header and range_header.strip().lower().startswith('bytes='):
                 get_kwargs['Range'] = range_header.strip()
             obj = client.get_object(**get_kwargs)
@@ -253,14 +275,26 @@ def open_storage_response(
             if obj.get('ContentRange'):
                 resp['Content-Range'] = str(obj['ContentRange'])
             resp['Accept-Ranges'] = 'bytes'
-            resp['Cache-Control'] = f'public, max-age={cache_seconds}'
+            resp['Cache-Control'] = cache_hdr
+            if content_disposition:
+                resp['Content-Disposition'] = content_disposition
+            if is_private or no_store:
+                resp['X-Content-Type-Options'] = 'nosniff'
+            if no_store:
+                resp['Pragma'] = 'no-cache'
             return resp
         except Exception as exc:
             # Allow seamless read fallback if file exists on local volume during migration
             local_fallback = resolve_safe_local_path(storage_key)
             if local_fallback and os.path.isfile(local_fallback):
                 return _build_local_file_response(
-                    local_fallback, guessed_type, cache_seconds, range_header=range_header
+                    local_fallback,
+                    guessed_type,
+                    cache_seconds,
+                    range_header=range_header,
+                    cache_control_override=cache_hdr,
+                    content_disposition=content_disposition,
+                    nosniff=bool(is_private or no_store),
                 )
             raise Http404("Media binary not found.") from exc
 
@@ -268,8 +302,36 @@ def open_storage_response(
     if not local_path or not os.path.isfile(local_path):
         raise Http404("Media file not found.")
     return _build_local_file_response(
-        local_path, guessed_type, cache_seconds, range_header=range_header
+        local_path,
+        guessed_type,
+        cache_seconds,
+        range_header=range_header,
+        cache_control_override=cache_hdr,
+        content_disposition=content_disposition,
+        nosniff=bool(is_private or no_store),
     )
+
+
+def open_private_storage_response(
+    storage_key: str,
+    content_type: Optional[str] = None,
+    filename: str = 'document',
+    bucket_name: Optional[str] = None,
+    inline: bool = False,
+):
+    """Serves highly sensitive private documents with strict no-store, nosniff, and sandbox CSP headers."""
+    safe_name = os.path.basename(filename or 'document').replace('"', '')
+    disp = f"{'inline' if inline else 'attachment'}; filename=\"{safe_name}\""
+    resp = open_storage_response(
+        storage_key=storage_key,
+        content_type=content_type or 'application/octet-stream',
+        bucket_name=bucket_name,
+        content_disposition=disp,
+        is_private=True,
+        no_store=True,
+    )
+    resp['Content-Security-Policy'] = "default-src 'none'; sandbox"
+    return resp
 
 
 def delete_storage_object(storage_key: str) -> None:

@@ -552,3 +552,70 @@ class AuthenticationTests(TestCase):
 
         bad_resp = self.client.patch(self.me_url, {"theme_preference": "NEON"}, format='json')
         self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_token_version_and_session_revocation_on_password_change_and_logout(self):
+        user = User.objects.create_user(
+            email="sec@example.com",
+            password="OldPassword123!",
+            full_name="Security User",
+            is_verified=True,
+            status=User.AccountStatus.ACTIVE,
+        )
+        _, access1 = create_user_session(user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access1}')
+        self.assertEqual(self.client.get(self.me_url).status_code, status.HTTP_200_OK)
+
+        change_resp = self.client.post(
+            reverse('auth-password-change'),
+            {
+                "current_password": "OldPassword123!",
+                "new_password": "BrandNewPassword123!",
+                "confirm_password": "BrandNewPassword123!",
+            },
+            format='json',
+        )
+        self.assertEqual(change_resp.status_code, status.HTTP_200_OK)
+        new_access = change_resp.data['data']['access_token']
+
+        # Old access token is immediately rejected due to bumped token_version
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access1}')
+        self.assertEqual(self.client.get(self.me_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Rotated token works until logout revokes its sid
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {new_access}')
+        self.assertEqual(self.client.get(self.me_url).status_code, status.HTTP_200_OK)
+        self.client.post(reverse('auth-logout'), {}, format='json')
+        self.assertEqual(self.client.get(self.me_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_otp_lockout_after_five_failed_attempts(self):
+        reg_resp = self.client.post(
+            self.register_url,
+            {
+                "email": "otp.lock@example.com",
+                "full_name": "OTP Lock",
+                "password": "StrongPassword123!",
+                "confirm_password": "StrongPassword123!",
+            },
+            format='json',
+        )
+        self.assertEqual(reg_resp.status_code, status.HTTP_201_CREATED)
+        otp_match = re.search(r'\b(\d{6})\b', mail.outbox[-1].body)
+        self.assertIsNotNone(otp_match)
+        real_code = otp_match.group(1)
+
+        for _ in range(5):
+            wrong = self.client.post(
+                reverse('auth-verify-email'),
+                {"email": "otp.lock@example.com", "code": "000000"},
+                format='json',
+            )
+            self.assertEqual(wrong.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Even the right code is now locked out until a new OTP is requested
+        locked = self.client.post(
+            reverse('auth-verify-email'),
+            {"email": "otp.lock@example.com", "code": real_code},
+            format='json',
+        )
+        self.assertEqual(locked.status_code, status.HTTP_400_BAD_REQUEST)
+

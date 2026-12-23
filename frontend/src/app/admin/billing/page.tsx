@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   CreditCard,
   CheckCircle2,
@@ -22,6 +23,7 @@ type BillingTab = "payments" | "subscriptions" | "plans" | "storage";
 
 export default function AdminBillingPage() {
   const { tr } = useLanguage();
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<BillingTab>("payments");
 
   // Payments state
@@ -109,13 +111,21 @@ export default function AdminBillingPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const tab = new URLSearchParams(window.location.search).get("tab");
-      if (tab === "subscriptions" || tab === "plans" || tab === "payments" || tab === "storage") {
-        setActiveTab(tab);
-      }
+    const tab = searchParams.get("tab");
+    if (tab === "subscriptions" || tab === "plans" || tab === "payments" || tab === "storage") {
+      setActiveTab(tab);
     }
-  }, []);
+    const q = searchParams.get("search");
+    if (q !== null) {
+      setPaymentSearch(q);
+      setPaymentPage(1);
+    }
+    const st = searchParams.get("status");
+    if (st) {
+      setPaymentStatusFilter(st.toUpperCase());
+      setPaymentPage(1);
+    }
+  }, [searchParams]);
 
   const buildPaymentParams = useCallback(() => {
     const params = new URLSearchParams({ page: String(paymentPage) });
@@ -411,15 +421,15 @@ export default function AdminBillingPage() {
     <div className="p-6 md:p-10">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
+          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] md:text-3xl">
             {tr("Subscriptions, Plans, Payments & Storage")}
           </h1>
-          <p className="mt-1 text-xs text-[#736B5E]">
+          <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             {tr("Monitor Family Space subscriptions, manage pricing tiers, reconcile payments, and verify storage usage.")}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white p-1">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-1">
           {[
             { id: "payments", label: "Payments", icon: CreditCard },
             { id: "subscriptions", label: "Subscriptions", icon: CheckCircle2 },
@@ -438,7 +448,7 @@ export default function AdminBillingPage() {
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                   activeTab === tabItem.id
                     ? "bg-[#C18B58] text-white"
-                    : "text-[#736B5E] hover:text-[#2B2B2B]"
+                    : "text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -466,26 +476,26 @@ export default function AdminBillingPage() {
       {activeTab === "payments" && (
         <div className="mt-8 space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-              <span className="text-xs text-[#736B5E]">{tr("Completed Revenue (ETB)")}</span>
-              <p className="mt-1.5 font-serif text-2xl font-bold text-[#2B2B2B]">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+              <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Completed Revenue (ETB)")}</span>
+              <p className="mt-1.5 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {Number(paymentSummary.completed_etb || 0).toLocaleString()} ETB
               </p>
             </div>
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-              <span className="text-xs text-[#736B5E]">{tr("Completed Revenue (USD)")}</span>
-              <p className="mt-1.5 font-serif text-2xl font-bold text-[#2B2B2B]">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+              <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Completed Revenue (USD)")}</span>
+              <p className="mt-1.5 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 ${Number(paymentSummary.completed_usd || 0).toLocaleString()}
               </p>
             </div>
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-              <span className="text-xs text-[#736B5E]">{tr("Pending / Initiated")}</span>
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+              <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Pending / Initiated")}</span>
               <p className="mt-1.5 font-serif text-2xl font-bold text-amber-700">
                 {paymentSummary.pending_count ?? 0}
               </p>
             </div>
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-              <span className="text-xs text-[#736B5E]">{tr("Failed Transactions")}</span>
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+              <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Failed Transactions")}</span>
               <p className="mt-1.5 font-serif text-2xl font-bold text-[#9A3B3B]">
                 {paymentSummary.failed_count ?? 0}
               </p>
@@ -505,7 +515,7 @@ export default function AdminBillingPage() {
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                     paymentStatusFilter === st
                       ? "bg-[#C18B58] text-white"
-                      : "border border-[#EAE3D6] bg-white text-[#736B5E]"
+                      : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA]"
                   }`}
                 >
                   {tr(st)}
@@ -517,7 +527,7 @@ export default function AdminBillingPage() {
                   setPaymentPage(1);
                   setPaymentProviderFilter(e.target.value);
                 }}
-                className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA]"
               >
                 <option value="ALL">{tr("All Gateways")}</option>
                 <option value="TELEBIRR">Telebirr</option>
@@ -531,7 +541,7 @@ export default function AdminBillingPage() {
                   setPaymentPage(1);
                   setPaymentCurrencyFilter(e.target.value);
                 }}
-                className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA]"
               >
                 <option value="ALL">{tr("All Currencies")}</option>
                 <option value="ETB">ETB</option>
@@ -548,9 +558,9 @@ export default function AdminBillingPage() {
                     setPaymentPage(1);
                     setPaymentDateFrom(e.target.value);
                   }}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5"
                 />
-                <span className="text-[#736B5E]">{tr("to")}</span>
+                <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("to")}</span>
                 <input
                   type="date"
                   value={paymentDateTo}
@@ -558,7 +568,7 @@ export default function AdminBillingPage() {
                     setPaymentPage(1);
                     setPaymentDateTo(e.target.value);
                   }}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5"
                 />
               </div>
 
@@ -573,14 +583,14 @@ export default function AdminBillingPage() {
                       setPaymentSearch(e.target.value);
                     }}
                     placeholder={tr("Search reference, tx ID, family...")}
-                    className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] py-2 pl-8 pr-4 text-xs"
                   />
                 </div>
                 <button
                   type="button"
                   disabled={exportingPayments}
                   onClick={handleExportPayments}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5 text-[#C18B58]" />
                   <span>{exportingPayments ? "..." : "CSV"}</span>
@@ -589,19 +599,19 @@ export default function AdminBillingPage() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
+          <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm">
             {loading ? (
               <div className="p-10 flex justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
               </div>
             ) : payments.length === 0 ? (
-              <div className="p-10 text-center text-xs text-[#736B5E]">
+              <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("No payment transactions matched the selected filters.")}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
+                  <thead className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] font-medium text-[#736B5E] dark:text-[#A1A1AA]">
                     <tr>
                       <th className="py-3.5 pl-6 pr-3">{tr("Reference")}</th>
                       <th className="px-3 py-3.5">{tr("Family Workspace & Plan")}</th>
@@ -612,13 +622,13 @@ export default function AdminBillingPage() {
                       <th className="py-3.5 pl-3 pr-6 text-right">{tr("Action")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EAE3D6]">
+                  <tbody className="divide-y divide-[#EAE3D6] dark:divide-[#242429]">
                     {payments.map((tx) => (
-                      <tr key={tx.id} className="hover:bg-[#FAF8F5]">
+                      <tr key={tx.id} className="hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]">
                         <td className="py-4 pl-6 pr-3">
-                          <p className="font-mono font-semibold text-[#2B2B2B]">{tx.reference}</p>
+                          <p className="font-mono font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tx.reference}</p>
                           {tx.provider_tx_id && (
-                            <p className="font-mono text-[10px] text-[#736B5E]">
+                            <p className="font-mono text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
                               Gateway Ref: {tx.provider_tx_id}
                             </p>
                           )}
@@ -629,8 +639,8 @@ export default function AdminBillingPage() {
                           )}
                         </td>
                         <td className="px-3 py-4">
-                          <p className="font-semibold text-[#2B2B2B]">{tx.family_name}</p>
-                          <p className="text-[11px] text-[#736B5E]">
+                          <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tx.family_name}</p>
+                          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                             {tx.plan_name || "Subscription"} · {tx.user_email || tx.family_slug}
                           </p>
                         </td>
@@ -638,7 +648,7 @@ export default function AdminBillingPage() {
                           {tx.amount} {tx.currency}
                         </td>
                         <td className="px-3 py-4">
-                          <span className="rounded-full bg-[#FAF5EE] border border-[#EAE3D6] px-2.5 py-0.5 text-[11px] font-semibold text-[#C18B58]">
+                          <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[11px] font-semibold text-[#C18B58]">
                             {tx.provider}
                           </span>
                         </td>
@@ -655,7 +665,7 @@ export default function AdminBillingPage() {
                             {tx.status}
                           </span>
                         </td>
-                        <td className="px-3 py-4 text-[#736B5E]">
+                        <td className="px-3 py-4 text-[#736B5E] dark:text-[#A1A1AA]">
                           {new Date(tx.created_at).toLocaleString()}
                         </td>
                         <td className="py-4 pl-3 pr-6 text-right">
@@ -668,7 +678,7 @@ export default function AdminBillingPage() {
                                 setVerificationRef(tx.bank_submission?.submitted_reference || "");
                                 setReconcileReason("");
                               }}
-                              className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
+                              className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
                             >
                               Verify / Reconcile
                             </button>
@@ -685,7 +695,7 @@ export default function AdminBillingPage() {
           </div>
 
           {paymentPagination.total_pages > 1 && (
-            <div className="flex items-center justify-between text-xs text-[#736B5E]">
+            <div className="flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               <span>
                 Page {paymentPagination.current_page} of {paymentPagination.total_pages}
               </span>
@@ -694,7 +704,7 @@ export default function AdminBillingPage() {
                   type="button"
                   disabled={paymentPage <= 1}
                   onClick={() => setPaymentPage((p) => Math.max(1, p - 1))}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -702,7 +712,7 @@ export default function AdminBillingPage() {
                   type="button"
                   disabled={paymentPage >= paymentPagination.total_pages}
                   onClick={() => setPaymentPage((p) => p + 1)}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold disabled:opacity-40"
                 >
                   Next
                 </button>
@@ -728,7 +738,7 @@ export default function AdminBillingPage() {
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                     subStatusFilter === st
                       ? "bg-[#C18B58] text-white"
-                      : "border border-[#EAE3D6] bg-white text-[#736B5E]"
+                      : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA]"
                   }`}
                 >
                   {st}
@@ -748,24 +758,24 @@ export default function AdminBillingPage() {
                   setSubSearch(e.target.value);
                 }}
                 placeholder={tr("Search workspace or owner...")}
-                className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs"
+                className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] py-2 pl-8 pr-4 text-xs"
               />
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
+          <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm">
             {loading ? (
               <div className="p-10 flex justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
               </div>
             ) : subscriptions.length === 0 ? (
-              <div className="p-10 text-center text-xs text-[#736B5E]">
+              <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 No subscriptions found for the selected filter.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
+                  <thead className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] font-medium text-[#736B5E] dark:text-[#A1A1AA]">
                     <tr>
                       <th className="py-3.5 pl-6 pr-3">{tr("Workspace")}</th>
                       <th className="px-3 py-3.5">{tr("Plan Tier")}</th>
@@ -775,12 +785,12 @@ export default function AdminBillingPage() {
                       <th className="py-3.5 pl-3 pr-6 text-right">{tr("Action")}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EAE3D6]">
+                  <tbody className="divide-y divide-[#EAE3D6] dark:divide-[#242429]">
                     {subscriptions.map((s) => (
-                      <tr key={s.id} className="hover:bg-[#FAF8F5]">
+                      <tr key={s.id} className="hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]">
                         <td className="py-4 pl-6 pr-3">
-                          <p className="font-semibold text-[#2B2B2B]">{s.family_name}</p>
-                          <p className="text-[11px] text-[#736B5E]">{s.owner_email || s.family_slug}</p>
+                          <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{s.family_name}</p>
+                          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{s.owner_email || s.family_slug}</p>
                         </td>
                         <td className="px-3 py-4 font-semibold">{s.plan_name}</td>
                         <td className="px-3 py-4">
@@ -795,7 +805,7 @@ export default function AdminBillingPage() {
                           </span>
                         </td>
                         <td className="px-3 py-4">{s.currency}</td>
-                        <td className="px-3 py-4 text-[#736B5E]">
+                        <td className="px-3 py-4 text-[#736B5E] dark:text-[#A1A1AA]">
                           {new Date(s.current_period_end).toLocaleDateString()} ({s.days_remaining}d {tr("left")})
                         </td>
                         <td className="py-4 pl-3 pr-6 text-right">
@@ -804,11 +814,11 @@ export default function AdminBillingPage() {
                             onClick={() => {
                               setManageSub(s);
                               setSubAction("RENEW");
-                              setSubPlanSlug(s.plan_slug || "");
+                              setSubPlanSlug(s.plan_slug || plans[0]?.slug || "");
                               setSubExtendDays("30");
                               setSubReason("");
                             }}
-                            className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
+                            className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
                           >
                             {tr("Manage")}
                           </button>
@@ -822,7 +832,7 @@ export default function AdminBillingPage() {
           </div>
 
           {subPagination.total_pages > 1 && (
-            <div className="flex items-center justify-between text-xs text-[#736B5E]">
+            <div className="flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               <span>
                 {tr("Page")} {subPagination.current_page} {tr("of")} {subPagination.total_pages}
               </span>
@@ -831,7 +841,7 @@ export default function AdminBillingPage() {
                   type="button"
                   disabled={subPage <= 1}
                   onClick={() => setSubPage((p) => Math.max(1, p - 1))}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold disabled:opacity-40"
                 >
                   {tr("Previous")}
                 </button>
@@ -839,7 +849,7 @@ export default function AdminBillingPage() {
                   type="button"
                   disabled={subPage >= subPagination.total_pages}
                   onClick={() => setSubPage((p) => p + 1)}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 font-semibold disabled:opacity-40"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold disabled:opacity-40"
                 >
                   {tr("Next")}
                 </button>
@@ -868,7 +878,7 @@ export default function AdminBillingPage() {
               <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
             </div>
           ) : plans.length === 0 ? (
-            <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center text-xs text-[#736B5E]">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("No subscription plans configured in PostgreSQL yet.")}
             </div>
           ) : (
@@ -876,40 +886,40 @@ export default function AdminBillingPage() {
               {plans.map((p) => (
                 <div
                   key={p.id}
-                  className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm flex flex-col justify-between"
+                  className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">{p.name}</h3>
-                        <p className="font-mono text-[11px] text-[#736B5E]">slug: {p.slug}</p>
+                        <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{p.name}</h3>
+                        <p className="font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">slug: {p.slug}</p>
                       </div>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          p.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] text-[#736B5E]"
+                          p.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#736B5E] dark:text-[#A1A1AA]"
                         }`}
                       >
                         {p.is_active ? tr("Active") : tr("Inactive")}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs text-[#736B5E]">{p.tagline}</p>
+                    <p className="mt-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{p.tagline}</p>
                     <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                      <div className="rounded-xl bg-[#FAF8F5] p-3">
-                        <span className="text-[#736B5E]">{tr("Price:")}</span>
-                        <p className="font-bold text-[#2B2B2B] mt-0.5">
+                      <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3">
+                        <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("Price:")}</span>
+                        <p className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-0.5">
                           {p.price_etb} ETB / ${p.price_usd} USD
                         </p>
                       </div>
-                      <div className="rounded-xl bg-[#FAF8F5] p-3">
-                        <span className="text-[#736B5E]">{tr("Quotas:")}</span>
-                        <p className="font-bold text-[#2B2B2B] mt-0.5">
+                      <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3">
+                        <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("Quotas:")}</span>
+                        <p className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-0.5">
                           {p.storage_limit_gb} GB · {p.member_limit} {tr("members")}
                         </p>
                       </div>
                     </div>
                   </div>
-                  <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] pt-3 text-xs">
-                    <span className="text-[#736B5E]">
+                  <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-3 text-xs">
+                    <span className="text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("Active subscribers:")} <strong>{p.active_subscriptions_count ?? 0}</strong>
                     </span>
                     <button
@@ -932,7 +942,7 @@ export default function AdminBillingPage() {
       {activeTab === "storage" && (
         <div className="mt-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-[#736B5E]">
+            <div className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("Real media usage tracked from MediaAsset records (shared source of truth with Family Workspaces).")}
             </div>
             <button
@@ -953,30 +963,30 @@ export default function AdminBillingPage() {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <div className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-                  <span className="text-xs text-[#736B5E]">{tr("Total Used")}</span>
+                <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+                  <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Total Used")}</span>
                   <p className="mt-1 font-serif text-xl font-bold">{storageOverview.total_mb} MB</p>
-                  <p className="text-[11px] text-[#736B5E]">
+                  <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {storageOverview.total_gb} GB · {storageOverview.total_files} {tr("files")}
                   </p>
                 </div>
                 {(["IMAGE", "VIDEO", "AUDIO", "DOCUMENT"] as const).map((cat) => (
-                  <div key={cat} className="rounded-3xl border border-[#EAE3D6] bg-white p-5 shadow-sm">
-                    <span className="text-xs text-[#736B5E]">{tr(cat)}</span>
+                  <div key={cat} className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
+                    <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr(cat)}</span>
                     <p className="mt-1 font-serif text-xl font-bold">
                       {storageOverview.by_type?.[cat]?.size_mb ?? 0} MB
                     </p>
-                    <p className="text-[11px] text-[#736B5E]">
+                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {storageOverview.by_type?.[cat]?.count ?? 0} {tr("files")}
                     </p>
                   </div>
                 ))}
               </div>
 
-              <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm">
+              <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
+                    <thead className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] font-medium text-[#736B5E] dark:text-[#A1A1AA]">
                       <tr>
                         <th className="py-3.5 pl-6 pr-3">{tr("Workspace")}</th>
                         <th className="px-3 py-3.5">{tr("Files")}</th>
@@ -985,12 +995,12 @@ export default function AdminBillingPage() {
                         <th className="py-3.5 pl-3 pr-6 text-right">{tr("Utilization")}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EAE3D6]">
+                    <tbody className="divide-y divide-[#EAE3D6] dark:divide-[#242429]">
                       {(storageOverview.workspaces || []).map((w: any) => (
-                        <tr key={w.family_id} className="hover:bg-[#FAF8F5]">
+                        <tr key={w.family_id} className="hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]">
                           <td className="py-4 pl-6 pr-3">
-                            <p className="font-semibold text-[#2B2B2B]">{w.family_name}</p>
-                            <p className="font-mono text-[10px] text-[#736B5E]">{w.family_slug}</p>
+                            <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{w.family_name}</p>
+                            <p className="font-mono text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{w.family_slug}</p>
                           </td>
                           <td className="px-3 py-4">{w.file_count}</td>
                           <td className="px-3 py-4 font-semibold">{w.used_mb} MB ({w.used_gb} GB)</td>
@@ -1018,23 +1028,23 @@ export default function AdminBillingPage() {
       {/* Reconciliation Modal */}
       {reconcileTx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#F2ECE1] pb-3">
-              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+          <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#F2ECE1] dark:border-[#242429] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 Safe Payment Reconciliation
               </h3>
               <button
                 type="button"
                 onClick={() => setReconcileTx(null)}
-                className="text-[#736B5E] hover:text-[#2B2B2B]"
+                className="text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleReconcileSubmit} className="mt-4 space-y-4 text-xs">
-              <div className="rounded-xl bg-[#FAF8F5] p-3 space-y-1">
-                <p className="font-mono font-bold text-[#2B2B2B]">{reconcileTx.reference}</p>
-                <p className="text-[#736B5E]">
+              <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 space-y-1">
+                <p className="font-mono font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{reconcileTx.reference}</p>
+                <p className="text-[#736B5E] dark:text-[#A1A1AA]">
                   {reconcileTx.family_name} · {reconcileTx.amount} {reconcileTx.currency} ({reconcileTx.provider})
                 </p>
                 {reconcileTx.bank_submission && (
@@ -1049,7 +1059,7 @@ export default function AdminBillingPage() {
                 <select
                   value={targetStatus}
                   onChange={(e) => setTargetStatus(e.target.value as any)}
-                  className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5 text-xs"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-2.5 text-xs"
                 >
                   <option value="COMPLETED">{tr("COMPLETED (Verified Paid)")}</option>
                   <option value="FAILED">{tr("FAILED (Declined / Invalid)")}</option>
@@ -1065,7 +1075,7 @@ export default function AdminBillingPage() {
                   value={verificationRef}
                   onChange={(e) => setVerificationRef(e.target.value)}
                   placeholder={tr("e.g. Telebirr receipt / bank ref ID")}
-                  className="w-full rounded-xl border border-[#EAE3D6] p-2.5 text-xs"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2.5 text-xs"
                 />
               </div>
               <div>
@@ -1077,14 +1087,14 @@ export default function AdminBillingPage() {
                   value={reconcileReason}
                   onChange={(e) => setReconcileReason(e.target.value)}
                   placeholder={tr("Explain verified evidence before altering ledger status...")}
-                  className="w-full rounded-xl border border-[#EAE3D6] p-2.5 text-xs"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2.5 text-xs"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setReconcileTx(null)}
-                  className="rounded-xl border border-[#EAE3D6] px-4 py-2 font-semibold text-[#736B5E]"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 font-semibold text-[#736B5E] dark:text-[#A1A1AA]"
                 >
                   {tr("Cancel")}
                 </button>
@@ -1104,12 +1114,12 @@ export default function AdminBillingPage() {
       {/* Manage Subscription Modal */}
       {manageSub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#F2ECE1] pb-3">
-              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+          <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#F2ECE1] dark:border-[#242429] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Manage Subscription:")} {manageSub.family_name}
               </h3>
-              <button type="button" onClick={() => setManageSub(null)} className="text-[#736B5E]">
+              <button type="button" onClick={() => setManageSub(null)} className="text-[#736B5E] dark:text-[#A1A1AA]">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1118,8 +1128,14 @@ export default function AdminBillingPage() {
                 <label className="block font-semibold mb-1">{tr("Action")}</label>
                 <select
                   value={subAction}
-                  onChange={(e) => setSubAction(e.target.value)}
-                  className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5"
+                  onChange={(e) => {
+                    const nextAction = e.target.value;
+                    setSubAction(nextAction);
+                    if (nextAction === "CHANGE_PLAN" && !subPlanSlug && plans.length > 0) {
+                      setSubPlanSlug(plans[0].slug);
+                    }
+                  }}
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-2.5"
                 >
                   <option value="RENEW">{tr("RENEW / Extend Period")}</option>
                   <option value="CHANGE_PLAN">{tr("CHANGE_PLAN")}</option>
@@ -1134,7 +1150,7 @@ export default function AdminBillingPage() {
                   <select
                     value={subPlanSlug}
                     onChange={(e) => setSubPlanSlug(e.target.value)}
-                    className="w-full rounded-xl border border-[#EAE3D6] bg-white p-2.5"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-2.5"
                   >
                     {plans.map((p) => (
                       <option key={p.id} value={p.slug}>
@@ -1152,7 +1168,7 @@ export default function AdminBillingPage() {
                     min={1}
                     value={subExtendDays}
                     onChange={(e) => setSubExtendDays(e.target.value)}
-                    className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2.5"
                   />
                 </div>
               )}
@@ -1165,11 +1181,11 @@ export default function AdminBillingPage() {
                   value={subReason}
                   onChange={(e) => setSubReason(e.target.value)}
                   placeholder={tr("Justification logged in audit trail...")}
-                  className="w-full rounded-xl border border-[#EAE3D6] p-2.5"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2.5"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setManageSub(null)} className="rounded-xl border border-[#EAE3D6] px-4 py-2 font-semibold text-[#736B5E]">
+                <button type="button" onClick={() => setManageSub(null)} className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 font-semibold text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Cancel")}
                 </button>
                 <button type="submit" disabled={managingSub} className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white">
@@ -1184,15 +1200,15 @@ export default function AdminBillingPage() {
       {/* Plan Create / Edit Modal */}
       {showPlanModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-w-lg w-full rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#F2ECE1] pb-3">
-              <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+          <div className="max-w-lg w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#F2ECE1] dark:border-[#242429] pb-3">
+              <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {editingPlan ? `${tr("Edit Plan:")} ${editingPlan.name}` : tr("Create Subscription Plan")}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowPlanModal(false)}
-                className="text-[#736B5E] hover:text-[#2B2B2B]"
+                className="text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1220,7 +1236,7 @@ export default function AdminBillingPage() {
                         slug: !editingPlan && !slugManuallyEdited ? slugifyPlanName(nextName) : prev.slug,
                       }));
                     }}
-                    className="w-full rounded-xl border border-[#EAE3D6] p-2"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2"
                   />
                 </div>
                 <div>
@@ -1238,10 +1254,10 @@ export default function AdminBillingPage() {
                         slug: e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9_-]/g, ""),
                       });
                     }}
-                    className="w-full rounded-xl border border-[#EAE3D6] p-2 disabled:bg-[#FAF8F5]"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2 disabled:bg-[#FAF8F5]"
                   />
                   {!editingPlan && (
-                    <p className="mt-1 text-[10px] text-[#736B5E]">
+                    <p className="mt-1 text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("Auto-generated from name; lowercase letters, numbers, and hyphens only.")}
                     </p>
                   )}
@@ -1253,7 +1269,7 @@ export default function AdminBillingPage() {
                   type="text"
                   value={planForm.tagline}
                   onChange={(e) => setPlanForm({ ...planForm, tagline: e.target.value })}
-                  className="w-full rounded-xl border border-[#EAE3D6] p-2"
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -1266,7 +1282,7 @@ export default function AdminBillingPage() {
                     required
                     value={planForm.price_etb}
                     onChange={(e) => setPlanForm({ ...planForm, price_etb: e.target.value })}
-                    className="w-full rounded-xl border border-[#EAE3D6] p-2"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2"
                   />
                 </div>
                 <div>
@@ -1278,7 +1294,7 @@ export default function AdminBillingPage() {
                     required
                     value={planForm.price_usd}
                     onChange={(e) => setPlanForm({ ...planForm, price_usd: e.target.value })}
-                    className="w-full rounded-xl border border-[#EAE3D6] p-2"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2"
                   />
                 </div>
               </div>
@@ -1288,7 +1304,7 @@ export default function AdminBillingPage() {
                   <select
                     value={planForm.billing_interval}
                     onChange={(e) => setPlanForm({ ...planForm, billing_interval: e.target.value })}
-                    className="w-full rounded-xl border border-[#EAE3D6] p-2"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2"
                   >
                     <option value="MONTHLY">{tr("MONTHLY")}</option>
                     <option value="ANNUAL">{tr("ANNUAL")}</option>
@@ -1303,7 +1319,7 @@ export default function AdminBillingPage() {
                     required
                     value={planForm.storage_limit_gb}
                     onChange={(e) => setPlanForm({ ...planForm, storage_limit_gb: e.target.value })}
-                    className="w-full rounded-xl border border-[#EAE3D6] p-2"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2"
                   />
                 </div>
                 <div>
@@ -1314,7 +1330,7 @@ export default function AdminBillingPage() {
                     required
                     value={planForm.member_limit}
                     onChange={(e) => setPlanForm({ ...planForm, member_limit: e.target.value })}
-                    className="w-full rounded-xl border border-[#EAE3D6] p-2"
+                    className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2"
                   />
                 </div>
               </div>
@@ -1323,7 +1339,7 @@ export default function AdminBillingPage() {
                   type="checkbox"
                   checked={planForm.is_active}
                   onChange={(e) => setPlanForm({ ...planForm, is_active: e.target.checked })}
-                  className="h-4 w-4 rounded border-[#D5C9B8]"
+                  className="h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C]"
                 />
                 <span className="font-semibold">{tr("Plan is Active and Available for Checkout")}</span>
               </label>
@@ -1331,7 +1347,7 @@ export default function AdminBillingPage() {
                 <button
                   type="button"
                   onClick={() => setShowPlanModal(false)}
-                  className="rounded-xl border border-[#EAE3D6] px-4 py-2 font-semibold text-[#736B5E]"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 font-semibold text-[#736B5E] dark:text-[#A1A1AA]"
                 >
                   {tr("Cancel")}
                 </button>

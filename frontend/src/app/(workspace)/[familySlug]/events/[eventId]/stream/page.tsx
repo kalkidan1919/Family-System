@@ -19,7 +19,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -96,13 +96,13 @@ export default function EventMemoryStreamPage() {
     (eventData?.start_datetime ? gregorianToEthiopian(eventData.start_datetime)?.formattedAmharic : "");
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/events/${eventId}`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -111,11 +111,11 @@ export default function EventMemoryStreamPage() {
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>{tr("Event Memory Stream")}</span>
               </div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {eventData?.title || tr("Event Memory Stream")}
               </h1>
               {eventData && (
-                <p className="text-[11px] text-[#736B5E] flex items-center gap-1.5 mt-0.5">
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] flex items-center gap-1.5 mt-0.5">
                   <Calendar className="h-3 w-3 text-[#C18B58]" />
                   <span>
                     {new Date(eventData.start_datetime).toLocaleDateString()}
@@ -132,7 +132,7 @@ export default function EventMemoryStreamPage() {
               type="button"
               onClick={() => loadStream(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
             >
               <RefreshCw className={`h-3.5 w-3.5 text-[#C18B58] ${refreshing ? "animate-spin" : ""}`} />
               <span>{tr("Refresh")}</span>
@@ -140,7 +140,7 @@ export default function EventMemoryStreamPage() {
             {eventData?.id && (
               <Link
                 href={`/${slug}/memories/upload?event=${encodeURIComponent(eventData.id)}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3.5 py-2 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-2 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
               >
                 <Plus className="h-4 w-4" />
                 <span>{tr("Upload Memory")}</span>
@@ -183,17 +183,17 @@ export default function EventMemoryStreamPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {pendingUploads.map((m) => (
-                <div key={m.id} className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+                <div key={m.id} className="overflow-hidden rounded-2xl border border-amber-200 bg-white dark:bg-[#141417] shadow-sm">
                   <div className="h-44 w-full bg-[#EAE3D6] flex items-center justify-center overflow-hidden">
                     {m.thumbnail_url || m.media_url ? (
-                      <img src={m.thumbnail_url || m.media_url} alt={m.title} className="h-full w-full object-cover" />
+                      <img src={resolveMediaUrl(m.thumbnail_url || m.media_url)} alt={m.title} className="h-full w-full object-cover" />
                     ) : (
                       <Camera className="h-8 w-8 text-[#C18B58]" />
                     )}
                   </div>
                   <div className="p-4 text-xs space-y-2">
-                    <p className="font-serif text-sm font-bold text-[#2B2B2B]">{m.uploader_name || tr("Family Member")}</p>
-                    <p className="text-[#736B5E] line-clamp-2">{m.description || m.title}</p>
+                    <p className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{m.uploader_name || tr("Family Member")}</p>
+                    <p className="text-[#736B5E] dark:text-[#A1A1AA] line-clamp-2">{m.description || m.title}</p>
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         type="button"
@@ -226,9 +226,9 @@ export default function EventMemoryStreamPage() {
             <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
           </div>
         ) : memories.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white p-12 text-center">
+          <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white dark:bg-[#141417] p-12 text-center">
             <Camera className="mx-auto h-10 w-10 text-[#C18B58]/60" />
-            <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B]">
+            <h3 className="mt-3 font-serif text-lg font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {pendingUploads.length > 0
                 ? tr("Guest photos are waiting approval above")
                 : tr("No event memories uploaded yet")}
@@ -256,12 +256,12 @@ export default function EventMemoryStreamPage() {
                 <Link
                   key={m.id}
                   href={`/${slug}/memories/${m.id}`}
-                  className="group overflow-hidden rounded-2xl border border-[#EAE3D6] bg-white shadow-sm transition hover:border-[#C18B58] hover:shadow-md"
+                  className="group overflow-hidden rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm transition hover:border-[#C18B58] hover:shadow-md"
                 >
                   <div className="h-52 w-full bg-[#EAE3D6] flex items-center justify-center overflow-hidden">
                     {isImg && m.media_url ? (
                       <img
-                        src={m.media_url}
+                        src={resolveMediaUrl(m.media_url)}
                         alt={m.title || "Event memory"}
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
@@ -274,11 +274,11 @@ export default function EventMemoryStreamPage() {
                     )}
                   </div>
                   <div className="p-4">
-                    <p className="font-serif text-sm font-bold text-[#2B2B2B] group-hover:text-[#C18B58]">
+                    <p className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-[#C18B58]">
                       {m.title || "Shared Memory"}
                     </p>
                     {m.description && (
-                      <p className="mt-1 line-clamp-2 text-xs text-[#736B5E]">{m.description}</p>
+                      <p className="mt-1 line-clamp-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{m.description}</p>
                     )}
                     <div className="mt-3 flex items-center justify-between text-[11px] text-[#A89F91]">
                       <span>{tr("By")} {m.uploader_name || tr("Family Member")}</span>

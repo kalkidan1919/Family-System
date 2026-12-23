@@ -231,7 +231,7 @@ export default function EventAttendancePage() {
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/events/${eventId}`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -484,7 +484,7 @@ export default function EventAttendancePage() {
                               : g.status === "declined"
                               ? "bg-red-50 text-[#9A3B3B]"
                               : g.status === "maybe"
-                              ? "bg-[#FAF5EE] text-[#A97544]"
+                              ? "bg-[#FAF5EE] dark:bg-[#241E17] text-[#A97544]"
                               : "bg-amber-50 text-amber-800"
                           }`}
                         >
@@ -508,7 +508,7 @@ export default function EventAttendancePage() {
                             type="button"
                             disabled={sendingGuestId === g.id}
                             onClick={() => handleSendOrResendInvite(g.id)}
-                            className="rounded-lg border border-[#C18B58]/50 bg-[#FAF5EE] px-2.5 py-1 text-[11px] font-semibold text-[#A97544] hover:bg-[#F3E9D8] disabled:opacity-50"
+                            className="rounded-lg border border-[#C18B58]/50 bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-1 text-[11px] font-semibold text-[#A97544] hover:bg-[#F3E9D8] disabled:opacity-50"
                           >
                             {sendingGuestId === g.id
                               ? tr("Sending...")

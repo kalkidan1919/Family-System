@@ -47,6 +47,7 @@ LOCAL_APPS = [
     'apps.support',
     'apps.audit',
     'apps.platform_admin',
+    'apps.verification',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -182,8 +183,24 @@ CORS_ALLOW_HEADERS = (
     'x-idempotency-key',
 )
 
-# Redis & Celery
-REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+# Redis, Cache & Celery
+_EXPLICIT_REDIS_URL = os.getenv('REDIS_URL', '').strip()
+if _EXPLICIT_REDIS_URL and _EXPLICIT_REDIS_URL.startswith(('redis://', 'rediss://')):
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': _EXPLICIT_REDIS_URL,
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'kinkeep-default-cache',
+        }
+    }
+
+REDIS_URL = _EXPLICIT_REDIS_URL or 'redis://localhost:6379/0'
 CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/1')
 CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', 'redis://localhost:6379/2')
 CELERY_ACCEPT_CONTENT = ['json']

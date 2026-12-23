@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 from apps.platform_admin.views import (
     AdminAuditLogListView,
     AdminDashboardStatsView,
@@ -73,4 +73,7 @@ urlpatterns = [
     # Continuity Succession Oversight
     path('succession-requests/', AdminSuccessionRequestListView.as_view(), name='admin-succession-list'),
     path('succession-requests/<uuid:request_id>/review/', AdminSuccessionReviewView.as_view(), name='admin-succession-review'),
+
+    # Identity & Document Verification Queue
+    path('verifications/', include('apps.verification.admin_urls')),
 ]

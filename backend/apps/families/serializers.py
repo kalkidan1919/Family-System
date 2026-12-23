@@ -33,7 +33,7 @@ class FamilyMembershipSerializer(serializers.ModelSerializer):
         fields = ['id', 'family_id', 'user', 'role', 'role_code', 'nickname', 'status', 'joined_at']
         read_only_fields = ['id', 'family_id', 'user', 'role', 'joined_at']
 
-ALLOWED_FAMILY_PRIVACY_MODES = ('PRIVATE', 'RESTRICTED', 'STRICT_PRIVATE', 'MEMBERS_ONLY')
+ALLOWED_FAMILY_PRIVACY_MODES = ('PRIVATE', 'RESTRICTED', 'STRICT_PRIVATE', 'MEMBERS_ONLY', 'FAMILY_NETWORK')
 
 
 def _validate_ethiopia_country(value: str) -> str:
@@ -66,6 +66,19 @@ class CreateFamilySerializer(serializers.Serializer):
         return 'PRIVATE' if normalized == 'MEMBERS_ONLY' else normalized
 
 
+ALLOWED_FAMILY_SETTING_KEYS = {
+    'privacy',
+    'foundation_year',
+    'approval_mode',
+    'mask_minors',
+    'allow_guest_uploads',
+    'require_reviewer_approval',
+    'allow_cross_space_linking',
+    'allow_cross_space_discovery',
+    'language_mode',
+}
+
+
 class UpdateFamilySerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, required=False)
     description = serializers.CharField(required=False, allow_blank=True)
@@ -80,6 +93,24 @@ class UpdateFamilySerializer(serializers.Serializer):
 
     def validate_origin_country(self, value):
         return _validate_ethiopia_country(value)
+
+    def validate_settings(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Settings must be a valid JSON object.")
+        disallowed = [k for k in value.keys() if k not in ALLOWED_FAMILY_SETTING_KEYS]
+        if disallowed:
+            raise serializers.ValidationError(
+                f"Unsupported or restricted settings fields: {', '.join(sorted(disallowed))}."
+            )
+        cleaned = dict(value)
+        if 'privacy' in cleaned:
+            raw_priv = str(cleaned['privacy'] or '').strip().upper()
+            if raw_priv not in ALLOWED_FAMILY_PRIVACY_MODES:
+                raise serializers.ValidationError(
+                    "Invalid privacy setting. Allowed values: PRIVATE, RESTRICTED, STRICT_PRIVATE."
+                )
+            cleaned['privacy'] = 'PRIVATE' if raw_priv == 'MEMBERS_ONLY' else raw_priv
+        return cleaned
 
 class InviteMemberSerializer(serializers.Serializer):
     ROLE_ALIASES = {

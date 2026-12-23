@@ -33,11 +33,14 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'email', 'full_name', 'phone_number', 'status',
-            'is_verified', 'is_staff', 'is_superuser',
+            'is_verified', 'identity_verification_status', 'is_staff', 'is_superuser',
             'preferred_language',
             'last_login_at', 'created_at', 'profile', 'family_memberships'
         ]
-        read_only_fields = ['id', 'status', 'is_verified', 'is_staff', 'is_superuser', 'last_login_at', 'created_at']
+        read_only_fields = [
+            'id', 'status', 'is_verified', 'identity_verification_status',
+            'is_staff', 'is_superuser', 'last_login_at', 'created_at',
+        ]
 
     def get_family_memberships(self, obj):
         memberships = obj.family_memberships.select_related('family', 'role').filter(

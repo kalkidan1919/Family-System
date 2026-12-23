@@ -164,7 +164,7 @@ export default function MemberPermissionsPage() {
           {tr("Back to Member Directory")}
         </Link>
 
-        <div className="bg-white p-8 rounded-2xl border border-border shadow-card space-y-6">
+        <div className="bg-white dark:bg-[#141417] p-8 rounded-2xl border border-border shadow-card space-y-6">
           <div>
             <span className="text-[11px] uppercase font-bold tracking-widest text-gold-600">
               {tr("Access Control (RBAC)")}
@@ -201,7 +201,7 @@ export default function MemberPermissionsPage() {
           )}
 
           {!fetching && member && isStewardLocked && (
-            <div className="p-4 bg-[#FAF5EE] border border-[#EAE3D6] rounded-xl text-xs text-[#5A5A5A]">
+            <div className="p-4 bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] rounded-xl text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
               {tr("Owner and Legacy Steward ownership cannot be changed from member permissions. Manage generational stewardship from the Family Legacy page.")}
             </div>
           )}

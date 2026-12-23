@@ -66,7 +66,7 @@ export default function SendAccountNoticePage() {
       <div className="flex items-center gap-3">
         <Link
           href={`/admin/users/${userId}`}
-          className="rounded-lg p-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+          className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
@@ -74,7 +74,7 @@ export default function SendAccountNoticePage() {
           <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
             {tr("Account Communication")}
           </p>
-          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">{tr("Send Official Notice")}</h1>
+          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Send Official Notice")}</h1>
         </div>
       </div>
 
@@ -87,12 +87,12 @@ export default function SendAccountNoticePage() {
         )}
 
         {sentInfo ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-8 text-center shadow-sm md:p-10">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm md:p-10">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <Check className="h-7 w-7" />
             </div>
-            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B]">{tr("Notice Recorded")}</h2>
-            <p className="mt-2 text-xs text-[#736B5E]">{sentInfo}</p>
+            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Notice Recorded")}</h2>
+            <p className="mt-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{sentInfo}</p>
             <Link
               href={`/admin/users/${userId}`}
               className="mt-6 inline-block rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
@@ -101,43 +101,43 @@ export default function SendAccountNoticePage() {
             </Link>
           </div>
         ) : user ? (
-          <form onSubmit={handleSend} className="space-y-6 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
+          <form onSubmit={handleSend} className="space-y-6 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
             <div>
-              <label className="block text-xs font-semibold text-[#2B2B2B]">{tr("Recipient Email")}</label>
+              <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Recipient Email")}</label>
               <input
                 type="email"
                 disabled
                 value={user.email}
-                className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs font-mono text-[#736B5E]"
+                className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs font-mono text-[#736B5E] dark:text-[#A1A1AA]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#2B2B2B]">{tr("Subject Line")} *</label>
+              <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Subject Line")} *</label>
               <input
                 type="text"
                 required
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#2B2B2B]">{tr("Notice Body")} *</label>
+              <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Notice Body")} *</label>
               <textarea
                 rows={6}
                 required
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-white p-3.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-3.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:outline-none"
               />
             </div>
 
             <div className="flex justify-end gap-3">
               <Link
                 href={`/admin/users/${userId}`}
-                className="rounded-xl border border-[#EAE3D6] px-4 py-2.5 text-xs font-semibold text-[#736B5E]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA]"
               >
                 {tr("Cancel")}
               </Link>

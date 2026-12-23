@@ -13,6 +13,7 @@ import {
   Compass,
   Image as ImageIcon,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -46,6 +47,7 @@ export default function FamilyHeritagePage() {
   const slug = (params?.familySlug as string) || "";
 
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [familyInfo, setFamilyInfo] = useState<{
     name?: string;
     origin_city?: string;
@@ -70,13 +72,18 @@ export default function FamilyHeritagePage() {
     let active = true;
     async function loadHeritage() {
       setLoading(true);
+      setErrorMsg(null);
       const [famRes, overRes] = await Promise.all([
         apiRequest<any>(`/api/v1/families/by-slug/${slug}`),
         apiRequest<any>(`/api/v1/families/by-slug/${slug}/heritage/overview/`),
       ]);
       if (!active) return;
       if (famRes.success && famRes.data) setFamilyInfo(famRes.data);
-      if (overRes.success && overRes.data) setOverview(overRes.data);
+      if (overRes.success && overRes.data) {
+        setOverview(overRes.data);
+      } else {
+        setErrorMsg(overRes.error?.message || tr("Failed to load heritage overview."));
+      }
       setLoading(false);
     }
     loadHeritage();
@@ -98,19 +105,19 @@ export default function FamilyHeritagePage() {
   return (
     <div className="space-y-8 pb-20">
       {/* SUB-NAVIGATION TABS (Consolidated Heritage & Stories / Timeline) */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#EAE3D6] pb-3 text-xs font-semibold">
-        <span className="rounded-lg bg-[#FAF5EE] border border-[#EADBC8] px-3 py-1.5 text-[#9C6635]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#EAE3D6] dark:border-[#242429] pb-3 text-xs font-semibold">
+        <span className="rounded-lg bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EADBC8] px-3 py-1.5 text-[#9C6635]">
           {tr("Heritage Overview")}
         </span>
         <Link
           href={`/${slug}/stories`}
-          className="rounded-lg px-3 py-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+          className="rounded-lg px-3 py-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           {tr("Stories & Oral Histories")}
         </Link>
         <Link
           href={`/${slug}/timeline`}
-          className="rounded-lg px-3 py-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+          className="rounded-lg px-3 py-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           {tr("Historical Timeline")}
         </Link>
@@ -160,13 +167,15 @@ export default function FamilyHeritagePage() {
           </p>
 
           <div className="pt-2 flex flex-wrap gap-3">
-            <Link
-              href={`/${slug}/stories/new`}
-              className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{tr("Write or Record Story")}</span>
-            </Link>
+            {["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(access.roleCode) && (
+              <Link
+                href={`/${slug}/stories/new`}
+                className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{tr("Write or Record Story")}</span>
+              </Link>
+            )}
             <Link
               href={`/${slug}/timeline`}
               className="inline-flex items-center px-4 py-2 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-medium border border-white/20 transition-colors space-x-1.5"
@@ -187,8 +196,14 @@ export default function FamilyHeritagePage() {
       </div>
 
       {/* LIVE ARCHIVE SUMMARY */}
+      {errorMsg && (
+        <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-200 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
       {loading ? (
-        <div className="py-12 flex items-center justify-center text-xs text-[#7A7A7A] gap-2">
+        <div className="py-12 flex items-center justify-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA] gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
           <span>{tr("Loading heritage overview...")}</span>
         </div>
@@ -197,13 +212,13 @@ export default function FamilyHeritagePage() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Link
               href={`/${slug}/stories`}
-              className="bg-white rounded-xl p-6 border border-[#EAE3D6] hover:border-[#C18B58] transition-colors flex items-center justify-between"
+              className="bg-white dark:bg-[#1D1814] rounded-xl p-6 border border-[#EAE3D6] dark:border-[#342B22] hover:border-[#C18B58] transition-colors flex items-center justify-between"
             >
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A] font-semibold">
+                <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#B9AA95] font-semibold">
                   {tr("Published Stories")}
                 </p>
-                <p className="font-serif text-3xl font-bold text-[#2B2B2B] mt-1">
+                <p className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mt-1">
                   {overview?.total_stories ?? 0}
                 </p>
               </div>
@@ -212,13 +227,13 @@ export default function FamilyHeritagePage() {
 
             <Link
               href={`/${slug}/stories`}
-              className="bg-white rounded-xl p-6 border border-[#EAE3D6] hover:border-[#C18B58] transition-colors flex items-center justify-between"
+              className="bg-white dark:bg-[#1D1814] rounded-xl p-6 border border-[#EAE3D6] dark:border-[#342B22] hover:border-[#C18B58] transition-colors flex items-center justify-between"
             >
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A] font-semibold">
+                <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#B9AA95] font-semibold">
                   {tr("Audio Oral Histories")}
                 </p>
-                <p className="font-serif text-3xl font-bold text-[#2B2B2B] mt-1">
+                <p className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mt-1">
                   {overview?.total_audio_recordings ?? 0}
                 </p>
               </div>
@@ -227,13 +242,13 @@ export default function FamilyHeritagePage() {
 
             <Link
               href={`/${slug}/timeline`}
-              className="bg-white rounded-xl p-6 border border-[#EAE3D6] hover:border-[#C18B58] transition-colors flex items-center justify-between"
+              className="bg-white dark:bg-[#1D1814] rounded-xl p-6 border border-[#EAE3D6] dark:border-[#342B22] hover:border-[#C18B58] transition-colors flex items-center justify-between"
             >
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A] font-semibold">
+                <p className="text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#B9AA95] font-semibold">
                   {tr("Timeline Milestones")}
                 </p>
-                <p className="font-serif text-3xl font-bold text-[#2B2B2B] mt-1">
+                <p className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mt-1">
                   {overview?.total_milestones ?? 0}
                 </p>
               </div>
@@ -243,12 +258,12 @@ export default function FamilyHeritagePage() {
 
           {/* FEATURED STORIES */}
           <div className="space-y-4">
-            <div className="flex items-end justify-between pb-3 border-b border-[#EAE3D6]">
+            <div className="flex items-end justify-between pb-3 border-b border-[#EAE3D6] dark:border-[#342B22]">
               <div>
-                <span className="text-[10px] uppercase font-bold tracking-widest text-[#7A7A7A]">
+                <span className="text-[10px] uppercase font-bold tracking-widest text-[#7A7A7A] dark:text-[#B9AA95]">
                   {tr("ORAL HISTORIES & MEMOIRS")}
                 </span>
-                <h2 className="font-serif text-2xl font-bold text-[#2B2B2B] mt-0.5">
+                <h2 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mt-0.5">
                   {tr("Stories & Oral Histories")}
                 </h2>
               </div>
@@ -258,20 +273,22 @@ export default function FamilyHeritagePage() {
             </div>
 
             {!overview || overview.featured_stories.length === 0 ? (
-              <div className="bg-white rounded-2xl p-10 border border-dashed border-[#D5C9B8] text-center space-y-3">
-                <p className="text-sm font-medium text-[#2B2B2B]">
+              <div className="bg-white dark:bg-[#1D1814] rounded-2xl p-10 border border-dashed border-[#D5C9B8] dark:border-[#3D3328] text-center space-y-3">
+                <p className="text-sm font-medium text-[#2B2B2B] dark:text-[#F4EDE2]">
                   {tr("No family stories published yet.")}
                 </p>
-                <p className="text-xs text-[#7A7A7A] max-w-md mx-auto">
+                <p className="text-xs text-[#7A7A7A] dark:text-[#B9AA95] max-w-md mx-auto">
                   {tr("Capture oral histories, recipes, and ancestral memories from your elders.")}
                 </p>
-                <Link
-                  href={`/${slug}/stories/new`}
-                  className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] text-white text-xs font-semibold"
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1.5" />
-                  {tr("Add First Story")}
-                </Link>
+                {["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(access.roleCode) && (
+                  <Link
+                    href={`/${slug}/stories/new`}
+                    className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] text-white text-xs font-semibold"
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1.5" />
+                    {tr("Add First Story")}
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -279,16 +296,16 @@ export default function FamilyHeritagePage() {
                   <Link
                     key={st.id}
                     href={`/${slug}/stories/${st.slug || st.id}`}
-                    className="bg-white rounded-xl p-6 border border-[#EAE3D6] hover:border-[#C18B58] transition-colors space-y-2"
+                    className="bg-white dark:bg-[#1D1814] rounded-xl p-6 border border-[#EAE3D6] dark:border-[#342B22] hover:border-[#C18B58] transition-colors space-y-2"
                   >
-                    <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">{st.title}</h3>
+                    <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">{st.title}</h3>
                     {st.title_amharic && (
                       <p className="text-xs text-[#C18B58] font-medium">{st.title_amharic}</p>
                     )}
-                    <p className="text-xs text-[#5A5A5A] line-clamp-2">
+                    <p className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] line-clamp-2">
                       {st.summary || st.content}
                     </p>
-                    <div className="pt-2 flex items-center justify-between text-[11px] text-[#7A7A7A]">
+                    <div className="pt-2 flex items-center justify-between text-[11px] text-[#7A7A7A] dark:text-[#B9AA95]">
                       <span>{st.narrator_name || st.author_name || tr("Family Contributor")}</span>
                       <span className="text-[#C18B58] font-semibold inline-flex items-center">
                         {tr("Read story")} <ArrowRight className="w-3 h-3 ml-1" />
@@ -302,12 +319,12 @@ export default function FamilyHeritagePage() {
 
           {/* TIMELINE MILESTONES */}
           <div className="space-y-4">
-            <div className="flex items-end justify-between pb-3 border-b border-[#EAE3D6]">
+            <div className="flex items-end justify-between pb-3 border-b border-[#EAE3D6] dark:border-[#342B22]">
               <div>
-                <span className="text-[10px] uppercase font-bold tracking-widest text-[#7A7A7A]">
+                <span className="text-[10px] uppercase font-bold tracking-widest text-[#7A7A7A] dark:text-[#B9AA95]">
                   {tr("HISTORICAL MOMENTS")}
                 </span>
-                <h2 className="font-serif text-2xl font-bold text-[#2B2B2B] mt-0.5">
+                <h2 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mt-0.5">
                   {tr("Recent Family Milestones")}
                 </h2>
               </div>
@@ -317,13 +334,13 @@ export default function FamilyHeritagePage() {
             </div>
 
             {!overview || overview.milestones.length === 0 ? (
-              <div className="bg-white rounded-2xl p-10 border border-dashed border-[#D5C9B8] text-center space-y-3">
-                <p className="text-sm font-medium text-[#2B2B2B]">
+              <div className="bg-white dark:bg-[#1D1814] rounded-2xl p-10 border border-dashed border-[#D5C9B8] dark:border-[#3D3328] text-center space-y-3">
+                <p className="text-sm font-medium text-[#2B2B2B] dark:text-[#F4EDE2]">
                   {tr("No historical milestones recorded yet.")}
                 </p>
                 <Link
                   href={`/${slug}/timeline`}
-                  className="inline-flex items-center px-4 py-2 rounded-md border border-[#D5C9B8] text-[#2B2B2B] text-xs font-semibold hover:bg-[#F6F1E9]"
+                  className="inline-flex items-center px-4 py-2 rounded-md border border-[#D5C9B8] dark:border-[#3D3328] text-[#2B2B2B] dark:text-[#F4EDE2] text-xs font-semibold hover:bg-[#F6F1E9] dark:hover:bg-[#14110E]"
                 >
                   {tr("Add First Milestone")}
                 </Link>
@@ -331,12 +348,12 @@ export default function FamilyHeritagePage() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {overview.milestones.map((m) => (
-                  <div key={m.id} className="bg-white p-5 rounded-xl border border-[#EAE3D6] space-y-2">
+                  <div key={m.id} className="bg-white dark:bg-[#1D1814] p-5 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] space-y-2">
                     <span className="font-serif text-xl font-bold text-[#C18B58]">{m.year}</span>
-                    <h3 className="font-serif font-bold text-sm text-[#2B2B2B]">{m.title}</h3>
-                    {m.location && <p className="text-[11px] text-[#7A7A7A]">{m.location}</p>}
+                    <h3 className="font-serif font-bold text-sm text-[#2B2B2B] dark:text-[#F4EDE2]">{m.title}</h3>
+                    {m.location && <p className="text-[11px] text-[#7A7A7A] dark:text-[#B9AA95]">{m.location}</p>}
                     {m.description && (
-                      <p className="text-xs text-[#5A5A5A] font-light line-clamp-2">{m.description}</p>
+                      <p className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] font-light line-clamp-2">{m.description}</p>
                     )}
                   </div>
                 ))}

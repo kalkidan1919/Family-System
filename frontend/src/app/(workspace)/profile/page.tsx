@@ -24,6 +24,7 @@ import { SupportedLanguage, useLanguage } from "@/contexts/LanguageContext";
 import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
 import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
+import { OptionalVerificationCard } from "@/components/verification/OptionalVerificationCard";
 import { Sun, Moon, Monitor } from "lucide-react";
 
 export default function UserProfilePage() {
@@ -196,10 +197,20 @@ export default function UserProfilePage() {
     });
     setPasswordLoading(false);
     if (res.success) {
+      if (typeof window !== "undefined") {
+        if (res.data?.access_token) {
+          localStorage.setItem("kinkeep_access_token", res.data.access_token);
+        }
+        if (res.data?.refresh_token) {
+          localStorage.setItem("kinkeep_refresh_token", res.data.refresh_token);
+        }
+      }
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       setSavedMsg(tr(res.message || "Password changed successfully."));
+      const sessRes = await apiRequest("/api/v1/auth/sessions");
+      if (sessRes.success && Array.isArray(sessRes.data)) setSessions(sessRes.data);
     } else {
       setErrorMsg(tr(res.error?.message || "Failed to change password."));
     }
@@ -253,17 +264,17 @@ export default function UserProfilePage() {
   const memberships: any[] = Array.isArray(userMeta?.family_memberships) ? userMeta.family_memberships : [];
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] flex flex-col">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex flex-col">
       {/* Header */}
-      <header className="h-20 bg-white border-b border-[#EAE3D6] px-6 sm:px-10 flex items-center justify-between gap-4">
+      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center">
-            <span className="font-serif font-bold text-2xl text-[#2B2B2B]">KinKeep</span>
+            <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">KinKeep</span>
           </Link>
           {isPlatformAdmin && (
             <Link
               href="/admin/dashboard"
-              className="hidden sm:inline-flex rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] px-3 py-1.5 text-[11px] font-bold text-[#8E5C36] hover:border-[#C18B58]"
+              className="hidden sm:inline-flex rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[11px] font-bold text-[#8E5C36] hover:border-[#C18B58]"
             >
               Super Admin Console &rarr;
             </Link>
@@ -273,7 +284,7 @@ export default function UserProfilePage() {
           <PreferenceControls compact />
           <Link
             href="/families"
-            className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center"
+            className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] flex items-center"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
             <span className="hidden sm:inline">{t("support.backToWorkspaces")}</span>
@@ -281,7 +292,7 @@ export default function UserProfilePage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>{t("common.signOut")}</span>
@@ -291,15 +302,15 @@ export default function UserProfilePage() {
 
       <div className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
         <div>
-          <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold">
+          <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
             {t("profile.accountInfo")}
           </span>
-          <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] mt-1">{t("profile.title")}</h1>
-          <p className="text-xs text-[#5A5A5A] font-light mt-1">{t("profile.subtitle")}</p>
+          <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-1">{t("profile.title")}</h1>
+          <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light mt-1">{t("profile.subtitle")}</p>
         </div>
 
         {loading && (
-          <div className="p-8 bg-white rounded-xl border border-[#EAE3D6] flex items-center justify-center gap-2 text-xs text-[#7A7A7A]">
+          <div className="p-8 bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-center gap-2 text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
             <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
             <span>{t("common.loading")}</span>
           </div>
@@ -325,10 +336,10 @@ export default function UserProfilePage() {
             <div className="lg:col-span-8 space-y-6">
               <form
                 onSubmit={handleSaveProfile}
-                className="bg-white rounded-xl border border-[#EAE3D6] p-6 sm:p-8 shadow-sm space-y-6"
+                className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 sm:p-8 shadow-sm space-y-6"
               >
                 {/* Real Avatar Section */}
-                <div className="flex flex-wrap items-center gap-4 pb-6 border-b border-[#F6F1E9]">
+                <div className="flex flex-wrap items-center gap-4 pb-6 border-b border-[#F6F1E9] dark:border-[#242429]">
                   {avatarUrl ? (
                     <img
                       src={resolveMediaUrl(avatarUrl)}
@@ -336,12 +347,12 @@ export default function UserProfilePage() {
                       className="w-18 h-18 w-[72px] h-[72px] rounded-full object-cover border-2 border-[#C18B58]"
                     />
                   ) : (
-                    <div className="w-[72px] h-[72px] rounded-full bg-[#FAF5EE] border-2 border-[#C18B58] flex items-center justify-center text-[#C18B58] font-serif font-bold text-2xl">
+                    <div className="w-[72px] h-[72px] rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border-2 border-[#C18B58] flex items-center justify-center text-[#C18B58] font-serif font-bold text-2xl">
                       {initials}
                     </div>
                   )}
                   <div className="space-y-2">
-                    <h3 className="text-sm font-bold text-[#2B2B2B]">{fullName || email}</h3>
+                    <h3 className="text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{fullName || email}</h3>
                     <div className="flex flex-wrap items-center gap-2">
                       <input
                         ref={fileInputRef}
@@ -358,7 +369,7 @@ export default function UserProfilePage() {
                         type="button"
                         disabled={avatarBusy}
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5C9B8] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:border-[#C18B58]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
                       >
                         <Camera className="w-3.5 h-3.5 text-[#C18B58]" />
                         <span>{avatarBusy ? t("common.saving") : t("profile.uploadPhoto")}</span>
@@ -375,44 +386,44 @@ export default function UserProfilePage() {
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#7A7A7A]">{tr("PNG, JPG, or WEBP up to 5 MB.")}</p>
+                    <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("PNG, JPG, or WEBP up to 5 MB.")}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div>
-                    <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.fullName")}</label>
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1.5">{t("profile.fullName")}</label>
                     <input
                       type="text"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.email")}</label>
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1.5">{t("profile.email")}</label>
                     <input
                       type="email"
                       value={email}
                       disabled
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] text-xs opacity-80"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-xs opacity-80"
                     />
                   </div>
                   <div>
-                    <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.phone")}</label>
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1.5">{t("profile.phone")}</label>
                     <input
                       type="text"
                       data-keyboard-mode="latin"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+251 9..."
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs"
                     />
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block font-medium text-[#2B2B2B]">{t("profile.timezone")}</label>
+                      <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{t("profile.timezone")}</label>
                       <button
                         type="button"
                         onClick={() => {
@@ -431,7 +442,7 @@ export default function UserProfilePage() {
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
                       placeholder={tr("Africa/Addis_Ababa")}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs"
                     />
                     <datalist id="kinkeep-timezones">
                       <option value="Africa/Addis_Ababa" />
@@ -445,24 +456,24 @@ export default function UserProfilePage() {
                       <option value="UTC" />
                     </datalist>
                     {detectedTimezone && detectedTimezone !== timezone && !dismissTimezonePrompt && (
-                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#736B5E] bg-[#FAF5EE] px-2.5 py-1.5 rounded border border-[#EAE3D6]">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA] bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-1.5 rounded border border-[#EAE3D6] dark:border-[#242429]">
                         <span>{tr("Detected:")} <strong>{detectedTimezone}</strong></span>
                         <div className="flex items-center gap-2">
                           <button type="button" onClick={() => { setTimezone(detectedTimezone); setDismissTimezonePrompt(true); }} className="font-semibold text-[#C18B58] hover:underline">{tr("Use")}</button>
-                          <button type="button" onClick={() => setDismissTimezonePrompt(true)} className="text-[#736B5E] hover:underline">{tr("Dismiss")}</button>
+                          <button type="button" onClick={() => setDismissTimezonePrompt(true)} className="text-[#736B5E] dark:text-[#A1A1AA] hover:underline">{tr("Dismiss")}</button>
                         </div>
                       </div>
                     )}
                   </div>
                   <div>
-                    <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.country")}</label>
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1.5">{t("profile.country")}</label>
                     <input
                       type="text"
                       list="kinkeep-countries"
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
                       placeholder={tr("Ethiopia")}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs"
                     />
                     <datalist id="kinkeep-countries">
                       <option value="Ethiopia" />
@@ -476,14 +487,14 @@ export default function UserProfilePage() {
                     </datalist>
                   </div>
                   <div>
-                    <label className="block font-medium text-[#2B2B2B] mb-1.5">{t("profile.city")}</label>
+                    <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1.5">{t("profile.city")}</label>
                     <input
                       type="text"
                       list="kinkeep-cities"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder={tr("Addis Ababa")}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs"
                     />
                     <datalist id="kinkeep-cities">
                       <option value="Addis Ababa" />
@@ -500,22 +511,22 @@ export default function UserProfilePage() {
                 </div>
 
                 <div>
-                  <label className="block font-medium text-[#2B2B2B] mb-1.5 text-xs">{t("profile.bio")}</label>
+                  <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1.5 text-xs">{t("profile.bio")}</label>
                   <textarea
                     rows={3}
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder={tr("Share a short biographical introduction in English or አማርኛ...")}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] text-xs"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs"
                   />
                 </div>
 
                 <AmharicInputHelper compact />
 
                 {/* Language & Theme Preferences */}
-                <div className="pt-4 border-t border-[#F6F1E9] grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div className="pt-4 border-t border-[#F6F1E9] dark:border-[#242429] grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div className="space-y-3">
-                    <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
+                    <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       <Globe className="w-4 h-4 text-[#C18B58]" />
                       <span>{t("lang.label")}</span>
                     </div>
@@ -527,7 +538,7 @@ export default function UserProfilePage() {
                           setSelectedLang(next);
                           void setLanguage(next);
                         }}
-                        className="w-full px-3 py-2.5 rounded-lg border border-[#D5C9B8] text-xs bg-white"
+                        className="w-full px-3 py-2.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs bg-white dark:bg-[#141417]"
                       >
                         <option value="en">English</option>
                         <option value="am">አማርኛ (Amharic)</option>
@@ -536,7 +547,7 @@ export default function UserProfilePage() {
                   </div>
 
                   <div className="space-y-3">
-                    <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
+                    <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       <Sun className="w-4 h-4 text-[#C18B58]" />
                       <span>{t("theme.label", "Appearance Theme")}</span>
                     </div>
@@ -557,7 +568,7 @@ export default function UserProfilePage() {
                             className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border font-semibold transition ${
                               active
                                 ? "border-[#C18B58] bg-[#FAF5EE] text-[#C18B58]"
-                                : "border-[#D5C9B8] bg-[#FAF8F5] text-[#5A5A5A] hover:border-[#C18B58]"
+                                : "border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
                             }`}
                           >
                             <Icon className="w-3.5 h-3.5" />
@@ -583,9 +594,9 @@ export default function UserProfilePage() {
               {/* Password Change Card */}
               <form
                 onSubmit={handleChangePassword}
-                className="bg-white rounded-xl border border-[#EAE3D6] p-6 sm:p-8 shadow-sm space-y-4 text-xs"
+                className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 sm:p-8 shadow-sm space-y-4 text-xs"
               >
-                <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B]">
+                <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   <Lock className="w-4 h-4 text-[#C18B58]" />
                   <span>{t("profile.security")}</span>
                 </div>
@@ -597,14 +608,14 @@ export default function UserProfilePage() {
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder={t("profile.currentPassword")}
-                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8]"
+                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCurPw(!showCurPw)}
                       aria-label={showCurPw ? "Hide current password" : "Show current password"}
                       aria-pressed={showCurPw}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] hover:text-[#2B2B2B]"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                     >
                       {showCurPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -617,14 +628,14 @@ export default function UserProfilePage() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder={t("profile.newPassword")}
-                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8]"
+                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPw(!showNewPw)}
                       aria-label={showNewPw ? "Hide new password" : "Show new password"}
                       aria-pressed={showNewPw}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] hover:text-[#2B2B2B]"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                     >
                       {showNewPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -637,14 +648,14 @@ export default function UserProfilePage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder={t("profile.confirmPassword")}
-                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8]"
+                      className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfPw(!showConfPw)}
                       aria-label={showConfPw ? "Hide confirm password" : "Show confirm password"}
                       aria-pressed={showConfPw}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] hover:text-[#2B2B2B]"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                     >
                       {showConfPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -662,9 +673,9 @@ export default function UserProfilePage() {
               </form>
 
               {/* Active Sessions */}
-              <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 sm:p-8 shadow-sm space-y-4 text-xs">
+              <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 sm:p-8 shadow-sm space-y-4 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center space-x-2 font-bold text-[#2B2B2B]">
+                  <div className="flex items-center space-x-2 font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     <Shield className="w-4 h-4 text-[#C18B58]" />
                     <span>{t("profile.sessions")} ({sessions.length})</span>
                   </div>
@@ -680,16 +691,16 @@ export default function UserProfilePage() {
                 </div>
 
                 {sessions.length === 0 ? (
-                  <p className="text-[#7A7A7A]">{t("profile.noSessions")}</p>
+                  <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">{t("profile.noSessions")}</p>
                 ) : (
-                  <div className="divide-y divide-[#EAE3D6]">
+                  <div className="divide-y divide-[#EAE3D6] dark:divide-[#242429]">
                     {sessions.map((s) => (
                       <div key={s.id} className="py-3 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <Monitor className="w-4 h-4 text-[#C18B58] shrink-0" />
                           <div>
-                            <p className="font-semibold text-[#2B2B2B]">{s.device_label}</p>
-                            <p className="text-[10px] text-[#7A7A7A]">
+                            <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{s.device_label}</p>
+                            <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
                               IP: {s.ip_address} · Started: {new Date(s.created_at).toLocaleString()}
                             </p>
                           </div>
@@ -706,19 +717,27 @@ export default function UserProfilePage() {
                   </div>
                 )}
               </div>
+
+              <OptionalVerificationCard
+                identityStatus={userMeta?.identity_verification_status}
+                onStatusRefresh={async () => {
+                  const meRes = await apiRequest("/api/v1/auth/me");
+                  if (meRes.success && meRes.data?.user) hydrateUser(meRes.data.user);
+                }}
+              />
             </div>
 
             {/* Right Metadata Column */}
             <div className="lg:col-span-4 space-y-6 text-xs">
-              <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-sm space-y-3">
-                <h3 className="font-serif text-base font-bold text-[#2B2B2B]">{t("profile.accountInfo")}</h3>
-                <div className="space-y-2 border-t border-[#EAE3D6] pt-3">
+              <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 shadow-sm space-y-3">
+                <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{t("profile.accountInfo")}</h3>
+                <div className="space-y-2 border-t border-[#EAE3D6] dark:border-[#242429] pt-3">
                   <div className="flex justify-between">
-                    <span className="text-[#7A7A7A]">{t("profile.accountStatus")}</span>
+                    <span className="text-[#7A7A7A] dark:text-[#A1A1AA]">{t("profile.accountStatus")}</span>
                     <span className="font-semibold text-[#4A7C59]">{userMeta?.status || "ACTIVE"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#7A7A7A]">{t("profile.platformRole")}</span>
+                    <span className="text-[#7A7A7A] dark:text-[#A1A1AA]">{t("profile.platformRole")}</span>
                     <span className="font-semibold">
                       {userMeta?.is_superuser
                         ? "Root Superuser"
@@ -728,7 +747,7 @@ export default function UserProfilePage() {
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#7A7A7A]">{t("profile.joinedDate")}</span>
+                    <span className="text-[#7A7A7A] dark:text-[#A1A1AA]">{t("profile.joinedDate")}</span>
                     <span className="font-semibold">
                       {userMeta?.created_at ? new Date(userMeta.created_at).toLocaleDateString() : "—"}
                     </span>
@@ -736,22 +755,22 @@ export default function UserProfilePage() {
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-[#EAE3D6] p-6 shadow-sm space-y-3">
-                <h3 className="font-serif text-base font-bold text-[#2B2B2B] flex items-center gap-2">
+              <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 shadow-sm space-y-3">
+                <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-[#C18B58]" />
                   <span>{t("profile.workspaces")}</span>
                 </h3>
                 {memberships.length === 0 ? (
-                  <p className="text-[#7A7A7A]">{tr("No family workspaces joined yet.")}</p>
+                  <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("No family workspaces joined yet.")}</p>
                 ) : (
                   <div className="space-y-2">
                     {memberships.map((m) => (
                       <Link
                         key={m.family_id}
                         href={`/${m.family_slug}/dashboard`}
-                        className="block rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] p-3 hover:border-[#C18B58] transition"
+                        className="block rounded-lg border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 hover:border-[#C18B58] transition"
                       >
-                        <p className="font-semibold text-[#2B2B2B]">{m.family_name}</p>
+                        <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{m.family_name}</p>
                         <p className="text-[11px] text-[#C18B58] font-medium">{m.role_name}</p>
                       </Link>
                     ))}

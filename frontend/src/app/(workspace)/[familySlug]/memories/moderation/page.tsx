@@ -14,7 +14,7 @@ import {
   Loader2,
   FileText,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PendingSubmission {
@@ -121,14 +121,14 @@ export default function GuestPhotoModerationPage() {
   const pendingCount = submissions.filter((s) => s.status === "pending").length;
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/memories`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -137,7 +137,7 @@ export default function GuestPhotoModerationPage() {
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>{tr("Memory Quality Safeguards")}</span>
               </div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Guest Upload Moderation Queue")}
               </h1>
             </div>
@@ -164,28 +164,28 @@ export default function GuestPhotoModerationPage() {
         )}
 
         {/* Intro Banner */}
-        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-          <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+        <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
+          <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Review Submissions from Event QR Portals")}
           </h2>
-          <p className="mt-1 text-xs text-[#736B5E]">
+          <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             {tr("Guest uploads submitted through Event QR codes wait here until a family moderator approves them for the Memory Vault.")}
           </p>
         </div>
 
         {/* Loading / Empty / Submissions List */}
         {loading ? (
-          <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white/80 p-12 text-center">
+          <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/80 p-12 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
-            <p className="mt-3 text-xs text-[#736B5E]">{tr("Checking moderation queue...")}</p>
+            <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Checking moderation queue...")}</p>
           </div>
         ) : submissions.length === 0 || pendingCount === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-[#4A7C59]" />
-            <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
+            <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Moderation Queue Is Clear")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E]">
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("There are no pending guest uploads waiting for review right now.")}
             </p>
             <Link
@@ -200,7 +200,7 @@ export default function GuestPhotoModerationPage() {
             {submissions.map((sub) => (
               <div
                 key={sub.id}
-                className="flex flex-col gap-5 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-5 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:flex-row md:items-center md:justify-between"
               >
                 <div className="flex items-start gap-4">
                   <div
@@ -209,7 +209,7 @@ export default function GuestPhotoModerationPage() {
                   >
                     {sub.imageUrl ? (
                       <img
-                        src={sub.imageUrl}
+                        src={resolveMediaUrl(sub.imageUrl)}
                         alt={sub.title}
                         className="h-full w-full object-cover group-hover:scale-105 transition"
                       />
@@ -223,10 +223,10 @@ export default function GuestPhotoModerationPage() {
 
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-serif text-base font-bold text-[#2B2B2B]">
+                      <span className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {sub.uploaderName}
                       </span>
-                      <span className="rounded-full bg-[#FAF5EE] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
+                      <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
                         {sub.mediaType}
                       </span>
                       <span className="text-[11px] text-[#A89F91]">{sub.submittedAt}</span>
@@ -237,7 +237,7 @@ export default function GuestPhotoModerationPage() {
                     </p>
 
                     {sub.note && (
-                      <p className="mt-2 text-xs text-[#736B5E]">&ldquo;{sub.note}&rdquo;</p>
+                      <p className="mt-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">&ldquo;{sub.note}&rdquo;</p>
                     )}
                   </div>
                 </div>
@@ -283,11 +283,11 @@ export default function GuestPhotoModerationPage() {
       {/* Lightbox Preview Modal */}
       {activePreview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="relative max-h-[90vh] max-w-3xl overflow-hidden rounded-3xl bg-white p-4 shadow-2xl">
+          <div className="relative max-h-[90vh] max-w-3xl overflow-hidden rounded-3xl bg-white dark:bg-[#141417] p-4 shadow-2xl">
             <div className="flex h-96 w-full items-center justify-center bg-[#1E1E1E] rounded-2xl overflow-hidden sm:h-[480px]">
               {activePreview.imageUrl ? (
                 <img
-                  src={activePreview.imageUrl}
+                  src={resolveMediaUrl(activePreview.imageUrl)}
                   alt={activePreview.title}
                   className="max-h-full w-auto object-contain"
                 />
@@ -295,13 +295,13 @@ export default function GuestPhotoModerationPage() {
                 <FileText className="h-14 w-14 text-[#C18B58]" />
               )}
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-[#EAE3D6] pt-3">
+            <div className="mt-4 flex items-center justify-between border-t border-[#EAE3D6] dark:border-[#242429] pt-3">
               <div>
-                <p className="text-xs font-bold text-[#2B2B2B]">
+                <p className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {activePreview.uploaderName} &mdash; {activePreview.title}
                 </p>
                 {activePreview.note && (
-                  <p className="text-[11px] text-[#736B5E]">{activePreview.note}</p>
+                  <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{activePreview.note}</p>
                 )}
               </div>
               <button

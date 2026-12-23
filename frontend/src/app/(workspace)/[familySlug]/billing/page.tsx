@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { StorageQuotaBanner } from "@/components/billing/StorageQuotaBanner";
 
 interface LiveInvoice {
   rawId: string;
@@ -239,11 +240,18 @@ export default function SubscriptionBillingPage() {
         )}
 
         {loading ? (
-          <div className="flex justify-center rounded-3xl border border-[#EAE3D6] bg-white p-14">
+          <div className="flex justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-14">
             <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
           </div>
         ) : (
           <>
+            {(isNearLimit || Boolean(storageData?.is_storage_full)) && (
+              <StorageQuotaBanner
+                slug={slug}
+                storageData={storageData}
+                className="mb-6"
+              />
+            )}
             {/* Active Plan Card */}
             <div className="rounded-3xl border border-[#C18B58]/30 bg-gradient-to-r from-white via-[#FAF5EE] to-white dark:from-[#1D1814] dark:via-[#231D17] dark:to-[#1D1814] p-6 shadow-sm md:p-8">
               <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
@@ -252,17 +260,17 @@ export default function SubscriptionBillingPage() {
                     <span className="rounded-full bg-[#C18B58] px-3 py-0.5 text-[11px] font-semibold text-white">
                       {tr(subData?.status || "ACTIVE")}
                     </span>
-                    <span className="text-xs text-[#736B5E]">{tr(intervalLabel)}</span>
+                    <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr(intervalLabel)}</span>
                     {subData?.cancel_at_period_end && (
                       <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
                         {periodEndFormatted}
                       </span>
                     )}
                   </div>
-                  <h2 className="mt-2 font-serif text-3xl font-bold text-[#2B2B2B]">
+                  <h2 className="mt-2 font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {currentPlanName}
                   </h2>
-                  <p className="mt-1 text-xs text-[#736B5E]">
+                  <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                     {isPaidPlan && periodEndFormatted ? (
                       subData?.cancel_at_period_end ? (
                         <>
@@ -290,7 +298,7 @@ export default function SubscriptionBillingPage() {
                     <button
                       type="button"
                       onClick={() => setShowCancelModal(true)}
-                      className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2.5 text-xs font-semibold text-[#736B5E] hover:text-[#9A3B3B]"
+                      className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-4 py-2.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#9A3B3B]"
                     >
                       {tr("Cancel Renewal")}
                     </button>
@@ -310,14 +318,14 @@ export default function SubscriptionBillingPage() {
               </div>
 
               {/* Quick Live Metrics */}
-              <div className="mt-8 grid grid-cols-1 gap-4 border-t border-[#EAE3D6] pt-6 sm:grid-cols-3">
+              <div className="mt-8 grid grid-cols-1 gap-4 border-t border-[#EAE3D6] dark:border-[#242429] pt-6 sm:grid-cols-3">
                 <Link
                   href={`/${slug}/billing/storage`}
-                  className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-white p-4 transition hover:border-[#C18B58]"
+                  className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-4 transition hover:border-[#C18B58]"
                 >
                   <div>
-                    <span className="text-[11px] text-[#736B5E]">{tr("Vault Storage")}</span>
-                    <p className="font-serif text-lg font-bold text-[#2B2B2B]">
+                    <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Vault Storage")}</span>
+                    <p className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {usedMb} MB ({usedGb} GB) / {limitGb} GB
                     </p>
                     <div className="mt-1.5 h-1.5 w-32 rounded-full bg-[#EAE3D6]">
@@ -330,25 +338,25 @@ export default function SubscriptionBillingPage() {
                   <HardDrive className="h-5 w-5 text-[#C18B58]" />
                 </Link>
 
-                <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-white p-4">
+                <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-4">
                   <div>
-                    <span className="text-[11px] text-[#736B5E]">{tr("Family Relatives")}</span>
-                    <p className="font-serif text-lg font-bold text-[#2B2B2B]">
+                    <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Family Relatives")}</span>
+                    <p className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {membersCount} / {memberLimit} {tr("Members")}
                     </p>
                   </div>
                   <Users className="h-5 w-5 text-[#C18B58]" />
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] bg-white p-4">
+                <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-4">
                   <div>
-                    <span className="text-[11px] text-[#736B5E]">{tr("Latest Payment")}</span>
-                    <p className="font-serif text-base font-bold text-[#2B2B2B]">
+                    <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Latest Payment")}</span>
+                    <p className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {latestCompletedTx
                         ? `${tr(latestCompletedTx.provider)} (${latestCompletedTx.currency} ${latestCompletedTx.amount})`
                         : tr("Free Tier Active")}
                     </p>
-                    <p className="text-[10px] text-[#736B5E]">
+                    <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {latestCompletedTx
                         ? `${tr(latestCompletedTx.status)} · ${latestCompletedTx.reference}`
                         : tr("Pay seamlessly via Chapa or Bank Transfer")}
@@ -371,12 +379,12 @@ export default function SubscriptionBillingPage() {
 
             {/* Payment Transactions & Invoices History */}
             <div className="mt-10 rounded-3xl border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] shadow-sm overflow-hidden">
-              <div className="border-b border-[#EAE3D6] px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="border-b border-[#EAE3D6] dark:border-[#242429] px-6 py-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
+                  <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {t("billing.invoicesTitle", "Invoices & Receipts")} ({invoices.length})
                   </h3>
-                  <p className="text-xs text-[#736B5E]">
+                  <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Official PDF receipts generated for every verified payment")}
                   </p>
                 </div>
@@ -393,13 +401,13 @@ export default function SubscriptionBillingPage() {
               </div>
 
               {invoices.length === 0 ? (
-                <div className="p-10 text-center text-xs text-[#736B5E]">
+                <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("No paid invoices yet. When you subscribe to a plan via Chapa or another gateway, receipts appear here automatically.")}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#EAE3D6] bg-[#FAF8F5] font-medium text-[#736B5E]">
+                    <thead className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] font-medium text-[#736B5E] dark:text-[#A1A1AA]">
                       <tr>
                         <th className="py-3.5 pl-6 pr-3">{tr("Invoice Number")}</th>
                         <th className="px-3 py-3.5">{tr("Date")}</th>
@@ -409,15 +417,15 @@ export default function SubscriptionBillingPage() {
                         <th className="py-3.5 pl-3 pr-6 text-right">{tr("Download Receipt")}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EAE3D6] text-[#2B2B2B]">
+                    <tbody className="divide-y divide-[#EAE3D6] dark:divide-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {invoices.map((inv) => (
-                        <tr key={inv.rawId} className="transition hover:bg-[#FAF8F5]">
+                        <tr key={inv.rawId} className="transition hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]">
                           <td className="py-4 pl-6 pr-3 font-mono font-semibold">
                             {inv.invoiceNumber}
                           </td>
-                          <td className="px-3 py-4 text-[#736B5E]">{inv.date}</td>
+                          <td className="px-3 py-4 text-[#736B5E] dark:text-[#A1A1AA]">{inv.date}</td>
                           <td className="px-3 py-4 font-medium">{inv.plan}</td>
-                          <td className="px-3 py-4 font-serif font-bold text-[#2B2B2B]">
+                          <td className="px-3 py-4 font-serif font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                             {inv.amount}
                           </td>
                           <td className="px-3 py-4">
@@ -431,7 +439,7 @@ export default function SubscriptionBillingPage() {
                               type="button"
                               disabled={downloadingId === inv.rawId}
                               onClick={() => handleDownloadInvoice(inv)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5] disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] disabled:opacity-50"
                             >
                               <FileText className="h-3.5 w-3.5 text-[#C18B58]" />
                               <span>
@@ -453,14 +461,14 @@ export default function SubscriptionBillingPage() {
       {/* Cancel Modal */}
       {showCancelModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-2xl">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FDF2F2] text-[#9A3B3B]">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
+            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Cancel Subscription Renewal?")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E] leading-relaxed">
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA] leading-relaxed">
               <strong>{currentPlanName}</strong> · <strong>{periodEndFormatted}</strong>
             </p>
 
@@ -468,7 +476,7 @@ export default function SubscriptionBillingPage() {
               <button
                 type="button"
                 onClick={() => setShowCancelModal(false)}
-                className="rounded-xl border border-[#EAE3D6] px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 {tr("Keep My Plan")}
               </button>

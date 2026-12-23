@@ -104,10 +104,10 @@ export default function InviteMemberPage() {
     <WorkspacePermissionGuard familySlug={slug} required="members.manage">
     <div className="max-w-2xl mx-auto space-y-6 pb-12">
       {/* Top Header */}
-      <div className="flex items-center justify-between pb-4 border-b border-[#EAE3D6]">
+      <div className="flex items-center justify-between pb-4 border-b border-[#EAE3D6] dark:border-[#242429]">
         <Link
           href={`/${slug}/members`}
-          className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center"
+          className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] flex items-center"
         >
           <ArrowLeft className="w-3.5 h-3.5 mr-1" />
           {tr("Back to Family Members")}
@@ -115,20 +115,20 @@ export default function InviteMemberPage() {
       </div>
 
       {sentSuccess ? (
-        <div className="bg-white rounded-2xl p-8 border border-[#EAE3D6] shadow-sm text-center space-y-4">
+        <div className="bg-white dark:bg-[#141417] rounded-2xl p-8 border border-[#EAE3D6] dark:border-[#242429] shadow-sm text-center space-y-4">
           <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-200">
             <Check className="w-6 h-6" />
           </div>
-          <h2 className="font-serif text-2xl font-bold text-[#2B2B2B]">
+          <h2 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Invitation Dispatched")}
           </h2>
-          <p className="text-xs text-[#5A5A5A] max-w-sm mx-auto">
-            {tr("We’ve created an invitation for")} <span className="font-semibold text-[#2B2B2B]">{email}</span> ({tr(role)}).
+          <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] max-w-sm mx-auto">
+            {tr("We’ve created an invitation for")} <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{email}</span> ({tr(role)}).
           </p>
 
           {inviteLink && (
-            <div className="max-w-md mx-auto p-3 bg-[#F6F1E9] rounded-lg border border-[#EAE3D6] flex items-center justify-between space-x-2 text-left">
-              <span className="text-[11px] font-mono text-[#5A5A5A] truncate">{inviteLink}</span>
+            <div className="max-w-md mx-auto p-3 bg-[#F6F1E9] dark:bg-[#0B0B0D] rounded-lg border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-between space-x-2 text-left">
+              <span className="text-[11px] font-mono text-[#5A5A5A] dark:text-[#A1A1AA] truncate">{inviteLink}</span>
               <button
                 onClick={handleCopyLink}
                 className="shrink-0 px-2.5 py-1 rounded bg-[#C18B58] text-white text-[11px] font-medium flex items-center space-x-1"
@@ -147,7 +147,7 @@ export default function InviteMemberPage() {
                 setFullName("");
                 setGeneratedInviteLink("");
               }}
-              className="px-4 py-2 rounded-md border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B]"
+              className="px-4 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]"
             >
               {tr("Invite Another Relative")}
             </button>
@@ -160,15 +160,15 @@ export default function InviteMemberPage() {
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] shadow-[0_4px_24px_rgba(0,0,0,0.04)] space-y-6">
+        <div className="bg-white dark:bg-[#141417] rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] dark:border-[#242429] shadow-[0_4px_24px_rgba(0,0,0,0.04)] space-y-6">
           <div>
-            <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] font-semibold">
+            <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
               {tr("INVITE RELATIVE")}
             </span>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] mt-1">
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-1">
               {tr("Add a Family Member")}
             </h1>
-            <p className="text-xs text-[#5A5A5A] font-light mt-1">
+            <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light mt-1">
               {tr("They will receive a secure invitation link to join your family space.")}
             </p>
           </div>
@@ -183,7 +183,7 @@ export default function InviteMemberPage() {
             {/* Full Name & Email */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                   {tr("Full Name")}
                 </label>
                 <input
@@ -192,12 +192,12 @@ export default function InviteMemberPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={tr("e.g. Hana Mekonnen")}
-                  className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                   {tr("Email Address")}
                 </label>
                 <input
@@ -206,22 +206,22 @@ export default function InviteMemberPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={tr("hana@example.com")}
-                  className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                  className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>
             </div>
 
             {/* Kinship Relation with Explicit Reference Person */}
-            <div className="space-y-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3.5">
+            <div className="space-y-3 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3.5">
               <div>
-                <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                   {tr("Relationship of Invited Person")}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <select
                     value={kinship}
                     onChange={(e) => setKinship(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                    className="w-full px-3 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#141417] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
                     <option value="Grandparent">{tr("Grandparent of")}</option>
                     <option value="Parent">{tr("Parent of")}</option>
@@ -236,7 +236,7 @@ export default function InviteMemberPage() {
                   <select
                     value={focalPersonId}
                     onChange={(e) => setFocalPersonId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                    className="w-full px-3 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#141417] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                   >
                     <option value="">{tr("Myself (Inviter)")}</option>
                     {treePersons.map((p) => (
@@ -246,7 +246,7 @@ export default function InviteMemberPage() {
                     ))}
                   </select>
                 </div>
-                <p className="mt-1.5 text-[11px] text-[#736B5E]">
+                <p className="mt-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Clarifies how this person connects to the selected relative in the family tree (never guesses from names).")}
                 </p>
               </div>
@@ -255,7 +255,7 @@ export default function InviteMemberPage() {
             {/* Workspace Role Selection Cards */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-medium text-[#2B2B2B]">
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Workspace Role & Permissions")}
                 </label>
                 <button
@@ -267,7 +267,7 @@ export default function InviteMemberPage() {
                 </button>
               </div>
               {showRoleComparison && (
-                <div className="mb-3 rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-[11px] text-[#5A5A5A] space-y-1">
+                <div className="mb-3 rounded-lg border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] space-y-1">
                   <p><strong>{tr("Admin:")}</strong> {tr("Invites members, moderates uploads, approves tree proposals, manages events & workspace settings (no billing/steward transfer).")}</p>
                   <p><strong>{tr("Editor:")}</strong> {tr("Adds/edits people & relationships (subject to tree approval setting), publishes stories, and uploads memories/photos.")}</p>
                   <p><strong>{tr("Reviewer:")}</strong> {tr("Views archive and reviews/approves proposed tree changes; cannot edit settings or delete archive records.")}</p>
@@ -280,11 +280,11 @@ export default function InviteMemberPage() {
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
                     role === "FAMILY_ADMIN"
                       ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
-                      : "border-[#D5C9B8] hover:bg-[#F6F1E9]/30"
+                      : "border-[#D5C9B8] dark:border-[#34343C] hover:bg-[#F6F1E9]/30"
                   }`}
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-bold text-[#2B2B2B]">{tr("Admin")}</span>
+                    <span className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Admin")}</span>
                     <input
                       type="radio"
                       name="role"
@@ -293,7 +293,7 @@ export default function InviteMemberPage() {
                       className="text-[#C18B58]"
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A5A5A] font-light">
+                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
                     {tr("Can invite members, approve tree edits, moderate uploads, and manage events.")}
                   </p>
                 </label>
@@ -303,11 +303,11 @@ export default function InviteMemberPage() {
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
                     role === "FAMILY_EDITOR"
                       ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
-                      : "border-[#D5C9B8] hover:bg-[#F6F1E9]/30"
+                      : "border-[#D5C9B8] dark:border-[#34343C] hover:bg-[#F6F1E9]/30"
                   }`}
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-bold text-[#2B2B2B]">{tr("Editor")}</span>
+                    <span className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Editor")}</span>
                     <input
                       type="radio"
                       name="role"
@@ -316,7 +316,7 @@ export default function InviteMemberPage() {
                       className="text-[#C18B58]"
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A5A5A] font-light">
+                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
                     {tr("Can add persons, propose relationships, write stories, and upload photos.")}
                   </p>
                 </label>
@@ -326,11 +326,11 @@ export default function InviteMemberPage() {
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
                     role === "FAMILY_REVIEWER"
                       ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
-                      : "border-[#D5C9B8] hover:bg-[#F6F1E9]/30"
+                      : "border-[#D5C9B8] dark:border-[#34343C] hover:bg-[#F6F1E9]/30"
                   }`}
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-bold text-[#2B2B2B]">{tr("Reviewer")}</span>
+                    <span className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Reviewer")}</span>
                     <input
                       type="radio"
                       name="role"
@@ -339,7 +339,7 @@ export default function InviteMemberPage() {
                       className="text-[#C18B58]"
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A5A5A] font-light">
+                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
                     {tr("Can view the family archive and verify or approve proposed genealogy edits.")}
                   </p>
                 </label>
@@ -349,11 +349,11 @@ export default function InviteMemberPage() {
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
                     role === "FAMILY_VIEWER"
                       ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
-                      : "border-[#D5C9B8] hover:bg-[#F6F1E9]/30"
+                      : "border-[#D5C9B8] dark:border-[#34343C] hover:bg-[#F6F1E9]/30"
                   }`}
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-bold text-[#2B2B2B]">{tr("Member / Viewer")}</span>
+                    <span className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Member / Viewer")}</span>
                     <input
                       type="radio"
                       name="role"
@@ -362,7 +362,7 @@ export default function InviteMemberPage() {
                       className="text-[#C18B58]"
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A5A5A] font-light">
+                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
                     {tr("Read-only access to view the family tree and memory albums.")}
                   </p>
                 </label>
@@ -371,31 +371,31 @@ export default function InviteMemberPage() {
 
             {/* Personal Message */}
             <div>
-              <label className="block text-xs font-medium text-[#2B2B2B] mb-1">
+              <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                 {tr("Personal Note in Invitation Email")}
               </label>
               <textarea
                 rows={3}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] text-xs text-[#2B2B2B] bg-white focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
+                className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] bg-white dark:bg-[#141417] focus:outline-none focus:ring-1 focus:ring-[#C18B58] resize-none"
               />
             </div>
 
             {/* Option B: Nominate During Member Invitation (Stewards/Founder Only) */}
             {!access.loading && access.isSteward && (
-              <label className="flex items-start space-x-3 p-4 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE]/70 cursor-pointer">
+              <label className="flex items-start space-x-3 p-4 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE]/70 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={nominateAsSteward}
                   onChange={(e) => setNominateAsSteward(e.target.checked)}
-                  className="mt-0.5 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                  className="mt-0.5 rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
                 />
                 <div>
-                  <span className="block text-xs font-semibold text-[#2B2B2B]">
+                  <span className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Nominate this person as the future Family Steward.")}
                   </span>
-                  <span className="block text-[11px] text-[#5A5A5A] mt-0.5 font-light">
+                  <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
                     {tr("Creates a pending successor nomination linked to this invitation. They must accept the invitation first and then explicitly accept or decline stewardship.")}
                   </span>
                 </div>
@@ -403,12 +403,12 @@ export default function InviteMemberPage() {
             )}
 
             {/* Quick Shareable Link Box */}
-            <div className="p-3.5 bg-[#F6F1E9]/60 rounded-lg border border-[#EAE3D6] flex items-center justify-between">
+            <div className="p-3.5 bg-[#F6F1E9]/60 rounded-lg border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-between">
               <div>
-                <p className="text-[10px] uppercase font-bold text-[#7A7A7A]">
+                <p className="text-[10px] uppercase font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">
                   {tr("Or share invite link directly")}
                 </p>
-                <p className="text-xs font-mono text-[#2B2B2B] truncate max-w-sm">
+                <p className="text-xs font-mono text-[#2B2B2B] dark:text-[#FAFAFA] truncate max-w-sm">
                   {inviteLink || tr("Generated securely once you send the invitation email.")}
                 </p>
               </div>
@@ -416,7 +416,7 @@ export default function InviteMemberPage() {
                 <button
                   type="button"
                   onClick={handleCopyLink}
-                  className="px-3 py-1.5 rounded bg-white border border-[#D5C9B8] text-xs font-semibold text-[#2B2B2B] hover:bg-[#F6F1E9] flex items-center space-x-1"
+                  className="px-3 py-1.5 rounded bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] flex items-center space-x-1"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copied ? tr("Copied!") : tr("Copy")}</span>
@@ -428,7 +428,7 @@ export default function InviteMemberPage() {
             <div className="pt-2 flex items-center justify-between">
               <Link
                 href={`/${slug}/members`}
-                className="text-xs text-[#7A7A7A] hover:text-[#2B2B2B]"
+                className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
               >
                 {tr("Cancel")}
               </Link>

@@ -1,6 +1,7 @@
 import os
 import re
 import uuid
+from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
@@ -31,6 +32,7 @@ from apps.families.services import (
 )
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification
+from apps.audit.models import AuditLog
 
 SAFE_FAMILY_COVER_RE = re.compile(r'^[0-9a-fA-F-]{36}\.(png|jpg|jpeg|webp)$')
 
@@ -161,14 +163,14 @@ class FamilyDetailView(APIView):
                 new_privacy = 'PRIVATE'
             merged_settings['privacy'] = new_privacy
             if 'privacy' in incoming_settings and new_privacy != prev_privacy:
-                if new_privacy == 'RESTRICTED':
+                if new_privacy == 'RESTRICTED' and 'allow_cross_space_discovery' not in incoming_settings:
                     merged_settings['allow_cross_space_discovery'] = True
                 elif new_privacy == 'STRICT_PRIVATE':
                     merged_settings['approval_mode'] = 'ADMIN_APPROVAL'
                     merged_settings['mask_minors'] = True
                     merged_settings['allow_cross_space_linking'] = False
                     merged_settings['allow_cross_space_discovery'] = False
-                else:
+                elif new_privacy != 'RESTRICTED':
                     merged_settings['allow_cross_space_discovery'] = False
             family.settings = merged_settings
         if 'status' in vdata:
@@ -369,43 +371,123 @@ class FamilyMemberDetailView(APIView):
 
     @extend_schema(request=UpdateMemberRoleSerializer)
     def patch(self, request, member_id, id=None, slug=None):
-        """Updates a member's role or nickname."""
-        membership = FamilyMembership.objects.filter(id=member_id, family=request.family).first()
+        """Updates an active member's role or nickname."""
+        membership = FamilyMembership.objects.select_related('role', 'user').filter(
+            id=member_id,
+            family=request.family,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        ).first()
         if not membership:
-            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Member not found."}}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Active member not found."}}, status=status.HTTP_404_NOT_FOUND)
 
         if is_steward_equivalent(membership) and not is_steward_equivalent(request.family_membership):
             return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Cannot modify Owner or Family Legacy Steward role."}}, status=status.HTTP_403_FORBIDDEN)
+
+        if (
+            membership.role.code == FamilyRole.SystemRole.ADMIN
+            and not is_steward_equivalent(request.family_membership)
+            and membership.id != request.family_membership.id
+        ):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the Family Owner or Legacy Steward can modify another Administrator's role."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         serializer = UpdateMemberRoleSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         target_role_code = serializer.validated_data['role']
-        if target_role_code in {FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.LEGACY_STEWARD}:
+        if is_steward_equivalent(membership):
+            if target_role_code != membership.role.code:
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Use the Family Legacy succession workflow to step down or transfer stewardship."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+        elif target_role_code in {FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.LEGACY_STEWARD}:
             return Response(
                 {"success": False, "error": {"code": "FORBIDDEN", "message": "Use the Family Legacy nomination workflow to designate a Family Legacy Steward."}},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        prev_role_code = membership.role.code
         new_role = FamilyRole.objects.get(code=target_role_code)
         membership.role = new_role
         if 'nickname' in serializer.validated_data:
             membership.nickname = serializer.validated_data['nickname']
         membership.save()
 
+        AuditLog.objects.create(
+            actor=request.user,
+            actor_email=request.user.email,
+            action=AuditLog.ActionCategory.MEMBER_ROLE_UPDATED,
+            target_type='FamilyMembership',
+            target_id=str(membership.id),
+            target_label=f"{request.family.slug}: {membership.user.email}",
+            details={"previous_role": prev_role_code, "new_role": new_role.code},
+        )
+        if membership.user_id != request.user.id and prev_role_code != new_role.code:
+            create_notification(
+                family=request.family,
+                recipient=membership.user,
+                actor=request.user,
+                category=Notification.Category.PLATFORM_NOTICE,
+                title="Workspace Role Updated",
+                description=f"Your role in {request.family.name} was updated to {new_role.name}.",
+                action_url=f"/{request.family.slug}/members",
+            )
+
         return success_response(data=FamilyMembershipSerializer(membership).data, message="Member role updated.")
 
     def delete(self, request, member_id, id=None, slug=None):
-        """Removes a member from the workspace."""
-        membership = FamilyMembership.objects.filter(id=member_id, family=request.family).first()
+        """Removes a member from the workspace and revokes workspace access."""
+        from apps.genealogy.models import PersonAccountLink
+
+        membership = FamilyMembership.objects.select_related('role', 'user').filter(
+            id=member_id,
+            family=request.family,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        ).first()
         if not membership:
-            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Member not found."}}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Active member not found."}}, status=status.HTTP_404_NOT_FOUND)
+
+        if membership.id == request.family_membership.id:
+            return Response(
+                {"success": False, "error": {"code": "CANNOT_REMOVE_SELF", "message": "You cannot remove yourself from the workspace."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         if is_steward_equivalent(membership):
             return Response({"success": False, "error": {"code": "FORBIDDEN", "message": "Family Owner or Legacy Steward cannot be removed."}}, status=status.HTTP_403_FORBIDDEN)
 
-        membership.status = FamilyMembership.MembershipStatus.LEFT
-        membership.save(update_fields=['status'])
+        if membership.role.code == FamilyRole.SystemRole.ADMIN and not is_steward_equivalent(request.family_membership):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the Family Owner or Legacy Steward can remove another Administrator."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        with transaction.atomic():
+            membership.status = FamilyMembership.MembershipStatus.LEFT
+            membership.save(update_fields=['status'])
+            PersonAccountLink.objects.filter(family=request.family, user=membership.user).delete()
+            AuditLog.objects.create(
+                actor=request.user,
+                actor_email=request.user.email,
+                action=AuditLog.ActionCategory.MEMBER_REMOVED,
+                target_type='FamilyMembership',
+                target_id=str(membership.id),
+                target_label=f"{request.family.slug}: {membership.user.email}",
+                details={"removed_role": membership.role.code},
+            )
+
+        create_notification(
+            family=request.family,
+            recipient=membership.user,
+            actor=request.user,
+            category=Notification.Category.PLATFORM_NOTICE,
+            title="Workspace Access Revoked",
+            description=f"Your access to {request.family.name} has been revoked.",
+            action_url="/families",
+        )
         return success_response(message="Member removed from family workspace.")
 
 class InvitationInspectView(APIView):
@@ -622,14 +704,51 @@ class FamilyCoverUploadView(APIView):
 
         filename = f"{uuid.uuid4()}.{ext}"
         storage_key = f"family_covers/{family.id}/{filename}"
-        from apps.media_storage.object_store import put_storage_object
-
         content_type = getattr(file_obj, 'content_type', '') or f"image/{'jpeg' if ext == 'jpg' else ext}"
-        put_storage_object(storage_key, file_obj, content_type=content_type)
-
         cover_url = f"/api/v1/families/by-slug/{family.slug}/cover/{filename}/"
-        family.cover_image_url = cover_url
-        family.save(update_fields=['cover_image_url', 'updated_at'])
+        old_cover_url = family.cover_image_url or ''
+
+        from apps.media_storage.services import (
+            check_family_storage_quota,
+            delete_storage_asset_by_url,
+            record_cover_photo_asset,
+        )
+        from apps.media_storage.object_store import delete_storage_object, put_storage_object
+
+        with transaction.atomic():
+            locked_family = Family.objects.select_for_update().get(id=family.id)
+            quota_ok, quota_err = check_family_storage_quota(locked_family, file_obj.size)
+            if not quota_ok:
+                return Response(
+                    {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": quota_err}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            checksum_hex, actual_bytes = put_storage_object(storage_key, file_obj, content_type=content_type)
+            quota_ok_after, quota_err_after = check_family_storage_quota(locked_family, actual_bytes)
+            if not quota_ok_after:
+                delete_storage_object(storage_key)
+                return Response(
+                    {"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": quota_err_after}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            locked_family.cover_image_url = cover_url
+            locked_family.save(update_fields=['cover_image_url', 'updated_at'])
+            record_cover_photo_asset(
+                family=locked_family,
+                storage_key=storage_key,
+                filename=filename,
+                mime_type=content_type,
+                file_size_bytes=actual_bytes,
+                checksum_sha256=checksum_hex,
+                public_url=cover_url,
+                user=request.user,
+            )
+
+        if old_cover_url and old_cover_url != cover_url and '/cover/' in old_cover_url:
+            delete_storage_asset_by_url(family, old_cover_url, expected_prefix='family_covers')
+
         return success_response(
             data={"url": cover_url, "cover_image_url": cover_url, "filename": filename},
             message="Family workspace image updated.",
@@ -646,8 +765,12 @@ class FamilyCoverUploadView(APIView):
             }, status=status.HTTP_403_FORBIDDEN)
 
         family = request.family
+        old_cover_url = family.cover_image_url or ''
         family.cover_image_url = ''
         family.save(update_fields=['cover_image_url', 'updated_at'])
+        if old_cover_url and '/cover/' in old_cover_url:
+            from apps.media_storage.services import delete_storage_asset_by_url
+            delete_storage_asset_by_url(family, old_cover_url, expected_prefix='family_covers')
         return success_response(data={"cover_image_url": ""}, message="Family workspace image removed.")
 
 
@@ -700,26 +823,58 @@ class FamilyDiscoverView(APIView):
             ).values_list('family_id', flat=True)
         )
 
-        results = []
+        try:
+            limit = max(1, min(50, int(request.query_params.get('limit') or 20)))
+        except (TypeError, ValueError):
+            limit = 20
+        try:
+            offset = max(0, int(request.query_params.get('offset') or 0))
+        except (TypeError, ValueError):
+            offset = 0
+        paginated_mode = str(request.query_params.get('paginated') or '').lower() in ('1', 'true', 'yes')
+
+        recent_declined_map = {}
+        cutoff = timezone.now() - timedelta(hours=24)
+        for req in FamilyJoinRequest.objects.filter(
+            requester=request.user,
+            status=FamilyJoinRequest.RequestStatus.DECLINED,
+        ).order_by('-reviewed_at', '-created_at'):
+            dt = req.reviewed_at or req.created_at
+            if dt and dt >= cutoff and req.family_id not in recent_declined_map:
+                recent_declined_map[req.family_id] = (dt + timedelta(hours=24)).isoformat()
+
+        discoverable = []
         for fam in qs.order_by('name'):
             privacy = str((fam.settings or {}).get('privacy') or 'PRIVATE').upper()
             if privacy != 'RESTRICTED':
                 continue
-            results.append({
+            discoverable.append({
                 "id": str(fam.id),
                 "name": fam.name,
                 "slug": fam.slug,
+                "description": (fam.description or "").strip()[:240],
+                "foundation_year": str((fam.settings or {}).get('foundation_year') or ''),
+                "privacy": privacy,
                 "origin_city": fam.origin_city or "",
                 "origin_country": fam.origin_country or "Ethiopia",
                 "cover_image_url": fam.cover_image_url or "",
                 "member_count": fam.memberships.filter(status=FamilyMembership.MembershipStatus.ACTIVE).count(),
                 "already_member": fam.id in user_member_ids,
                 "has_pending_request": fam.id in pending_req_ids,
+                "cooldown_until": recent_declined_map.get(fam.id),
             })
-            if len(results) >= 25:
-                break
 
-        return success_response(data=results)
+        total = len(discoverable)
+        sliced = discoverable[offset:offset + limit]
+        if paginated_mode:
+            return success_response(data={
+                "items": sliced,
+                "total": total,
+                "offset": offset,
+                "limit": limit,
+                "has_more": (offset + len(sliced)) < total,
+            })
+        return success_response(data=sliced)
 
 
 class EthiopiaLocationSearchView(APIView):
@@ -830,6 +985,25 @@ class FamilyJoinRequestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        recent_decline = FamilyJoinRequest.objects.filter(
+            family=family,
+            requester=request.user,
+            status=FamilyJoinRequest.RequestStatus.DECLINED,
+        ).order_by('-reviewed_at', '-created_at').first()
+        if recent_decline:
+            declined_at = recent_decline.reviewed_at or recent_decline.created_at
+            if declined_at and (timezone.now() - declined_at) < timedelta(hours=24):
+                return Response(
+                    {
+                        "success": False,
+                        "error": {
+                            "code": "REQUEST_COOLDOWN",
+                            "message": "Your previous request was declined recently. Please wait 24 hours before requesting again.",
+                        },
+                    },
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+
         kinship_note = str(request.data.get('kinship_note') or '').strip()[:150]
         message = str(request.data.get('message') or '').strip()[:1000]
         join_req = FamilyJoinRequest.objects.create(
@@ -912,7 +1086,12 @@ class FamilyJoinRequestActionView(APIView):
                 if not created:
                     membership.status = FamilyMembership.MembershipStatus.ACTIVE
                     membership.role = role_obj
-                    membership.save(update_fields=['status', 'role'])
+                    membership.joined_at = timezone.now()
+                    update_fields = ['status', 'role', 'joined_at']
+                    if join_req.kinship_note:
+                        membership.nickname = join_req.kinship_note
+                        update_fields.append('nickname')
+                    membership.save(update_fields=update_fields)
 
                 join_req.status = FamilyJoinRequest.RequestStatus.APPROVED
                 join_req.reviewed_by = request.user

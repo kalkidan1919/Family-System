@@ -92,7 +92,7 @@ export default function AdminUserDetailsPage() {
   if (errorMsg && !user) {
     return (
       <div className="p-6 md:p-10 space-y-4">
-        <Link href="/admin/users" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E] hover:text-[#2B2B2B]">
+        <Link href="/admin/users" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]">
           <ArrowLeft className="h-4 w-4" />
           <span>{tr("Back to Users")}</span>
         </Link>
@@ -112,7 +112,7 @@ export default function AdminUserDetailsPage() {
       <div className="flex items-center gap-3">
         <Link
           href="/admin/users"
-          className="rounded-lg p-1.5 text-[#736B5E] hover:bg-[#FAF8F5] hover:text-[#2B2B2B]"
+          className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
@@ -124,7 +124,7 @@ export default function AdminUserDetailsPage() {
             <span>/</span>
             <span className="font-mono">{String(user.id).slice(0, 8)}</span>
           </div>
-          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B]">
+          <h1 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {user.full_name || user.email}
           </h1>
         </div>
@@ -142,19 +142,19 @@ export default function AdminUserDetailsPage() {
       )}
 
       <div className="mt-8 max-w-4xl space-y-8">
-        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#F2ECE1] pb-5">
+        <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#F2ECE1] dark:border-[#242429] pb-5">
             <div>
-              <p className="font-serif text-xl font-bold text-[#2B2B2B]">{user.full_name}</p>
-              <p className="font-mono text-xs text-[#736B5E]">{user.email} · {user.id}</p>
+              <p className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{user.full_name}</p>
+              <p className="font-mono text-xs text-[#736B5E] dark:text-[#A1A1AA]">{user.email} · {user.id}</p>
             </div>
             <div className="flex items-center gap-2">
               {user.is_superuser ? (
-                <span className="rounded-full bg-[#FAF5EE] border border-[#C18B58]/40 px-3 py-1 text-xs font-semibold text-[#9C6635]">
+                <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/40 px-3 py-1 text-xs font-semibold text-[#9C6635]">
                   Root Superuser
                 </span>
               ) : user.is_staff ? (
-                <span className="rounded-full bg-[#FAF5EE] px-3 py-1 text-xs font-semibold text-[#C18B58]">
+                <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 text-xs font-semibold text-[#C18B58]">
                   Platform Staff
                 </span>
               ) : null}
@@ -174,32 +174,32 @@ export default function AdminUserDetailsPage() {
 
           <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 text-xs">
             <div>
-              <span className="text-[#736B5E]">{tr("Registered:")}</span>
-              <p className="mt-0.5 font-semibold text-[#2B2B2B]">
+              <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("Registered:")}</span>
+              <p className="mt-0.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {new Date(user.created_at).toLocaleString()}
               </p>
             </div>
             <div>
-              <span className="text-[#736B5E]">{tr("Last Sign-In:")}</span>
-              <p className="mt-0.5 font-semibold text-[#2B2B2B]">
+              <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("Last Sign-In:")}</span>
+              <p className="mt-0.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {user.last_login_at ? new Date(user.last_login_at).toLocaleString() : tr("Never recorded")}
               </p>
             </div>
             <div>
-              <span className="text-[#736B5E]">{tr("Email Verification:")}</span>
+              <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("Email Verification:")}</span>
               <p className={`mt-0.5 font-semibold ${user.is_verified ? "text-[#4A7C59]" : "text-amber-700"}`}>
                 {user.is_verified ? `✓ ${tr("Verified")}` : tr("Pending verification")}
               </p>
             </div>
             <div>
-              <span className="text-[#736B5E]">{tr("Phone / Preferred Language:")}</span>
-              <p className="mt-0.5 font-semibold text-[#2B2B2B]">
+              <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("Phone / Preferred Language:")}</span>
+              <p className="mt-0.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {user.phone_number || tr("Not provided")} · {String(user.preferred_language || "en").toUpperCase()}
               </p>
             </div>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-[#F2ECE1] pt-6">
+          <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-[#F2ECE1] dark:border-[#242429] pt-6">
             <Link
               href={`/admin/users/${user.id}/notice`}
               className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
@@ -224,7 +224,7 @@ export default function AdminUserDetailsPage() {
               <button
                 type="button"
                 onClick={() => setRoleModalOpen((v) => !v)}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-4 py-2.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#F2ECE1]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-4 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F2ECE1]"
               >
                 <ShieldCheck className="h-4 w-4 text-[#C18B58]" />
                 <span>{user.is_staff ? "Revoke Platform Staff Role" : "Grant Platform Staff Role"}</span>
@@ -233,11 +233,11 @@ export default function AdminUserDetailsPage() {
           </div>
 
           {roleModalOpen && (
-            <form onSubmit={handleToggleStaffRole} className="mt-6 rounded-2xl border border-[#C18B58]/40 bg-[#FAF5EE] p-5 space-y-3 text-xs">
-              <p className="font-bold text-[#2B2B2B]">
+            <form onSubmit={handleToggleStaffRole} className="mt-6 rounded-2xl border border-[#C18B58]/40 bg-[#FAF5EE] dark:bg-[#241E17] p-5 space-y-3 text-xs">
+              <p className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Confirm Platform Privilege Change")} ({user.is_staff ? tr("Revoke is_staff") : tr("Grant is_staff")})
               </p>
-              <p className="text-[#736B5E]">
+              <p className="text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Only Root Superusers can alter platform administrator privileges. This action is logged in the immutable security audit trail.")}
               </p>
               <input
@@ -247,13 +247,13 @@ export default function AdminUserDetailsPage() {
                 value={roleReason}
                 onChange={(e) => setRoleReason(e.target.value)}
                 placeholder={tr("Mandatory justification (min 5 characters)...")}
-                className="w-full rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:outline-none"
+                className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-2 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setRoleModalOpen(false)}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-1.5 font-semibold text-[#736B5E]"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-4 py-1.5 font-semibold text-[#736B5E] dark:text-[#A1A1AA]"
                 >
                   {tr("Cancel")}
                 </button>
@@ -270,27 +270,27 @@ export default function AdminUserDetailsPage() {
         </div>
 
         {/* Affiliated Family Workspaces (Metadata Only — Strictly No Private Tree/Media) */}
-        <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-          <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">
+        <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+          <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             Affiliated Family Workspaces ({workspaces.length})
           </h3>
-          <p className="mt-1 text-xs text-[#736B5E]">
+          <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             Workspace membership roles only. Private genealogy trees and family memories are never exposed here.
           </p>
 
           {workspaces.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-[#EAE3D6] bg-[#FAF8F5] p-6 text-center text-xs text-[#736B5E]">
+            <div className="mt-4 rounded-2xl border border-dashed border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               This user is not currently a member of any Family Workspace.
             </div>
           ) : (
-            <div className="mt-4 divide-y divide-[#EAE3D6]">
+            <div className="mt-4 divide-y divide-[#EAE3D6] dark:divide-[#242429]">
               {workspaces.map((ws) => (
                 <div key={ws.family_id} className="py-3.5 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-3">
                     <Building2 className="h-4 w-4 text-[#C18B58]" />
                     <div>
-                      <p className="font-semibold text-[#2B2B2B]">{ws.family_name}</p>
-                      <p className="text-[11px] text-[#736B5E]">
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{ws.family_name}</p>
+                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                         slug: {ws.family_slug} · Family Role: <strong>{ws.role_name}</strong> · Membership: {ws.status}
                       </p>
                     </div>

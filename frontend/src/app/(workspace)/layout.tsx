@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { ShieldAlert, LogOut, ArrowRight } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -19,7 +19,9 @@ export default function WorkspaceGroupLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname() || "";
   const { tr } = useLanguage();
+  const allowAdminAccountRoute = pathname === "/profile" || pathname === "/notifications";
   const [blockedAdmin, setBlockedAdmin] = useState<GuardUser | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -76,7 +78,7 @@ export default function WorkspaceGroupLayout({
     router.push("/login");
   };
 
-  if (blockedAdmin) {
+  if (blockedAdmin && !allowAdminAccountRoute) {
     return (
       <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex items-center justify-center p-6 text-[#2B2B2B] dark:text-[#FAFAFA]">
         <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">

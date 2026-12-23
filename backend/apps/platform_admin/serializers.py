@@ -23,7 +23,7 @@ class AdminUserListSerializer(serializers.ModelSerializer):
         ]
 
     def get_family_count(self, obj):
-        return obj.family_memberships.count()
+        return obj.family_memberships.filter(status=FamilyMembership.MembershipStatus.ACTIVE).count()
 
 
 class AdminUserDetailSerializer(serializers.ModelSerializer):

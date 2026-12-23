@@ -275,3 +275,44 @@ class HeritageTests(TestCase):
         )
         self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_draft_story_privacy_and_event_linkage(self):
+        """Non-author viewers cannot read unpublished drafts and draft audio is excluded from overview."""
+        from django.utils import timezone
+        from datetime import timedelta
+        from apps.events.models import Event
+
+        ev = Event.objects.create(
+            family=self.family,
+            created_by=self.user,
+            title='Meskel Family Gathering',
+            start_datetime=timezone.now() + timedelta(days=10),
+        )
+        self.client.force_authenticate(user=self.user)
+        draft_res = self.client.post(
+            f'/api/v1/families/{self.family.id}/stories/',
+            {
+                'title': 'Private Draft Memoir',
+                'content': 'Work in progress',
+                'audio_url': 'https://storage.kinkeep.com/audio/draft.webm',
+                'status': 'DRAFT',
+                'event_id': str(ev.id),
+            },
+            format='json',
+        )
+        self.assertEqual(draft_res.status_code, status.HTTP_201_CREATED)
+        draft_id = draft_res.data['data']['id']
+        self.assertEqual(str(draft_res.data['data']['event_id']), str(ev.id))
+
+        # Overview only counts published stories
+        ov = self.client.get(f'/api/v1/families/{self.family.id}/heritage/overview/').data['data']
+        self.assertEqual(ov['total_stories'], 0)
+        self.assertEqual(ov['total_audio_recordings'], 0)
+
+        # Viewer cannot inspect another author's draft story
+        self.client.force_authenticate(user=self.viewer_user)
+        self.assertIn(
+            self.client.get(f'/api/v1/families/{self.family.id}/stories/{draft_id}/').status_code,
+            (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND),
+        )
+
+

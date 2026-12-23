@@ -20,7 +20,11 @@ class MediaStorageTests(TestCase):
             code=FamilyRole.SystemRole.OWNER, defaults={'name': 'Family Owner'}
         )
         self.user = User.objects.create_user(
-            email='media.tester@kinkeep.com', password='Password123!', full_name='Media Tester'
+            email='media.tester@kinkeep.com',
+            password='Password123!',
+            full_name='Media Tester',
+            is_verified=True,
+            status=User.AccountStatus.ACTIVE,
         )
         self.family = Family.objects.create(
             name='Media Test Family',
@@ -84,3 +88,30 @@ class MediaStorageTests(TestCase):
         asset = MediaAsset.objects.get(id=data['media_asset_id'])
         self.assertEqual(asset.file_name, 'gondar_timkat_1972.jpeg')
         self.assertEqual(asset.family, self.family)
+        self.assertEqual(asset.processing_status, MediaAsset.ProcessingStatus.PENDING)
+
+    def test_webm_audio_validation_and_threshold_notifications(self):
+        """Accepts audio/webm recordings and emits deduplicated 80%/90%/100% storage notifications."""
+        from apps.media_storage.services import emit_storage_threshold_notifications
+        from apps.notifications.models import Notification
+
+        ok_webm, _, webm_type = validate_file_specs('audio/webm', 512 * 1024)
+        self.assertTrue(ok_webm)
+        self.assertEqual(webm_type, MediaAsset.MediaType.AUDIO)
+
+        MediaAsset.objects.create(
+            family=self.family,
+            uploaded_by=self.user,
+            storage_key=f'families/{self.family.id}/media/big.bin',
+            file_name='big.bin',
+            mime_type='video/mp4',
+            media_type=MediaAsset.MediaType.VIDEO,
+            file_size_bytes=92 * 1024 * 1024,
+            processing_status=MediaAsset.ProcessingStatus.READY,
+        )
+        emit_storage_threshold_notifications(self.family)
+        emit_storage_threshold_notifications(self.family)  # Deduplicated within 24h
+        alerts = Notification.objects.filter(family=self.family, category=Notification.Category.STORAGE)
+        self.assertEqual(alerts.count(), 1)
+        self.assertIn('90%', alerts.first().title)
+

@@ -45,6 +45,7 @@ export default function EventDetailsPage() {
   const [rsvpStatus, setRsvpStatus] = useState<"ATTENDING" | "DECLINED" | "TENTATIVE" | null>(null);
   const [rsvpSaving, setRsvpSaving] = useState(false);
   const [showRsvpFeedback, setShowRsvpFeedback] = useState(false);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -105,7 +106,11 @@ export default function EventDetailsPage() {
   }, [slug, eventId]);
 
   const handleRsvpChange = async (nextStatus: "ATTENDING" | "DECLINED" | "TENTATIVE") => {
-    if (!currentUser?.email) return;
+    if (!currentUser?.email) {
+      setRsvpError(tr("Please sign in to save your RSVP."));
+      return;
+    }
+    setRsvpError(null);
     setRsvpSaving(true);
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}/events/${eventId}/guests/`, {
       method: "POST",
@@ -126,6 +131,8 @@ export default function EventDetailsPage() {
       if (guestsRes.success && Array.isArray(guestsRes.data)) {
         setGuests(guestsRes.data);
       }
+    } else {
+      setRsvpError(tr(res.error?.message || "Failed to save RSVP. Please try again."));
     }
   };
 
@@ -169,7 +176,7 @@ export default function EventDetailsPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9] dark:bg-[#0B0B0D]">
         <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
       </div>
     );
@@ -177,10 +184,10 @@ export default function EventDetailsPage() {
 
   if (errorMsg || !eventData) {
     return (
-      <div className="min-h-screen bg-[#F6F1E9] p-8">
-        <div className="mx-auto max-w-2xl rounded-2xl border border-red-200 bg-white p-8 text-center">
+      <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] p-8">
+        <div className="mx-auto max-w-2xl rounded-2xl border border-red-200 bg-white dark:bg-[#141417] p-8 text-center">
           <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
-          <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">
+          <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {errorMsg || "Event not found"}
           </h2>
           <Link
@@ -240,16 +247,16 @@ export default function EventDetailsPage() {
   const hostEmail = eventData.host?.email || eventData.host_email || "";
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B]">
+    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA]">
       {/* Top Breadcrumb Nav */}
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs text-[#736B5E]">
+          <div className="flex items-center gap-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             <Link href={`/${slug}/events`} className="hover:text-[#C18B58]">
               Events
             </Link>
             <span>/</span>
-            <span className="font-semibold text-[#2B2B2B] truncate max-w-[200px] sm:max-w-none">
+            <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate max-w-[200px] sm:max-w-none">
               {eventData.title}
             </span>
           </div>
@@ -257,7 +264,7 @@ export default function EventDetailsPage() {
           <div className="flex items-center gap-2">
             <Link
               href={`/${slug}/events/${eventData.slug || eventId}/qr`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-3.5 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
             >
               <QrCode className="h-4 w-4" />
               <span>{tr("Event QR Card")}</span>
@@ -266,7 +273,7 @@ export default function EventDetailsPage() {
               type="button"
               disabled={deleting}
               onClick={handleDeleteEvent}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#9A3B3B] hover:bg-red-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-semibold text-[#9A3B3B] hover:bg-red-50 disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>{tr("Delete")}</span>
@@ -315,26 +322,26 @@ export default function EventDetailsPage() {
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="sticky top-0 z-20 border-b border-[#EAE3D6] bg-white/95 px-6 backdrop-blur-sm md:px-10">
+      <div className="sticky top-0 z-20 border-b border-[#EAE3D6] dark:border-[#242429] bg-white/95 px-6 backdrop-blur-sm md:px-10">
         <div className="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto text-xs font-semibold">
           <span className="border-b-2 border-[#C18B58] py-3.5 text-[#C18B58]">
             {tr("Overview & Venue")}
           </span>
           <Link
             href={`/${slug}/events/${eventData.slug || eventId}/attendance`}
-            className="py-3.5 text-[#736B5E] hover:text-[#2B2B2B]"
+            className="py-3.5 text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           >
             {tr("RSVP Attendance")} ({attendingCount})
           </Link>
           <Link
             href={`/${slug}/events/${eventData.slug || eventId}/qr`}
-            className="py-3.5 text-[#736B5E] hover:text-[#2B2B2B]"
+            className="py-3.5 text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           >
             {tr("Event QR Code")}
           </Link>
           <Link
             href={`/${slug}/events/${eventData.slug || eventId}/stream`}
-            className="inline-flex items-center gap-1.5 py-3.5 text-[#736B5E] hover:text-[#2B2B2B]"
+            className="inline-flex items-center gap-1.5 py-3.5 text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           >
             <span>{tr("Memory Stream")} ({eventMemories.length})</span>
             {(pendingGuestUploads.length > 0 || (eventData.pending_memories_count || 0) > 0) && (
@@ -345,7 +352,7 @@ export default function EventDetailsPage() {
           </Link>
           <Link
             href={`/${slug}/events/${eventData.slug || eventId}/guestbook`}
-            className="py-3.5 text-[#736B5E] hover:text-[#2B2B2B]"
+            className="py-3.5 text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           >
             {tr("Guestbook")} ({guestbook.length})
           </Link>
@@ -358,26 +365,26 @@ export default function EventDetailsPage() {
           {/* Main 2-Col Content */}
           <div className="space-y-8 lg:col-span-2">
             {/* Overview & Dates */}
-            <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-              <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+            <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("About This Event")}
               </h2>
-              <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-[#736B5E]">
+              <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA]">
                 {eventData.description || tr("No additional description provided for this occasion.")}
               </p>
 
-              <div className="mt-5 grid grid-cols-1 gap-4 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 sm:grid-cols-2 text-xs">
+              <div className="mt-5 grid grid-cols-1 gap-4 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4 sm:grid-cols-2 text-xs">
                 <div className="flex items-start gap-2.5">
                   <CalendarIcon className="mt-0.5 h-4 w-4 text-[#C18B58]" />
                   <div>
-                    <p className="font-semibold text-[#2B2B2B]">{tr("Gregorian Date")}</p>
-                    <p className="text-[#736B5E]">{gregorianDate}</p>
+                    <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Gregorian Date")}</p>
+                    <p className="text-[#736B5E] dark:text-[#A1A1AA]">{gregorianDate}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <CalendarIcon className="mt-0.5 h-4 w-4 text-[#C18B58]" />
                   <div>
-                    <p className="font-semibold text-[#2B2B2B]">{tr("Ethiopian Calendar")}</p>
+                    <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Ethiopian Calendar")}</p>
                     <p className="text-[#C18B58] font-medium">
                       {ethiopianDate} {eventData.ethiopian_date_english ? `(${eventData.ethiopian_date_english})` : ""}
                     </p>
@@ -387,13 +394,13 @@ export default function EventDetailsPage() {
             </div>
 
             {/* Venue Map & Navigation */}
-            <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
+            <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+                  <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Venue & Navigation")}
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#736B5E]">
+                  <p className="mt-0.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                     {eventData.location_name || "Venue TBA"}
                     {eventData.location_address ? ` · ${eventData.location_address}` : ""}
                   </p>
@@ -411,14 +418,14 @@ export default function EventDetailsPage() {
                 )}
               </div>
 
-              <div className="mt-4 overflow-hidden rounded-xl border border-[#EAE3D6]">
+              <div className="mt-4 overflow-hidden rounded-xl border border-[#EAE3D6] dark:border-[#242429]">
                 <iframe
                   title={tr("Event venue map")}
                   src={mapEmbedUrl}
                   className="h-64 w-full border-0"
                 />
                 {!hasValidCoords && (
-                  <p className="bg-[#FAF8F5] px-4 py-2 text-[11px] text-[#736B5E]">
+                  <p className="bg-[#FAF8F5] dark:bg-[#1A1A1F] px-4 py-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Showing Ethiopia city map centered on")} {fallbackEthiopiaCenter.name}
                     {eventData.location_name ? ` · ${eventData.location_name}` : ""}
                   </p>
@@ -427,20 +434,20 @@ export default function EventDetailsPage() {
             </div>
 
             {/* Event Photos & QR Guest Uploads */}
-            <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm space-y-5">
+            <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+                  <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Event Photos & Guest Uploads")} ({eventMemories.length})
                   </h2>
-                  <p className="text-xs text-[#736B5E]">
+                  <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Photos uploaded by family members or scanned via the Event QR Portal")}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/${slug}/memories/upload?event=${encodeURIComponent(eventData.id)}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] px-3 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{tr("Add Photo")}</span>
@@ -474,7 +481,7 @@ export default function EventDetailsPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {pendingGuestUploads.map((m: any) => (
-                      <div key={m.id} className="flex items-center gap-3 rounded-xl border border-amber-200 bg-white p-2.5 text-xs">
+                      <div key={m.id} className="flex items-center gap-3 rounded-xl border border-amber-200 bg-white dark:bg-[#141417] p-2.5 text-xs">
                         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-[#EAE3D6] flex items-center justify-center">
                           {m.media_type === "VIDEO" && m.media_url ? (
                             <video src={resolveMediaUrl(m.media_url)} className="h-full w-full object-cover" muted />
@@ -485,8 +492,8 @@ export default function EventDetailsPage() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-[#2B2B2B] truncate">{m.uploader_name || tr("Event Guest")}</p>
-                          <p className="text-[11px] text-[#736B5E] truncate">{m.description || m.title}</p>
+                          <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{m.uploader_name || tr("Event Guest")}</p>
+                          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate">{m.description || m.title}</p>
                           <div className="mt-2 flex items-center gap-1.5">
                             <button
                               type="button"
@@ -515,7 +522,7 @@ export default function EventDetailsPage() {
               )}
 
               {eventMemories.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#EAE3D6] bg-[#FAF8F5] p-6 text-center text-xs text-[#736B5E]">
+                <div className="rounded-xl border border-dashed border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   <Camera className="mx-auto h-6 w-6 text-[#C18B58]/70" />
                   <p className="mt-2">
                     {pendingGuestUploads.length > 0
@@ -529,7 +536,7 @@ export default function EventDetailsPage() {
                     <Link
                       key={m.id}
                       href={`/${slug}/memories/${m.id}`}
-                      className="group overflow-hidden rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] hover:border-[#C18B58] transition"
+                      className="group overflow-hidden rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] hover:border-[#C18B58] transition"
                     >
                       <div className="h-32 w-full bg-[#EAE3D6] overflow-hidden flex items-center justify-center">
                         {m.media_type === "VIDEO" && m.media_url ? (
@@ -545,8 +552,8 @@ export default function EventDetailsPage() {
                         )}
                       </div>
                       <div className="p-2 text-[11px]">
-                        <p className="font-semibold text-[#2B2B2B] truncate">{m.title || tr("Shared Photo")}</p>
-                        <p className="text-[10px] text-[#736B5E] truncate">{m.uploader_name || tr("Family")}</p>
+                        <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{m.title || tr("Shared Photo")}</p>
+                        <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA] truncate">{m.uploader_name || tr("Family")}</p>
                       </div>
                     </Link>
                   ))}
@@ -555,13 +562,13 @@ export default function EventDetailsPage() {
             </div>
 
             {/* Guestbook Recent Wishes */}
-            <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
+            <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+                  <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Guestbook & Wishes")} ({guestbook.length})
                   </h2>
-                  <p className="text-xs text-[#736B5E]">
+                  <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Messages and blessings shared by family members")}
                   </p>
                 </div>
@@ -575,15 +582,15 @@ export default function EventDetailsPage() {
               </div>
 
               {guestbook.length === 0 ? (
-                <p className="mt-4 rounded-xl bg-[#FAF8F5] p-4 text-xs text-[#736B5E]">
+                <p className="mt-4 rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("No guestbook entries yet. Be the first to leave a wish!")}
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">
                   {guestbook.slice(0, 3).map((entry: any) => (
-                    <div key={entry.id} className="rounded-xl border border-[#F2ECE1] bg-[#FAF8F5] p-3.5 text-xs">
-                      <p className="font-semibold text-[#2B2B2B]">{entry.author_name}</p>
-                      <p className="mt-1 text-[#736B5E]">{entry.message}</p>
+                    <div key={entry.id} className="rounded-xl border border-[#F2ECE1] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3.5 text-xs">
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{entry.author_name}</p>
+                      <p className="mt-1 text-[#736B5E] dark:text-[#A1A1AA]">{entry.message}</p>
                     </div>
                   ))}
                 </div>
@@ -594,11 +601,11 @@ export default function EventDetailsPage() {
           {/* Sidebar */}
           <div className="space-y-6">
             {/* User RSVP Action Card */}
-            <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-              <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
+            <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
+              <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Your RSVP Status")}
               </h3>
-              <p className="mt-1 text-xs text-[#736B5E]">
+              <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Let the host know if you will attend.")}
               </p>
 
@@ -610,7 +617,7 @@ export default function EventDetailsPage() {
                   className={`rounded-xl py-2.5 text-center text-xs font-semibold transition ${
                     rsvpStatus === "ATTENDING"
                       ? "bg-[#4A7C59] text-white shadow-sm"
-                      : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:bg-white"
+                      : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-white dark:hover:bg-[#1C1C22]"
                   }`}
                 >
                   ✓ {tr("Attending")}
@@ -622,7 +629,7 @@ export default function EventDetailsPage() {
                   className={`rounded-xl py-2.5 text-center text-xs font-semibold transition ${
                     rsvpStatus === "TENTATIVE"
                       ? "bg-[#C18B58] text-white shadow-sm"
-                      : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:bg-white"
+                      : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-white dark:hover:bg-[#1C1C22]"
                   }`}
                 >
                   {tr("Maybe")}
@@ -634,7 +641,7 @@ export default function EventDetailsPage() {
                   className={`rounded-xl py-2.5 text-center text-xs font-semibold transition ${
                     rsvpStatus === "DECLINED"
                       ? "bg-[#9A3B3B] text-white shadow-sm"
-                      : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#2B2B2B] hover:bg-white"
+                      : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-white dark:hover:bg-[#1C1C22]"
                   }`}
                 >
                   {tr("Declined")}
@@ -647,15 +654,21 @@ export default function EventDetailsPage() {
                   <span>{tr("RSVP saved!")}</span>
                 </div>
               )}
+              {rsvpError && (
+                <div className="mt-3 flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 p-2.5 text-xs text-red-700">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{rsvpError}</span>
+                </div>
+              )}
 
-              <div className="mt-5 border-t border-[#F2ECE1] pt-4 text-xs text-[#736B5E]">
+              <div className="mt-5 border-t border-[#F2ECE1] dark:border-[#242429] pt-4 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 <div className="flex justify-between py-1">
                   <span>{tr("Coming (Confirmed):")}</span>
                   <span className="font-bold text-[#4A7C59]">{attendingCount}</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span>{tr("Maybe / Waiting Reply:")}</span>
-                  <span className="font-bold text-[#2B2B2B]">{pendingCount}</span>
+                  <span className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{pendingCount}</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span>{tr("Not Coming (Declined):")}</span>
@@ -665,22 +678,22 @@ export default function EventDetailsPage() {
 
               <Link
                 href={`/${slug}/events/${eventData.slug || eventId}/attendance`}
-                className="mt-4 block w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] py-2 text-center text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+                className="mt-4 block w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] py-2 text-center text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
               >
                 {tr("Invite Guests by Email & Attendance")}
               </Link>
             </div>
 
             {/* Schedule & Location Quick Info */}
-            <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-              <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
+            <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
+              <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Schedule & Venue Summary")}
               </h3>
-              <div className="mt-4 space-y-3 text-xs text-[#736B5E]">
+              <div className="mt-4 space-y-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 <div className="flex items-start gap-2.5">
                   <MapPin className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
                   <div>
-                    <p className="font-semibold text-[#2B2B2B]">
+                    <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {eventData.location_name || tr("Venue TBA")}
                     </p>
                     {eventData.location_address && <p className="mt-0.5">{eventData.location_address}</p>}
@@ -697,17 +710,17 @@ export default function EventDetailsPage() {
             </div>
 
             {/* Event Host (Automatic from Creator Account) */}
-            <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm">
-              <h3 className="font-serif text-base font-bold text-[#2B2B2B]">
+            <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
+              <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Event Host")}
               </h3>
               <div className="mt-3 flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF5EE] text-[#C18B58]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
                   <UserCheck className="h-4 w-4" />
                 </div>
                 <div className="text-xs">
-                  <p className="font-semibold text-[#2B2B2B]">{hostName}</p>
-                  {hostEmail && <p className="text-[11px] text-[#736B5E]">{hostEmail}</p>}
+                  <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{hostName}</p>
+                  {hostEmail && <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{hostEmail}</p>}
                 </div>
               </div>
             </div>

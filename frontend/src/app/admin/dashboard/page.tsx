@@ -240,7 +240,7 @@ export default function AdminDashboardPage() {
             onClick={loadStats}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#E4E4E7] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] shadow-xs"
           >
-            <RefreshCw className={`h-3.5 w-3.5 text-[#736B5E] ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 text-[#736B5E] dark:text-[#A1A1AA] ${loading ? "animate-spin" : ""}`} />
             <span>{tr("Refresh")}</span>
           </button>
 
@@ -250,7 +250,7 @@ export default function AdminDashboardPage() {
             onClick={handleExportAuditCsv}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#E4E4E7] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] disabled:opacity-50 shadow-xs"
           >
-            <Download className="h-3.5 w-3.5 text-[#736B5E]" />
+            <Download className="h-3.5 w-3.5 text-[#736B5E] dark:text-[#A1A1AA]" />
             <span>{exporting ? tr("Exporting...") : tr("Export report")}</span>
           </button>
 

@@ -662,6 +662,117 @@ class MultiTenantWorkspaceTests(TestCase):
         self.assertEqual(res.data['data'][0]['city'], 'Gondar')
         self.assertEqual(res.data['data'][0]['country'], 'Ethiopia')
 
+    def test_settings_rejects_storage_tampering_and_member_removal_revokes_access(self):
+        self.client.force_authenticate(user=self.user_a)
+        # Attempt to tamper with storage_limit_bytes via settings PATCH -> 400 rejected
+        orig_limit = (self.family_a.settings or {}).get('storage_limit_bytes')
+        tamper_res = self.client.patch(
+            f"/api/v1/families/by-slug/{self.family_a.slug}",
+            {
+                "settings": {
+                    "privacy": "STRICT_PRIVATE",
+                    "storage_limit_bytes": 9999999999999,
+                }
+            },
+            format="json",
+        )
+        self.assertEqual(tamper_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.family_a.refresh_from_db()
+        self.assertEqual(self.family_a.settings.get('storage_limit_bytes'), orig_limit)
+
+        # Valid STRICT_PRIVATE settings update persists
+        patch_res = self.client.patch(
+            f"/api/v1/families/by-slug/{self.family_a.slug}",
+            {"settings": {"privacy": "STRICT_PRIVATE", "foundation_year": "1960"}},
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.family_a.refresh_from_db()
+        self.assertEqual(self.family_a.settings.get('privacy'), 'STRICT_PRIVATE')
+        self.assertEqual(self.family_a.settings.get('storage_limit_bytes'), orig_limit)
+
+        # Add user_b as editor, then revoke access via DELETE /members/{member_id}
+        editor_role = FamilyRole.objects.get(code=FamilyRole.SystemRole.EDITOR)
+        mem_b = FamilyMembership.objects.create(
+            family=self.family_a,
+            user=self.user_b,
+            role=editor_role,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/v1/families/by-slug/{self.family_a.slug}/members/{mem_b.id}").status_code,
+            status.HTTP_200_OK,
+        )
+        mem_b.refresh_from_db()
+        self.assertEqual(mem_b.status, FamilyMembership.MembershipStatus.LEFT)
+
+        # Removed member loses access immediately
+        self.client.force_authenticate(user=self.user_b)
+        self.assertEqual(
+            self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/dashboard-summary").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_declined_join_request_cooldown_and_strict_private_blocks_guest_qr(self):
+        from apps.events.models import Event
+        from django.utils import timezone
+        from datetime import timedelta
+
+        # Create discoverable workspace & decline user_b -> 24h cooldown enforced
+        self.client.force_authenticate(user=self.user_a)
+        create_res = self.client.post(
+            "/api/v1/families/",
+            {"name": "Cooldown Family", "origin_country": "Ethiopia", "privacy_level": "RESTRICTED"},
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        slug = create_res.data['data']['slug']
+
+        self.client.force_authenticate(user=self.user_b)
+        jr1 = self.client.post(
+            f"/api/v1/families/by-slug/{slug}/join-requests",
+            {"kinship_note": "Cousin"},
+            format="json",
+        )
+        self.assertEqual(jr1.status_code, status.HTTP_201_CREATED)
+        req_id = jr1.data['data']['id']
+
+        self.client.force_authenticate(user=self.user_a)
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/families/by-slug/{slug}/join-requests/{req_id}/reject",
+                {"review_notes": "Unknown"},
+                format="json",
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+
+        self.client.force_authenticate(user=self.user_b)
+        jr2 = self.client.post(
+            f"/api/v1/families/by-slug/{slug}/join-requests",
+            {"kinship_note": "Cousin"},
+            format="json",
+        )
+        self.assertEqual(jr2.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        # STRICT_PRIVATE disables generating event guest QR upload tokens
+        self.family_a.settings = {**(self.family_a.settings or {}), "privacy": "STRICT_PRIVATE"}
+        self.family_a.save()
+        ev = Event.objects.create(
+            family=self.family_a,
+            created_by=self.user_a,
+            title="Private Dinner",
+            start_datetime=timezone.now() + timedelta(days=5),
+        )
+        self.client.force_authenticate(user=self.user_a)
+        qr_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/events/{ev.id}/qr-tokens/",
+            {"label": "Table"},
+            format="json",
+        )
+        self.assertEqual(qr_res.status_code, status.HTTP_403_FORBIDDEN)
+
+
 
 
 

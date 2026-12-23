@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Loader2, AlertCircle, Image as ImageIcon } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface VaultMemoryOption {
@@ -52,9 +52,13 @@ export default function CreateAlbumPage() {
 
   const toggleSelectMemory = (id: string, mediaUrl: string) => {
     setSelectedMemoryIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id];
-      if (!selectedCover && mediaUrl && !prev.includes(id)) {
+      const removing = prev.includes(id);
+      const next = removing ? prev.filter((p) => p !== id) : [...prev, id];
+      if (!removing && !selectedCover && mediaUrl) {
         setSelectedCover(mediaUrl);
+      } else if (removing && selectedCover === mediaUrl) {
+        const remaining = vaultMemories.find((m) => next.includes(m.id) && (m.thumbnail_url || m.media_url));
+        setSelectedCover(remaining ? remaining.thumbnail_url || remaining.media_url : "");
       }
       return next;
     });
@@ -95,21 +99,21 @@ export default function CreateAlbumPage() {
   };
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/albums`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Create Family Album")}
               </h1>
-              <p className="text-xs text-[#736B5E]">
+              <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Organize uploaded memories into a named collection")}
               </p>
             </div>
@@ -126,25 +130,25 @@ export default function CreateAlbumPage() {
         )}
 
         {createdAlbumId ? (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center shadow-lg">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center shadow-lg">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B]">
+            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Album Created Successfully!")}
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E]">
+            <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               &ldquo;{title}&rdquo; {tr("has been saved. Redirecting to your album...")}
             </p>
           </div>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="space-y-8 rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8"
+            className="space-y-8 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8"
           >
             <div className="space-y-5">
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Album Title")} *
                 </label>
                 <input
@@ -153,12 +157,12 @@ export default function CreateAlbumPage() {
                   placeholder={tr("e.g. Family Reunion 2026")}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {tr("Album Description")}
                 </label>
                 <textarea
@@ -166,19 +170,19 @@ export default function CreateAlbumPage() {
                   placeholder={tr("Describe what belongs in this collection...")}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Real Vault Memories Picker */}
-            <div className="border-t border-[#EAE3D6] pt-6">
+            <div className="border-t border-[#EAE3D6] dark:border-[#242429] pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Include Existing Vault Memories")} ({selectedMemoryIds.length} {tr("selected")})
                   </label>
-                  <p className="text-[11px] text-[#736B5E]">
+                  <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Optional — you can also create an empty album first and add memories later")}
                   </p>
                 </div>
@@ -189,7 +193,7 @@ export default function CreateAlbumPage() {
                   <Loader2 className="h-5 w-5 animate-spin text-[#C18B58]" />
                 </div>
               ) : vaultMemories.length === 0 ? (
-                <div className="mt-4 rounded-2xl border border-dashed border-[#D5CBB9] bg-[#FAF8F5] p-6 text-center text-xs text-[#736B5E]">
+                <div className="mt-4 rounded-2xl border border-dashed border-[#D5CBB9] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("No memories in your vault yet. You can create this album now and upload memories into it afterward.")}
                 </div>
               ) : (
@@ -204,19 +208,19 @@ export default function CreateAlbumPage() {
                         onClick={() => toggleSelectMemory(mem.id, preview)}
                         className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-2.5 transition ${
                           isSelected
-                            ? "border-[#C18B58] bg-[#FAF5EE]"
-                            : "border-[#EAE3D6] bg-white hover:bg-[#FAF8F5]"
+                            ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17]"
+                            : "border-[#EAE3D6] dark:border-[#242429] bg-white hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
                         }`}
                       >
                         <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#EAE3D6]">
                           {preview && mem.media_type === "IMAGE" ? (
-                            <img src={preview} alt={mem.title} className="h-full w-full object-cover" />
+                            <img src={resolveMediaUrl(preview)} alt={mem.title} className="h-full w-full object-cover" />
                           ) : (
                             <ImageIcon className="h-5 w-5 text-[#C18B58]" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-[#2B2B2B]">
+                          <p className="truncate text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                             {mem.title}
                           </p>
                           <p className="text-[10px] text-[#C18B58]">
@@ -231,10 +235,10 @@ export default function CreateAlbumPage() {
               )}
             </div>
 
-            <div className="flex items-center justify-between border-t border-[#EAE3D6] pt-5">
+            <div className="flex items-center justify-between border-t border-[#EAE3D6] dark:border-[#242429] pt-5">
               <Link
                 href={`/${slug}/albums`}
-                className="rounded-xl border border-[#EAE3D6] bg-white px-4 py-2 text-xs font-semibold text-[#736B5E] hover:bg-[#FAF8F5]"
+                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-4 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 {tr("Cancel")}
               </Link>

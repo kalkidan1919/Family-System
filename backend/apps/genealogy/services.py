@@ -1811,7 +1811,10 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, m
     accepted_sibling_claims = list(
         RelationshipClaim.objects.filter(
             family_id=family_id,
-            claim_kind=RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+            claim_kind__in=[
+                RelationshipClaim.ClaimKind.SIBLING_CLAIM,
+                RelationshipClaim.ClaimKind.EXTENDED_CLAIM,
+            ],
             status=RelationshipClaim.Status.ACCEPTED_UNCONFIRMED_PARENTS,
         )
     )
@@ -1819,17 +1822,20 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, m
     for sc in accepted_sibling_claims:
         a_id, b_id = str(sc.person_a_id), str(sc.person_b_id)
         if a_id in person_map and b_id in person_map:
+            lbl = sc.relationship_label or ("SIBLING" if sc.claim_kind == RelationshipClaim.ClaimKind.SIBLING_CLAIM else "EXTENDED")
             sibling_claims_lookup.setdefault(a_id, []).append({
                 "id": str(sc.id),
                 "person_id": b_id,
                 "full_name": person_map[b_id].full_name,
-                "relationship_label": sc.relationship_label or "SIBLING",
+                "relationship_label": lbl,
+                "claim_kind": sc.claim_kind,
             })
             sibling_claims_lookup.setdefault(b_id, []).append({
                 "id": str(sc.id),
                 "person_id": a_id,
                 "full_name": person_map[a_id].full_name,
-                "relationship_label": sc.relationship_label or "SIBLING",
+                "relationship_label": lbl,
+                "claim_kind": sc.claim_kind,
             })
 
     side_map = _compute_lineage_sides(

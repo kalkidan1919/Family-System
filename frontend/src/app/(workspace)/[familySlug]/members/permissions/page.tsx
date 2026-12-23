@@ -129,19 +129,19 @@ export default function RolesPermissionsPage() {
   return (
     <WorkspacePermissionGuard familySlug={slug} required="members.manage">
       <div className="space-y-6 pb-12">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-4 border-b border-[#EAE3D6] gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-4 border-b border-[#EAE3D6] dark:border-[#242429] gap-4">
           <div>
             <Link
               href={`/${slug}/members`}
-              className="text-xs text-[#5A5A5A] hover:text-[#2B2B2B] flex items-center mb-2"
+              className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] flex items-center mb-2"
             >
               <ArrowLeft className="w-3.5 h-3.5 mr-1" />
               {tr("Back to Family Members")}
             </Link>
-            <h1 className="font-serif text-3xl font-bold text-[#2B2B2B]">
+            <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Roles & Permissions Matrix")}
             </h1>
-            <p className="text-xs text-[#5A5A5A] font-light mt-1">
+            <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light mt-1">
               {tr("Enforced workspace capabilities by role. To change someone's role, select Change role on a member in the Members directory.")}
             </p>
           </div>
@@ -155,11 +155,11 @@ export default function RolesPermissionsPage() {
           </Link>
         </div>
 
-        <div className="bg-white rounded-xl border border-[#EAE3D6] shadow-[0_2px_8px_rgba(0,0,0,0.02)] overflow-hidden">
+        <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#EAE3D6] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A]">
+                <tr className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA]">
                   <th className="py-4 px-6 font-semibold w-1/3">{tr("Capability")}</th>
                   <th className="py-4 px-4 font-semibold text-center">{tr("Owner / Steward")}</th>
                   <th className="py-4 px-4 font-semibold text-center">{tr("Admin")}</th>
@@ -168,12 +168,12 @@ export default function RolesPermissionsPage() {
                   <th className="py-4 px-4 font-semibold text-center">{tr("Viewer")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F6F1E9]">
+              <tbody className="divide-y divide-[#F6F1E9] dark:divide-[#242429]">
                 {RBAC_MATRIX.map((p) => (
                   <tr key={p.key} className="hover:bg-[#F6F1E9]/30 transition-colors">
                     <td className="py-3.5 px-6">
-                      <p className="font-semibold text-[#2B2B2B]">{tr(p.label)}</p>
-                      <p className="text-[11px] text-[#7A7A7A] font-light mt-0.5">{tr(p.description)}</p>
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr(p.label)}</p>
+                      <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] font-light mt-0.5">{tr(p.description)}</p>
                     </td>
                     <td className="py-3.5 px-4 text-center">{renderBadge(p.owner, "bg-purple-100 text-purple-800")}</td>
                     <td className="py-3.5 px-4 text-center">{renderBadge(p.admin, "bg-blue-100 text-blue-800")}</td>

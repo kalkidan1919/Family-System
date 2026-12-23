@@ -15,13 +15,21 @@ from apps.accounts.serializers import (
 from apps.platform_admin.services import is_registration_allowed
 from apps.accounts.services import (
     EmailDeliveryError, GoogleAuthError,
-    create_user_session, rotate_refresh_token, revoke_session,
+    create_user_session, rotate_refresh_token, revoke_session, revoke_session_by_id,
     create_email_verification_token, send_verification_email, verify_email_token_or_code,
     build_google_authorization_url, verify_google_state_token,
     exchange_google_code_for_id_token, verify_google_id_token,
     authenticate_or_register_google_user,
-    create_password_reset_token, send_password_reset_email, reset_password_with_token
+    create_password_reset_token, send_password_reset_email, reset_password_with_token,
+    change_user_password,
 )
+
+
+def _get_client_ip(request) -> str | None:
+    xff = (request.META.get('HTTP_X_FORWARDED_FOR') or '').strip()
+    if xff:
+        return xff.split(',')[0].strip() or request.META.get('REMOTE_ADDR')
+    return request.META.get('REMOTE_ADDR')
 
 
 def _attach_access_cookie(response: Response, access_token: str) -> Response:
@@ -136,9 +144,12 @@ class LoginView(APIView):
             )
 
         # Create authenticated session
-        ip = request.META.get('REMOTE_ADDR')
+        ip = _get_client_ip(request)
         ua = request.META.get('HTTP_USER_AGENT')
-        refresh_token, access_token = create_user_session(user, ip_address=ip, user_agent=ua)
+        remember_me = bool(serializer.validated_data.get('remember_me', False))
+        refresh_token, access_token = create_user_session(
+            user, ip_address=ip, user_agent=ua, remember_me=remember_me
+        )
 
         # Update last login
         user.last_login_at = timezone.now()
@@ -210,7 +221,7 @@ class GoogleOAuthCallbackView(APIView):
                 raw_id_token = exchange_google_code_for_id_token(code, effective_redirect_uri)
 
             idinfo = verify_google_id_token(raw_id_token)
-            ip = request.META.get('REMOTE_ADDR')
+            ip = _get_client_ip(request)
             ua = request.META.get('HTTP_USER_AGENT')
             user, refresh_token, access_token, is_new_user = authenticate_or_register_google_user(
                 idinfo,
@@ -236,6 +247,7 @@ class GoogleOAuthCallbackView(APIView):
 class RefreshTokenView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'auth_sensitive'
 
     @extend_schema(
         request=TokenRefreshSerializer,
@@ -247,7 +259,7 @@ class RefreshTokenView(APIView):
 
         raw_refresh = serializer.validated_data['refresh_token']
         try:
-            ip = request.META.get('REMOTE_ADDR')
+            ip = _get_client_ip(request)
             ua = request.META.get('HTTP_USER_AGENT')
             new_refresh, new_access = rotate_refresh_token(raw_refresh, ip_address=ip, user_agent=ua)
         except ValueError as e:
@@ -271,12 +283,26 @@ class LogoutView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
+        import jwt
+        from django.conf import settings as django_settings
+
         refresh_token = request.data.get('refresh_token')
         if refresh_token:
             revoke_session(refresh_token)
+        elif isinstance(request.auth, str):
+            try:
+                payload = jwt.decode(
+                    request.auth,
+                    django_settings.SECRET_KEY,
+                    algorithms=[getattr(django_settings, 'JWT_ALGORITHM', 'HS256')],
+                )
+                if payload.get('sid'):
+                    revoke_session_by_id(request.user, payload['sid'])
+            except Exception:
+                pass
 
         response = success_response(message="Logged out successfully.")
-        response.delete_cookie('kinkeep_access_token')
+        response.delete_cookie('kinkeep_access_token', samesite='Lax')
         return response
 
 
@@ -301,7 +327,7 @@ class VerifyEmailView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        ip = request.META.get('REMOTE_ADDR')
+        ip = _get_client_ip(request)
         ua = request.META.get('HTTP_USER_AGENT')
         refresh_token, access_token = create_user_session(user, ip_address=ip, user_agent=ua)
 
@@ -476,6 +502,7 @@ def _describe_user_agent(ua: str) -> str:
 
 class ChangePasswordView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = 'auth_sensitive'
 
     def post(self, request):
         from apps.accounts.serializers import ChangePasswordSerializer
@@ -490,9 +517,20 @@ class ChangePasswordView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        request.user.set_password(serializer.validated_data['new_password'])
-        request.user.save(update_fields=['password', 'updated_at'])
-        return success_response(message="Password changed successfully.")
+        new_refresh, new_access = change_user_password(
+            request.user,
+            serializer.validated_data['new_password'],
+            ip_address=_get_client_ip(request),
+            user_agent=request.META.get('HTTP_USER_AGENT'),
+        )
+        response = success_response(
+            data={
+                "access_token": new_access,
+                "refresh_token": new_refresh,
+            },
+            message="Password changed successfully. Other sessions have been signed out.",
+        )
+        return _attach_access_cookie(response, new_access)
 
 
 class UserSessionListView(APIView):

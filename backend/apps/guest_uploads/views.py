@@ -48,6 +48,19 @@ class EventQRTokenManageView(APIView):
     def post(self, request, event_id, id=None, slug=None):
         """Generates a new cryptographic QR code token for table tents / attendee posters."""
         family = request.family
+        fam_settings = family.settings or {}
+        if str(fam_settings.get('privacy') or '').upper() == 'STRICT_PRIVATE' or fam_settings.get('allow_guest_uploads') is False:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "FORBIDDEN",
+                        "message": "Guest QR uploads are disabled by this family workspace's privacy settings.",
+                    },
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         event = _resolve_qr_event(family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)

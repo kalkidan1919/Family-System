@@ -122,15 +122,15 @@ export default function AdminWorkspacesPage() {
     <div className="p-6 md:p-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] md:text-3xl">
+          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] md:text-3xl">
             {tr("Family Workspaces")}
           </h1>
-          <p className="mt-1 text-xs text-[#736B5E]">
+          <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             {tr("Monitor registered Family Spaces, active plans, member counts, and storage utilization.")}
           </p>
         </div>
-        <div className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-2 text-xs text-[#736B5E]">
-          {tr("Total workspaces:")} <strong className="text-[#2B2B2B]">{pagination.count}</strong>
+        <div className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
+          {tr("Total workspaces:")} <strong className="text-[#2B2B2B] dark:text-[#FAFAFA]">{pagination.count}</strong>
         </div>
       </div>
 
@@ -148,7 +148,7 @@ export default function AdminWorkspacesPage() {
               className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                 statusFilter === st
                   ? "bg-[#C18B58] text-white shadow-sm"
-                  : "border border-[#EAE3D6] bg-white text-[#736B5E] hover:border-[#C18B58]"
+                  : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA] hover:border-[#C18B58]"
               }`}
             >
               {st === "ALL" ? tr("All Statuses") : tr(st)}
@@ -161,7 +161,7 @@ export default function AdminWorkspacesPage() {
               setPage(1);
               setPlanFilter(e.target.value);
             }}
-            className="rounded-xl border border-[#EAE3D6] bg-white px-3 py-1.5 text-xs font-semibold text-[#736B5E] focus:border-[#C18B58] focus:outline-none"
+            className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] focus:border-[#C18B58] focus:outline-none"
           >
             <option value="all">{tr("All Subscription Plans")}</option>
             {plans.map((p) => (
@@ -179,7 +179,7 @@ export default function AdminWorkspacesPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={tr("Search family name, slug, or owner...")}
-            className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-8 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
+            className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] py-2 pl-8 pr-4 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
           />
         </div>
       </div>
@@ -207,18 +207,18 @@ export default function AdminWorkspacesPage() {
             {pendingSuccessions.map((sr) => (
               <div
                 key={sr.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-white p-4 text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-white dark:bg-[#141417] p-4 text-xs"
               >
                 <div>
-                  <p className="font-bold text-[#2B2B2B]">
+                  <p className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {sr.family_name} · Generation {sr.generation_number} ({sr.reason_display})
                   </p>
-                  <p className="text-[#736B5E] mt-0.5">
+                  <p className="text-[#736B5E] dark:text-[#A1A1AA] mt-0.5">
                     Requested by: {sr.requested_by?.full_name} ({sr.requested_by?.email}) → Nominee:{" "}
                     {sr.nominee?.full_name || "Pending"}
                   </p>
                   {sr.verification_note && (
-                    <p className="text-[#5A5A5A] mt-1">Note: {sr.verification_note}</p>
+                    <p className="text-[#5A5A5A] dark:text-[#A1A1AA] mt-1">Note: {sr.verification_note}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -251,7 +251,7 @@ export default function AdminWorkspacesPage() {
           <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
         </div>
       ) : workspaces.length === 0 ? (
-        <div className="mt-6 rounded-3xl border border-[#EAE3D6] bg-white p-10 text-center text-xs text-[#736B5E]">
+        <div className="mt-6 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
           No Family Workspaces matched the current filters.
         </div>
       ) : (
@@ -259,22 +259,22 @@ export default function AdminWorkspacesPage() {
           {workspaces.map((ws) => (
             <div
               key={ws.id}
-              className="flex flex-col justify-between rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm transition hover:border-[#C18B58]"
+              className="flex flex-col justify-between rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm transition hover:border-[#C18B58]"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] text-[#C18B58]">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
                       <Building2 className="h-5 w-5" />
                     </div>
                     <div>
-                      <h3 className="font-serif text-lg font-bold text-[#2B2B2B]">{ws.name}</h3>
-                      <p className="font-mono text-[11px] text-[#736B5E]">slug: {ws.slug}</p>
+                      <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{ws.name}</h3>
+                      <p className="font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">slug: {ws.slug}</p>
                     </div>
                   </div>
 
                   <div className="flex flex-col items-end gap-1">
-                    <span className="rounded-full bg-[#FAF5EE] border border-[#EAE3D6] px-2.5 py-0.5 text-[11px] font-semibold text-[#C18B58]">
+                    <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[11px] font-semibold text-[#C18B58]">
                       {ws.plan_name} ({ws.subscription_status})
                     </span>
                     <span
@@ -290,31 +290,31 @@ export default function AdminWorkspacesPage() {
                 </div>
 
                 <div className="mt-5 grid grid-cols-2 gap-4 text-xs">
-                  <div className="rounded-2xl bg-[#FAF8F5] p-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#736B5E]">
+                  <div className="rounded-2xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                       <Users className="h-3.5 w-3.5 text-[#C18B58]" />
                       <span>{tr("Active Members")}</span>
                     </div>
-                    <p className="mt-1 font-serif text-base font-bold text-[#2B2B2B]">
+                    <p className="mt-1 font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {ws.member_count} {tr("Members")}
                     </p>
                   </div>
 
-                  <div className="rounded-2xl bg-[#FAF8F5] p-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#736B5E]">
+                  <div className="rounded-2xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                       <HardDrive className="h-3.5 w-3.5 text-[#C18B58]" />
                       <span>{tr("Vault Storage")}</span>
                     </div>
-                    <p className="mt-1 font-serif text-base font-bold text-[#2B2B2B]">
+                    <p className="mt-1 font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {Number(ws.storage_used_gb).toFixed(2)} GB / {ws.storage_limit_gb} GB
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-6 flex items-center justify-between border-t border-[#F2ECE1] pt-4 text-xs">
-                <span className="text-[#736B5E] truncate max-w-[65%]">
-                  {tr("Owner:")} <strong className="text-[#2B2B2B]">{ws.owner_email || tr("Unrecorded")}</strong>
+              <div className="mt-6 flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-4 text-xs">
+                <span className="text-[#736B5E] dark:text-[#A1A1AA] truncate max-w-[65%]">
+                  {tr("Owner:")} <strong className="text-[#2B2B2B] dark:text-[#FAFAFA]">{ws.owner_email || tr("Unrecorded")}</strong>
                 </span>
                 <Link
                   href={`/admin/workspaces/${ws.id}`}
@@ -330,7 +330,7 @@ export default function AdminWorkspacesPage() {
       )}
 
       {pagination.total_pages > 1 && (
-        <div className="mt-6 flex items-center justify-between text-xs text-[#736B5E]">
+        <div className="mt-6 flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
           <span>
             Page {pagination.current_page} of {pagination.total_pages}
           </span>
@@ -339,7 +339,7 @@ export default function AdminWorkspacesPage() {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-1.5 font-semibold disabled:opacity-40"
+              className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-1.5 font-semibold disabled:opacity-40"
             >
               Previous
             </button>
@@ -347,7 +347,7 @@ export default function AdminWorkspacesPage() {
               type="button"
               disabled={page >= pagination.total_pages}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded-xl border border-[#EAE3D6] bg-white px-3.5 py-1.5 font-semibold disabled:opacity-40"
+              className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-1.5 font-semibold disabled:opacity-40"
             >
               Next
             </button>

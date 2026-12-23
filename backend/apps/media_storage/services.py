@@ -25,6 +25,9 @@ ALLOWED_MIME_TYPES = {
     'audio/wav': MediaAsset.MediaType.AUDIO,
     'audio/aac': MediaAsset.MediaType.AUDIO,
     'audio/x-m4a': MediaAsset.MediaType.AUDIO,
+    'audio/mp4': MediaAsset.MediaType.AUDIO,
+    'audio/webm': MediaAsset.MediaType.AUDIO,
+    'audio/ogg': MediaAsset.MediaType.AUDIO,
     'application/pdf': MediaAsset.MediaType.DOCUMENT,
 }
 
@@ -37,6 +40,7 @@ EXT_TO_MIME = {
     'mp4': 'video/mp4',
     'mov': 'video/quicktime',
     'webm': 'video/webm',
+    'ogg': 'audio/ogg',
     'mp3': 'audio/mpeg',
     'wav': 'audio/wav',
     'aac': 'audio/aac',
@@ -172,7 +176,7 @@ def create_media_upload_intent(
         storage_key=storage_key,
         public_url=public_url,
         thumbnail_url=thumbnail_url,
-        processing_status=MediaAsset.ProcessingStatus.READY,
+        processing_status=MediaAsset.ProcessingStatus.PENDING,
         is_quarantined=is_quarantined,
     )
 
@@ -247,6 +251,7 @@ def save_uploaded_media_file(
             is_quarantined=is_quarantined,
         )
 
+    emit_storage_threshold_notifications(family, actor=user)
     return media_asset
 
 
@@ -262,7 +267,7 @@ def record_person_photo_asset(
     """Tracks a person profile photo in the unified MediaAsset ledger."""
     from apps.media_storage.object_store import get_active_storage_bucket_label
 
-    return MediaAsset.objects.create(
+    asset = MediaAsset.objects.create(
         family=family,
         uploaded_by=user,
         media_type=MediaAsset.MediaType.IMAGE,
@@ -275,6 +280,129 @@ def record_person_photo_asset(
         thumbnail_url=photo_url,
         checksum_sha256=checksum_sha256,
         processing_status=MediaAsset.ProcessingStatus.READY,
+    )
+    emit_storage_threshold_notifications(family, actor=user)
+    return asset
+
+
+def record_cover_photo_asset(
+    family: Family,
+    storage_key: str,
+    filename: str,
+    mime_type: str,
+    file_size_bytes: int,
+    checksum_sha256: str,
+    public_url: str,
+    user=None,
+) -> MediaAsset:
+    """Tracks a workspace or event cover image in the unified MediaAsset ledger."""
+    from apps.media_storage.object_store import get_active_storage_bucket_label
+
+    asset = MediaAsset.objects.create(
+        family=family,
+        uploaded_by=user,
+        media_type=MediaAsset.MediaType.IMAGE,
+        file_name=filename[:255],
+        mime_type=mime_type[:120],
+        file_size_bytes=file_size_bytes,
+        storage_key=storage_key,
+        storage_bucket=get_active_storage_bucket_label(),
+        public_url=public_url,
+        thumbnail_url=public_url,
+        checksum_sha256=checksum_sha256,
+        processing_status=MediaAsset.ProcessingStatus.READY,
+    )
+    emit_storage_threshold_notifications(family, actor=user)
+    return asset
+
+
+def delete_storage_asset_by_url(family: Family, raw_url: str, expected_prefix: str = '') -> bool:
+    """Removes a MediaAsset (or raw file under expected_prefix) matching a relative media URL."""
+    cleaned = (raw_url or '').strip()
+    if not cleaned:
+        return False
+
+    asset = MediaAsset.objects.filter(family=family, public_url=cleaned).first()
+    if asset:
+        if hasattr(asset, 'memories') and asset.memories.exists():
+            return False
+        return delete_media_asset_and_file(asset)
+
+    if expected_prefix and '/' in cleaned:
+        from apps.media_storage.object_store import delete_storage_object
+        slug_parts = [p for p in cleaned.split('/') if p]
+        if slug_parts:
+            filename = slug_parts[-1]
+            delete_storage_object(f"{expected_prefix.rstrip('/')}/{family.id}/{filename}")
+            return True
+    return False
+
+
+def emit_storage_threshold_notifications(family: Family, actor=None) -> int:
+    """
+    Checks current family storage usage against its effective quota and emits
+    deduplicated notifications to Family Owners, Legacy Stewards, and Admins at 80%, 90%, and 100%.
+    """
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.families.models import FamilyRole
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_family_members
+
+    limit_bytes = get_effective_storage_limit_bytes(family)
+    if limit_bytes <= 0:
+        return 0
+
+    used_bytes = get_family_storage_usage_bytes(family)
+    pct = (used_bytes / limit_bytes) * 100.0
+    if pct < 80.0:
+        return 0
+
+    if pct >= 100.0:
+        tier_label = '100%'
+        title = "Storage Quota Reached (100% Full)"
+        description = (
+            f"Your family workspace '{family.name}' has reached its storage limit "
+            f"({round(used_bytes / (1024 * 1024), 2)} MB / {round(limit_bytes / (1024 * 1024), 2)} MB). "
+            "New uploads are paused until you upgrade your plan or clear unused files."
+        )
+    elif pct >= 90.0:
+        tier_label = '90%'
+        title = "Critical Storage Warning (90% Used)"
+        description = (
+            f"Your family workspace '{family.name}' is at {round(pct, 1)}% storage capacity. "
+            "Consider upgrading your subscription plan or freeing up trash files soon."
+        )
+    else:
+        tier_label = '80%'
+        title = "Storage Quota Nearing Limit (80% Used)"
+        description = (
+            f"Your family workspace '{family.name}' has used {round(pct, 1)}% of its storage allowance. "
+            "Review your storage analytics or upgrade plans before uploads pause."
+        )
+
+    cutoff = timezone.now() - timedelta(hours=24)
+    already_sent = Notification.objects.filter(
+        family=family,
+        category=Notification.Category.STORAGE,
+        title__contains=tier_label,
+        created_at__gte=cutoff,
+    ).exists()
+    if already_sent:
+        return 0
+
+    return notify_family_members(
+        family=family,
+        title=title,
+        description=description,
+        category=Notification.Category.STORAGE,
+        actor=actor,
+        action_url=f"/{family.slug}/billing/storage",
+        role_codes=[
+            FamilyRole.SystemRole.OWNER,
+            FamilyRole.SystemRole.LEGACY_STEWARD,
+            FamilyRole.SystemRole.ADMIN,
+        ],
     )
 
 
@@ -314,6 +442,8 @@ def reconcile_platform_storage() -> Dict[str, Any]:
         models.Q(storage_key__startswith='vault/')
         | models.Q(storage_key__startswith='memories/')
         | models.Q(storage_key__startswith='person_photos/')
+        | models.Q(storage_key__startswith='event_covers/')
+        | models.Q(storage_key__startswith='family_covers/')
     )
 
     for asset in tracked_assets:

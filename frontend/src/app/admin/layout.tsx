@@ -342,6 +342,12 @@ export default function SuperAdminLayout({
       activeMatch: (p) => p.startsWith("/admin/support"),
     },
     {
+      label: tr("Verifications"),
+      href: "/admin/verifications",
+      icon: ShieldCheck,
+      activeMatch: (p) => p.startsWith("/admin/verifications"),
+    },
+    {
       label: t("admin.auditLogs", "Audit Logs"),
       href: "/admin/audit-logs",
       icon: ShieldCheck,

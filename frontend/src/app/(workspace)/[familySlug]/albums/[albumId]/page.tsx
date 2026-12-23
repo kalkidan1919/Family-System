@@ -15,7 +15,7 @@ import {
   AlertCircle,
   FileText,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AlbumPhoto {
@@ -82,7 +82,7 @@ export default function AlbumDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[380px] items-center justify-center rounded-3xl border border-[#EAE3D6] bg-white">
+      <div className="flex min-h-[380px] items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417]">
         <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
       </div>
     );
@@ -90,10 +90,10 @@ export default function AlbumDetailPage() {
 
   if (error || !albumData) {
     return (
-      <div className="rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center shadow-sm">
+      <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-12 text-center shadow-sm">
         <AlertCircle className="mx-auto h-10 w-10 text-[#9A3B3B]" />
-        <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B]">{tr("Album Not Found")}</h2>
-        <p className="mt-1 text-xs text-[#736B5E]">{error || tr("Unable to load this album.")}</p>
+        <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Album Not Found")}</h2>
+        <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{error || tr("Unable to load this album.")}</p>
         <Link
           href={`/${slug}/albums`}
           className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white"
@@ -108,13 +108,13 @@ export default function AlbumDetailPage() {
   const bannerImage = albumData.cover_media_url || photos[0]?.imageUrl || "";
 
   return (
-    <div className="bg-[#F6F1E9] text-[#2B2B2B] rounded-2xl">
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 md:px-10 rounded-t-2xl">
+    <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
+      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/albums`}
-              className="rounded-lg p-1.5 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B]"
+              className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
@@ -122,7 +122,7 @@ export default function AlbumDetailPage() {
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
                 <span>{tr("Family Albums")}</span>
               </div>
-              <h1 className="font-serif text-xl font-bold text-[#2B2B2B]">{albumData.title}</h1>
+              <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{albumData.title}</h1>
             </div>
           </div>
 
@@ -133,7 +133,7 @@ export default function AlbumDetailPage() {
                   setSlideIndex(0);
                   setIsSlideshowOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#EAE3D6]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
               >
                 <Play className="h-3.5 w-3.5 text-[#C18B58]" />
                 <span>{tr("Slideshow")}</span>
@@ -154,7 +154,7 @@ export default function AlbumDetailPage() {
       <div className="relative h-56 w-full bg-[#2B2B2B] md:h-64 overflow-hidden">
         {bannerImage && (
           <img
-            src={bannerImage}
+            src={resolveMediaUrl(bannerImage)}
             alt={albumData.title}
             className="h-full w-full object-cover opacity-75"
           />
@@ -172,18 +172,18 @@ export default function AlbumDetailPage() {
 
       <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
         {albumData.description && (
-          <div className="rounded-3xl border border-[#EAE3D6] bg-white p-6 shadow-sm mb-8">
-            <p className="text-xs leading-relaxed text-[#736B5E]">{albumData.description}</p>
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm mb-8">
+            <p className="text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA]">{albumData.description}</p>
           </div>
         )}
 
         {photos.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-[#D5CBB9] bg-white/80 p-12 text-center">
             <Layers className="mx-auto h-10 w-10 text-[#C18B58]/70" />
-            <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B]">
+            <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("No Memories in This Album Yet")}
             </h3>
-            <p className="mt-1 text-xs text-[#736B5E]">
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("Upload a memory and assign it to this album, or use Batch Select in the Memory Vault.")}
             </p>
             <Link
@@ -200,12 +200,12 @@ export default function AlbumDetailPage() {
               <Link
                 key={photo.id}
                 href={`/${slug}/memories/${photo.id}`}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-[#EAE3D6] bg-white shadow-sm transition hover:shadow-md"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm transition hover:shadow-md"
               >
                 <div className="relative h-60 w-full bg-[#EAE3D6] flex items-center justify-center overflow-hidden">
                   {photo.imageUrl && photo.mediaType === "IMAGE" ? (
                     <img
-                      src={photo.imageUrl}
+                      src={resolveMediaUrl(photo.imageUrl)}
                       alt={photo.title}
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
@@ -220,7 +220,7 @@ export default function AlbumDetailPage() {
                 </div>
 
                 <div className="p-4">
-                  <h3 className="font-serif text-sm font-bold text-[#2B2B2B] group-hover:text-[#C18B58] transition">
+                  <h3 className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-[#C18B58] transition">
                     {photo.title}
                   </h3>
                   {photo.people.length > 0 && (
@@ -228,7 +228,7 @@ export default function AlbumDetailPage() {
                       {photo.people.map((p, i) => (
                         <span
                           key={i}
-                          className="rounded-full bg-[#FAF8F5] border border-[#EAE3D6] px-2 py-0.5 text-[9px] text-[#736B5E]"
+                          className="rounded-full bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#242429] px-2 py-0.5 text-[9px] text-[#736B5E] dark:text-[#A1A1AA]"
                         >
                           {p}
                         </span>
@@ -259,7 +259,7 @@ export default function AlbumDetailPage() {
           <div className="relative flex-1 flex items-center justify-center px-16">
             {photos[slideIndex]?.imageUrl ? (
               <img
-                src={photos[slideIndex].imageUrl}
+                src={resolveMediaUrl(photos[slideIndex].imageUrl)}
                 alt={photos[slideIndex].title}
                 className="max-h-[75vh] max-w-full object-contain rounded-xl"
               />

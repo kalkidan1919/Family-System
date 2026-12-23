@@ -37,6 +37,12 @@ class AuditLog(models.Model):
         CROSS_SPACE_LINK_APPROVED = 'CROSS_SPACE_LINK_APPROVED', _('Cross-Space Identity Link Approved')
         CROSS_SPACE_LINK_REJECTED = 'CROSS_SPACE_LINK_REJECTED', _('Cross-Space Identity Link Rejected')
         CROSS_SPACE_LINK_REVOKED = 'CROSS_SPACE_LINK_REVOKED', _('Cross-Space Identity Link Revoked')
+        VERIFICATION_SUBMITTED = 'VERIFICATION_SUBMITTED', _('Verification Document Submitted')
+        VERIFICATION_DOC_VIEWED = 'VERIFICATION_DOC_VIEWED', _('Verification Document Viewed')
+        VERIFICATION_APPROVED = 'VERIFICATION_APPROVED', _('Verification Approved')
+        VERIFICATION_REJECTED = 'VERIFICATION_REJECTED', _('Verification Rejected')
+        MEMBER_ROLE_UPDATED = 'MEMBER_ROLE_UPDATED', _('Family Member Role Updated')
+        MEMBER_REMOVED = 'MEMBER_REMOVED', _('Family Member Removed')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(

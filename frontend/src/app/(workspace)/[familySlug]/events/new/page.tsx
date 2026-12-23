@@ -348,7 +348,7 @@ export default function CreateEventPage() {
               <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
                 {t("events.newTitle", "Create Family Event")}
               </h1>
-              <p className="text-xs text-[#736B5E]">
+              <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Step")} {step} {tr("of")} 3:{" "}
                 {step === 1
                   ? tr("Event Details, Calendar & Picture")
@@ -368,7 +368,7 @@ export default function CreateEventPage() {
                     ? "bg-[#C18B58] text-white"
                     : step > s
                     ? "bg-[#4A7C59] text-white"
-                    : "border border-[#EAE3D6] bg-[#FAF8F5] text-[#736B5E]"
+                    : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#736B5E] dark:text-[#A1A1AA]"
                 }`}
               >
                 {step > s ? <CheckCircle2 className="h-4 w-4" /> : s}
@@ -380,21 +380,21 @@ export default function CreateEventPage() {
 
       <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
         {isSuccess ? (
-          <div className="rounded-2xl border border-[#EAE3D6] bg-white p-8 text-center shadow-sm sm:p-12">
+          <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm sm:p-12">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B]">
+            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Event Created Successfully!")}
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E]">
+            <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               &ldquo;{createdEventTitle}&rdquo; {tr("is now saved in your family events list with its picture, Ethiopian & Gregorian date, venue navigation, and QR code.")}
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={`/${slug}/events/${createdEventSlug}/qr`}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#C18B58] bg-[#FAF5EE] px-5 py-2.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-5 py-2.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
               >
                 <QrCode className="h-4 w-4" />
                 <span>{tr("View & Download QR Card")}</span>
@@ -407,7 +407,7 @@ export default function CreateEventPage() {
               </Link>
               <Link
                 href={`/${slug}/events`}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] bg-white px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
                 <span>{tr("Back to Events Tab")}</span>
               </Link>
@@ -423,17 +423,17 @@ export default function CreateEventPage() {
             )}
 
             {step === 1 && (
-              <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-                <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+              <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   1. {tr("Event Basics, Calendar & Picture")}
                 </h2>
-                <p className="mt-0.5 text-xs text-[#736B5E]">
+                <p className="mt-0.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Pick today or any future Gregorian date — the Ethiopian calendar date updates automatically.")}
                 </p>
 
                 <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Event Title (English)")} *
                     </label>
                     <input
@@ -442,12 +442,12 @@ export default function CreateEventPage() {
                       placeholder={tr("e.g. Family Reunion Dinner")}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Amharic Title (optional)")}
                     </label>
                     <input
@@ -456,18 +456,18 @@ export default function CreateEventPage() {
                       placeholder={tr("e.g. የቤተሰብ መሰብሰቢያ")}
                       value={titleAmharic}
                       onChange={(e) => setTitleAmharic(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Category")} *
                     </label>
                     <select
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     >
                       <option value="reunion">{tr("Family Homecoming & Reunion")}</option>
                       <option value="holiday">{tr("Holiday / Traditional Feast")}</option>
@@ -479,7 +479,7 @@ export default function CreateEventPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Date (Gregorian — Today or Future Only)")} *
                     </label>
                     <input
@@ -488,14 +488,14 @@ export default function CreateEventPage() {
                       min={todayIso}
                       value={date}
                       onChange={(e) => handleDateChange(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
-                  <div className="md:col-span-2 rounded-xl border border-[#C18B58]/30 bg-[#FAF5EE] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="md:col-span-2 rounded-xl border border-[#C18B58]/30 bg-[#FAF5EE] dark:bg-[#241E17] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs">
                       <CalendarIcon className="h-4 w-4 text-[#C18B58]" />
-                      <span className="font-semibold text-[#2B2B2B]">{tr("Ethiopian Calendar Date (Auto-calculated):")}</span>
+                      <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Ethiopian Calendar Date (Auto-calculated):")}</span>
                     </div>
                     <div className="text-xs font-bold text-[#C18B58]">
                       {ethiopianInfo
@@ -505,7 +505,7 @@ export default function CreateEventPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Start Time")} *
                     </label>
                     <input
@@ -513,24 +513,24 @@ export default function CreateEventPage() {
                       required
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("End Time")}
                     </label>
                     <input
                       type="time"
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Event Description & Notes")}
                     </label>
                     <textarea
@@ -538,17 +538,17 @@ export default function CreateEventPage() {
                       placeholder={tr("Share schedule highlights, dress code, or arrival instructions...")}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-3 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 {/* Upload Event Cover / Profile Picture */}
-                <div className="mt-6 border-t border-[#EAE3D6] pt-5">
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <div className="mt-6 border-t border-[#EAE3D6] dark:border-[#242429] pt-5">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Event Profile / Cover Picture")}
                   </label>
-                  <p className="mt-0.5 text-[11px] text-[#736B5E]">
+                  <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Upload a PNG, JPG, or WebP picture (up to 5 MB) for this event card and banner.")}
                   </p>
 
@@ -562,7 +562,7 @@ export default function CreateEventPage() {
 
                   <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center">
                     {coverUrl ? (
-                      <div className="relative h-32 w-52 overflow-hidden rounded-xl border border-[#EAE3D6] bg-[#FAF8F5]">
+                      <div className="relative h-32 w-52 overflow-hidden rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F]">
                         <img
                           src={resolveMediaUrl(coverUrl)}
                           alt="Event cover preview"
@@ -583,7 +583,7 @@ export default function CreateEventPage() {
                       type="button"
                       disabled={uploadingCover}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#C18B58] bg-[#FAF5EE] px-5 py-4 text-xs font-semibold text-[#C18B58] transition hover:bg-[#F3EAD9] disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-5 py-4 text-xs font-semibold text-[#C18B58] transition hover:bg-[#F3EAD9] disabled:opacity-50"
                     >
                       {uploadingCover ? (
                         <>
@@ -603,17 +603,17 @@ export default function CreateEventPage() {
             )}
 
             {step === 2 && (
-              <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-                <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+              <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   2. {tr("Real Venue Location & Event Host")}
                 </h2>
-                <p className="mt-0.5 text-xs text-[#736B5E]">
+                <p className="mt-0.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Search for a real venue so attendees can navigate directly to the event. The host is linked automatically to your account.")}
                 </p>
 
                 {/* Real Location Search */}
                 <div className="mt-6 relative">
-                  <label className="block text-xs font-medium text-[#2B2B2B]">
+                  <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Search Real Venue / Location")} *
                   </label>
                   <div className="relative mt-1.5">
@@ -623,7 +623,7 @@ export default function CreateEventPage() {
                       placeholder={tr("Type a hotel, hall, landmark, or street...")}
                       value={locationQuery}
                       onChange={(e) => setLocationQuery(e.target.value)}
-                      className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] py-2.5 pl-10 pr-10 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] py-2.5 pl-10 pr-10 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                     {searchingLocation && (
                       <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-[#C18B58]" />
@@ -631,18 +631,18 @@ export default function CreateEventPage() {
                   </div>
 
                   {locationResults.length > 0 && (
-                    <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-[#EAE3D6] bg-white shadow-lg">
+                    <div className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-lg">
                       {locationResults.map((loc) => (
                         <button
                           key={loc.place_id}
                           type="button"
                           onClick={() => handleSelectLocation(loc)}
-                          className="flex w-full items-start gap-2.5 border-b border-[#F2ECE1] px-4 py-2.5 text-left text-xs hover:bg-[#FAF5EE]"
+                          className="flex w-full items-start gap-2.5 border-b border-[#F2ECE1] dark:border-[#242429] px-4 py-2.5 text-left text-xs hover:bg-[#FAF5EE] dark:hover:bg-[#241E17]"
                         >
                           <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#C18B58]" />
                           <div>
-                            <p className="font-semibold text-[#2B2B2B]">{loc.name}</p>
-                            <p className="text-[11px] text-[#736B5E] line-clamp-2">{loc.display_name}</p>
+                            <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{loc.name}</p>
+                            <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] line-clamp-2">{loc.display_name}</p>
                           </div>
                         </button>
                       ))}
@@ -652,7 +652,7 @@ export default function CreateEventPage() {
 
                 <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Venue Name")} *
                     </label>
                     <input
@@ -661,12 +661,12 @@ export default function CreateEventPage() {
                       placeholder={tr("Selected venue name")}
                       value={venueName}
                       onChange={(e) => setVenueName(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("City / Region")}
                     </label>
                     <input
@@ -674,12 +674,12 @@ export default function CreateEventPage() {
                       placeholder={tr("e.g. Addis Ababa")}
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
 
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-[#2B2B2B]">
+                    <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Full Address")}
                     </label>
                     <input
@@ -687,13 +687,13 @@ export default function CreateEventPage() {
                       placeholder={tr("Full street address or coordinates")}
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#2B2B2B] focus:border-[#C18B58] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-[#736B5E] mr-1">
+                  <span className="text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mr-1">
                     {tr("Quick Ethiopia city map:")}
                   </span>
                   {ETHIOPIAN_CITIES.map((c) => (
@@ -710,7 +710,7 @@ export default function CreateEventPage() {
                       className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
                         city === c.name
                           ? "border-[#C18B58] bg-[#FAF5EE] font-semibold text-[#C18B58]"
-                          : "border-[#EAE3D6] bg-[#FAF8F5] text-[#5A5A5A] hover:border-[#C18B58]"
+                          : "border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
                       }`}
                     >
                       {c.name}
@@ -719,14 +719,14 @@ export default function CreateEventPage() {
                 </div>
 
                 {mapEmbedUrl && (
-                  <div className="mt-5 overflow-hidden rounded-xl border border-[#EAE3D6]">
+                  <div className="mt-5 overflow-hidden rounded-xl border border-[#EAE3D6] dark:border-[#242429]">
                     <iframe
                       title={tr("Selected venue map preview")}
                       src={mapEmbedUrl}
                       className="h-48 w-full border-0"
                     />
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F5] px-4 py-2 text-xs">
-                      <span className="text-[#736B5E]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F5] dark:bg-[#1A1A1F] px-4 py-2 text-xs">
+                      <span className="text-[#736B5E] dark:text-[#A1A1AA]">
                         {hasExactCoords
                           ? `${tr("Coordinates:")} ${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)}`
                           : `${tr("Ethiopia-centered map:")} ${fallbackCityCenter.name}`}
@@ -747,19 +747,19 @@ export default function CreateEventPage() {
                 )}
 
                 {/* Automatic Event Host from Logged-in User */}
-                <div className="mt-6 border-t border-[#EAE3D6] pt-5">
-                  <label className="block text-xs font-semibold text-[#2B2B2B]">
+                <div className="mt-6 border-t border-[#EAE3D6] dark:border-[#242429] pt-5">
+                  <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Event Host (Automatically linked to your account)")}
                   </label>
-                  <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-[#EAE3D6] bg-[#FAF5EE] px-4 py-3">
+                  <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE] dark:bg-[#241E17] px-4 py-3">
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#C18B58] text-xs font-bold text-white">
                       <UserCheck className="h-4 w-4" />
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-[#2B2B2B]">
+                      <p className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {hostUser?.full_name || "Authenticated Family Member"}
                       </p>
-                      <p className="text-[11px] text-[#736B5E]">
+                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                         {hostUser?.email || "Automatically assigned from your signed-in account"}
                       </p>
                     </div>
@@ -769,23 +769,23 @@ export default function CreateEventPage() {
             )}
 
             {step === 3 && (
-              <div className="rounded-2xl border border-[#EAE3D6] bg-white p-6 shadow-sm md:p-8">
-                <h2 className="font-serif text-lg font-bold text-[#2B2B2B]">
+              <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
+                <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   3. QR Code &amp; Guest Upload Settings
                 </h2>
-                <p className="mt-0.5 text-xs text-[#736B5E]">
+                <p className="mt-0.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   KinKeep automatically generates a functional, downloadable, and printable QR code for this event.
                 </p>
 
                 <div className="mt-6 space-y-4">
-                  <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
+                  <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4">
                     <div className="flex gap-3">
                       <QrCode className="mt-0.5 h-5 w-5 text-[#C18B58]" />
                       <div>
-                        <h4 className="text-xs font-bold text-[#2B2B2B]">
+                        <h4 className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           Enable Guest QR Upload Portal
                         </h4>
-                        <p className="text-[11px] text-[#736B5E]">
+                        <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                           Generates a unique QR token link so attendees can scan and upload photos.
                         </p>
                       </div>
@@ -798,14 +798,14 @@ export default function CreateEventPage() {
                     />
                   </div>
 
-                  <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] p-4">
+                  <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4">
                     <div className="flex gap-3">
                       <ShieldCheck className="mt-0.5 h-5 w-5 text-[#C18B58]" />
                       <div>
-                        <h4 className="text-xs font-bold text-[#2B2B2B]">
+                        <h4 className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           Require Host Moderation Before Public Stream
                         </h4>
-                        <p className="text-[11px] text-[#736B5E]">
+                        <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                           Guest uploads wait in the review inbox until approved by a host.
                         </p>
                       </div>
@@ -827,7 +827,7 @@ export default function CreateEventPage() {
                 <button
                   type="button"
                   onClick={() => setStep((step - 1) as 1 | 2 | 3)}
-                  className="rounded-xl border border-[#EAE3D6] bg-white px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] hover:bg-[#FAF8F5]"
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
                 >
                   Previous Step
                 </button>

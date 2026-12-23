@@ -112,6 +112,16 @@ class StoryDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        if (
+            story.status != Story.StoryStatus.PUBLISHED
+            and not is_family_manager(request.family_membership)
+            and story.author_id != request.user.id
+        ):
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Story not found in this family."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
         story.view_count += 1
         story.save(update_fields=['view_count'])
 
@@ -137,6 +147,9 @@ class StoryDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+        old_audio = story.audio_url or ''
+        old_cover = story.cover_image_url or ''
+
         serializer = CreateStorySerializer(story, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
 
@@ -144,6 +157,13 @@ class StoryDetailView(APIView):
             story.published_at = timezone.now()
 
         updated_story = serializer.save()
+
+        from apps.media_storage.services import delete_storage_asset_by_url
+        if old_audio and updated_story.audio_url != old_audio:
+            delete_storage_asset_by_url(family, old_audio, expected_prefix='memories')
+        if old_cover and updated_story.cover_image_url != old_cover:
+            delete_storage_asset_by_url(family, old_cover, expected_prefix='vault')
+
         return success_response(data=StorySerializer(updated_story).data, message="Story updated.")
 
     def delete(self, request, story_id, id=None, slug=None):
@@ -166,7 +186,25 @@ class StoryDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+        old_audio = story.audio_url or ''
+        old_cover = story.cover_image_url or ''
+        attachment_assets = [
+            att.media_asset
+            for att in story.attachments.select_related('media_asset').all()
+            if att.media_asset_id
+        ]
+
         story.delete()
+
+        from apps.media_storage.services import delete_media_asset_and_file, delete_storage_asset_by_url
+        if old_audio:
+            delete_storage_asset_by_url(family, old_audio, expected_prefix='memories')
+        if old_cover:
+            delete_storage_asset_by_url(family, old_cover, expected_prefix='vault')
+        for asset in attachment_assets:
+            if not asset.memories.exists() and not asset.story_attachments.exists():
+                delete_media_asset_and_file(asset)
+
         return success_response(message="Story deleted.")
 
 
@@ -300,6 +338,6 @@ class HeritageOverviewView(APIView):
             "audio_memoirs": StorySerializer(audio_memoirs, many=True).data,
             "milestones": TimelineMilestoneSerializer(milestones, many=True).data,
             "total_stories": Story.objects.filter(family=family, status=Story.StoryStatus.PUBLISHED).count(),
-            "total_audio_recordings": Story.objects.filter(family=family).exclude(audio_url='').count(),
+            "total_audio_recordings": Story.objects.filter(family=family, status=Story.StoryStatus.PUBLISHED).exclude(audio_url='').count(),
             "total_milestones": TimelineMilestone.objects.filter(family=family).count(),
         })

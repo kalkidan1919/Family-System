@@ -13,7 +13,7 @@ import {
   Loader2,
   AlertCircle,
 } from "lucide-react";
-import { apiRequest } from "@/services/api";
+import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AlbumItem {
@@ -126,7 +126,7 @@ export default function FamilyAlbumsPage() {
         )}
 
         {/* Search Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE3D6] pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE3D6] dark:border-[#242429] pb-6">
           <div className="relative min-w-[260px] sm:min-w-[320px]">
             <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#A89F91]" />
             <input
@@ -134,11 +134,11 @@ export default function FamilyAlbumsPage() {
               placeholder={tr("Search albums by name or description...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-[#EAE3D6] bg-white py-2 pl-10 pr-4 text-xs text-[#2B2B2B] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
+              className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] py-2 pl-10 pr-4 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
             />
           </div>
 
-          <span className="text-xs font-medium text-[#736B5E]">
+          <span className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">
             {filteredAlbums.length} Curated Album{filteredAlbums.length === 1 ? "" : "s"}
           </span>
         </div>
@@ -151,10 +151,10 @@ export default function FamilyAlbumsPage() {
         ) : filteredAlbums.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/80 p-12 text-center">
             <FolderOpen className="mx-auto h-12 w-12 text-[#C18B58]/70" />
-            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B]">
+            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {albums.length === 0 ? "No Albums Created Yet" : "No Matching Albums"}
             </h3>
-            <p className="mx-auto mt-1 max-w-md text-xs text-[#736B5E]">
+            <p className="mx-auto mt-1 max-w-md text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {albums.length === 0
                 ? "Group uploaded photos, documents, and event moments into named family albums."
                 : "Try a different search keyword to find your album."}
@@ -173,12 +173,12 @@ export default function FamilyAlbumsPage() {
               <Link
                 key={album.id}
                 href={`/${slug}/albums/${album.id}`}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                className="group flex flex-col overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
                 <div className="relative h-56 w-full bg-[#EAE3D6] flex items-center justify-center">
                   {album.coverImage ? (
                     <img
-                      src={album.coverImage}
+                      src={resolveMediaUrl(album.coverImage)}
                       alt={album.title}
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                     />
@@ -187,7 +187,7 @@ export default function FamilyAlbumsPage() {
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
 
-                  <div className="absolute right-3.5 top-3.5 flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#2B2B2B] shadow-sm backdrop-blur-sm">
+                  <div className="absolute right-3.5 top-3.5 flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm backdrop-blur-sm">
                     <span>{album.itemCount} {tr("items")}</span>
                   </div>
 
@@ -204,11 +204,11 @@ export default function FamilyAlbumsPage() {
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between p-5">
-                  <p className="text-xs leading-relaxed text-[#736B5E] line-clamp-2">
+                  <p className="text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA] line-clamp-2">
                     {album.description || tr("Curated family photo and document collection.")}
                   </p>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] pt-3 text-[11px] text-[#736B5E]">
+                  <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-3 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                     <span>{album.itemCount} {tr("preserved memories")}</span>
                     <div className="flex items-center gap-1 font-semibold text-[#C18B58]">
                       <span>{tr("Open Album")}</span>

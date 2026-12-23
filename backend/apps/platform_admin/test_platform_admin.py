@@ -864,16 +864,16 @@ class PlatformProfileSupportThemeNotificationTests(TestCase):
         self.owner_user.refresh_from_db()
         self.assertTrue(self.owner_user.check_password('NewStrongPassword123!'))
 
-        # Session listing and revoke
+        # Session listing and revoke (1 rotated session from password change + 2 newly created = 3)
         create_user_session(self.owner_user, ip_address='127.0.0.1', user_agent='Mozilla/5.0 Chrome/120 Windows')
         create_user_session(self.owner_user, ip_address='127.0.0.2', user_agent='Mozilla/5.0 Safari iPhone')
         sess_res = self.client.get('/api/v1/auth/sessions')
         self.assertEqual(sess_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(sess_res.json()['data']), 2)
+        self.assertEqual(len(sess_res.json()['data']), 3)
         first_sid = sess_res.json()['data'][0]['id']
         rev = self.client.delete(f'/api/v1/auth/sessions/{first_sid}')
         self.assertEqual(rev.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(self.client.get('/api/v1/auth/sessions').json()['data']), 1)
+        self.assertEqual(len(self.client.get('/api/v1/auth/sessions').json()['data']), 2)
 
     def test_support_conversation_privacy_and_notifications(self):
         from apps.notifications.models import Notification
