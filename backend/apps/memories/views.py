@@ -515,15 +515,23 @@ class AlbumListView(APIView):
         )
 
 
+def _resolve_family_album(family, album_id):
+    """Look up an album within a family by either UUID or slug without raising UUID ValidationError."""
+    qs = Album.objects.filter(family=family)
+    try:
+        uid = uuid.UUID(str(album_id))
+        return qs.filter(id=uid).first()
+    except (ValueError, TypeError):
+        return qs.filter(slug=str(album_id)).first()
+
+
 class AlbumDetailView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, album_id, id=None, slug=None):
         """Retrieves album and all associated memories in order."""
         family = request.family
-        album = Album.objects.filter(
-            Q(id=album_id) | Q(slug=album_id), family=family
-        ).first()
+        album = _resolve_family_album(family, album_id)
         if not album:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Album not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -540,9 +548,7 @@ class AlbumDetailView(APIView):
     def patch(self, request, album_id, id=None, slug=None):
         """Updates album title or description."""
         family = request.family
-        album = Album.objects.filter(
-            Q(id=album_id) | Q(slug=album_id), family=family
-        ).first()
+        album = _resolve_family_album(family, album_id)
         if not album:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Album not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -561,9 +567,7 @@ class AlbumDetailView(APIView):
     def delete(self, request, album_id, id=None, slug=None):
         """Deletes album without deleting underlying memories."""
         family = request.family
-        album = Album.objects.filter(
-            Q(id=album_id) | Q(slug=album_id), family=family
-        ).first()
+        album = _resolve_family_album(family, album_id)
         if not album:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Album not found."}}, status=status.HTTP_404_NOT_FOUND)
 
@@ -589,9 +593,7 @@ class AlbumAddMemoriesView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         family = request.family
-        album = Album.objects.filter(
-            Q(id=album_id) | Q(slug=album_id), family=family
-        ).first()
+        album = _resolve_family_album(family, album_id)
         if not album:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Album not found."}}, status=status.HTTP_404_NOT_FOUND)
 

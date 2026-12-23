@@ -1,3 +1,4 @@
+import uuid
 from django.utils import timezone
 from django.db.models import Q
 from rest_framework import status
@@ -87,15 +88,23 @@ class StoryListView(APIView):
         )
 
 
+def _resolve_family_story(family, story_id):
+    """Look up a story within a family by either UUID or slug without raising UUID ValidationError."""
+    qs = Story.objects.filter(family=family)
+    try:
+        uid = uuid.UUID(str(story_id))
+        return qs.filter(id=uid).first()
+    except (ValueError, TypeError):
+        return qs.filter(slug=str(story_id)).first()
+
+
 class StoryDetailView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, story_id, id=None, slug=None):
         """Retrieves story details and increments view count."""
         family = request.family
-        story = Story.objects.filter(
-            Q(id=story_id) | Q(slug=story_id), family=family
-        ).first()
+        story = _resolve_family_story(family, story_id)
 
         if not story:
             return Response(
@@ -111,9 +120,7 @@ class StoryDetailView(APIView):
     def patch(self, request, story_id, id=None, slug=None):
         """Updates a story. Allowed for Author, Admin, or Owner."""
         family = request.family
-        story = Story.objects.filter(
-            Q(id=story_id) | Q(slug=story_id), family=family
-        ).first()
+        story = _resolve_family_story(family, story_id)
 
         if not story:
             return Response(
@@ -142,9 +149,7 @@ class StoryDetailView(APIView):
     def delete(self, request, story_id, id=None, slug=None):
         """Deletes a story."""
         family = request.family
-        story = Story.objects.filter(
-            Q(id=story_id) | Q(slug=story_id), family=family
-        ).first()
+        story = _resolve_family_story(family, story_id)
 
         if not story:
             return Response(
@@ -171,9 +176,7 @@ class StoryPublishView(APIView):
     def post(self, request, story_id, id=None, slug=None):
         """Publishes a draft story."""
         family = request.family
-        story = Story.objects.filter(
-            Q(id=story_id) | Q(slug=story_id), family=family
-        ).first()
+        story = _resolve_family_story(family, story_id)
 
         if not story:
             return Response(

@@ -257,6 +257,12 @@ class HeritageTests(TestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(res.data['data']['audio_url'], rel_audio)
+        created_slug = res.data['data']['slug']
+
+        # Fetching story detail by slug (as frontend does) must succeed without UUID ValidationError
+        slug_detail = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/stories/{created_slug}/')
+        self.assertEqual(slug_detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(slug_detail.data['data']['audio_url'], rel_audio)
 
         bad_res = self.client.post(
             url,
