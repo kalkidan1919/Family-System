@@ -163,7 +163,14 @@ export default function CreateStoryPage() {
     if (res.success) {
       router.push(`/${slug}/stories`);
     } else {
-      setErrorMsg(res.error?.message || tr("Failed to publish story."));
+      const details = res.error?.details;
+      const firstDetail =
+        details && typeof details === "object"
+          ? Object.entries(details)
+              .map(([k, v]) => `${k}: ${Array.isArray(v) ? v[0] : v}`)
+              .find(Boolean)
+          : null;
+      setErrorMsg(firstDetail || res.error?.message || tr("Failed to publish story."));
     }
   };
 

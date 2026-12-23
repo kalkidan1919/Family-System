@@ -237,3 +237,35 @@ class HeritageTests(TestCase):
         self.assertEqual(data['total_stories'], 1)
         self.assertEqual(data['total_audio_recordings'], 1)
         self.assertEqual(data['total_milestones'], 1)
+
+    def test_create_story_accepts_relative_uploaded_audio_url(self):
+        """Stories created after recording or uploading audio accept relative /api/v1/... media URLs."""
+        url = f'/api/v1/families/{self.family.id}/stories/'
+        rel_audio = f'/api/v1/families/by-slug/{self.family.slug}/memories/12345678-1234-1234-1234-1234567890ab/media/'
+        res = self.client.post(
+            url,
+            {
+                'title': 'Recorded Oral Tradition',
+                'narrator_name': 'Elder Abebe',
+                'content': 'Spoken audio story.',
+                'category': 'ORAL_HISTORY',
+                'status': 'PUBLISHED',
+                'audio_url': rel_audio,
+                'audio_duration_seconds': 6,
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['data']['audio_url'], rel_audio)
+
+        bad_res = self.client.post(
+            url,
+            {
+                'title': 'Bad Scheme Story',
+                'content': 'Test',
+                'audio_url': 'javascript:alert(1)',
+            },
+            format='json',
+        )
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+

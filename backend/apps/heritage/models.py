@@ -58,10 +58,10 @@ class Story(models.Model):
     event_date_is_approximate = models.BooleanField(default=True)
     location_name = models.CharField(max_length=200, blank=True, default='')
 
-    # Audio Memoir Attachment
-    audio_url = models.URLField(max_length=500, blank=True, default='')
+    # Audio Memoir & Cover Attachment (allows relative /api/v1/... media paths and full URLs)
+    audio_url = models.CharField(max_length=1000, blank=True, default='')
     audio_duration_seconds = models.IntegerField(null=True, blank=True)
-    cover_image_url = models.URLField(max_length=500, blank=True, default='')
+    cover_image_url = models.CharField(max_length=1000, blank=True, default='')
 
     # Linked People in the Genealogy Graph
     linked_persons = models.ManyToManyField(

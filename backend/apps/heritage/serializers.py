@@ -29,6 +29,15 @@ class StorySerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'family_id', 'slug', 'view_count', 'created_at', 'updated_at']
 
 
+def _validate_media_ref(value: str) -> str:
+    val = (value or '').strip()
+    if not val:
+        return ''
+    if val.startswith('/') or val.startswith('https://') or val.startswith('http://'):
+        return val
+    raise serializers.ValidationError("Enter a valid relative media path or http(s) URL.")
+
+
 class CreateStorySerializer(serializers.ModelSerializer):
     linked_person_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, write_only=True
@@ -42,6 +51,12 @@ class CreateStorySerializer(serializers.ModelSerializer):
             'event_date_is_approximate', 'location_name', 'audio_url',
             'audio_duration_seconds', 'cover_image_url', 'tags', 'linked_person_ids'
         ]
+
+    def validate_audio_url(self, value):
+        return _validate_media_ref(value)
+
+    def validate_cover_image_url(self, value):
+        return _validate_media_ref(value)
 
     def create(self, validated_data):
         linked_person_ids = validated_data.pop('linked_person_ids', [])
