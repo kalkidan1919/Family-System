@@ -668,16 +668,6 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
 
     if normalized_rels:
         recompute_family_generations(family.id)
-        post_max = max(
-            (p.generation_level or 1 for p in Person.objects.filter(family=family)),
-            default=0,
-        )
-        if post_max > MAX_WORKSPACE_GENERATIONS and post_max > pre_max:
-            raise ValueError(
-                f"KinKeep Family Workspaces support up to {MAX_WORKSPACE_GENERATIONS} generations (ሰባት ትውልድ / Sebat Tiwlid). "
-                f"This connection would expand the tree to {post_max} generations. "
-                "Use Cross-Space Identity Linking to connect earlier ancestral branches."
-            )
     return {'conflicts': conflicts_created, 'claims': claims_created}
 
 

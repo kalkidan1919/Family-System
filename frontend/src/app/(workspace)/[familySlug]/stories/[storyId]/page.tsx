@@ -146,9 +146,11 @@ export default function StoryReaderPage() {
     : [];
   const attachments: any[] = Array.isArray(liveStory.attachments) ? liveStory.attachments : [];
 
+  const isCreator = access.isOriginalFounder || access.isOwner;
   const isManager = ["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN"].includes(access.roleCode);
   const isAuthor = Boolean(currentUserId && liveStory.author_id && String(liveStory.author_id) === currentUserId);
-  const canEditOrDelete = isManager || isAuthor;
+  const canEditStory = isCreator;
+  const canDeleteStory = isManager || isAuthor;
 
   return (
     <div className="max-w-3xl mx-auto space-y-8 pb-16">
@@ -189,7 +191,7 @@ export default function StoryReaderPage() {
             </div>
           )}
 
-          {canEditOrDelete && liveStory.status === "DRAFT" && (
+          {canEditStory && liveStory.status === "DRAFT" && (
             <button
               type="button"
               disabled={actionBusy}
@@ -201,25 +203,26 @@ export default function StoryReaderPage() {
             </button>
           )}
 
-          {canEditOrDelete && (
-            <>
-              <Link
-                href={`/${slug}/stories/${liveStory.slug || liveStory.id}/edit`}
-                className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#3D3328] text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#F6F1E9] dark:hover:bg-[#1D1814] inline-flex items-center gap-1 text-xs font-medium"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-[#C18B58]" />
-                <span>{tr("Edit")}</span>
-              </Link>
-              <button
-                type="button"
-                disabled={actionBusy}
-                onClick={handleDelete}
-                className="px-2.5 py-1.5 rounded-md border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 inline-flex items-center gap-1 text-xs font-medium"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{tr("Delete")}</span>
-              </button>
-            </>
+          {canEditStory && (
+            <Link
+              href={`/${slug}/stories/${liveStory.slug || liveStory.id}/edit`}
+              className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#3D3328] text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#F6F1E9] dark:hover:bg-[#1D1814] inline-flex items-center gap-1 text-xs font-medium"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-[#C18B58]" />
+              <span>{tr("Edit")}</span>
+            </Link>
+          )}
+
+          {canDeleteStory && (
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={handleDelete}
+              className="px-2.5 py-1.5 rounded-md border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 inline-flex items-center gap-1 text-xs font-medium"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{tr("Delete")}</span>
+            </button>
           )}
 
           <button

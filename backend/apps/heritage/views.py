@@ -128,7 +128,7 @@ class StoryDetailView(APIView):
         return success_response(data=StorySerializer(story).data)
 
     def patch(self, request, story_id, id=None, slug=None):
-        """Updates a story. Allowed for Author, Admin, or Owner."""
+        """Updates a story. Allowed strictly for the Family Creator."""
         family = request.family
         story = _resolve_family_story(family, story_id)
 
@@ -138,12 +138,14 @@ class StoryDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        is_author = story.author == request.user
-        is_admin = is_family_manager(request.family_membership)
+        is_creator = (
+            family.created_by_id == request.user.id
+            or request.family_membership.role.code == FamilyRole.SystemRole.OWNER
+        )
 
-        if not (is_author or is_admin):
+        if not is_creator:
             return Response(
-                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the author or family admin can edit this story."}},
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the family creator can edit this story."}},
                 status=status.HTTP_403_FORBIDDEN
             )
 

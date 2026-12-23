@@ -22,9 +22,7 @@ import {
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { SupportedLanguage, useLanguage } from "@/contexts/LanguageContext";
 import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
-import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
-import { OptionalVerificationCard } from "@/components/verification/OptionalVerificationCard";
 import { Sun, Moon, Monitor } from "lucide-react";
 
 export default function UserProfilePage() {
@@ -521,8 +519,6 @@ export default function UserProfilePage() {
                   />
                 </div>
 
-                <AmharicInputHelper compact />
-
                 {/* Language & Theme Preferences */}
                 <div className="pt-4 border-t border-[#F6F1E9] dark:border-[#242429] grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div className="space-y-3">
@@ -717,14 +713,6 @@ export default function UserProfilePage() {
                   </div>
                 )}
               </div>
-
-              <OptionalVerificationCard
-                identityStatus={userMeta?.identity_verification_status}
-                onStatusRefresh={async () => {
-                  const meRes = await apiRequest("/api/v1/auth/me");
-                  if (meRes.success && meRes.data?.user) hydrateUser(meRes.data.user);
-                }}
-              />
             </div>
 
             {/* Right Metadata Column */}

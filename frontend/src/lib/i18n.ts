@@ -3048,6 +3048,20 @@ export const PHRASES_AM: Record<string, string> = {
   "No matching relative found in this workspace.": "በዚህ ስፍራ የሚዛመድ ዘመድ አልተገኘም።",
   "Lineage Path:": "የትውልድ መስመር፦",
   "ሰባት ትውልድ": "ሰባት ትውልድ",
+  "EXTENDED KINSHIP DISCOVERY & INVITATIONS": "የተስፋፋ የቤተሰብ ፍለጋ እና ግብዣዎች",
+  "Search Discoverable Family Workspaces": "የሚገኙ የቤተሰብ ስፍራዎችን ይፈልጉ",
+  "Find discoverable family spaces, preview public details, send a join request, or redeem an invitation link.": "የሚገኙ የቤተሰብ ስፍራዎችን ያግኙ፣ የህዝብ ዝርዝሮችን አስቀድመው ይመልከቱ፣ የመቀላቀል ጥያቄ ይላኩ ወይም የግብዣ አገናኝ ይጠቀሙ።",
+  "Have an Invitation Link?": "የግብዣ አገናኝ አለዎት?",
+  "Paste invitation link or token...": "የግብዣ አገናኝ ወይም ቶከን ይለጥፉ...",
+  "Open Invitation": "ግብዣውን ክፈት",
+  "Optional: Supporting Document Verification": "አማራጭ፦ የድጋፍ ሰነድ ማረጋገጫ",
+  "ready to attach": "ለማያያዝ ዝግጁ",
+  "Attach a birth/marriage certificate or ID now, or skip and verify later.": "የልደት/የጋብቻ የምስክር ወረቀት ወይም መታወቂያ አሁን ያያይዙ፣ ወይም ዘለው በኋላ ያረጋግጡ።",
+  "Documents are stored in isolated private storage and reviewed only by compliance admins—never visible to other members or the public.": "ሰነዶች በተነጠለ የግል ማከማቻ ውስጥ ይቀመጣሉ እና በተገቢው አስተዳዳሪዎች ብቻ ይታያሉ—ለሌሎች አባላት ወይም ለህዝብ በፍጹም አይታዩም።",
+  "Reviewer Note (Optional)": "የገምጋሚ ማስታወሻ (አማራጭ)",
+  "Optional context for relationship or identity verification...": "ለዝምድና ወይም ለማንነት ማረጋገጫ አማራጭ መረጃ...",
+  "Change Document": "ሰነድ ቀይር",
+  "Remove document": "ሰነድ አስወግድ",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {

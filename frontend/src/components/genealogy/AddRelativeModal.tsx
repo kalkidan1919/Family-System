@@ -4,7 +4,12 @@ import React, { useMemo, useState } from "react";
 import { X, Loader2, UserPlus, Link2, AlertCircle } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
+import {
+  EMPTY_MEMBER_DOC_DRAFT,
+  OptionalMemberDocDraft,
+  OptionalMemberVerificationField,
+  submitOptionalMemberVerification,
+} from "@/components/verification/OptionalMemberVerificationField";
 
 export type RelativeOptionKey =
   | "WIFE"
@@ -108,6 +113,7 @@ export function AddRelativeModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verificationDoc, setVerificationDoc] = useState<OptionalMemberDocDraft>(EMPTY_MEMBER_DOC_DRAFT);
 
   const handleOptionChange = (nextKey: RelativeOptionKey) => {
     setOptionKey(nextKey);
@@ -187,6 +193,26 @@ export function AddRelativeModal({
     if (!res.success) {
       setError(tr(res.error?.message || "Could not add relationship."));
       return;
+    }
+
+    if (verificationDoc.file) {
+      const createdPersonId =
+        res.data?.id && res.data?.first_name ? res.data.id : targetPersonId || anchorPerson.id;
+      const docRes = await submitOptionalMemberVerification({
+        familySlug,
+        targetPersonId: createdPersonId,
+        subjectType: "GENEALOGY_RECORD",
+        doc: verificationDoc,
+        extraNote: `Relative connection for ${anchorPerson.full_name} (${optionKey})`,
+      });
+      if (!docRes.ok) {
+        onSuccess(
+          `${tr(res.message || "Relative connected successfully.")} (${tr(
+            docRes.error || "Optional supporting document failed to upload."
+          )})`
+        );
+        return;
+      }
     }
 
     onSuccess(tr(res.message || "Relative connected successfully."));
@@ -370,7 +396,6 @@ export function AddRelativeModal({
             </div>
           ) : (
             <div className="space-y-3">
-              <AmharicInputHelper compact />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
@@ -418,7 +443,6 @@ export function AddRelativeModal({
                   </label>
                   <input
                     type="text"
-                    data-keyboard-mode="amharic"
                     value={amharicName}
                     onChange={(e) => setAmharicName(e.target.value)}
                     placeholder={tr("e.g. ኪዳነማርያም ሚክሬ")}
@@ -496,6 +520,8 @@ export function AddRelativeModal({
               className="w-full px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA]"
             />
           </div>
+
+          <OptionalMemberVerificationField value={verificationDoc} onChange={setVerificationDoc} />
 
           <div className="flex justify-end gap-2 pt-2">
             <button

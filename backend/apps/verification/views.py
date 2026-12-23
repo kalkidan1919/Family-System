@@ -52,8 +52,13 @@ class VerificationSubmissionListCreateView(APIView):
 
         family = None
         raw_family_id = (request.data.get('family_id') or '').strip()
-        if raw_family_id:
-            family = Family.objects.filter(id=raw_family_id).first()
+        raw_family_slug = (request.data.get('family_slug') or '').strip()
+        if raw_family_id or raw_family_slug:
+            family = (
+                Family.objects.filter(id=raw_family_id).first()
+                if raw_family_id
+                else Family.objects.filter(slug=raw_family_slug).first()
+            )
             if not family or not FamilyMembership.objects.filter(
                 family=family, user=request.user, status=FamilyMembership.MembershipStatus.ACTIVE
             ).exists():

@@ -1440,16 +1440,15 @@ class AuditGenealogyExtensionsTests(TestCase):
         self.assertEqual(all_abebe.status_code, status.HTTP_200_OK)
         self.assertEqual(all_abebe.data['data'][-1]['id'], str(partial_match.id))
 
-    def test_seven_generation_sebat_tiwlid_enforcement(self):
+    def test_unlimited_generations_supported(self):
         """
-        Tests Sebat Tiwlid (ሰባት ትውልድ): allows up to 7 generations in a Family Workspace
-        and rejects creating/connecting an 8th generation (both downward & upward above Gen 1).
+        Tests that workspaces allow 8+ generations seamlessly (both downward descendants and upward ancestors).
         """
         base = f'/api/v1/families/by-slug/{self.family.slug}'
         self.client.force_authenticate(user=self.owner)
 
         gen_ids = []
-        for idx in range(1, 8):
+        for idx in range(1, 9):
             payload = {
                 'first_name': f'Gen{idx}',
                 'gender': 'MALE',
@@ -1468,38 +1467,17 @@ class AuditGenealogyExtensionsTests(TestCase):
             self.assertEqual(res.data['data']['generation_level'], idx)
             gen_ids.append(res.data['data']['id'])
 
-        # Tree metadata reports 7 / 7 generations
+        # Tree metadata reports unlimited generations cleanly
         tree_res = self.client.get(f'{base}/tree/')
         self.assertEqual(tree_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(tree_res.data['data']['generation_limit'], 7)
-        self.assertEqual(tree_res.data['data']['max_generation'], 7)
-        self.assertEqual(tree_res.data['data']['generations_remaining'], 0)
+        self.assertIsNone(tree_res.data['data']['generation_limit'])
+        self.assertEqual(tree_res.data['data']['max_generation'], 8)
 
-        # Adding an 8th generation child under Gen7 is rejected cleanly (400)
-        gen8_child = self.client.post(
-            f'{base}/persons/',
-            {
-                'first_name': 'Gen8Blocked',
-                'gender': 'FEMALE',
-                'relationships': [
-                    {
-                        'relative_id': gen_ids[-1],
-                        'relation_kind': 'CHILD_OF',
-                        'relationship_type': 'BIOLOGICAL',
-                    }
-                ],
-            },
-            format='json',
-        )
-        self.assertEqual(gen8_child.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('7', gen8_child.data['error']['message'])
-        self.assertFalse(Person.objects.filter(family=self.family, first_name='Gen8Blocked').exists())
-
-        # Adding a parent ABOVE Gen1 (which would shift everyone to 8 generations) is also rejected
+        # Adding an earlier parent above Gen1 shifts generations to 9 seamlessly
         gen0_parent = self.client.post(
             f'{base}/persons/',
             {
-                'first_name': 'Gen0Blocked',
+                'first_name': 'RootAncestorGen0',
                 'gender': 'MALE',
                 'relationships': [
                     {
@@ -1511,33 +1489,8 @@ class AuditGenealogyExtensionsTests(TestCase):
             },
             format='json',
         )
-        self.assertEqual(gen0_parent.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertFalse(Person.objects.filter(family=self.family, first_name='Gen0Blocked').exists())
-
-        # Standalone ParentChildRelationship edge creating 8th tier is rejected too
-        standalone = Person.objects.create(family=self.family, first_name='StandaloneNode', gender='MALE')
-        edge_res = self.client.post(
-            f'{base}/relationships/parent-child/',
-            {'parent_id': gen_ids[-1], 'child_id': str(standalone.id), 'relationship_type': 'BIOLOGICAL'},
-            format='json',
-        )
-        self.assertEqual(edge_res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(edge_res.data['error']['code'], 'GENERATION_LIMIT_EXCEEDED')
-        self.assertFalse(ParentChildRelationship.objects.filter(family=self.family, child=standalone).exists())
-
-        # PersonAddRelativeView adding an 8th generation child is rejected
-        add_rel_res = self.client.post(
-            f'{base}/persons/{gen_ids[-1]}/relatives/',
-            {
-                'mode': 'NEW',
-                'relation_kind': 'CHILD_OF',
-                'relationship_type': 'BIOLOGICAL',
-                'first_name': 'RelGen8Blocked',
-                'gender': 'MALE',
-            },
-            format='json',
-        )
-        self.assertEqual(add_rel_res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertFalse(Person.objects.filter(family=self.family, first_name='RelGen8Blocked').exists())
+        self.assertEqual(gen0_parent.status_code, status.HTTP_201_CREATED)
+        tree_after = self.client.get(f'{base}/tree/')
+        self.assertEqual(tree_after.data['data']['max_generation'], 9)
 
 

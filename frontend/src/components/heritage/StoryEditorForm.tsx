@@ -102,10 +102,11 @@ export function StoryEditorForm({
   const access = useWorkspaceAccess();
 
   const canCreateOrEdit =
-    mode === "edit" ||
-    ["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(
-      access.roleCode
-    );
+    mode === "edit"
+      ? access.isOriginalFounder || access.isOwner
+      : ["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(
+          access.roleCode
+        );
 
   const [title, setTitle] = useState(initialStory?.title || "");
   const [amharicTitle, setAmharicTitle] = useState(initialStory?.title_amharic || "");

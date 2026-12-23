@@ -29,9 +29,14 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
-import { AmharicInputHelper } from "@/components/common/AmharicInputHelper";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { AddRelativeModal, type RelativeOptionKey } from "@/components/genealogy/AddRelativeModal";
+import {
+  EMPTY_MEMBER_DOC_DRAFT,
+  OptionalMemberDocDraft,
+  OptionalMemberVerificationField,
+  submitOptionalMemberVerification,
+} from "@/components/verification/OptionalMemberVerificationField";
 
 interface ParentEdgeMeta {
   id: string;
@@ -157,8 +162,10 @@ export default function FamilyTreePage() {
   const [callerPendingPersonId, setCallerPendingPersonId] = useState<string | null>(null);
   const [pendingProposalsCount, setPendingProposalsCount] = useState(0);
   const [canDirectEdit, setCanDirectEdit] = useState(false);
-  const [generationLimit, setGenerationLimit] = useState(7);
   const [maxGeneration, setMaxGeneration] = useState(0);
+  const [memberVerificationDoc, setMemberVerificationDoc] = useState<OptionalMemberDocDraft>(
+    EMPTY_MEMBER_DOC_DRAFT
+  );
 
   const [banner, setBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -219,8 +226,16 @@ export default function FamilyTreePage() {
   const [connectConflictInfo, setConnectConflictInfo] = useState<string | null>(null);
 
   const panViewportRef = useRef<HTMLDivElement | null>(null);
-  const panStateRef = useRef<{ active: boolean; startX: number; startY: number; scrollLeft: number; scrollTop: number }>({
+  const panStateRef = useRef<{
+    active: boolean;
+    didDrag: boolean;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  }>({
     active: false,
+    didDrag: false,
     startX: 0,
     startY: 0,
     scrollLeft: 0,
@@ -231,11 +246,13 @@ export default function FamilyTreePage() {
   const [svgLines, setSvgLines] = useState<SvgConnector[]>([]);
 
   const handlePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement)?.closest("button, a, input, select")) return;
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement)?.closest("button, a, input, select, textarea, label")) return;
     const vp = panViewportRef.current;
     if (!vp) return;
     panStateRef.current = {
       active: true,
+      didDrag: false,
       startX: e.clientX,
       startY: e.clientY,
       scrollLeft: vp.scrollLeft,
@@ -247,12 +264,32 @@ export default function FamilyTreePage() {
     if (!panStateRef.current.active || !panViewportRef.current) return;
     const dx = e.clientX - panStateRef.current.startX;
     const dy = e.clientY - panStateRef.current.startY;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+      panStateRef.current.didDrag = true;
+    }
     panViewportRef.current.scrollLeft = panStateRef.current.scrollLeft - dx;
     panViewportRef.current.scrollTop = panStateRef.current.scrollTop - dy;
   };
 
   const handlePanEnd = () => {
     panStateRef.current.active = false;
+    setTimeout(() => {
+      panStateRef.current.didDrag = false;
+    }, 0);
+  };
+
+  const handleViewportWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 10 : -10;
+      setZoomLevel((z) => Math.max(50, Math.min(150, z + delta)));
+    }
+  };
+
+  const selectPersonIfNotDragged = (p: PersonNode) => {
+    if (panStateRef.current.didDrag) return;
+    setSelectedPerson(p);
+    setShowConnectForm(false);
   };
 
   const focusAndCenterPerson = (pid: string) => {
@@ -275,7 +312,6 @@ export default function FamilyTreePage() {
         setCallerPendingPersonId(res.data.caller_pending_person_id || null);
         setPendingProposalsCount(res.data.pending_proposals_count || 0);
         setCanDirectEdit(Boolean(res.data.can_direct_edit));
-        setGenerationLimit(Number(res.data.generation_limit || 7));
         setMaxGeneration(Number(res.data.max_generation || res.data.total_generations || 0));
 
         const rawNodes = Array.isArray(res.data.nodes) ? res.data.nodes : [];
@@ -543,6 +579,7 @@ export default function FamilyTreePage() {
     setModalError(null);
     setDuplicates([]);
     setSkipDuplicateWarning(false);
+    setMemberVerificationDoc(EMPTY_MEMBER_DOC_DRAFT);
   };
 
   const applyStartingPersonDirection = (
@@ -791,14 +828,29 @@ export default function FamilyTreePage() {
       return;
     }
 
+    let docNote = "";
+    if (memberVerificationDoc.file) {
+      const createdId = res.data?.id && res.data?.first_name ? res.data.id : undefined;
+      const docRes = await submitOptionalMemberVerification({
+        familySlug: slug,
+        targetPersonId: createdId || null,
+        subjectType: "GENEALOGY_RECORD",
+        doc: memberVerificationDoc,
+        extraNote: `Added family member: ${[newFirstName, newPatronymic, newFamilyName].filter(Boolean).join(" ")}`,
+      });
+      if (!docRes.ok) {
+        docNote = ` (${tr(docRes.error || "Optional supporting document failed to upload.")})`;
+      }
+    }
+
     setShowAddModal(false);
     setBanner({
       type: "success",
       text:
-        res.message ||
-        (canDirectEdit
-          ? "Relative saved to the shared Family Tree."
-          : "Proposal submitted for Family Owner / Steward approval."),
+        (res.message ||
+          (canDirectEdit
+            ? "Relative saved to the shared Family Tree."
+            : "Proposal submitted for Family Owner / Steward approval.")) + docNote,
     });
     await loadTree();
   };
@@ -995,8 +1047,8 @@ export default function FamilyTreePage() {
             <span>·</span>
             <span className="text-[#C18B58]">
               {persons.length} {persons.length === 1 ? tr("relative") : tr("relatives")} ·{" "}
-              {maxGeneration || generationNumbers.length || 0} / {generationLimit}{" "}
-              {tr("Generations")} ({tr("ሰባት ትውልድ")})
+              {maxGeneration || generationNumbers.length || 0}{" "}
+              {tr("Generations")}
             </span>
           </div>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{t("tree.title")}</h1>
@@ -1217,14 +1269,15 @@ export default function FamilyTreePage() {
         </div>
       </div>
 
-      {/* 3. VISUAL FAMILY TREE CANVAS (Click & Drag Pan + Zoom Supported) */}
+      {/* 3. VISUAL FAMILY TREE CANVAS (Click & Drag Pan + Ctrl-Wheel Zoom Supported) */}
       <div
         ref={panViewportRef}
         onMouseDown={handlePanStart}
         onMouseMove={handlePanMove}
         onMouseUp={handlePanEnd}
         onMouseLeave={handlePanEnd}
-        className="bg-white dark:bg-[#1D1814] rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-6 sm:p-8 overflow-auto min-h-[540px] max-h-[80vh] cursor-grab active:cursor-grabbing"
+        onWheel={handleViewportWheel}
+        className="bg-white dark:bg-[#1D1814] rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-6 sm:p-8 overflow-auto min-h-[540px] max-h-[80vh] cursor-grab active:cursor-grabbing select-none"
       >
         {loading ? (
           <div className="min-h-[400px] flex flex-col items-center justify-center text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
@@ -1264,10 +1317,7 @@ export default function FamilyTreePage() {
               descendantDepth={descendantDepth}
               onChangeAncestorDepth={setAncestorDepth}
               onChangeDescendantDepth={setDescendantDepth}
-              onSelectPerson={(p) => {
-                setSelectedPerson(p);
-                setShowConnectForm(false);
-              }}
+              onSelectPerson={selectPersonIfNotDragged}
               onFocusPerson={(pid) => focusAndCenterPerson(pid)}
               onQuickAddParent={(childId, gender) => openAddModal(childId, "PARENT_OF", gender)}
             />
@@ -1277,13 +1327,9 @@ export default function FamilyTreePage() {
             rootPerson={focusedPerson}
             persons={persons}
             personById={personById}
-            generationLimit={generationLimit}
             zoomLevel={zoomLevel}
             onZoomChange={setZoomLevel}
-            onSelectPerson={(p) => {
-              setSelectedPerson(p);
-              setShowConnectForm(false);
-            }}
+            onSelectPerson={selectPersonIfNotDragged}
             onFocusPerson={(pid) => focusAndCenterPerson(pid)}
           />
         ) : (
@@ -2042,7 +2088,6 @@ export default function FamilyTreePage() {
                   />
                 </div>
               </div>
-              <AmharicInputHelper compact />
 
               {/* Gender & Living Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2590,6 +2635,11 @@ export default function FamilyTreePage() {
                   <span>{tr("This profile is me (link to my KinKeep account)")}</span>
                 </label>
               )}
+
+              <OptionalMemberVerificationField
+                value={memberVerificationDoc}
+                onChange={setMemberVerificationDoc}
+              />
 
               <div className="pt-3 flex justify-end space-x-3">
                 <button
@@ -3283,7 +3333,6 @@ function SubtreeHierarchyView({
   rootPerson,
   persons,
   personById,
-  generationLimit,
   zoomLevel,
   onZoomChange,
   onSelectPerson,
@@ -3292,14 +3341,13 @@ function SubtreeHierarchyView({
   rootPerson: PersonNode;
   persons: PersonNode[];
   personById: Record<string, PersonNode>;
-  generationLimit: number;
   zoomLevel: number;
   onZoomChange: (next: number) => void;
   onSelectPerson: (p: PersonNode) => void;
   onFocusPerson: (pid: string) => void;
 }) {
   const { tr } = useLanguage();
-  const [maxDepth, setMaxDepth] = useState<number>(generationLimit);
+  const [maxDepth, setMaxDepth] = useState<number>(999);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [subtreeFilter, setSubtreeFilter] = useState("");
 
@@ -3309,7 +3357,7 @@ function SubtreeHierarchyView({
     const visited = new Set<string>([rootPerson.id]);
     let curr: PersonNode | undefined = rootPerson;
     let guard = 0;
-    while (curr && guard < 12) {
+    while (curr && guard < 30) {
       guard += 1;
       const parentList: PersonNode[] = curr.parentIds
         .map((pid: string) => personById[pid])
@@ -3514,11 +3562,13 @@ function SubtreeHierarchyView({
               onChange={(e) => setMaxDepth(Number(e.target.value))}
               className="px-2 py-1 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
             >
-              <option value={generationLimit}>{tr("All (up to")} {generationLimit})</option>
+              <option value={999}>{tr("All Generations")}</option>
               <option value={2}>2 {tr("Levels")}</option>
               <option value={3}>3 {tr("Levels")}</option>
               <option value={4}>4 {tr("Levels")}</option>
               <option value={5}>5 {tr("Levels")}</option>
+              <option value={7}>7 {tr("Levels")}</option>
+              <option value={10}>10 {tr("Levels")}</option>
             </select>
 
             <div className="flex items-center border border-[#D5C9B8] dark:border-[#34343C] rounded-md overflow-hidden bg-white dark:bg-[#141417]">
@@ -3605,11 +3655,11 @@ function SubtreeHierarchyView({
         </div>
       </div>
 
-      {/* Connected Top-Down Hierarchy Tree Canvas */}
-      <div className="overflow-x-auto pb-6">
+      {/* Connected Top-Down Hierarchy Tree Canvas (single smooth pan/zoom viewport without nested scroll clipping) */}
+      <div className="pb-6">
         <div
           className="w-max min-w-full flex flex-col items-center py-4 transition-transform"
-          style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: "top center" }}
+          style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: "top left" }}
         >
           {renderBranch(rootPerson, 1, new Set())}
         </div>

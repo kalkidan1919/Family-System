@@ -167,24 +167,24 @@ class HeritageTests(TestCase):
         self.assertEqual(res_cat.data['data'][0]['title'], 'Traditional Injera Fermentation Recipe')
 
     def test_author_and_admin_edit_permissions(self):
-        """Tests that non-author non-admin cannot edit or delete someone else's story."""
+        """Tests that editing heritage stories is restricted strictly to the family creator."""
         story = Story.objects.create(
-            family=self.family, author=self.user,
+            family=self.family, author=self.viewer_user,
             title='Author Private Memoir',
             content='Secret notes on ancestry...',
             status=Story.StoryStatus.DRAFT
         )
 
-        # Other viewer attempts to edit -> 403 Forbidden
+        # Even if a non-creator authored the draft, they cannot edit it -> 403 Forbidden
         self.client.force_authenticate(user=self.viewer_user)
         url = f'/api/v1/families/{self.family.id}/stories/{story.id}/'
         res = self.client.patch(url, {'title': 'Tampered Title'}, format='json')
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
-        # Author can edit
+        # Family creator can edit
         self.client.force_authenticate(user=self.user)
-        res_author = self.client.patch(url, {'title': 'Updated by Author'}, format='json')
-        self.assertEqual(res_author.status_code, status.HTTP_200_OK)
+        res_creator = self.client.patch(url, {'title': 'Updated by Family Creator'}, format='json')
+        self.assertEqual(res_creator.status_code, status.HTTP_200_OK)
 
     def test_cross_family_story_isolation(self):
         """Tests that members of Family A cannot view or tamper with Family B stories."""

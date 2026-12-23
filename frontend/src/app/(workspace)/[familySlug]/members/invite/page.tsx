@@ -8,6 +8,12 @@ import { apiRequest } from "@/services/api";
 import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import {
+  EMPTY_MEMBER_DOC_DRAFT,
+  OptionalMemberDocDraft,
+  OptionalMemberVerificationField,
+  submitOptionalMemberVerification,
+} from "@/components/verification/OptionalMemberVerificationField";
 
 export default function InviteMemberPage() {
   const params = useParams();
@@ -27,6 +33,7 @@ export default function InviteMemberPage() {
     "Come help us keep our family’s stories, photos, and traditions together on KinKeep."
   );
   const [nominateAsSteward, setNominateAsSteward] = useState(false);
+  const [verificationDoc, setVerificationDoc] = useState<OptionalMemberDocDraft>(EMPTY_MEMBER_DOC_DRAFT);
 
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -81,6 +88,18 @@ export default function InviteMemberPage() {
     setLoading(false);
 
     if (res.success && res.data) {
+      if (verificationDoc.file) {
+        const docRes = await submitOptionalMemberVerification({
+          familySlug: slug,
+          targetPersonId: focalPersonId || null,
+          subjectType: "GENEALOGY_RECORD",
+          doc: verificationDoc,
+          extraNote: `Invited member: ${fullName.trim() || email.trim()} (${email.trim()}) — ${kinship}`,
+        });
+        if (!docRes.ok) {
+          setErrorMessage(tr(docRes.error || "Invitation sent, but optional supporting document upload failed."));
+        }
+      }
       if (res.data.invitation_token && typeof window !== "undefined") {
         setGeneratedInviteLink(`${window.location.origin}/invitations/${res.data.invitation_token}`);
       }
@@ -401,6 +420,9 @@ export default function InviteMemberPage() {
                 </div>
               </label>
             )}
+
+            {/* Optional Supporting Verification Document When Adding Member */}
+            <OptionalMemberVerificationField value={verificationDoc} onChange={setVerificationDoc} />
 
             {/* Quick Shareable Link Box */}
             <div className="p-3.5 bg-[#F6F1E9]/60 rounded-lg border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-between">

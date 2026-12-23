@@ -7,7 +7,7 @@ from apps.genealogy.models import (
     Person, ParentChildRelationship, PartnerRelationship, RelationshipClaim
 )
 
-MAX_WORKSPACE_GENERATIONS = 7
+MAX_WORKSPACE_GENERATIONS = None
 
 
 def would_create_parent_child_cycle(parent_id, child_id, family_id) -> bool:
@@ -230,35 +230,15 @@ def validate_seven_generation_limit(
     replaced_pc_edge_ids: Optional[Iterable[Any]] = None,
 ) -> Dict[str, int]:
     """
-    Enforces Ethiopian Sebat Tiwlid (ሰባት ትውልድ — up to 7 generations) per Family Workspace.
-    Raises ValueError with an actionable explanation if the proposed operation would exceed 7 tiers.
+    Compatibility helper preserved without enforcing a 7-generation cap; workspaces support unlimited generations.
     """
-    if candidate_generation_level is not None and int(candidate_generation_level) > MAX_WORKSPACE_GENERATIONS:
-        raise ValueError(
-            f"KinKeep Family Workspaces support up to {MAX_WORKSPACE_GENERATIONS} generations (ሰባት ትውልድ / Sebat Tiwlid). "
-            f"Generation {candidate_generation_level} exceeds the 7-generation workspace limit. "
-            "Use Cross-Space Identity Linking to connect earlier ancestral branches."
-        )
-
-    existing_map = compute_family_generation_map(family_id)
-    existing_max = max(existing_map.values(), default=0)
-
-    simulated_map = compute_family_generation_map(
+    return compute_family_generation_map(
         family_id,
         extra_person_ids=extra_person_ids,
         extra_pc_edges=extra_pc_edges,
         extra_partner_edges=extra_partner_edges,
         replaced_pc_edge_ids=replaced_pc_edge_ids,
     )
-    new_max = max(simulated_map.values(), default=0)
-
-    if new_max > MAX_WORKSPACE_GENERATIONS and (new_max > existing_max or bool(extra_person_ids)):
-        raise ValueError(
-            f"KinKeep Family Workspaces are scoped to {MAX_WORKSPACE_GENERATIONS} generations (ሰባት ትውልድ / Sebat Tiwlid). "
-            f"This change would expand the tree to {new_max} generations. "
-            "To preserve deeper ancestry beyond 7 generations, connect a separate branch workspace via Cross-Space Identity Linking."
-        )
-    return simulated_map
 
 
 def recompute_family_generations(family_id) -> None:
@@ -2252,7 +2232,7 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, m
         "total_persons": len(nodes),
         "total_generations": len(ordered_tiers),
         "max_generation": max_generation,
-        "generation_limit": MAX_WORKSPACE_GENERATIONS,
-        "generations_remaining": max(0, MAX_WORKSPACE_GENERATIONS - max_generation),
+        "generation_limit": None,
+        "generations_remaining": None,
         "focal_person_id": str(focal_person_id) if focal_person_id else None,
     }
