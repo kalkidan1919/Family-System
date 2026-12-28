@@ -21,6 +21,7 @@ class PlanListView(APIView):
     Public / Authenticated endpoint listing all available subscription plans
     with pricing in ETB and USD, storage allowances, and feature entitlements.
     """
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(responses={200: PlanSerializer(many=True)})
