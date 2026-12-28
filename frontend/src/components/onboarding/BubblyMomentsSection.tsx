@@ -60,7 +60,7 @@ export function BubblyMomentsSection() {
     <section
       id="heritage"
       ref={sectionRef}
-      className="md:snap-start bg-[#FAF7F2] dark:bg-[#0D0D11] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16 overflow-hidden"
+      className="bg-[#FAF7F2] dark:bg-[#0D0D11] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16 overflow-hidden"
     >
       <motion.div
         initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 34, scale: 0.96 }}
