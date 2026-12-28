@@ -80,19 +80,19 @@ export function EraTimelineSection() {
     <section
       id="era-timeline"
       ref={sectionRef}
-      className="relative bg-[#F6F1E9] dark:bg-[#0E0D11] py-20 sm:py-28 border-t border-[#EAE3D6] dark:border-[#242429] overflow-hidden scroll-mt-16"
+      className="relative bg-[#F6F1E9] dark:bg-[#0E0D11] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] overflow-hidden scroll-mt-16"
     >
       <motion.div
         style={shouldReduceMotion ? undefined : { y: containerY }}
-        className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
+        className="max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
       >
         {/* Clean Editorial Header + Synced Date Readout */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-          <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-[#181716] dark:text-[#FAFAFA] text-balance max-w-2xl">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+          <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#181716] dark:text-[#FAFAFA] text-balance max-w-2xl">
             {tr("Slide across decades. Every date synced.")}
           </h2>
 
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-4 py-2 text-xs text-[#4D4740] dark:text-[#D4D4DC] shadow-sm tabular-nums shrink-0">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-4 py-1.5 text-xs text-[#4D4740] dark:text-[#D4D4DC] shadow-sm tabular-nums shrink-0">
             <Calendar className="w-3.5 h-3.5 text-[#C18B58]" />
             <span className="font-semibold text-[#181716] dark:text-[#FAFAFA]">
               {tr(activeEra.ethiopian)}
@@ -104,7 +104,7 @@ export function EraTimelineSection() {
 
         {/* Single Unified Interactive Frame */}
         <div className="rounded-3xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] overflow-hidden shadow-[0_24px_64px_rgba(24,23,22,0.08)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
-          <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full bg-[#18120D] overflow-hidden">
+          <div className="relative aspect-[21/8] max-h-[320px] w-full bg-[#18120D] overflow-hidden">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeEra.id}
