@@ -3801,6 +3801,17 @@ export const PHRASES_AM: Record<string, string> = {
   "Our Family Heritage": "የቤተሰባችን ቅርስ",
   "Sunday Coffee Ceremony": "የእሁድ የቡና ሥነ-ሥርዓት",
   "Enkutatash Gathering": "የእንቁጣጣሽ ስብስብ",
+  "Timeline": "የጊዜ መስመር",
+  "Tap Any Kinship Node": "ማንኛውንም የዝምድና ክብ ይንኩ",
+  "5-Node Constellation": "ባለ 5-ነጥብ የዝምድና ኮከብ",
+  "Paternal brother · 2nd Gen branch": "የአባት ወንድም · 2ኛ ትውልድ ቅርንጫፍ",
+  "Parent root · Spouse of Mother": "ወላጅ · የእናት የትዳር ጓደኛ",
+  "Parent root · Spouse of Father": "ወላጅ · የአባት የትዳር ጓደኛ",
+  "Maternal sister · 2nd Gen branch": "የእናት እህት · 2ኛ ትውልድ ቅርንጫፍ",
+  "Centered lineage · Bidirectional links": "ማዕከላዊ ዘር · ባለሁለት አቅጣጫ ትስስር",
+  "Scan-to-Vault Flow": "QR ስካን ወደ ካዝና ሂደት",
+  "Live Loop": "ቀጥታ ዑደት",
+  "Guests scan · Wedding photos join the vault": "እንግዶች ይቃኛሉ · የሰርግ ፎቶዎች ወደ ካዝናው ይገባሉ",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {

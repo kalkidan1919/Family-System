@@ -76,7 +76,7 @@ export function FramerHeroCanvas() {
     <section
       id="hero"
       ref={heroRef}
-      className="md:snap-start relative h-[calc(100vh-4rem)] min-h-[540px] max-h-[760px] flex flex-col justify-center overflow-hidden bg-[#120D0A] text-white py-8"
+      className="relative h-[calc(100vh-4rem)] min-h-[540px] max-h-[760px] flex flex-col justify-center overflow-hidden bg-[#120D0A] text-white py-8"
     >
       {/* Continuous Auto-Playing Photography Reel */}
       <motion.div

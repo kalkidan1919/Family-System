@@ -24,7 +24,7 @@ export function InteractiveDashboardStage() {
     <section
       id="studio-canvas"
       ref={stageRef}
-      className="md:snap-start bg-[#F6F1E9] dark:bg-[#0B0B0D] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center scroll-mt-16 overflow-hidden"
+      className="bg-[#F6F1E9] dark:bg-[#0B0B0D] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center scroll-mt-16 overflow-hidden"
     >
       <div className="max-w-5xl w-full mx-auto px-6 sm:px-8 lg:px-12">
         <motion.div
