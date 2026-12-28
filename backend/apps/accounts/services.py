@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import secrets
 import smtplib
 import struct
@@ -105,9 +106,10 @@ def _totp_code_at(secret: str, counter: int) -> str:
     return f"{code_int:06d}"
 
 
-def verify_totp_code(secret: str, code: str, window: int = 1) -> bool:
-    cleaned = (code or '').strip().replace(' ', '')
-    if not secret or len(cleaned) != 6 or not cleaned.isdigit():
+def verify_totp_code(secret: str, code: str, window: int = 4) -> bool:
+    """Verifies a 6-digit RFC 6238 TOTP code with ±120s (4-step) phone clock-drift tolerance."""
+    cleaned = re.sub(r'\D', '', code or '')
+    if not secret or len(cleaned) != 6:
         return False
     step = int(time.time() // 30)
     for drift in range(-window, window + 1):

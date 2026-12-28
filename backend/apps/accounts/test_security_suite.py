@@ -371,6 +371,10 @@ class KinKeepSecurityHardeningSuite(TestCase):
         secret = setup_res.data['data']['secret']
         self.assertIn('otpauth://totp/', build_totp_provisioning_uri(self.owner_a, secret))
 
+        # Code with 90s clock drift & hyphen formatting verifies cleanly
+        drifted_code = _compute_totp_code(secret, at_time=int(time.time()) - 90)
+        self.assertTrue(verify_totp_code(secret, f"{drifted_code[:3]}-{drifted_code[3:]}"))
+
         code = _compute_totp_code(secret)
         enable_res = owner_client.post('/api/v1/auth/2fa/enable', {'code': code}, format='json')
         self.assertEqual(enable_res.status_code, status.HTTP_200_OK)

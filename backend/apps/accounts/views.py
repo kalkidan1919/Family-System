@@ -830,15 +830,19 @@ class TwoFactorLoginVerifyView(APIView):
 
 
 class TwoFactorSetupView(APIView):
-    """Generates a pending TOTP secret & otpauth provisioning URI without enabling 2FA yet."""
+    """Generates (or reuses pending) TOTP secret & otpauth URI without enabling 2FA yet."""
     permission_classes = [permissions.IsAuthenticated]
     throttle_scope = 'auth_sensitive'
 
     def post(self, request):
-        secret = generate_totp_secret()
-        request.user.two_factor_secret = secret
-        request.user.two_factor_enabled = False
-        request.user.save(update_fields=['two_factor_secret', 'two_factor_enabled', 'updated_at'])
+        regenerate = str(request.data.get('regenerate') or '').strip().lower() in ('true', '1', 'yes')
+        if not regenerate and not request.user.two_factor_enabled and request.user.two_factor_secret:
+            secret = request.user.two_factor_secret
+        else:
+            secret = generate_totp_secret()
+            request.user.two_factor_secret = secret
+            request.user.two_factor_enabled = False
+            request.user.save(update_fields=['two_factor_secret', 'two_factor_enabled', 'updated_at'])
         return success_response(
             data={
                 "secret": secret,

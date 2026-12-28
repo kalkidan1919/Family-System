@@ -18,7 +18,10 @@ import {
   AlertTriangle,
   Eye,
   EyeOff,
+  Copy,
+  RefreshCw,
 } from "lucide-react";
+import QRCode from "qrcode";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { SupportedLanguage, useLanguage } from "@/contexts/LanguageContext";
 import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
@@ -57,9 +60,12 @@ export default function UserProfilePage() {
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [twoFactorSecret, setTwoFactorSecret] = useState<string | null>(null);
   const [twoFactorUri, setTwoFactorUri] = useState<string | null>(null);
+  const [twoFactorQrDataUrl, setTwoFactorQrDataUrl] = useState<string | null>(null);
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [twoFactorDisablePassword, setTwoFactorDisablePassword] = useState("");
   const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+  const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
+  const [secretCopied, setSecretCopied] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -223,26 +229,39 @@ export default function UserProfilePage() {
     }
   };
 
-  const handleStartTwoFactorSetup = async () => {
+  const handleStartTwoFactorSetup = async (regenerate = false) => {
     setErrorMsg(null);
+    setTwoFactorError(null);
     setSavedMsg(null);
     setTwoFactorBusy(true);
     const res = await apiRequest<{ secret: string; otpauth_uri: string }>("/api/v1/auth/2fa/setup", {
       method: "POST",
+      body: JSON.stringify(regenerate ? { regenerate: true } : {}),
     });
     setTwoFactorBusy(false);
     if (res.success && res.data) {
       setTwoFactorSecret(res.data.secret);
       setTwoFactorUri(res.data.otpauth_uri);
       setTwoFactorCode("");
+      try {
+        const qrDataUrl = await QRCode.toDataURL(res.data.otpauth_uri, {
+          width: 180,
+          margin: 2,
+          color: { dark: "#2B2B2B", light: "#FFFFFF" },
+        });
+        setTwoFactorQrDataUrl(qrDataUrl);
+      } catch {
+        setTwoFactorQrDataUrl(null);
+      }
     } else {
-      setErrorMsg(tr(res.error?.message || "Unable to initialize two-factor authentication."));
+      setTwoFactorError(tr(res.error?.message || "Unable to initialize two-factor authentication."));
     }
   };
 
   const handleEnableTwoFactor = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setTwoFactorError(null);
     setSavedMsg(null);
     setTwoFactorBusy(true);
     const res = await apiRequest("/api/v1/auth/2fa/enable", {
@@ -254,16 +273,23 @@ export default function UserProfilePage() {
       setTwoFactorEnabled(true);
       setTwoFactorSecret(null);
       setTwoFactorUri(null);
+      setTwoFactorQrDataUrl(null);
       setTwoFactorCode("");
       setSavedMsg(tr(res.message || "Two-factor authentication is now enabled."));
     } else {
-      setErrorMsg(tr(res.error?.message || "Invalid 6-digit authenticator code."));
+      setTwoFactorError(
+        tr(
+          res.error?.message ||
+            "Invalid 6-digit authenticator code. Check that your device clock is set to automatic time."
+        )
+      );
     }
   };
 
   const handleDisableTwoFactor = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setTwoFactorError(null);
     setSavedMsg(null);
     setTwoFactorBusy(true);
     const res = await apiRequest("/api/v1/auth/2fa/disable", {
@@ -280,7 +306,18 @@ export default function UserProfilePage() {
       setTwoFactorDisablePassword("");
       setSavedMsg(tr(res.message || "Two-factor authentication has been disabled."));
     } else {
-      setErrorMsg(tr(res.error?.message || "Could not disable two-factor authentication."));
+      setTwoFactorError(tr(res.error?.message || "Could not disable two-factor authentication."));
+    }
+  };
+
+  const handleCopyTwoFactorSecret = async () => {
+    if (!twoFactorSecret || typeof navigator === "undefined" || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(twoFactorSecret);
+      setSecretCopied(true);
+      window.setTimeout(() => setSecretCopied(false), 2000);
+    } catch {
+      // Clipboard blocked in non-HTTPS contexts
     }
   };
 
@@ -762,22 +799,64 @@ export default function UserProfilePage() {
                   </span>
                 </div>
 
+                {twoFactorError && (
+                  <div
+                    role="alert"
+                    data-error-banner="true"
+                    className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-lg text-xs text-red-700 dark:text-red-300 flex items-center gap-2"
+                  >
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>{twoFactorError}</span>
+                  </div>
+                )}
+
                 {!twoFactorEnabled ? (
                   twoFactorSecret ? (
-                    <form onSubmit={handleEnableTwoFactor} className="space-y-3">
+                    <form onSubmit={handleEnableTwoFactor} className="space-y-4">
                       <p className="text-[#5A5A5A] dark:text-[#A1A1AA]">
-                        {tr("Add this secret key to Google Authenticator, Authy, or 1Password, then enter the 6-digit code to activate 2FA.")}
+                        {tr("Scan this QR code with Google Authenticator, Authy, or 1Password (or copy the setup key below), then enter the current 6-digit code.")}
                       </p>
-                      <div className="p-3 rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] space-y-1">
-                        <p className="font-mono text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] break-all select-all">
-                          {twoFactorSecret}
-                        </p>
-                        {twoFactorUri && (
-                          <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA] break-all">
-                            {twoFactorUri}
-                          </p>
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-3.5 rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34]">
+                        {twoFactorQrDataUrl && (
+                          <div className="p-2 bg-white rounded-lg border border-[#EAE3D6] shrink-0">
+                            <img
+                              src={twoFactorQrDataUrl}
+                              alt="KinKeep 2FA QR Code"
+                              className="w-36 h-36 block"
+                            />
+                          </div>
                         )}
+                        <div className="space-y-2 min-w-0 flex-1">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA]">
+                            {tr("Manual Setup Key (Time-Based / TOTP)")}
+                          </span>
+                          <p className="font-mono text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] break-all select-all">
+                            {twoFactorSecret}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={handleCopyTwoFactorSecret}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-[11px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
+                            >
+                              <Copy className="w-3 h-3 text-[#C18B58]" />
+                              <span>{secretCopied ? tr("Copied!") : tr("Copy Key")}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={twoFactorBusy}
+                              onClick={() => void handleStartTwoFactorSetup(true)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-[11px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              <span>{tr("Generate New Key")}</span>
+                            </button>
+                          </div>
+                        </div>
                       </div>
+                      <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                        {tr("Tip: Your phone's Date & Time must be set to Automatic (network time) for 6-digit codes to match.")}
+                      </p>
                       <div className="flex flex-wrap items-center gap-2">
                         <input
                           type="text"
@@ -801,6 +880,8 @@ export default function UserProfilePage() {
                           onClick={() => {
                             setTwoFactorSecret(null);
                             setTwoFactorUri(null);
+                            setTwoFactorQrDataUrl(null);
+                            setTwoFactorError(null);
                           }}
                           className="px-3 py-2 rounded-lg border border-[#D5C9B8] text-[#5A5A5A] hover:bg-[#FAF8F5]"
                         >
@@ -816,7 +897,7 @@ export default function UserProfilePage() {
                       <button
                         type="button"
                         disabled={twoFactorBusy}
-                        onClick={handleStartTwoFactorSetup}
+                        onClick={() => void handleStartTwoFactorSetup(false)}
                         className="px-4 py-2 rounded-lg bg-[#2B2B2B] text-white font-semibold hover:opacity-90 disabled:opacity-50"
                       >
                         {twoFactorBusy ? tr("Starting...") : tr("Set Up 2FA")}
