@@ -4,21 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  ArrowRight,
-  CalendarRange,
-  CreditCard,
-  GitFork,
-  Home,
-  Images,
-  LayoutDashboard,
-  LifeBuoy,
-  ListChecks,
-  Menu,
-  QrCode,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { MagneticButton } from "@/components/onboarding/MagneticButton";
@@ -42,15 +28,15 @@ export function Navbar() {
   }, []);
 
   const navLinks = [
-    { href: "/#hero", sectionId: "hero", label: t("pub.home", "Home"), icon: Home },
-    { href: "/#features", sectionId: "features", label: t("pub.features", "Features"), icon: Sparkles },
-    { href: "/#era-timeline", sectionId: "era-timeline", label: tr("Timeline"), icon: CalendarRange },
-    { href: "/#how-it-works", sectionId: "how-it-works", label: tr("Steps"), icon: ListChecks },
-    { href: "/#kinship-graph", sectionId: "kinship-graph", label: tr("Kinship"), icon: GitFork },
-    { href: "/#qr-vault", sectionId: "qr-vault", label: tr("QR Vault"), icon: QrCode },
-    { href: "/#heritage", sectionId: "heritage", label: tr("Moments"), icon: Images },
-    { href: "/#studio-canvas", sectionId: "studio-canvas", label: tr("Workspace"), icon: LayoutDashboard },
-    { href: "/#pricing", sectionId: "pricing", label: t("pub.pricing", "Pricing"), icon: CreditCard },
+    { href: "/#hero", sectionId: "hero", label: t("pub.home", "Home") },
+    { href: "/#features", sectionId: "features", label: t("pub.features", "Features") },
+    { href: "/#era-timeline", sectionId: "era-timeline", label: tr("Timeline") },
+    { href: "/#how-it-works", sectionId: "how-it-works", label: tr("Steps") },
+    { href: "/#kinship-graph", sectionId: "kinship-graph", label: tr("Kinship") },
+    { href: "/#qr-vault", sectionId: "qr-vault", label: tr("QR Vault") },
+    { href: "/#heritage", sectionId: "heritage", label: tr("Moments") },
+    { href: "/#studio-canvas", sectionId: "studio-canvas", label: tr("Workspace") },
+    { href: "/#pricing", sectionId: "pricing", label: t("pub.pricing", "Pricing") },
   ];
 
   // Track visible landing section so top header underline stays synced while scrolling
@@ -147,7 +133,6 @@ export function Navbar() {
             className="hidden lg:flex items-center gap-0.5 xl:gap-1"
           >
             {navLinks.map((item) => {
-              const Icon = item.icon;
               const isCurrent =
                 pathname === "/"
                   ? activeSection === item.sectionId
@@ -161,13 +146,12 @@ export function Navbar() {
                     if (pathname === "/") setActiveSection(item.sectionId);
                   }}
                   onMouseEnter={() => setHoveredHref(item.href)}
-                  className={`relative inline-flex items-center gap-1 whitespace-nowrap px-1.5 xl:px-2 py-1.5 text-xs xl:text-[13px] font-medium transition-colors rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
+                  className={`relative whitespace-nowrap px-2 xl:px-2.5 py-1.5 text-xs xl:text-[13px] font-medium transition-colors rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
                     isCurrent
                       ? "text-[#2B2B2B] dark:text-[#FAFAFA]"
                       : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] dark:hover:text-[#E4BD88]"
                   }`}
                 >
-                  <Icon className="hidden 2xl:inline-block w-3.5 h-3.5 opacity-80 shrink-0" />
                   <span className="relative z-10">{item.label}</span>
                   {isHighlighted && (
                     <motion.span
@@ -189,10 +173,9 @@ export function Navbar() {
           <div className="hidden lg:flex items-center gap-2 xl:gap-2.5 shrink-0">
             <Link
               href="/support"
-              className="inline-flex items-center gap-1 whitespace-nowrap text-xs xl:text-[13px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] transition-colors px-2 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
+              className="whitespace-nowrap text-xs xl:text-[13px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] transition-colors px-2 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
             >
-              <LifeBuoy className="w-3.5 h-3.5" />
-              <span>{t("nav.support", "Support")}</span>
+              {t("nav.support", "Support")}
             </Link>
             <Link
               href="/login"
@@ -239,27 +222,22 @@ export function Navbar() {
             className="lg:hidden overflow-hidden bg-[#F6F1E9] dark:bg-[#14110E] border-b border-[#EAE3D6] dark:border-[#342B22]"
           >
             <div className="px-6 pt-3 pb-6 space-y-1.5">
-              {navLinks.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-2.5 py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
-                  >
-                    <Icon className="w-4 h-4 text-[#C18B58]" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
+              {navLinks.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
+                >
+                  {item.label}
+                </Link>
+              ))}
               <Link
                 href="/support"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-2.5 py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
+                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
               >
-                <LifeBuoy className="w-4 h-4 text-[#C18B58]" />
-                <span>{t("nav.support", "Support")}</span>
+                {t("nav.support", "Support")}
               </Link>
               <div className="pt-3 border-t border-[#EAE3D6] dark:border-[#342B22] flex flex-col space-y-3">
                 <Link
