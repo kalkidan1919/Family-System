@@ -206,215 +206,86 @@ class PlatformPublicStatusView(APIView):
 class AdminDashboardStatsView(APIView):
     """
     Real UTC-consistent platform analytics across users, workspaces, subscriptions,
-    verified revenue (ETB and USD strictly separate), storage usage, and audit events.
-    Supports `?range=7d|30d|90d|1y|all`.
+    verified revenue (ETB and USD strictly separate), storage usage, plans, and audit events.
+    Supports `?range=today|7d|30d|90d|1y|12m|all|custom&date_from=YYYY-MM-DD&date_to=YYYY-MM-DD`.
     """
     permission_classes = [IsPlatformSuperAdmin]
 
     def get(self, request):
-        now = timezone.now()
-        range_param = (request.query_params.get('range') or '30d').strip().lower()
-        range_days_map = {'7d': 7, '30d': 30, '90d': 90, '1y': 365}
-        days = range_days_map.get(range_param)
-        period_start = (now - timedelta(days=days)) if days else None
+        from apps.common.ai_insights import get_active_ai_provider
+        from apps.platform_admin.analytics import build_platform_analytics
 
-        # 1. User & Family Metrics
-        users_qs = User.objects.filter(deleted_at__isnull=True)
-        total_users = users_qs.count()
-        active_users = users_qs.filter(status=User.AccountStatus.ACTIVE).count()
-        suspended_users = users_qs.filter(status=User.AccountStatus.SUSPENDED).count()
-        new_users_period = users_qs.filter(created_at__gte=period_start).count() if period_start else total_users
-        new_users_30d = users_qs.filter(created_at__gte=now - timedelta(days=30)).count()
-
-        total_families = Family.objects.count()
-        active_families = Family.objects.filter(status=Family.FamilyStatus.ACTIVE).count()
-        suspended_families = Family.objects.filter(status=Family.FamilyStatus.SUSPENDED).count()
-        archived_families = Family.objects.filter(status=Family.FamilyStatus.ARCHIVED).count()
-        new_families_30d = Family.objects.filter(created_at__gte=now - timedelta(days=30)).count()
-        new_families_period = Family.objects.filter(created_at__gte=period_start).count() if period_start else total_families
-
-        # 2. Storage Metrics (same source of truth as workspace storage summary)
-        storage_overview = get_platform_storage_overview()
-        near_limit_workspaces = sum(1 for w in storage_overview['workspaces'] if w['near_limit'])
-
-        # 3. Financial & Subscription Metrics (ETB and USD strictly separate)
-        completed_txs = PaymentTransaction.objects.filter(status=PaymentTransaction.TransactionStatus.COMPLETED)
-        etb_revenue = completed_txs.filter(currency='ETB').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-        usd_revenue = completed_txs.filter(currency='USD').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-
-        period_completed_txs = completed_txs.filter(created_at__gte=period_start) if period_start else completed_txs
-        period_etb_revenue = period_completed_txs.filter(currency='ETB').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-        period_usd_revenue = period_completed_txs.filter(currency='USD').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
-
-        sub_counts = dict(
-            FamilySubscription.objects.values_list('status').annotate(total=Count('id'))
-        )
-        active_subscriptions = sub_counts.get(FamilySubscription.SubscriptionStatus.ACTIVE, 0)
-        trialing_subscriptions = sub_counts.get(FamilySubscription.SubscriptionStatus.TRIALING, 0)
-        past_due_subscriptions = sub_counts.get(FamilySubscription.SubscriptionStatus.PAST_DUE, 0)
-        canceled_subscriptions = sub_counts.get(FamilySubscription.SubscriptionStatus.CANCELED, 0)
-        expired_subscriptions = sub_counts.get(FamilySubscription.SubscriptionStatus.EXPIRED, 0)
-
-        failed_payments_count = PaymentTransaction.objects.filter(
-            status=PaymentTransaction.TransactionStatus.FAILED
-        ).count()
-        pending_payments_count = PaymentTransaction.objects.filter(
-            status__in=[PaymentTransaction.TransactionStatus.INITIATED, PaymentTransaction.TransactionStatus.PENDING]
-        ).count()
-
-        trend_start = period_start or (now - timedelta(days=365)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        monthly_rows = (
-            completed_txs.filter(created_at__gte=trend_start)
-            .annotate(month=TruncMonth('created_at'))
-            .values('month', 'currency')
-            .annotate(total=Sum('amount'), tx_count=Count('id'))
-            .order_by('month')
-        )
-        monthly_map = {}
-        for row in monthly_rows:
-            if not row['month']:
-                continue
-            key = row['month'].strftime('%Y-%m')
-            label = row['month'].strftime('%b %Y')
-            entry = monthly_map.setdefault(
-                key,
-                {"month": label, "month_key": key, "etb": "0.00", "usd": "0.00", "tx_count": 0},
-            )
-            if row['currency'] == 'USD':
-                entry['usd'] = str(row['total'] or Decimal('0.00'))
-            else:
-                entry['etb'] = str(row['total'] or Decimal('0.00'))
-            entry['tx_count'] += row['tx_count'] or 0
-
-        open_tickets = SupportTicket.objects.filter(
-            status__in=[SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS]
-        ).count()
-        pending_successions = SuccessionActivationRequest.objects.filter(
-            status=SuccessionActivationRequest.RequestStatus.PENDING_VERIFICATION
-        ).count()
-
-        db_ok = True
+        range_param = request.query_params.get('range', '30d')
+        date_from = request.query_params.get('date_from')
+        date_to = request.query_params.get('date_to')
         try:
-            connection.ensure_connection()
-        except Exception:
-            db_ok = False
+            payload = build_platform_analytics(
+                range_param=range_param,
+                date_from_raw=date_from,
+                date_to_raw=date_to,
+            )
+        except ValueError as exc:
+            return _error_response("VALIDATION_ERROR", str(exc), status.HTTP_400_BAD_REQUEST)
 
-        cfg = get_general_platform_settings()
-        recent_logs = AuditLog.objects.all().order_by('-created_at')[:10]
+        active_provider = get_active_ai_provider()
+        payload["ai_configured"] = bool(active_provider)
+        payload["active_ai_provider"] = active_provider
+        return success_response(data=payload)
 
-        # 6-month Platform Growth series (users & workspaces per month + cumulative)
-        growth_start = (now - timedelta(days=180)).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        user_month_rows = (
-            users_qs.filter(created_at__gte=growth_start)
-            .annotate(month=TruncMonth('created_at'))
-            .values('month')
-            .annotate(total=Count('id'))
-            .order_by('month')
-        )
-        family_month_rows = (
-            Family.objects.filter(created_at__gte=growth_start)
-            .annotate(month=TruncMonth('created_at'))
-            .values('month')
-            .annotate(total=Count('id'))
-            .order_by('month')
-        )
-        user_month_map = {r['month'].strftime('%Y-%m'): r['total'] for r in user_month_rows if r['month']}
-        family_month_map = {r['month'].strftime('%Y-%m'): r['total'] for r in family_month_rows if r['month']}
-        base_users_before = users_qs.filter(created_at__lt=growth_start).count()
-        base_families_before = Family.objects.filter(created_at__lt=growth_start).count()
 
-        monthly_growth = []
-        running_users = base_users_before
-        running_families = base_families_before
-        cursor_year = growth_start.year
-        cursor_month = growth_start.month
-        for _ in range(7):
-            key = f"{cursor_year:04d}-{cursor_month:02d}"
-            if key > now.strftime('%Y-%m'):
-                break
-            dt_label = datetime(cursor_year, cursor_month, 1).strftime('%b')
-            running_users += user_month_map.get(key, 0)
-            running_families += family_month_map.get(key, 0)
-            monthly_growth.append({
-                "month": dt_label,
-                "month_key": key,
-                "users": running_users,
-                "workspaces": running_families,
-                "new_users": user_month_map.get(key, 0),
-                "new_workspaces": family_month_map.get(key, 0),
-            })
-            cursor_month += 1
-            if cursor_month > 12:
-                cursor_month = 1
-                cursor_year += 1
+class AdminAnalyticsView(AdminDashboardStatsView):
+    """Dedicated Super Admin Analytics endpoint (`/api/v1/admin/analytics/` & `/api/v1/platform-admin/analytics/`)."""
+    pass
 
-        failed_qs = (
-            PaymentTransaction.objects.filter(status=PaymentTransaction.TransactionStatus.FAILED)
-            .select_related('family')
-            .order_by('-created_at')[:5]
-        )
-        failed_payments = [
-            {
-                "id": str(tx.id),
-                "reference": tx.reference,
-                "family_name": tx.family.name if tx.family else "",
-                "family_slug": tx.family.slug if tx.family else "",
-                "amount": str(tx.amount),
-                "currency": tx.currency,
-                "provider": tx.provider,
-                "failure_reason": (tx.error_message or f"{tx.provider} declined / failed").strip(),
-                "status": tx.status,
-                "created_at": tx.created_at.isoformat() if tx.created_at else None,
-            }
-            for tx in failed_qs
-        ]
 
-        return success_response(data={
-            "range": range_param if (days or range_param == 'all') else '30d',
-            "timezone": "UTC",
-            "metrics": {
-                "total_users": total_users,
-                "active_users": active_users,
-                "suspended_users": suspended_users,
-                "new_users_30d": new_users_30d,
-                "new_users_period": new_users_period,
-                "total_families": total_families,
-                "active_families": active_families,
-                "suspended_families": suspended_families,
-                "archived_families": archived_families,
-                "new_families_30d": new_families_30d,
-                "new_families_period": new_families_period,
-                "total_storage_bytes": storage_overview['total_bytes'],
-                "total_storage_mb": storage_overview['total_mb'],
-                "total_storage_gb": storage_overview['total_gb'],
-                "total_files": storage_overview['total_files'],
-                "near_limit_workspaces": near_limit_workspaces,
-                "default_storage_quota_gb": cfg.get("default_storage_quota_gb", 5),
-                "revenue_etb": str(etb_revenue),
-                "revenue_usd": str(usd_revenue),
-                "revenue_period_etb": str(period_etb_revenue),
-                "revenue_period_usd": str(period_usd_revenue),
-                "active_subscriptions": active_subscriptions,
-                "trialing_subscriptions": trialing_subscriptions,
-                "past_due_subscriptions": past_due_subscriptions,
-                "canceled_subscriptions": canceled_subscriptions,
-                "expired_subscriptions": expired_subscriptions,
-                "failed_payments_count": failed_payments_count,
-                "pending_payments_count": pending_payments_count,
-                "open_tickets": open_tickets,
-                "pending_successions": pending_successions,
+class AdminAnalyticsAiInsightsView(APIView):
+    """Authorized Super Admin AI Analytics Assistant endpoint using strictly aggregated platform metrics."""
+    permission_classes = [IsPlatformSuperAdmin]
+    throttle_scope = 'ai_insights'
+
+    def post(self, request):
+        from apps.common.ai_insights import AIInsightsError, ask_analytics_ai
+        from apps.platform_admin.analytics import build_platform_ai_context, build_platform_analytics
+
+        question = request.data.get('question', '')
+        range_param = request.data.get('range') or request.query_params.get('range', '30d')
+        date_from = request.data.get('date_from') or request.query_params.get('date_from')
+        date_to = request.data.get('date_to') or request.query_params.get('date_to')
+        history = request.data.get('history')
+
+        try:
+            analytics_payload = build_platform_analytics(
+                range_param=range_param,
+                date_from_raw=date_from,
+                date_to_raw=date_to,
+            )
+        except ValueError as exc:
+            return _error_response("VALIDATION_ERROR", str(exc), status.HTTP_400_BAD_REQUEST)
+
+        context_payload = build_platform_ai_context(analytics_payload)
+        try:
+            result = ask_analytics_ai(
+                scope_label='platform_admin',
+                scope_id='platform',
+                context_payload=context_payload,
+                question=question,
+                history=history,
+            )
+        except AIInsightsError as exc:
+            return _error_response(exc.code, str(exc), exc.status_code)
+
+        return success_response(
+            data={
+                "answer": result["answer"],
+                "provider": result["provider"],
+                "model": result["model"],
+                "cached": result["cached"],
+                "range": analytics_payload["range"],
+                "date_from": analytics_payload["date_from"],
+                "date_to": analytics_payload["date_to"],
             },
-            "storage_by_type": storage_overview['by_type'],
-            "monthly_revenue": list(monthly_map.values()),
-            "monthly_growth": monthly_growth,
-            "failed_payments": failed_payments,
-            "system_health": {
-                "database_connected": db_ok,
-                "maintenance_mode": bool(cfg.get("maintenance_mode", False)),
-                "allow_registrations": bool(cfg.get("allow_registrations", True)),
-            },
-            "recent_audit_logs": AuditLogSerializer(recent_logs, many=True).data,
-        })
+            message="AI platform analytics insights generated.",
+        )
 
 
 class AdminUserListView(APIView):

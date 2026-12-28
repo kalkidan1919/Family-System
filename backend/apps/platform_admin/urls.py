@@ -1,5 +1,7 @@
 from django.urls import include, path
 from apps.platform_admin.views import (
+    AdminAnalyticsAiInsightsView,
+    AdminAnalyticsView,
     AdminAuditLogListView,
     AdminDashboardStatsView,
     AdminPaymentListView,
@@ -31,6 +33,8 @@ from apps.platform_admin.views import (
 urlpatterns = [
     path('status/', PlatformPublicStatusView.as_view(), name='platform-public-status'),
     path('dashboard/', AdminDashboardStatsView.as_view(), name='admin-dashboard'),
+    path('analytics/', AdminAnalyticsView.as_view(), name='admin-analytics'),
+    path('analytics/ai-insights/', AdminAnalyticsAiInsightsView.as_view(), name='admin-analytics-ai-insights'),
 
     # User management
     path('users/', AdminUserListView.as_view(), name='admin-users-list'),

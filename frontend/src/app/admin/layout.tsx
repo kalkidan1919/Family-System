@@ -311,28 +311,10 @@ export default function SuperAdminLayout({
       activeMatch: (p) => p.startsWith("/admin/workspaces"),
     },
     {
-      label: tr("Plans & Pricing"),
-      href: "/admin/billing?tab=plans",
-      icon: Layers,
-      activeMatch: (p, tab) => p.startsWith("/admin/billing") && tab === "plans",
-    },
-    {
-      label: tr("Subscriptions"),
-      href: "/admin/billing?tab=subscriptions",
-      icon: Repeat,
-      activeMatch: (p, tab) => p.startsWith("/admin/billing") && tab === "subscriptions",
-    },
-    {
-      label: tr("Payments"),
-      href: "/admin/billing?tab=payments",
+      label: tr("Billing & Plans"),
+      href: "/admin/billing",
       icon: CreditCard,
-      activeMatch: (p, tab) => p.startsWith("/admin/billing") && (tab === "payments" || !tab),
-    },
-    {
-      label: tr("Storage"),
-      href: "/admin/billing?tab=storage",
-      icon: HardDrive,
-      activeMatch: (p, tab) => p.startsWith("/admin/billing") && tab === "storage",
+      activeMatch: (p) => p.startsWith("/admin/billing"),
     },
     {
       label: t("admin.support", "Support"),

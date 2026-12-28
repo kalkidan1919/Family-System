@@ -153,6 +153,7 @@ REST_FRAMEWORK = {
         'auth_general': '60/minute',
         'login_attempt': '10/minute',
         'public_guest': '30/minute',
+        'ai_insights': '15/minute',
         'burst': '120/minute',
     },
     'DEFAULT_PAGINATION_CLASS': 'apps.common.pagination.StandardResultsSetPagination',
@@ -243,3 +244,12 @@ GOOGLE_OAUTH_REDIRECT_URI = os.getenv(
     'GOOGLE_OAUTH_REDIRECT_URI',
     f"{FRONTEND_URL.rstrip('/')}/auth/google/callback"
 )
+
+# Modular AI Analytics Assistant Configuration (Keys stay strictly on backend)
+AI_PROVIDER = os.getenv('AI_PROVIDER', '').strip().lower()
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash').strip() or 'gemini-2.5-flash'
+OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '').strip()
+OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini').strip() or 'gpt-4o-mini'
+AI_MAX_OUTPUT_TOKENS = int(os.getenv('AI_MAX_OUTPUT_TOKENS', '900'))
+AI_TIMEOUT_SECONDS = int(os.getenv('AI_TIMEOUT_SECONDS', '20'))

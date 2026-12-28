@@ -1162,3 +1162,90 @@ class FamilyJoinRequestActionView(APIView):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+
+class FamilyAnalyticsView(APIView):
+    """Real PostgreSQL analytics scoped strictly to the currently selected Family Workspace."""
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, id=None, slug=None):
+        from apps.common.ai_insights import get_active_ai_provider
+        from apps.families.analytics import build_family_analytics
+
+        range_param = request.query_params.get('range', '30d')
+        date_from = request.query_params.get('date_from')
+        date_to = request.query_params.get('date_to')
+        try:
+            payload = build_family_analytics(
+                family=request.family,
+                range_param=range_param,
+                date_from_raw=date_from,
+                date_to_raw=date_to,
+            )
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        active_provider = get_active_ai_provider()
+        payload["ai_configured"] = bool(active_provider)
+        payload["active_ai_provider"] = active_provider
+        return success_response(data=payload)
+
+
+class FamilyAnalyticsAiInsightsView(APIView):
+    """Tenant-isolated AI Analytics Assistant scoped strictly to the currently selected Family Workspace."""
+    permission_classes = [IsFamilyMember]
+    throttle_scope = 'ai_insights'
+
+    def post(self, request, id=None, slug=None):
+        from apps.common.ai_insights import AIInsightsError, ask_analytics_ai
+        from apps.families.analytics import build_family_ai_context, build_family_analytics
+
+        question = request.data.get('question', '')
+        range_param = request.data.get('range') or request.query_params.get('range', '30d')
+        date_from = request.data.get('date_from') or request.query_params.get('date_from')
+        date_to = request.data.get('date_to') or request.query_params.get('date_to')
+        history = request.data.get('history')
+
+        try:
+            analytics_payload = build_family_analytics(
+                family=request.family,
+                range_param=range_param,
+                date_from_raw=date_from,
+                date_to_raw=date_to,
+            )
+        except ValueError as exc:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        context_payload = build_family_ai_context(analytics_payload)
+        try:
+            result = ask_analytics_ai(
+                scope_label='family_workspace',
+                scope_id=str(request.family.id),
+                context_payload=context_payload,
+                question=question,
+                history=history,
+            )
+        except AIInsightsError as exc:
+            return Response(
+                {"success": False, "error": {"code": exc.code, "message": str(exc)}},
+                status=exc.status_code,
+            )
+
+        return success_response(
+            data={
+                "answer": result["answer"],
+                "provider": result["provider"],
+                "model": result["model"],
+                "cached": result["cached"],
+                "range": analytics_payload["range"],
+                "date_from": analytics_payload["date_from"],
+                "date_to": analytics_payload["date_to"],
+            },
+            message="Family workspace AI insights generated.",
+        )
+

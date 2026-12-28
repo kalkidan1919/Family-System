@@ -3,10 +3,10 @@ from django.contrib import admin
 from django.urls import path, include
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from apps.families.urls import invitation_urlpatterns
-from apps.families.views import FamilyListCreateView
+from apps.families.views import FamilyAnalyticsAiInsightsView, FamilyAnalyticsView, FamilyListCreateView
 from apps.events.urls import event_rsvp_public_urlpatterns
 from apps.genealogy.urls import network_urlpatterns
-from apps.platform_admin.views import HealthCheckView
+from apps.platform_admin.views import AdminAnalyticsAiInsightsView, AdminAnalyticsView, HealthCheckView
 
 urlpatterns = [
     path('api/v1/health/', HealthCheckView.as_view(), name='api-health-check'),
@@ -36,6 +36,10 @@ urlpatterns = [
     path('api/v1/notifications/', include('apps.notifications.global_urls')),
     path('api/v1/verification/', include('apps.verification.urls')),
     path('api/v1/platform-admin/', include('apps.platform_admin.urls')),
+    path('api/v1/admin/analytics/', AdminAnalyticsView.as_view(), name='admin-analytics-alias'),
+    path('api/v1/admin/analytics/ai-insights/', AdminAnalyticsAiInsightsView.as_view(), name='admin-analytics-ai-insights-alias'),
+    path('api/v1/workspaces/<str:slug>/analytics/', FamilyAnalyticsView.as_view(), name='workspace-analytics-alias'),
+    path('api/v1/workspaces/<str:slug>/analytics/ai-insights/', FamilyAnalyticsAiInsightsView.as_view(), name='workspace-analytics-ai-insights-alias'),
     path('api/v1/network/', include(network_urlpatterns)),
     path('api/v1/invitations/', include(invitation_urlpatterns)),
     path('api/v1/event-rsvp/', include(event_rsvp_public_urlpatterns)),

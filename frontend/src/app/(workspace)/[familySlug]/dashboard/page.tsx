@@ -16,10 +16,25 @@ import {
   QrCode,
   Loader2,
   MapPin,
+  BarChart3,
+  HeartHandshake,
+  HardDrive,
+  ShieldCheck,
+  Clock,
 } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { AnalyticsAiAssistant } from "@/components/analytics/AnalyticsAiAssistant";
+
+const WORKSPACE_RANGE_OPTIONS = [
+  { id: "today", label: "Today" },
+  { id: "7d", label: "7D" },
+  { id: "30d", label: "30D" },
+  { id: "1y", label: "12M" },
+  { id: "all", label: "All Time" },
+  { id: "custom", label: "Custom" },
+] as const;
 
 interface DashboardSummary {
   family_id: string;
@@ -44,6 +59,12 @@ export default function FamilyDashboardPage() {
   const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [analyticsRange, setAnalyticsRange] = useState<string>("30d");
+  const [customFrom, setCustomFrom] = useState<string>("");
+  const [customTo, setCustomTo] = useState<string>("");
+  const [analyticsData, setAnalyticsData] = useState<any>(null);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [recentStories, setRecentStories] = useState<any[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
@@ -87,6 +108,33 @@ export default function FamilyDashboardPage() {
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    if (!slug) return;
+    if (analyticsRange === "custom" && (!customFrom || !customTo)) return;
+    let active = true;
+    async function fetchWorkspaceAnalytics() {
+      setAnalyticsLoading(true);
+      setAnalyticsError(null);
+      const q = new URLSearchParams({ range: analyticsRange });
+      if (analyticsRange === "custom") {
+        q.set("date_from", customFrom);
+        q.set("date_to", customTo);
+      }
+      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/analytics?${q.toString()}`);
+      if (!active) return;
+      setAnalyticsLoading(false);
+      if (res.success && res.data) {
+        setAnalyticsData(res.data);
+      } else {
+        setAnalyticsError(tr(res.error?.message || "Unable to load family workspace analytics."));
+      }
+    }
+    void fetchWorkspaceAnalytics();
+    return () => {
+      active = false;
+    };
+  }, [slug, analyticsRange, customFrom, customTo]);
 
   const familyName = summary?.family_name || access.familyName || fallbackFamilyName;
   const originCity = summary?.origin_city || "";
@@ -377,6 +425,326 @@ export default function FamilyDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* 4. FAMILY WORKSPACE ANALYTICS & TREE PROGRESS */}
+      {(() => {
+        const am = analyticsData?.metrics || {};
+        const genDist: any[] = Array.isArray(analyticsData?.generation_distribution)
+          ? analyticsData.generation_distribution
+          : [];
+        const memberGrowth: any[] = Array.isArray(analyticsData?.member_growth)
+          ? analyticsData.member_growth
+          : [];
+        const contributors: any[] = Array.isArray(analyticsData?.contributors)
+          ? analyticsData.contributors
+          : [];
+        const recentActivities: any[] = Array.isArray(analyticsData?.recent_activities)
+          ? analyticsData.recent_activities
+          : [];
+        const mediaByType = analyticsData?.media_by_type || {};
+        const usedMb = Math.round(((am.storage_used_bytes || 0) / (1024 * 1024)) * 10) / 10;
+        const limitMb = Math.max(1, Math.round((am.storage_limit_bytes || 5 * 1024 * 1024 * 1024) / (1024 * 1024)));
+        const storagePct = Math.min(100, Math.round((usedMb / limitMb) * 100));
+
+        return (
+          <div className="space-y-6 pt-2">
+            {/* Section Header + Date Filters */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#EAE3D6] dark:border-[#2D2D34] pb-4">
+              <div>
+                <h2 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-[#C18B58]" />
+                  <span>{tr("Family Workspace Analytics")}</span>
+                </h2>
+                <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA] mt-0.5">
+                  {tr("Live PostgreSQL statistics isolated strictly to this family space.")}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex flex-wrap items-center rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-1">
+                  {WORKSPACE_RANGE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setAnalyticsRange(opt.id)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
+                        analyticsRange === opt.id
+                          ? "bg-[#FAF5EE] dark:bg-[#241E17] text-[#9C6635] dark:text-[#E4BD88]"
+                          : "text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
+                      }`}
+                    >
+                      {tr(opt.label)}
+                    </button>
+                  ))}
+                </div>
+                {analyticsRange === "custom" && (
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-2.5 py-1 text-xs">
+                    <input
+                      type="date"
+                      value={customFrom}
+                      onChange={(e) => setCustomFrom(e.target.value)}
+                      className="bg-transparent text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:outline-none"
+                    />
+                    <span>→</span>
+                    <input
+                      type="date"
+                      value={customTo}
+                      onChange={(e) => setCustomTo(e.target.value)}
+                      className="bg-transparent text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {analyticsError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/30 p-3 text-xs text-red-700 dark:text-red-300">
+                {analyticsError}
+              </div>
+            )}
+
+            {/* Analytics Grid Row 1: Membership & Tree Documentation Progress */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Member Growth & Status */}
+              <div className="lg:col-span-5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[#C18B58]" />
+                    <span>{tr("Membership & Joining Trend")}</span>
+                  </h3>
+                  {analyticsLoading && <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Active")}</p>
+                    <p className="font-serif text-xl font-bold text-[#4A7C59]">{am.active_members ?? 0}</p>
+                  </div>
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Inactive")}</p>
+                    <p className="font-serif text-xl font-bold text-[#736B5E]">{am.inactive_members ?? 0}</p>
+                  </div>
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("New (Period)")}</p>
+                    <p className="font-serif text-xl font-bold text-[#C18B58]">+{am.new_members_period ?? 0}</p>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  {tr("Pending Invitations")}: <strong>{am.pending_invitations ?? 0}</strong> ·{" "}
+                  {tr("Join Requests")}: <strong>{am.pending_join_requests ?? 0}</strong>
+                </p>
+
+                {memberGrowth.length > 0 && (
+                  <div className="pt-2">
+                    <div className="flex items-end gap-2 h-24">
+                      {(() => {
+                        const maxM = Math.max(1, ...memberGrowth.map((m) => Number(m.total_members || 0)));
+                        return memberGrowth.map((m) => (
+                          <div key={m.month_key} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+                            <div
+                              title={`${m.month}: ${m.total_members} members (+${m.joined})`}
+                              className="w-full rounded-t bg-[#C18B58]/85 hover:bg-[#C18B58] transition-all"
+                              style={{ height: `${Math.max(12, Math.round((Number(m.total_members || 0) / maxM) * 100))}%` }}
+                            />
+                            <span className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{m.month}</span>
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Genealogy Documentation Progress (Confirmed vs Pending/Unverified) */}
+              <div className="lg:col-span-7 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
+                    <HeartHandshake className="w-4 h-4 text-[#C18B58]" />
+                    <span>{tr("Family Tree & Genealogy Progress")}</span>
+                  </h3>
+                  <Link href={`/${slug}/tree`} className="text-xs font-semibold text-[#C18B58] hover:underline">
+                    {tr("Open Tree")} →
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Recorded Persons")}</p>
+                    <p className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{am.total_persons ?? 0}</p>
+                    <p className="text-[10px] text-[#736B5E]">{am.living_persons ?? 0} {tr("living")} · {am.deceased_persons ?? 0} {tr("ancestors")}</p>
+                  </div>
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Confirmed Links")}</p>
+                    <p className="font-serif text-xl font-bold text-[#4A7C59]">{am.confirmed_parent_child_edges ?? 0}</p>
+                    <p className="text-[10px] text-[#736B5E]">{am.confirmed_partner_edges ?? 0} {tr("partner unions")}</p>
+                  </div>
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Awaiting Review")}</p>
+                    <p className="font-serif text-xl font-bold text-[#D99B26]">
+                      {(am.pending_tree_proposals ?? 0) + (am.unverified_relationship_claims ?? 0)}
+                    </p>
+                    <p className="text-[10px] text-[#736B5E]">
+                      {am.pending_tree_proposals ?? 0} {tr("proposals")} · {am.unverified_relationship_claims ?? 0} {tr("claims")}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Generations")}</p>
+                    <p className="font-serif text-xl font-bold text-[#C18B58]">{am.documented_generations ?? 0}</p>
+                    <p className="text-[10px] text-[#736B5E]">{am.persons_with_amharic_name ?? 0} {tr("Amharic names")}</p>
+                  </div>
+                </div>
+
+                {genDist.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <p className="text-[11px] font-semibold text-[#5A5A5A] dark:text-[#D4D4DC]">
+                      {tr("Documented Persons per Generation")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {genDist.map((g) => (
+                        <span
+                          key={g.generation}
+                          className="rounded-full border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-1 text-[11px] text-[#2B2B2B] dark:text-[#E4E4E7]"
+                        >
+                          Gen {g.generation}: <strong>{g.count}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] flex items-center gap-1.5 pt-1 border-t border-[#F2ECE1] dark:border-[#242429]">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#4A7C59] shrink-0" />
+                  <span>
+                    {tr("Unrecorded parents or generations reflect incomplete oral history, not errors. Pending claims remain separate until approved.")}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            {/* Analytics Grid Row 2: Media/Storage, Events/RSVPs & Recent Activity/Contributors */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Media & Storage */}
+              <div className="lg:col-span-4 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
+                    <HardDrive className="w-4 h-4 text-[#C18B58]" />
+                    <span>{tr("Heritage & Media Vault")}</span>
+                  </h3>
+                  <span className="text-[11px] font-semibold text-[#C18B58]">{storagePct}% {tr("used")}</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-[#F2ECE1] dark:bg-[#242429] overflow-hidden">
+                  <div className="h-full bg-[#C18B58]" style={{ width: `${storagePct}%` }} />
+                </div>
+                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  {usedMb} MB / {limitMb} MB · {am.published_stories ?? 0} {tr("stories")} ({am.stories_with_audio ?? 0} {tr("audio")}) · {am.milestones_count ?? 0} {tr("milestones")}
+                </p>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  {["IMAGE", "VIDEO", "AUDIO", "DOCUMENT"].map((mt) => (
+                    <div key={mt} className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+                      <p className="text-[10px] text-[#7A7A7A]">{mt}</p>
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                        {mediaByType[mt]?.count ?? 0} ({mediaByType[mt]?.size_mb ?? 0} MB)
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Event Participation & Top Contributors */}
+              <div className="lg:col-span-4 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-6 space-y-4">
+                <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-[#C18B58]" />
+                  <span>{tr("Events & Contributions")}</span>
+                </h3>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A]">{tr("RSVP Attending")}</p>
+                    <p className="font-serif text-lg font-bold text-[#4A7C59]">{am.rsvp_attending ?? 0}</p>
+                  </div>
+                  <div className="rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+                    <p className="text-[10px] text-[#7A7A7A]">{tr("Pending / Tentative")}</p>
+                    <p className="font-serif text-lg font-bold text-[#D99B26]">
+                      {(am.rsvp_pending ?? 0) + (am.rsvp_tentative ?? 0)}
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-2 pt-1 border-t border-[#F2ECE1] dark:border-[#242429]">
+                  <p className="text-[11px] font-semibold text-[#5A5A5A] dark:text-[#D4D4DC]">
+                    {tr("Active Member Contributions (Period)")}
+                  </p>
+                  {contributors.filter((c) => c.total > 0).length === 0 ? (
+                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      {tr("No new contributions recorded in this date range.")}
+                    </p>
+                  ) : (
+                    contributors
+                      .filter((c) => c.total > 0)
+                      .slice(0, 4)
+                      .map((c) => (
+                        <div key={c.member_id} className="flex items-center justify-between text-xs">
+                          <span className="truncate font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
+                            {c.display_name}
+                          </span>
+                          <span className="text-[11px] font-mono text-[#C18B58] shrink-0">
+                            {c.total} {tr("items")}
+                          </span>
+                        </div>
+                      ))
+                  )}
+                </div>
+              </div>
+
+              {/* Recent Workspace Activity Feed */}
+              <div className="lg:col-span-4 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-6 space-y-3">
+                <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#C18B58]" />
+                  <span>{tr("Recent Workspace Activity")}</span>
+                </h3>
+                {recentActivities.length === 0 ? (
+                  <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("No workspace activity yet.")}</p>
+                ) : (
+                  <div className="space-y-2.5 text-xs max-h-56 overflow-y-auto pr-1">
+                    {recentActivities.slice(0, 6).map((act, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start justify-between gap-2 pb-2 border-b border-[#F6F1E9] dark:border-[#242429] last:border-b-0"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{act.title}</p>
+                          <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{act.subtitle}</p>
+                        </div>
+                        <span className="text-[10px] text-[#A89F91] whitespace-nowrap">
+                          {new Date(act.timestamp).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 5. FAMILY WORKSPACE AI ANALYTICS ASSISTANT */}
+            <AnalyticsAiAssistant
+              endpoint={`/api/v1/families/by-slug/${slug}/analytics/ai-insights`}
+              title="Family Heritage AI Assistant"
+              subtitle="Ask natural-language questions about your family's members, genealogy progress, stories, and activity."
+              range={analyticsRange}
+              dateFrom={customFrom}
+              dateTo={customTo}
+              aiConfigured={analyticsData?.ai_configured}
+              activeProvider={analyticsData?.active_ai_provider}
+              suggestedQuestions={[
+                "How many members are currently in our family workspace?",
+                "What progress have we made in documenting our family history?",
+                "How many relationships are confirmed or awaiting review?",
+                "What areas of our family documentation need more attention?",
+                "Compare our current activity with the previous period.",
+              ]}
+            />
+          </div>
+        );
+      })()}
     </div>
   );
 }

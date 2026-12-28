@@ -19,15 +19,21 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
+  Activity,
+  Layers,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { AnalyticsAiAssistant } from "@/components/analytics/AnalyticsAiAssistant";
 
 const RANGE_OPTIONS = [
-  { id: "30d", label: "Monthly" },
-  { id: "90d", label: "6M" },
-  { id: "1y", label: "1Y" },
+  { id: "today", label: "Today" },
+  { id: "7d", label: "7D" },
+  { id: "30d", label: "30D" },
+  { id: "90d", label: "90D" },
+  { id: "1y", label: "12M" },
   { id: "all", label: "All Time" },
+  { id: "custom", label: "Custom" },
 ] as const;
 
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
@@ -38,7 +44,9 @@ function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
 
 export default function AdminDashboardPage() {
   const { tr } = useLanguage();
-  const [range, setRange] = useState<string>("1y");
+  const [range, setRange] = useState<string>("30d");
+  const [customFrom, setCustomFrom] = useState<string>("");
+  const [customTo, setCustomTo] = useState<string>("");
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -47,16 +55,24 @@ export default function AdminDashboardPage() {
   const [hoverRevIdx, setHoverRevIdx] = useState<number | null>(null);
 
   const loadStats = useCallback(async () => {
+    if (range === "custom" && (!customFrom || !customTo)) {
+      return;
+    }
     setLoading(true);
     setErrorMsg(null);
-    const res = await apiRequest(`/api/v1/platform-admin/dashboard/?range=${encodeURIComponent(range)}`);
+    const params = new URLSearchParams({ range });
+    if (range === "custom") {
+      params.set("date_from", customFrom);
+      params.set("date_to", customTo);
+    }
+    const res = await apiRequest(`/api/v1/platform-admin/analytics/?${params.toString()}`);
     setLoading(false);
     if (res.success && res.data) {
       setDashboardData(res.data);
     } else {
       setErrorMsg(tr(res.error?.message || "Failed to load platform analytics."));
     }
-  }, [range]);
+  }, [range, customFrom, customTo]);
 
   useEffect(() => {
     loadStats();
@@ -132,6 +148,16 @@ export default function AdminDashboardPage() {
   const recentAuditLogs: any[] = Array.isArray(dashboardData?.recent_audit_logs)
     ? dashboardData.recent_audit_logs
     : [];
+  const planDistribution: any[] = Array.isArray(dashboardData?.plan_distribution)
+    ? dashboardData.plan_distribution
+    : [];
+  const providerBreakdown: any[] = Array.isArray(dashboardData?.provider_breakdown)
+    ? dashboardData.provider_breakdown
+    : [];
+  const activityDaily: any[] = Array.isArray(dashboardData?.activity_daily)
+    ? dashboardData.activity_daily
+    : [];
+  const alerts: any[] = Array.isArray(dashboardData?.alerts) ? dashboardData.alerts : [];
 
   // Revenue SVG Chart Coordinates
   const revW = 540;
@@ -218,13 +244,13 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-1 shadow-xs">
+          <div className="inline-flex flex-wrap items-center rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-1 shadow-xs">
             {RANGE_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setRange(opt.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
                   range === opt.id
                     ? "bg-[#FAF5EE] dark:bg-[#241E17] text-[#9C6635] dark:text-[#E4BD88]"
                     : "text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
@@ -234,6 +260,26 @@ export default function AdminDashboardPage() {
               </button>
             ))}
           </div>
+
+          {range === "custom" && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-2.5 py-1 text-xs">
+              <input
+                type="date"
+                aria-label={tr("Start date")}
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="bg-transparent text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:outline-none"
+              />
+              <span className="text-[#736B5E]">→</span>
+              <input
+                type="date"
+                aria-label={tr("End date")}
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="bg-transparent text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:outline-none"
+              />
+            </div>
+          )}
 
           <button
             type="button"
@@ -319,7 +365,13 @@ export default function AdminDashboardPage() {
             <span className="font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
               ↗ +{metrics.new_users_period ?? 0}
             </span>{" "}
-            {tr("in period")} · {metrics.active_users ?? 0} {tr("active")}
+            {tr("in period")} · {metrics.active_users ?? 0} {tr("active")} · {metrics.inactive_users ?? 0} {tr("inactive")}
+            {typeof metrics.users_growth_pct === "number" && (
+              <span className="ml-1 text-[#C18B58] font-semibold">
+                ({metrics.users_growth_pct >= 0 ? "+" : ""}
+                {metrics.users_growth_pct}%)
+              </span>
+            )}
           </p>
         </div>
 
@@ -335,7 +387,7 @@ export default function AdminDashboardPage() {
             <span className="font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
               ↗ +{metrics.new_families_period ?? 0}
             </span>{" "}
-            {tr("in period")} · {metrics.active_families ?? 0} {tr("active")}
+            {tr("in period")} · {metrics.active_families ?? 0} {tr("active")} · {metrics.inactive_families ?? 0} {tr("inactive")}
           </p>
         </div>
 
@@ -872,6 +924,169 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Plan Distribution, Payment Conversion & Operational Activity Row */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Subscription Plans Distribution */}
+        <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[#C18B58]" />
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                {tr("Subscription plans")}
+              </h2>
+            </div>
+            <Link href="/admin/billing?tab=plans" className="text-xs font-semibold text-[#C18B58] hover:underline">
+              {tr("Manage")} →
+            </Link>
+          </div>
+          {planDistribution.length === 0 ? (
+            <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("No subscription plans found.")}</p>
+          ) : (
+            <div className="space-y-3 text-xs">
+              {(() => {
+                const maxPlanSubs = Math.max(1, ...planDistribution.map((p) => Number(p.total_subscriptions || 0)));
+                return planDistribution.map((p) => {
+                  const pct = Math.round((Number(p.total_subscriptions || 0) / maxPlanSubs) * 100);
+                  return (
+                    <div key={p.id} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
+                          {p.name}{" "}
+                          <span className="text-[10px] font-normal text-[#736B5E]">
+                            ({Number(p.price_etb || 0).toLocaleString()} ETB)
+                          </span>
+                        </span>
+                        <span className="font-mono text-[11px] text-[#5A5A5A] dark:text-[#D4D4DC] shrink-0">
+                          {p.active_subscriptions} {tr("active")} / {p.total_subscriptions}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-[#F2ECE1] dark:bg-[#242429] overflow-hidden">
+                        <div className="h-full bg-[#C18B58] rounded-full" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          )}
+        </div>
+
+        {/* Successful vs Failed Payments & Providers */}
+        <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[#4A7C59]" />
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                {tr("Payment health (period)")}
+              </h2>
+            </div>
+            <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+              {metrics.payment_success_rate_pct ?? 100}% {tr("success")}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Completed")}</p>
+              <p className="text-lg font-bold text-[#4A7C59]">{metrics.successful_payments_period ?? 0}</p>
+            </div>
+            <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Failed")}</p>
+              <p className="text-lg font-bold text-[#C45B4D]">{metrics.failed_payments_period ?? 0}</p>
+            </div>
+            <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
+              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Pending")}</p>
+              <p className="text-lg font-bold text-[#D99B26]">{metrics.pending_payments_period ?? 0}</p>
+            </div>
+          </div>
+          {providerBreakdown.length > 0 && (
+            <div className="space-y-1.5 pt-2 border-t border-[#F2ECE1] dark:border-[#242429] text-xs">
+              {providerBreakdown.map((pr) => (
+                <div key={pr.provider} className="flex items-center justify-between text-[11px]">
+                  <span className="font-mono font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{pr.provider}</span>
+                  <span className="text-[#736B5E] dark:text-[#A1A1AA]">
+                    {pr.completed_count} OK / {pr.failed_count} {tr("failed")} · {Number(pr.etb_total || 0).toLocaleString()} ETB
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Operational Activity & Unusual Change Alerts */}
+        <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#C18B58]" />
+              <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                {tr("Activity & anomalies")}
+              </h2>
+            </div>
+            <span className="font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+              {metrics.audit_events_period ?? 0} {tr("events")}
+            </span>
+          </div>
+
+          {activityDaily.length > 0 && (
+            <div className="flex items-end gap-1 h-16 pt-2">
+              {(() => {
+                const slice = activityDaily.slice(-14);
+                const maxEv = Math.max(1, ...slice.map((d) => Number(d.events || 0)));
+                return slice.map((d) => (
+                  <div
+                    key={d.date}
+                    title={`${d.date}: ${d.events} events`}
+                    className="flex-1 rounded-t bg-[#C18B58]/80 hover:bg-[#C18B58] transition-all"
+                    style={{ height: `${Math.max(10, Math.round((Number(d.events || 0) / maxEv) * 100))}%` }}
+                  />
+                ));
+              })()}
+            </div>
+          )}
+
+          <div className="space-y-2 text-xs">
+            {alerts.length === 0 ? (
+              <div className="rounded-xl bg-[#EAF3EC]/60 dark:bg-[#1E3325]/40 p-3 text-[11px] text-[#2B5338] dark:text-[#7BE0A3] flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{tr("No unusual security or operational spikes detected.")}</span>
+              </div>
+            ) : (
+              alerts.slice(0, 3).map((al, i) => (
+                <div
+                  key={`${al.code}-${i}`}
+                  className={`rounded-xl p-2.5 text-[11px] flex items-start gap-2 border ${
+                    al.severity === "warning"
+                      ? "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200"
+                      : "bg-[#FAF8F5] dark:bg-[#1A1A1F] border-[#EAE3D6] dark:border-[#242429] text-[#5A5A5A] dark:text-[#D4D4DC]"
+                  }`}
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#C18B58]" />
+                  <span>{tr(al.message)}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Super Admin AI Analytics Assistant */}
+      <AnalyticsAiAssistant
+        endpoint="/api/v1/platform-admin/analytics/ai-insights/"
+        title="KinKeep Super Admin AI Assistant"
+        subtitle="Ask natural-language questions backed exclusively by live PostgreSQL platform analytics."
+        range={range}
+        dateFrom={customFrom}
+        dateTo={customTo}
+        aiConfigured={dashboardData?.ai_configured}
+        activeProvider={dashboardData?.active_ai_provider}
+        suggestedQuestions={[
+          "What is the current growth rate of KinKeep?",
+          "How has our subscription revenue changed?",
+          "Which subscription plan is most popular?",
+          "Are there unusual changes in platform activity?",
+          "Which areas need administrative attention?",
+        ]}
+      />
 
       {/* Figma Footer Trust Line */}
       <div className="pt-2 border-t border-[#EAE3D6] dark:border-[#242429] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
