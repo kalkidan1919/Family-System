@@ -9,6 +9,8 @@ import {
 } from "framer-motion";
 import { GitFork, Lock, Mic, QrCode, ShieldCheck } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { KinshipNodeMicroGraph } from "./KinshipNodeMicroGraph";
+import { EventQrScanVaultDemo } from "./EventQrScanVaultDemo";
 
 const WORKFLOW_STEPS = [
   {
@@ -53,7 +55,7 @@ export function HowItWorksSection() {
     <section
       id="how-it-works"
       ref={sectionRef}
-      className="md:snap-start bg-white dark:bg-[#111115] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16 overflow-hidden"
+      className="bg-white dark:bg-[#111115] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16 overflow-hidden"
     >
       <motion.div
         initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 34, scale: 0.96 }}
@@ -62,14 +64,14 @@ export function HowItWorksSection() {
         transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
         className="max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
       >
-        <div className="max-w-xl mb-6">
+        <div className="max-w-xl mb-5">
           <h2 className="font-serif text-2xl sm:text-[1.95rem] lg:text-[2.2rem] font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
             {tr("Three steps from gathering to archive.")}
           </h2>
         </div>
 
         {/* Authored Interactive Split Stage (Dynamic Photo + Live Step Overlay per Step) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
           {/* Left: Interactive Step Selector */}
           <div className="lg:col-span-5 space-y-2.5">
             {WORKFLOW_STEPS.map((step, idx) => {
@@ -113,7 +115,7 @@ export function HowItWorksSection() {
 
           {/* Right: Dedicated Changing Scene per Selected Step */}
           <div className="lg:col-span-7">
-            <div className="relative aspect-[16/10] max-h-[390px] w-full rounded-3xl overflow-hidden border border-[#E4DDD0] dark:border-[#2D2D34] bg-[#18120D] shadow-[0_24px_64px_rgba(24,23,22,0.1)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.5)]">
+            <div className="relative aspect-[16/9] max-h-[305px] w-full rounded-3xl overflow-hidden border border-[#E4DDD0] dark:border-[#2D2D34] bg-[#18120D] shadow-[0_24px_64px_rgba(24,23,22,0.1)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.5)]">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentStep.id}
@@ -173,6 +175,12 @@ export function HowItWorksSection() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Always-Visible Interactive Feature Micro-Demos (Kinship Graph + QR Scan-to-Vault) */}
+        <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <KinshipNodeMicroGraph />
+          <EventQrScanVaultDemo />
         </div>
       </motion.div>
     </section>
