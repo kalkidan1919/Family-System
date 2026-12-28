@@ -143,27 +143,28 @@ class ChapaPaymentProvider(BasePaymentProvider):
     def verify_webhook_signature(
         self, payload_raw: bytes, headers: Dict[str, str]
     ) -> Tuple[bool, str]:
-        received_sig = (
-            headers.get('x-chapa-signature')
-            or headers.get('X-Chapa-Signature')
-            or headers.get('Chapa-Signature')
-            or headers.get('chapa-signature')
-        )
+        x_chapa_sig = headers.get('x-chapa-signature') or headers.get('X-Chapa-Signature')
+        chapa_sig = headers.get('Chapa-Signature') or headers.get('chapa-signature')
 
         if self.has_webhook_secret:
-            if not received_sig:
+            if not x_chapa_sig and not chapa_sig:
                 return False, "Missing Chapa signature header."
             payload_sig = hmac.new(
                 self.webhook_secret.encode('utf-8'),
                 payload_raw,
                 hashlib.sha256,
             ).hexdigest()
+            if x_chapa_sig:
+                if hmac.compare_digest(payload_sig, x_chapa_sig):
+                    return True, "Chapa cryptographic signature verified."
+                return False, "Invalid Chapa webhook cryptographic signature."
+            # Fallback for Chapa-Signature header which signs the secret itself in some Chapa webhooks
             secret_sig = hmac.new(
                 self.webhook_secret.encode('utf-8'),
                 self.webhook_secret.encode('utf-8'),
                 hashlib.sha256,
             ).hexdigest()
-            if hmac.compare_digest(payload_sig, received_sig) or hmac.compare_digest(secret_sig, received_sig):
+            if hmac.compare_digest(payload_sig, chapa_sig) or hmac.compare_digest(secret_sig, chapa_sig):
                 return True, "Chapa cryptographic signature verified."
             return False, "Invalid Chapa webhook cryptographic signature."
 
@@ -185,6 +186,8 @@ class ChapaPaymentProvider(BasePaymentProvider):
                 with urllib.request.urlopen(req, timeout=15) as resp:
                     data = json.loads(resp.read().decode('utf-8'))
                     tx_data = data.get('data') or {}
+                    if tx_data.get('tx_ref') and str(tx_data.get('tx_ref')).strip() != reference:
+                        return False, "Chapa verification transaction reference mismatch.", tx_data
                     if data.get('status') == 'success' and str(tx_data.get('status', '')).lower() == 'success':
                         return True, "Verified with Chapa API.", tx_data
                     return False, data.get('message', 'Chapa verification returned non-success status.'), tx_data

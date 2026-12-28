@@ -7,11 +7,16 @@ from apps.accounts.views import (
     CurrentUserView, ChangePasswordView,
     UserSessionListView, UserSessionRevokeView, UserSessionRevokeOthersView,
     UserAvatarUploadView, UserAvatarServeView,
+    TwoFactorLoginVerifyView, TwoFactorSetupView, TwoFactorEnableView, TwoFactorDisableView,
 )
 
 urlpatterns = [
     path('register', RegisterView.as_view(), name='auth-register'),
     path('login', LoginView.as_view(), name='auth-login'),
+    path('2fa/verify', TwoFactorLoginVerifyView.as_view(), name='auth-2fa-verify'),
+    path('2fa/setup', TwoFactorSetupView.as_view(), name='auth-2fa-setup'),
+    path('2fa/enable', TwoFactorEnableView.as_view(), name='auth-2fa-enable'),
+    path('2fa/disable', TwoFactorDisableView.as_view(), name='auth-2fa-disable'),
     path('refresh', RefreshTokenView.as_view(), name='auth-refresh'),
     path('logout', LogoutView.as_view(), name='auth-logout'),
     path('verify-email', VerifyEmailView.as_view(), name='auth-verify-email'),

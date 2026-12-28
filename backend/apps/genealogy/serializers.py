@@ -40,7 +40,9 @@ class PersonSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'family_id', 'created_at', 'updated_at']
 
     def to_representation(self, instance):
+        from apps.media_storage.object_store import sign_media_url
         data = super().to_representation(instance)
+        data['avatar_url'] = sign_media_url(data.get('avatar_url'))
         request = self.context.get('request')
         membership = getattr(request, 'family_membership', None) if request else None
         family = getattr(request, 'family', None) if request else getattr(instance, 'family', None)

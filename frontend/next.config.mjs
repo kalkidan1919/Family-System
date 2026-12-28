@@ -1,6 +1,111 @@
 /** @type {import('next').NextConfig} */
+const isProd = process.env.NODE_ENV === "production";
+const backendOrigin = (() => {
+  try {
+    return process.env.NEXT_PUBLIC_BACKEND_URL
+      ? new URL(process.env.NEXT_PUBLIC_BACKEND_URL).origin
+      : "";
+  } catch {
+    return "";
+  }
+})();
+
+const connectSrc = [
+  "'self'",
+  backendOrigin,
+  "https://*.onrender.com",
+  "https://accounts.google.com",
+  "https://oauth2.googleapis.com",
+  "https://api.chapa.co",
+  "https://*.tile.openstreetmap.org",
+  "https://nominatim.openstreetmap.org",
+  ...(!isProd ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
+]
+  .filter(Boolean)
+  .join(" ");
+
+const imgSrc = [
+  "'self'",
+  "data:",
+  "blob:",
+  backendOrigin,
+  "https://*.onrender.com",
+  "https://*.r2.cloudflarestorage.com",
+  "https://*.supabase.co",
+  "https://*.googleusercontent.com",
+  "https://*.tile.openstreetmap.org",
+  "https://unpkg.com",
+  ...(!isProd ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
+]
+  .filter(Boolean)
+  .join(" ");
+
+const mediaSrc = [
+  "'self'",
+  "blob:",
+  backendOrigin,
+  "https://*.onrender.com",
+  "https://*.r2.cloudflarestorage.com",
+  "https://*.supabase.co",
+  ...(!isProd ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
+]
+  .filter(Boolean)
+  .join(" ");
+
+const cspDirectives = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"} https://accounts.google.com`,
+  "style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  `img-src ${imgSrc}`,
+  `media-src ${mediaSrc}`,
+  `connect-src ${connectSrc}`,
+  "frame-src 'self' https://accounts.google.com https://checkout.chapa.co",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https://accounts.google.com https://checkout.chapa.co",
+  ...(isProd ? ["upgrade-insecure-requests"] : []),
+].join("; ");
+
+const securityHeaders = [
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=31536000; includeSubDomains; preload",
+  },
+  {
+    key: "X-Content-Type-Options",
+    value: "nosniff",
+  },
+  {
+    key: "X-Frame-Options",
+    value: "DENY",
+  },
+  {
+    key: "Referrer-Policy",
+    value: "strict-origin-when-cross-origin",
+  },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(self), microphone=(self), geolocation=()",
+  },
+  {
+    key: "Content-Security-Policy",
+    value: cspDirectives,
+  },
+];
+
 const nextConfig = {
   skipTrailingSlashRedirect: true,
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: securityHeaders,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

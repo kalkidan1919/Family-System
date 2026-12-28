@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
 from apps.families.models import FamilyRole
-from apps.families.permissions import IsFamilyMember
+from apps.families.permissions import IsFamilyMember, has_family_permission, is_family_manager
 from apps.common.responses import success_response
 from apps.media_storage.models import MediaAsset
 from apps.media_storage.serializers import MediaUploadIntentSerializer
@@ -25,6 +25,11 @@ class MediaUploadIntentView(APIView):
     @extend_schema(request=MediaUploadIntentSerializer)
     def post(self, request, id=None, slug=None):
         """Generates secure upload intent parameters, validates file specs, and checks storage quota."""
+        if not has_family_permission(request.family_membership, 'memories.upload'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot upload files to this family workspace."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         serializer = MediaUploadIntentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -58,6 +63,11 @@ class MediaDirectUploadView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, id=None, slug=None):
+        if not has_family_permission(request.family_membership, 'memories.upload'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot upload files to this family workspace."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         file_obj = request.FILES.get('file')
         if not file_obj:
@@ -105,6 +115,14 @@ class MediaFileServeView(APIView):
         asset = MediaAsset.objects.filter(id=asset_id, family=request.family).first()
         if not asset:
             raise Http404("Media file not found.")
+        can_moderate = is_family_manager(request.family_membership) or has_family_permission(
+            request.family_membership, 'memories.moderate'
+        )
+        if asset.is_quarantined and not can_moderate:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Pending or quarantined media requires moderator approval."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         return open_storage_response(
             asset.storage_key,
             content_type=asset.mime_type or 'application/octet-stream',

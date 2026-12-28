@@ -9,7 +9,23 @@ const BACKEND_BASE = (
 export const dynamic = "force-dynamic";
 
 async function proxyRequest(request: NextRequest) {
-  const targetUrl = `${BACKEND_BASE}${request.nextUrl.pathname}${request.nextUrl.search}`;
+  const pathname = request.nextUrl.pathname;
+  if (
+    !pathname.startsWith("/api/") ||
+    pathname.includes("..") ||
+    pathname.includes("\\") ||
+    pathname.toLowerCase().includes("%2e%2e")
+  ) {
+    return Response.json(
+      {
+        success: false,
+        error: { code: "INVALID_PATH", message: "Invalid API path." },
+      },
+      { status: 400 }
+    );
+  }
+
+  const targetUrl = `${BACKEND_BASE}${pathname}${request.nextUrl.search}`;
 
   const headers = new Headers();
   request.headers.forEach((value, key) => {
@@ -63,11 +79,24 @@ async function proxyRequest(request: NextRequest) {
     if (
       lower !== "content-encoding" &&
       lower !== "content-length" &&
-      lower !== "transfer-encoding"
+      lower !== "transfer-encoding" &&
+      lower !== "x-powered-by" &&
+      lower !== "server"
     ) {
       resHeaders.append(key, value);
     }
   });
+  resHeaders.set("X-Content-Type-Options", "nosniff");
+  const respType = (resHeaders.get("content-type") || "").toLowerCase();
+  if (
+    respType.startsWith("image/") ||
+    respType.startsWith("video/") ||
+    respType.startsWith("audio/") ||
+    respType.includes("application/pdf") ||
+    respType.includes("application/octet-stream")
+  ) {
+    resHeaders.set("Content-Security-Policy", "default-src 'none'; sandbox");
+  }
 
   return new Response(backendRes.body, {
     status: backendRes.status,

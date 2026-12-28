@@ -51,6 +51,13 @@ class MemorySerializer(serializers.ModelSerializer):
             for a in obj.albums.all()
         ]
 
+    def to_representation(self, instance):
+        from apps.media_storage.object_store import sign_media_url
+        data = super().to_representation(instance)
+        data['media_url'] = sign_media_url(data.get('media_url'))
+        data['thumbnail_url'] = sign_media_url(data.get('thumbnail_url'))
+        return data
+
     def get_event_title(self, obj):
         return obj.event.title if obj.event else None
 
@@ -74,6 +81,18 @@ class CreateMemorySerializer(serializers.ModelSerializer):
 
     def validate_thumbnail_url(self, value):
         return _validate_media_location(value)
+
+    def validate_event(self, value):
+        family = self.context.get('family') or (self.instance.family if self.instance else None)
+        if value and family and value.family_id != family.id:
+            raise serializers.ValidationError("Selected event does not belong to this family workspace.")
+        return value
+
+    def validate_media_asset(self, value):
+        family = self.context.get('family') or (self.instance.family if self.instance else None)
+        if value and family and value.family_id != family.id:
+            raise serializers.ValidationError("Selected media asset does not belong to this family workspace.")
+        return value
 
     def create(self, validated_data):
         linked_person_ids = validated_data.pop('linked_person_ids', [])
@@ -132,9 +151,15 @@ class AlbumSerializer(serializers.ModelSerializer):
     def get_memory_count(self, obj):
         return obj.memories.filter(status=Memory.MemoryStatus.PUBLISHED).count()
 
+    def to_representation(self, instance):
+        from apps.media_storage.object_store import sign_media_url
+        data = super().to_representation(instance)
+        data['cover_media_url'] = sign_media_url(data.get('cover_media_url'))
+        return data
+
     def get_memories(self, obj):
         qs = obj.memories.filter(status=Memory.MemoryStatus.PUBLISHED)[:12]
-        return MemorySerializer(qs, many=True).data
+        return MemorySerializer(qs, many=True, context=self.context).data
 
 
 class CreateAlbumSerializer(serializers.ModelSerializer):

@@ -493,6 +493,7 @@ class FamilyMemberDetailView(APIView):
 class InvitationInspectView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'public_guest'
 
     def get(self, request, token):
         """Publicly verifies an invitation token and returns family title & role preview."""
@@ -527,6 +528,7 @@ class InvitationAcceptView(APIView):
 class InvitationDeclineView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'public_guest'
 
     def post(self, request, token):
         """Decline / reject an invitation."""
@@ -573,13 +575,14 @@ class FamilyDashboardSummaryView(APIView):
         generations_count = distinct_gen or (1 if Person.objects.filter(family=family).exists() else 0)
         storage_summary = get_family_storage_summary(family)
 
+        from apps.media_storage.object_store import sign_media_url
         return success_response(data={
             "family_id": family.id,
             "family_name": family.name,
             "family_slug": family.slug,
             "origin_city": family.origin_city,
             "origin_country": family.origin_country,
-            "cover_image_url": family.cover_image_url,
+            "cover_image_url": sign_media_url(family.cover_image_url),
             "privacy": (family.settings or {}).get("privacy", "PRIVATE"),
             "member_count": member_count,
             "generations_count": generations_count,
@@ -699,39 +702,35 @@ class FamilyCoverUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if file_obj.size > 5 * 1024 * 1024:
-            return Response(
-                {"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Workspace image must be under 5 MB."}},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        from apps.media_storage.models import MediaAsset
+        from apps.media_storage.services import (
+            check_family_storage_quota,
+            delete_storage_asset_by_url,
+            inspect_uploaded_binary,
+            record_cover_photo_asset,
+        )
+        from apps.media_storage.object_store import delete_storage_object, put_storage_object, sign_media_url
 
-        ext = os.path.splitext(file_obj.name or '')[1].lower().lstrip('.')
-        if ext not in ('png', 'jpg', 'jpeg', 'webp'):
-            mime = (getattr(file_obj, 'content_type', '') or '').lower()
-            ext = {
-                'image/png': 'png',
-                'image/jpeg': 'jpg',
-                'image/jpg': 'jpg',
-                'image/webp': 'webp',
-            }.get(mime, '')
-        if ext not in ('png', 'jpg', 'jpeg', 'webp'):
+        try:
+            ext, content_type, _ = inspect_uploaded_binary(
+                file_obj,
+                allowed_categories=(MediaAsset.MediaType.IMAGE,),
+                max_bytes_override=5 * 1024 * 1024,
+            )
+            if ext not in ('png', 'jpg', 'webp'):
+                raise ValueError("Only PNG, JPG, and WebP images are supported.")
+        except ValueError as exc:
+            msg = str(exc)
+            code = "FILE_TOO_LARGE" if "size exceeds" in msg.lower() else "INVALID_FORMAT"
             return Response(
-                {"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, and WebP images are supported."}},
+                {"success": False, "error": {"code": code, "message": msg}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         filename = f"{uuid.uuid4()}.{ext}"
         storage_key = f"family_covers/{family.id}/{filename}"
-        content_type = getattr(file_obj, 'content_type', '') or f"image/{'jpeg' if ext == 'jpg' else ext}"
         cover_url = f"/api/v1/families/by-slug/{family.slug}/cover/{filename}/"
         old_cover_url = family.cover_image_url or ''
-
-        from apps.media_storage.services import (
-            check_family_storage_quota,
-            delete_storage_asset_by_url,
-            record_cover_photo_asset,
-        )
-        from apps.media_storage.object_store import delete_storage_object, put_storage_object
 
         with transaction.atomic():
             locked_family = Family.objects.select_for_update().get(id=family.id)
@@ -767,8 +766,9 @@ class FamilyCoverUploadView(APIView):
         if old_cover_url and old_cover_url != cover_url and '/cover/' in old_cover_url:
             delete_storage_asset_by_url(family, old_cover_url, expected_prefix='family_covers')
 
+        signed_cover = sign_media_url(cover_url)
         return success_response(
-            data={"url": cover_url, "cover_image_url": cover_url, "filename": filename},
+            data={"url": signed_cover, "cover_image_url": signed_cover, "filename": filename},
             message="Family workspace image updated.",
             status_code=status.HTTP_201_CREATED,
         )
@@ -793,11 +793,10 @@ class FamilyCoverUploadView(APIView):
 
 
 class FamilyCoverServeView(APIView):
-    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, filename, id=None, slug=None):
-        """Serves an uploaded family workspace cover image safely by unguessable UUID filename."""
+        """Serves an uploaded family workspace cover image only to authorized family members or signed URLs."""
         if not SAFE_FAMILY_COVER_RE.match(filename):
             raise Http404("Invalid filename.")
 
@@ -809,8 +808,14 @@ class FamilyCoverServeView(APIView):
         if not family:
             raise Http404("Family not found.")
 
-        from apps.media_storage.object_store import open_storage_response
-        return open_storage_response(f"family_covers/{family.id}/{filename}")
+        from apps.media_storage.object_store import is_authorized_family_media_request, open_storage_response
+        if not is_authorized_family_media_request(request, family):
+            return Response(
+                {"success": False, "error": {"code": "UNAUTHORIZED", "message": "Authentication required to access family media."}},
+                status=status.HTTP_401_UNAUTHORIZED if not request.user.is_authenticated else status.HTTP_403_FORBIDDEN,
+            )
+
+        return open_storage_response(f"family_covers/{family.id}/{filename}", is_private=True)
 
 
 class FamilyDiscoverView(APIView):

@@ -33,12 +33,14 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'email', 'full_name', 'phone_number', 'status',
-            'is_verified', 'identity_verification_status', 'is_staff', 'is_superuser',
+            'is_verified', 'identity_verification_status', 'two_factor_enabled',
+            'is_staff', 'is_superuser',
             'preferred_language',
             'last_login_at', 'created_at', 'profile', 'family_memberships'
         ]
         read_only_fields = [
             'id', 'status', 'is_verified', 'identity_verification_status',
+            'two_factor_enabled',
             'is_staff', 'is_superuser', 'last_login_at', 'created_at',
         ]
 
@@ -75,8 +77,12 @@ class RegisterSerializer(serializers.Serializer):
         if data['password'] != data['confirm_password']:
             raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
         
-        # Django standard password complexity check
-        validate_password(data['password'])
+        # Django standard password complexity check bound to candidate user attributes
+        candidate_user = User(
+            email=(data.get('email') or '').strip().lower(),
+            full_name=(data.get('full_name') or '').strip(),
+        )
+        validate_password(data['password'], user=candidate_user)
         return data
 
     def create(self, validated_data):
@@ -90,6 +96,7 @@ class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
     remember_me = serializers.BooleanField(default=False)
+    totp_code = serializers.CharField(required=False, allow_blank=True, max_length=12)
 
 class TokenRefreshSerializer(serializers.Serializer):
     refresh_token = serializers.CharField()
@@ -193,6 +200,6 @@ class ChangePasswordSerializer(serializers.Serializer):
     def validate(self, data):
         if data['new_password'] != data['confirm_password']:
             raise serializers.ValidationError({"confirm_password": "New passwords do not match."})
-        validate_password(data['new_password'])
+        validate_password(data['new_password'], user=self.context.get('user'))
         return data
 

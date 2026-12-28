@@ -23,6 +23,12 @@ class FamilySerializer(serializers.ModelSerializer):
     def get_member_count(self, obj):
         return obj.memberships.filter(status=FamilyMembership.MembershipStatus.ACTIVE).count()
 
+    def to_representation(self, instance):
+        from apps.media_storage.object_store import sign_media_url
+        data = super().to_representation(instance)
+        data['cover_image_url'] = sign_media_url(data.get('cover_image_url'))
+        return data
+
 class FamilyMembershipSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
     role = FamilyRoleSerializer(read_only=True)

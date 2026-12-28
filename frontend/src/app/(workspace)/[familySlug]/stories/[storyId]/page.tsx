@@ -243,10 +243,10 @@ export default function StoryReaderPage() {
         </div>
       )}
 
-      {liveStory.cover_image_url && (
+      {(liveStory.signed_cover_image_url || liveStory.cover_image_url) && (
         <div className="rounded-2xl overflow-hidden border border-[#EAE3D6] dark:border-[#342B22] max-h-80">
           <img
-            src={resolveMediaUrl(liveStory.cover_image_url)}
+            src={resolveMediaUrl(liveStory.signed_cover_image_url || liveStory.cover_image_url)}
             alt={liveStory.title}
             className="w-full h-full max-h-80 object-cover"
           />
@@ -305,7 +305,7 @@ export default function StoryReaderPage() {
       </div>
 
       {/* Real Audio Player when audio_url exists */}
-      {liveStory.audio_url && (
+      {(liveStory.signed_audio_url || liveStory.audio_url) && (
         <div className="bg-[#2B2B2B] text-white rounded-2xl p-6 border border-[#EAE3D6] dark:border-[#342B22] shadow-md space-y-3">
           <div className="flex items-center space-x-2 text-[#C18B58] text-xs">
             <Mic className="w-4 h-4" />
@@ -313,7 +313,7 @@ export default function StoryReaderPage() {
               {tr("Elder Oral Voice Recording")}
             </span>
           </div>
-          <audio controls preload="metadata" src={resolveMediaUrl(liveStory.audio_url)} className="w-full" />
+          <audio controls preload="metadata" src={resolveMediaUrl(liveStory.signed_audio_url || liveStory.audio_url)} className="w-full" />
         </div>
       )}
 

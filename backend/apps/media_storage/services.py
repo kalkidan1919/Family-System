@@ -16,7 +16,10 @@ ALLOWED_MIME_TYPES = {
     'image/jpg': MediaAsset.MediaType.IMAGE,
     'image/png': MediaAsset.MediaType.IMAGE,
     'image/webp': MediaAsset.MediaType.IMAGE,
+    'image/gif': MediaAsset.MediaType.IMAGE,
     'image/heic': MediaAsset.MediaType.IMAGE,
+    'image/heif': MediaAsset.MediaType.IMAGE,
+    'image/avif': MediaAsset.MediaType.IMAGE,
     'video/mp4': MediaAsset.MediaType.VIDEO,
     'video/quicktime': MediaAsset.MediaType.VIDEO,
     'video/webm': MediaAsset.MediaType.VIDEO,
@@ -34,9 +37,13 @@ ALLOWED_MIME_TYPES = {
 EXT_TO_MIME = {
     'jpg': 'image/jpeg',
     'jpeg': 'image/jpeg',
+    'jfif': 'image/jpeg',
     'png': 'image/png',
     'webp': 'image/webp',
+    'gif': 'image/gif',
     'heic': 'image/heic',
+    'heif': 'image/heif',
+    'avif': 'image/avif',
     'mp4': 'video/mp4',
     'mov': 'video/quicktime',
     'webm': 'video/webm',
@@ -47,6 +54,105 @@ EXT_TO_MIME = {
     'm4a': 'audio/x-m4a',
     'pdf': 'application/pdf',
 }
+
+_DANGEROUS_HEADER_SIGNATURES = (
+    b'<html', b'<!doctype', b'<svg', b'<script', b'<?xml', b'<?php',
+    b'mz', b'\x7felf', b'#!',
+)
+
+
+def scan_dangerous_binary_header(header_bytes: bytes) -> None:
+    """Rejects executable binaries, scripts, HTML, XML, and SVG payloads regardless of extension."""
+    raw = header_bytes or b''
+    stripped_l = raw.lstrip().lower()
+    for sig in _DANGEROUS_HEADER_SIGNATURES:
+        if stripped_l.startswith(sig):
+            raise ValueError("Executable, script, SVG, or HTML files are not permitted.")
+    if b'<script' in stripped_l or b'<svg' in stripped_l:
+        raise ValueError("Active script or SVG markup is not permitted in uploaded files.")
+
+
+def inspect_uploaded_binary(
+    file_obj,
+    *,
+    allowed_categories: Tuple[str, ...] = (
+        MediaAsset.MediaType.IMAGE,
+        MediaAsset.MediaType.VIDEO,
+        MediaAsset.MediaType.AUDIO,
+        MediaAsset.MediaType.DOCUMENT,
+    ),
+    requested_type: str = '',
+    max_bytes_override: int | None = None,
+) -> Tuple[str, str, str]:
+    """
+    Validates uploaded files using real magic bytes and blocks executable/HTML/SVG spoofing.
+    Returns canonical (extension, canonical_mime_type, media_type) derived server-side.
+    """
+    if not file_obj:
+        raise ValueError("File is required.")
+    size = int(getattr(file_obj, 'size', 0) or 0)
+    if size <= 0:
+        raise ValueError("Uploaded file is empty.")
+
+    if hasattr(file_obj, 'seek'):
+        file_obj.seek(0)
+    sample = file_obj.read(512)
+    if hasattr(file_obj, 'seek'):
+        file_obj.seek(0)
+
+    scan_dangerous_binary_header(sample)
+
+    declared_mime = (getattr(file_obj, 'content_type', '') or '').split(';')[0].strip().lower()
+    ext = ''
+    mime = ''
+    media_type = ''
+
+    if sample.startswith(b'\x89PNG\r\n\x1a\n'):
+        ext, mime, media_type = 'png', 'image/png', MediaAsset.MediaType.IMAGE
+    elif sample.startswith(b'\xff\xd8\xff'):
+        ext, mime, media_type = 'jpg', 'image/jpeg', MediaAsset.MediaType.IMAGE
+    elif len(sample) >= 12 and sample[:4] == b'RIFF' and sample[8:12] == b'WEBP':
+        ext, mime, media_type = 'webp', 'image/webp', MediaAsset.MediaType.IMAGE
+    elif sample.startswith((b'GIF87a', b'GIF89a')):
+        ext, mime, media_type = 'gif', 'image/gif', MediaAsset.MediaType.IMAGE
+    elif sample.startswith(b'%PDF-'):
+        ext, mime, media_type = 'pdf', 'application/pdf', MediaAsset.MediaType.DOCUMENT
+    elif sample.startswith(b'OggS'):
+        ext, mime, media_type = 'ogg', 'audio/ogg', MediaAsset.MediaType.AUDIO
+    elif len(sample) >= 12 and sample[:4] == b'RIFF' and sample[8:12] == b'WAVE':
+        ext, mime, media_type = 'wav', 'audio/wav', MediaAsset.MediaType.AUDIO
+    elif sample.startswith(b'\x1a\x45\xdf\xa3'):
+        is_audio = (requested_type or '').upper() == 'AUDIO' or declared_mime.startswith('audio/')
+        ext = 'webm'
+        mime = 'audio/webm' if is_audio else 'video/webm'
+        media_type = MediaAsset.MediaType.AUDIO if is_audio else MediaAsset.MediaType.VIDEO
+    elif sample.startswith(b'ID3') or (len(sample) >= 2 and sample[0] == 0xFF and (sample[1] & 0xE0) == 0xE0):
+        if len(sample) >= 2 and sample[0] == 0xFF and (sample[1] in (0xF1, 0xF9)):
+            ext, mime, media_type = 'aac', 'audio/aac', MediaAsset.MediaType.AUDIO
+        else:
+            ext, mime, media_type = 'mp3', 'audio/mpeg', MediaAsset.MediaType.AUDIO
+    elif len(sample) >= 12 and sample[4:8] == b'ftyp':
+        brand = sample[8:12].lower()
+        if brand in (b'heic', b'heix', b'mif1', b'msf1'):
+            ext, mime, media_type = 'heic', 'image/heic', MediaAsset.MediaType.IMAGE
+        elif brand in (b'avif', b'avis'):
+            ext, mime, media_type = 'avif', 'image/avif', MediaAsset.MediaType.IMAGE
+        elif brand == b'm4a ' or (requested_type or '').upper() == 'AUDIO' or declared_mime.startswith('audio/'):
+            ext, mime, media_type = 'm4a', 'audio/mp4', MediaAsset.MediaType.AUDIO
+        elif brand == b'qt  ':
+            ext, mime, media_type = 'mov', 'video/quicktime', MediaAsset.MediaType.VIDEO
+        else:
+            ext, mime, media_type = 'mp4', 'video/mp4', MediaAsset.MediaType.VIDEO
+
+    if not ext or media_type not in allowed_categories:
+        allowed_str = ", ".join(allowed_categories)
+        raise ValueError(f"Unsupported or invalid file content. Allowed categories: {allowed_str}.")
+
+    cap = max_bytes_override or MAX_FILE_SIZES.get(media_type, 25 * 1024 * 1024)
+    if size > cap:
+        raise ValueError(f"File size exceeds maximum allowed limit ({cap // (1024 * 1024)} MB).")
+
+    return ext, mime, media_type
 
 MAX_FILE_SIZES = {
     MediaAsset.MediaType.IMAGE: 50 * 1024 * 1024,      # 50 MB
@@ -197,18 +303,31 @@ def save_uploaded_media_file(
     is_quarantined: bool = False,
 ) -> MediaAsset:
     """
-    Saves an actual uploaded binary file to local MEDIA_ROOT storage, enforces workspace quota
+    Validates extension, MIME allowlist, and non-executable content header, enforces workspace quota
     atomically, computes SHA-256 checksum & real byte count, and persists a READY MediaAsset.
     """
     file_name = os.path.basename(getattr(file_obj, 'name', 'upload.bin'))
-    mime_type = getattr(file_obj, 'content_type', '') or 'application/octet-stream'
+    raw_ext = file_name.rsplit('.', 1)[-1].lower() if '.' in file_name else ''
+    if raw_ext not in EXT_TO_MIME:
+        raise ValueError("Unsupported file extension. Allowed: PNG, JPG, WebP, GIF, HEIC, AVIF, MP4, MOV, WebM, MP3, WAV, OGG, M4A, AAC, PDF.")
+
+    canonical_mime = EXT_TO_MIME[raw_ext]
     declared_size = int(getattr(file_obj, 'size', 0) or 0)
 
-    valid, err, media_type = validate_file_specs(mime_type, declared_size, file_name=file_name)
+    valid, err, media_type = validate_file_specs(canonical_mime, declared_size, file_name=file_name)
     if not valid:
         raise ValueError(err)
 
-    ext = file_name.rsplit('.', 1)[-1].lower() if '.' in file_name else 'bin'
+    if hasattr(file_obj, 'seek'):
+        file_obj.seek(0)
+    header_sample = file_obj.read(512)
+    if hasattr(file_obj, 'seek'):
+        file_obj.seek(0)
+    scan_dangerous_binary_header(header_sample)
+    if raw_ext == 'pdf' and not header_sample.startswith(b'%PDF-'):
+        raise ValueError("Invalid PDF file header.")
+
+    ext = 'jpg' if raw_ext in ('jpeg', 'jfif') else raw_ext
     asset_id = uuid.uuid4()
     storage_key = f"vault/{family.id}/{asset_id.hex}.{ext}"
 
@@ -221,7 +340,7 @@ def save_uploaded_media_file(
         if not quota_ok:
             raise ValueError(quota_err)
 
-        checksum_hex, actual_bytes = put_storage_object(storage_key, file_obj, content_type=mime_type)
+        checksum_hex, actual_bytes = put_storage_object(storage_key, file_obj, content_type=canonical_mime)
         try:
             # Re-verify actual written bytes against quota
             quota_ok_after, quota_err_after = check_family_storage_quota(locked_family, actual_bytes)
@@ -240,7 +359,7 @@ def save_uploaded_media_file(
             uploaded_by=user,
             media_type=media_type,
             file_name=file_name[:255],
-            mime_type=mime_type[:120],
+            mime_type=canonical_mime[:120],
             file_size_bytes=actual_bytes,
             storage_key=storage_key,
             storage_bucket=get_active_storage_bucket_label(),

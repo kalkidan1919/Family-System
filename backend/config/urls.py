@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
@@ -8,7 +9,6 @@ from apps.genealogy.urls import network_urlpatterns
 from apps.platform_admin.views import HealthCheckView
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
     path('api/v1/health/', HealthCheckView.as_view(), name='api-health-check'),
     
     # OpenAPI 3 Documentation
@@ -39,5 +39,7 @@ urlpatterns = [
     path('api/v1/network/', include(network_urlpatterns)),
     path('api/v1/invitations/', include(invitation_urlpatterns)),
     path('api/v1/event-rsvp/', include(event_rsvp_public_urlpatterns)),
-
 ]
+
+if settings.DEBUG:
+    urlpatterns = [path('admin/', admin.site.urls)] + urlpatterns

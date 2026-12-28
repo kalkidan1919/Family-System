@@ -1601,7 +1601,18 @@ class PartnerRelationshipView(APIView):
                 {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Invalid partner relationship type."}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        new_date = request.data.get('marriage_date', edge.marriage_date)
+        new_date_raw = request.data.get('marriage_date', edge.marriage_date)
+        if isinstance(new_date_raw, str):
+            new_date_raw = new_date_raw.strip()
+            if new_date_raw:
+                try:
+                    datetime.date.fromisoformat(new_date_raw)
+                except ValueError:
+                    return Response(
+                        {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Invalid marriage_date format. Use YYYY-MM-DD."}},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+        new_date = new_date_raw or None
         new_place = request.data.get('marriage_place', edge.marriage_place)
         new_current = request.data.get('is_current', edge.is_current)
 
@@ -2171,41 +2182,39 @@ class PersonPhotoUploadView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, id=None, slug=None):
-        """Uploads a profile photograph for a family tree person and returns its API URL."""
+        """Uploads a profile photograph for a family tree person using strict magic-byte validation."""
+        if not _has_tree_permission(request.family_membership, 'tree.edit'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot upload tree person photographs."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         file_obj = request.FILES.get('file')
         if not file_obj:
             return Response({"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Image file is required."}}, status=status.HTTP_400_BAD_REQUEST)
 
-        if file_obj.size > 5 * 1024 * 1024:
-            return Response({"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Photo must be under 5 MB."}}, status=status.HTTP_400_BAD_REQUEST)
+        from apps.media_storage.models import MediaAsset
+        from apps.media_storage.services import check_family_storage_quota, inspect_uploaded_binary, record_person_photo_asset
+        from apps.media_storage.object_store import put_storage_object, sign_media_url
 
-        ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
-        if ext not in ('png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'heic', 'avif'):
-            mime = (getattr(file_obj, 'content_type', '') or '').split(';')[0].strip().lower()
-            ext = {
-                'image/png': 'png',
-                'image/jpeg': 'jpg',
-                'image/jpg': 'jpg',
-                'image/webp': 'webp',
-                'image/gif': 'gif',
-                'image/heic': 'heic',
-                'image/heif': 'heic',
-                'image/avif': 'avif',
-            }.get(mime, '')
-        if not ext:
-            return Response({"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, WebP, GIF, HEIC, and AVIF images are supported."}}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            ext, mime_type, _ = inspect_uploaded_binary(
+                file_obj,
+                allowed_categories=(MediaAsset.MediaType.IMAGE,),
+                max_bytes_override=5 * 1024 * 1024,
+            )
+        except ValueError as exc:
+            msg = str(exc)
+            code = "FILE_TOO_LARGE" if "size exceeds" in msg.lower() else "INVALID_FORMAT"
+            return Response({"success": False, "error": {"code": code, "message": msg}}, status=status.HTTP_400_BAD_REQUEST)
 
-        from apps.media_storage.services import check_family_storage_quota, record_person_photo_asset
         quota_ok, quota_err = check_family_storage_quota(family, file_obj.size)
         if not quota_ok:
             return Response({"success": False, "error": {"code": "STORAGE_QUOTA_EXCEEDED", "message": quota_err}}, status=status.HTTP_400_BAD_REQUEST)
 
         filename = f"{uuid.uuid4()}.{ext}"
         storage_key = f"person_photos/{family.id}/{filename}"
-        mime_type = getattr(file_obj, 'content_type', '') or f"image/{'jpeg' if ext == 'jpg' else ext}"
 
-        from apps.media_storage.object_store import put_storage_object
         checksum_hex, written_bytes = put_storage_object(storage_key, file_obj, content_type=mime_type)
 
         photo_url = f"/api/v1/families/by-slug/{family.slug}/persons/photo/{filename}/"
@@ -2219,17 +2228,16 @@ class PersonPhotoUploadView(APIView):
             user=request.user,
         )
         return success_response(
-            data={"url": photo_url, "filename": filename, "media_asset_id": str(asset.id), "file_size_bytes": written_bytes},
+            data={"url": sign_media_url(photo_url), "filename": filename, "media_asset_id": str(asset.id), "file_size_bytes": written_bytes},
             status_code=status.HTTP_201_CREATED,
         )
 
 
 class PersonPhotoServeView(APIView):
-    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, filename, id=None, slug=None):
-        """Serves an uploaded person profile photo safely by unguessable UUID filename."""
+        """Serves an uploaded person profile photo only to authorized family members or signed URLs."""
         if not SAFE_PHOTO_NAME_RE.match(filename):
             raise Http404("Invalid filename.")
 
@@ -2242,8 +2250,14 @@ class PersonPhotoServeView(APIView):
         if not family:
             raise Http404("Family not found.")
 
-        from apps.media_storage.object_store import open_storage_response
-        return open_storage_response(f"person_photos/{family.id}/{filename}")
+        from apps.media_storage.object_store import is_authorized_family_media_request, open_storage_response
+        if not is_authorized_family_media_request(request, family):
+            return Response(
+                {"success": False, "error": {"code": "UNAUTHORIZED", "message": "Authentication required to access family media."}},
+                status=status.HTTP_401_UNAUTHORIZED if not request.user.is_authenticated else status.HTTP_403_FORBIDDEN,
+            )
+
+        return open_storage_response(f"person_photos/{family.id}/{filename}", is_private=True)
 
 
 class RelationshipClaimListCreateView(APIView):

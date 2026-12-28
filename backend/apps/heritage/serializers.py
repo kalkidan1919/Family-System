@@ -13,6 +13,12 @@ class StoryAttachmentSerializer(serializers.ModelSerializer):
         model = StoryAttachment
         fields = ['id', 'media_asset_id', 'file_name', 'file_url', 'media_type', 'created_at']
 
+    def to_representation(self, instance):
+        from apps.media_storage.object_store import sign_media_url
+        data = super().to_representation(instance)
+        data['file_url'] = sign_media_url(data.get('file_url'))
+        return data
+
 
 class StoryPersonLinkSerializer(serializers.ModelSerializer):
     person = PersonSerializer(read_only=True)
@@ -41,6 +47,13 @@ class StorySerializer(serializers.ModelSerializer):
             'tags', 'view_count', 'created_at', 'updated_at', 'published_at'
         ]
         read_only_fields = ['id', 'family_id', 'slug', 'view_count', 'created_at', 'updated_at']
+
+    def to_representation(self, instance):
+        from apps.media_storage.object_store import sign_media_url
+        data = super().to_representation(instance)
+        data['signed_audio_url'] = sign_media_url(data.get('audio_url'))
+        data['signed_cover_image_url'] = sign_media_url(data.get('cover_image_url'))
+        return data
 
 
 def _validate_media_ref(value: str) -> str:

@@ -1,5 +1,25 @@
+import ipaddress
 from typing import Any, Dict
 from apps.audit.models import AuditLog
+
+
+def extract_valid_client_ip(request: Any) -> str | None:
+    """Safely extracts and validates client IP without trusting malformed X-Forwarded-For strings."""
+    if not request:
+        return None
+    xff = (request.META.get('HTTP_X_FORWARDED_FOR') or '').strip()
+    candidates = []
+    if xff:
+        candidates.extend(part.strip() for part in xff.split(',') if part.strip())
+    remote_addr = (request.META.get('REMOTE_ADDR') or '').strip()
+    if remote_addr:
+        candidates.append(remote_addr)
+    for raw_ip in candidates:
+        try:
+            return str(ipaddress.ip_address(raw_ip))
+        except ValueError:
+            continue
+    return None
 
 
 def log_audit_event(
@@ -24,15 +44,10 @@ def log_audit_event(
         actor_user = request.user
         actor_email = getattr(request.user, 'email', '')
 
-    ip_address = None
+    ip_address = extract_valid_client_ip(request)
     user_agent = ''
     if request:
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip_address = x_forwarded_for.split(',')[0].strip()
-        else:
-            ip_address = request.META.get('REMOTE_ADDR')
-        user_agent = request.META.get('HTTP_USER_AGENT', '')[:500]
+        user_agent = (request.META.get('HTTP_USER_AGENT') or '')[:500]
 
     return AuditLog.objects.create(
         actor=actor_user,

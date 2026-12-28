@@ -149,8 +149,10 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.ScopedRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
-        'auth_sensitive': '20/minute',
+        'auth_sensitive': '15/minute',
         'auth_general': '60/minute',
+        'login_attempt': '10/minute',
+        'public_guest': '30/minute',
         'burst': '120/minute',
     },
     'DEFAULT_PAGINATION_CLASS': 'apps.common.pagination.StandardResultsSetPagination',
@@ -165,6 +167,7 @@ SPECTACULAR_SETTINGS = {
     'DESCRIPTION': 'RESTful API documentation for KinKeep multi-tenant digital heritage platform.',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['rest_framework.permissions.AllowAny'] if DEBUG else ['apps.platform_admin.permissions.IsPlatformSuperAdmin'],
     'COMPONENT_SPLIT_REQUEST': True,
     'SCHEMA_PATH_PREFIX': r'/api/v[0-9]',
 }

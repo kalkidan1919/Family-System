@@ -1,7 +1,49 @@
+from urllib.parse import urlparse
 import jwt
 from django.conf import settings
 from rest_framework import authentication, exceptions
 from apps.accounts.models import User, UserSession
+
+
+def _enforce_cookie_origin_safety(request) -> None:
+    """
+    Prevents Cross-Site Request Forgery (CSRF) when authenticating via the HttpOnly
+    kinkeep_access_token cookie on state-changing HTTP methods without an Authorization header.
+    """
+    if request.method in ('GET', 'HEAD', 'OPTIONS', 'TRACE'):
+        return
+
+    allowed_origins = set()
+    for raw in list(getattr(settings, 'CORS_ALLOWED_ORIGINS', []) or []) + list(getattr(settings, 'CSRF_TRUSTED_ORIGINS', []) or []):
+        parsed = urlparse(str(raw or '').strip())
+        if parsed.scheme and parsed.netloc:
+            allowed_origins.add(f"{parsed.scheme.lower()}://{parsed.netloc.lower()}")
+    for setting_name in ('FRONTEND_URL', 'BACKEND_URL'):
+        parsed = urlparse(str(getattr(settings, setting_name, '') or '').strip())
+        if parsed.scheme and parsed.netloc:
+            allowed_origins.add(f"{parsed.scheme.lower()}://{parsed.netloc.lower()}")
+
+    host = (request.META.get('HTTP_HOST') or '').strip().lower()
+    if host:
+        allowed_origins.add(f"http://{host}")
+        allowed_origins.add(f"https://{host}")
+
+    origin_hdr = (request.META.get('HTTP_ORIGIN') or '').strip()
+    referer_hdr = (request.META.get('HTTP_REFERER') or '').strip()
+
+    if origin_hdr:
+        p = urlparse(origin_hdr)
+        req_origin = f"{p.scheme.lower()}://{p.netloc.lower()}" if p.scheme and p.netloc else ''
+        if req_origin not in allowed_origins:
+            raise exceptions.AuthenticationFailed('Cross-origin cookie request rejected.')
+        return
+
+    if referer_hdr:
+        p = urlparse(referer_hdr)
+        req_origin = f"{p.scheme.lower()}://{p.netloc.lower()}" if p.scheme and p.netloc else ''
+        if req_origin not in allowed_origins:
+            raise exceptions.AuthenticationFailed('Cross-origin cookie referer rejected.')
+
 
 class JWTAuthentication(authentication.BaseAuthentication):
     """
@@ -11,14 +53,19 @@ class JWTAuthentication(authentication.BaseAuthentication):
     def authenticate(self, request):
         auth_header = request.headers.get('Authorization')
         token = None
+        used_cookie = False
 
         if auth_header and auth_header.startswith('Bearer '):
             token = auth_header.split(' ')[1]
         elif 'kinkeep_access_token' in request.COOKIES:
             token = request.COOKIES['kinkeep_access_token']
+            used_cookie = True
 
         if not token:
             return None # Fallback to permission checks (e.g. AllowAny on public endpoints)
+
+        if used_cookie:
+            _enforce_cookie_origin_safety(request)
 
         try:
             payload = jwt.decode(

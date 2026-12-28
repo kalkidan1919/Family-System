@@ -53,6 +53,13 @@ export default function UserProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordLoading, setPasswordLoading] = useState(false);
 
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [twoFactorSecret, setTwoFactorSecret] = useState<string | null>(null);
+  const [twoFactorUri, setTwoFactorUri] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [twoFactorDisablePassword, setTwoFactorDisablePassword] = useState("");
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -78,6 +85,7 @@ export default function UserProfilePage() {
     }
     setAvatarUrl(u.profile?.avatar_url || null);
     setSelectedLang(u.preferred_language === "am" ? "am" : "en");
+    setTwoFactorEnabled(Boolean(u.two_factor_enabled));
   };
 
   useEffect(() => {
@@ -211,6 +219,67 @@ export default function UserProfilePage() {
       if (sessRes.success && Array.isArray(sessRes.data)) setSessions(sessRes.data);
     } else {
       setErrorMsg(tr(res.error?.message || "Failed to change password."));
+    }
+  };
+
+  const handleStartTwoFactorSetup = async () => {
+    setErrorMsg(null);
+    setSavedMsg(null);
+    setTwoFactorBusy(true);
+    const res = await apiRequest<{ secret: string; otpauth_uri: string }>("/api/v1/auth/2fa/setup", {
+      method: "POST",
+    });
+    setTwoFactorBusy(false);
+    if (res.success && res.data) {
+      setTwoFactorSecret(res.data.secret);
+      setTwoFactorUri(res.data.otpauth_uri);
+      setTwoFactorCode("");
+    } else {
+      setErrorMsg(tr(res.error?.message || "Unable to initialize two-factor authentication."));
+    }
+  };
+
+  const handleEnableTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSavedMsg(null);
+    setTwoFactorBusy(true);
+    const res = await apiRequest("/api/v1/auth/2fa/enable", {
+      method: "POST",
+      body: JSON.stringify({ code: twoFactorCode.trim() }),
+    });
+    setTwoFactorBusy(false);
+    if (res.success) {
+      setTwoFactorEnabled(true);
+      setTwoFactorSecret(null);
+      setTwoFactorUri(null);
+      setTwoFactorCode("");
+      setSavedMsg(tr(res.message || "Two-factor authentication is now enabled."));
+    } else {
+      setErrorMsg(tr(res.error?.message || "Invalid 6-digit authenticator code."));
+    }
+  };
+
+  const handleDisableTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSavedMsg(null);
+    setTwoFactorBusy(true);
+    const res = await apiRequest("/api/v1/auth/2fa/disable", {
+      method: "POST",
+      body: JSON.stringify({
+        password: twoFactorDisablePassword,
+        code: twoFactorCode.trim(),
+      }),
+    });
+    setTwoFactorBusy(false);
+    if (res.success) {
+      setTwoFactorEnabled(false);
+      setTwoFactorCode("");
+      setTwoFactorDisablePassword("");
+      setSavedMsg(tr(res.message || "Two-factor authentication has been disabled."));
+    } else {
+      setErrorMsg(tr(res.error?.message || "Could not disable two-factor authentication."));
     }
   };
 
@@ -667,6 +736,120 @@ export default function UserProfilePage() {
                   </button>
                 </div>
               </form>
+
+              {/* Two-Factor Authentication (Optional, recommended for Super Admin) */}
+              <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 sm:p-8 shadow-sm space-y-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2 font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                    <Shield className="w-4 h-4 text-[#C18B58]" />
+                    <span>{tr("Two-Factor Authentication (TOTP)")}</span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                      twoFactorEnabled
+                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        : "bg-[#FAF8F5] text-[#7A7A7A] dark:bg-[#1A1A1F] dark:text-[#A1A1AA]"
+                    }`}
+                  >
+                    {twoFactorEnabled ? tr("Enabled") : tr("Not enabled")}
+                  </span>
+                </div>
+
+                {!twoFactorEnabled ? (
+                  twoFactorSecret ? (
+                    <form onSubmit={handleEnableTwoFactor} className="space-y-3">
+                      <p className="text-[#5A5A5A] dark:text-[#A1A1AA]">
+                        {tr("Add this secret key to Google Authenticator, Authy, or 1Password, then enter the 6-digit code to activate 2FA.")}
+                      </p>
+                      <div className="p-3 rounded-lg bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] space-y-1">
+                        <p className="font-mono text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] break-all select-all">
+                          {twoFactorSecret}
+                        </p>
+                        {twoFactorUri && (
+                          <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA] break-all">
+                            {twoFactorUri}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={8}
+                          required
+                          value={twoFactorCode}
+                          onChange={(e) => setTwoFactorCode(e.target.value)}
+                          placeholder={tr("6-digit authenticator code")}
+                          className="px-3 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs w-48"
+                        />
+                        <button
+                          type="submit"
+                          disabled={twoFactorBusy}
+                          className="px-4 py-2 rounded-lg bg-[#C18B58] text-white font-semibold hover:bg-[#AA7345] disabled:opacity-50"
+                        >
+                          {twoFactorBusy ? tr("Verifying...") : tr("Confirm & Enable 2FA")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTwoFactorSecret(null);
+                            setTwoFactorUri(null);
+                          }}
+                          className="px-3 py-2 rounded-lg border border-[#D5C9B8] text-[#5A5A5A] hover:bg-[#FAF8F5]"
+                        >
+                          {tr("Cancel")}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-[#5A5A5A] dark:text-[#A1A1AA]">
+                        {tr("Protect your account (especially Super Admin and Family Owner access) with an authenticator app.")}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={twoFactorBusy}
+                        onClick={handleStartTwoFactorSetup}
+                        className="px-4 py-2 rounded-lg bg-[#2B2B2B] text-white font-semibold hover:opacity-90 disabled:opacity-50"
+                      >
+                        {twoFactorBusy ? tr("Starting...") : tr("Set Up 2FA")}
+                      </button>
+                    </div>
+                  )
+                ) : (
+                  <form onSubmit={handleDisableTwoFactor} className="space-y-3">
+                    <p className="text-[#5A5A5A] dark:text-[#A1A1AA]">
+                      {tr("Your account is protected with two-factor authentication. Enter your current password and a valid 6-digit code to turn it off.")}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="password"
+                        value={twoFactorDisablePassword}
+                        onChange={(e) => setTwoFactorDisablePassword(e.target.value)}
+                        placeholder={tr("Current password (if set)")}
+                        className="px-3 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs"
+                      />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={8}
+                        required
+                        value={twoFactorCode}
+                        onChange={(e) => setTwoFactorCode(e.target.value)}
+                        placeholder={tr("6-digit code")}
+                        className="px-3 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs w-40"
+                      />
+                      <button
+                        type="submit"
+                        disabled={twoFactorBusy}
+                        className="px-4 py-2 rounded-lg border border-red-300 text-red-700 font-semibold hover:bg-red-50 disabled:opacity-50"
+                      >
+                        {twoFactorBusy ? tr("Disabling...") : tr("Disable 2FA")}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
 
               {/* Active Sessions */}
               <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 sm:p-8 shadow-sm space-y-4 text-xs">

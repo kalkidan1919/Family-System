@@ -1,8 +1,11 @@
+import base64
+import hashlib
+import hmac
+import logging
 import os
 import secrets
-import hashlib
-import logging
 import smtplib
+import struct
 import time
 from datetime import timedelta
 from email.utils import parseaddr
@@ -12,6 +15,7 @@ import requests as http_requests
 from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests as google_auth_requests
 from django.conf import settings
+from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.utils import timezone
@@ -20,12 +24,13 @@ from apps.accounts.models import User, UserProfile, UserSession, EmailVerificati
 
 logger = logging.getLogger(__name__)
 
-JWT_SECRET = getattr(settings, 'SECRET_KEY', 'dev_jwt_secret')
 JWT_ALGORITHM = getattr(settings, 'JWT_ALGORITHM', 'HS256')
 ACCESS_LIFETIME = timedelta(minutes=int(os.getenv('JWT_ACCESS_TOKEN_LIFETIME_MINUTES', 15)))
 REFRESH_LIFETIME = timedelta(days=int(os.getenv('JWT_REFRESH_TOKEN_LIFETIME_DAYS', 7)))
 GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth'
 GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
+LOGIN_LOCKOUT_THRESHOLD = 5
+LOGIN_LOCKOUT_SECONDS = 600  # 10 minutes after 5 failed attempts
 
 
 class EmailDeliveryError(Exception):
@@ -41,7 +46,97 @@ class GoogleAuthError(Exception):
 
 
 def _jwt_secret() -> str:
-    return getattr(settings, 'SECRET_KEY', 'dev_jwt_secret')
+    secret = str(getattr(settings, 'SECRET_KEY', '') or '')
+    if not secret:
+        raise RuntimeError("SECRET_KEY is not configured.")
+    return secret
+
+
+def _login_fail_cache_keys(email: str, ip_address: str | None) -> tuple[str, str]:
+    em_hash = hashlib.sha256((email or '').strip().lower().encode('utf-8')).hexdigest()[:24]
+    ip_part = (ip_address or 'unknown').replace(':', '_')
+    return f"kinkeep:login_fail:acct:{em_hash}", f"kinkeep:login_fail:acct_ip:{em_hash}:{ip_part}"
+
+
+def check_login_lockout(email: str, ip_address: str | None) -> bool:
+    """Returns True if repeated failed login attempts triggered a temporary lockout."""
+    acct_key, acct_ip_key = _login_fail_cache_keys(email, ip_address)
+    return int(cache.get(acct_key, 0) or 0) >= LOGIN_LOCKOUT_THRESHOLD or int(cache.get(acct_ip_key, 0) or 0) >= LOGIN_LOCKOUT_THRESHOLD
+
+
+def record_failed_login(email: str, ip_address: str | None) -> int:
+    acct_key, acct_ip_key = _login_fail_cache_keys(email, ip_address)
+    acct_count = int(cache.get(acct_key, 0) or 0) + 1
+    acct_ip_count = int(cache.get(acct_ip_key, 0) or 0) + 1
+    cache.set(acct_key, acct_count, timeout=LOGIN_LOCKOUT_SECONDS)
+    cache.set(acct_ip_key, acct_ip_count, timeout=LOGIN_LOCKOUT_SECONDS)
+    return max(acct_count, acct_ip_count)
+
+
+def clear_login_failures(email: str, ip_address: str | None) -> None:
+    acct_key, acct_ip_key = _login_fail_cache_keys(email, ip_address)
+    cache.delete_many([acct_key, acct_ip_key])
+
+
+def generate_totp_secret() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode('ascii').rstrip('=')
+
+
+def build_totp_provisioning_uri(user: User, secret: str) -> str:
+    label = quote(f"KinKeep:{user.email}")
+    issuer = quote("KinKeep")
+    return f"otpauth://totp/{label}?secret={secret}&issuer={issuer}&algorithm=SHA1&digits=6&period=30"
+
+
+def _totp_code_at(secret: str, counter: int) -> str:
+    padded = secret.upper() + '=' * ((8 - len(secret) % 8) % 8)
+    key = base64.b32decode(padded, casefold=True)
+    msg = struct.pack('>Q', counter)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code_int = (struct.unpack('>I', digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1000000
+    return f"{code_int:06d}"
+
+
+def verify_totp_code(secret: str, code: str, window: int = 1) -> bool:
+    cleaned = (code or '').strip().replace(' ', '')
+    if not secret or len(cleaned) != 6 or not cleaned.isdigit():
+        return False
+    step = int(time.time() // 30)
+    for drift in range(-window, window + 1):
+        try:
+            expected = _totp_code_at(secret, step + drift)
+        except Exception:
+            return False
+        if hmac.compare_digest(expected, cleaned):
+            return True
+    return False
+
+
+def create_2fa_challenge_token(user: User, remember_me: bool = False) -> str:
+    now = timezone.now()
+    payload = {
+        'purpose': '2fa_login_challenge',
+        'user_id': str(user.id),
+        'remember_me': bool(remember_me),
+        'token_version': int(user.token_version or 1),
+        'iat': int(now.timestamp()),
+        'exp': int((now + timedelta(minutes=5)).timestamp()),
+    }
+    return jwt.encode(payload, _jwt_secret(), algorithm=JWT_ALGORITHM)
+
+
+def verify_2fa_challenge_token(token: str) -> tuple[User, bool]:
+    try:
+        payload = jwt.decode(token, _jwt_secret(), algorithms=[JWT_ALGORITHM])
+    except jwt.InvalidTokenError as exc:
+        raise ValueError("Two-factor authentication session expired. Please log in again.") from exc
+    if payload.get('purpose') != '2fa_login_challenge':
+        raise ValueError("Invalid 2FA challenge token.")
+    user = User.objects.filter(id=payload.get('user_id'), deleted_at__isnull=True).first()
+    if not user or int(payload.get('token_version') or 0) != int(user.token_version or 1):
+        raise ValueError("Invalid 2FA challenge session.")
+    return user, bool(payload.get('remember_me', False))
 
 
 def hash_token(token: str) -> str:
@@ -427,52 +522,54 @@ def verify_email_token_or_code(token_or_code: str, email: str | None = None) -> 
     if is_otp and not cleaned_email:
         raise ValueError("Email address is required when verifying with a 6-digit verification code.")
 
-    base_qs = EmailVerificationToken.objects.select_related('user').filter(
-        user__deleted_at__isnull=True
-    )
-    if cleaned_email:
-        base_qs = base_qs.filter(user__email=cleaned_email)
+    with transaction.atomic():
+        base_qs = EmailVerificationToken.objects.select_related('user').filter(
+            user__deleted_at__isnull=True
+        )
+        if cleaned_email:
+            base_qs = base_qs.filter(user__email=cleaned_email)
 
-    if is_otp:
-        matching_qs = base_qs.filter(code=cleaned)
-    else:
-        hashed = hash_token(cleaned)
-        matching_qs = base_qs.filter(token_hash=hashed)
+        if is_otp:
+            matching_qs = base_qs.select_for_update(of=('self',)).filter(code=cleaned)
+        else:
+            hashed = hash_token(cleaned)
+            matching_qs = base_qs.select_for_update(of=('self',)).filter(token_hash=hashed)
 
-    token_rec = matching_qs.filter(used_at__isnull=True, expires_at__gt=now).order_by('-created_at').first()
+        token_rec = matching_qs.filter(used_at__isnull=True, expires_at__gt=now).order_by('-created_at').first()
 
-    if not token_rec:
-        if is_otp and cleaned_email:
-            active_token = (
-                base_qs.filter(used_at__isnull=True, expires_at__gt=now)
-                .order_by('-created_at')
-                .first()
-            )
-            if active_token:
-                active_token.failed_attempts = int(active_token.failed_attempts or 0) + 1
-                if active_token.failed_attempts >= 5:
-                    active_token.used_at = now
-                    active_token.save(update_fields=['failed_attempts', 'used_at'])
-                    raise ValueError("Too many invalid verification attempts. Please request a new code.")
-                active_token.save(update_fields=['failed_attempts'])
+        if not token_rec:
+            if is_otp and cleaned_email:
+                active_token = (
+                    base_qs.select_for_update(of=('self',))
+                    .filter(used_at__isnull=True, expires_at__gt=now)
+                    .order_by('-created_at')
+                    .first()
+                )
+                if active_token:
+                    active_token.failed_attempts = int(active_token.failed_attempts or 0) + 1
+                    if active_token.failed_attempts >= 5:
+                        active_token.used_at = now
+                        active_token.save(update_fields=['failed_attempts', 'used_at'])
+                        raise ValueError("Too many invalid verification attempts. Please request a new code.")
+                    active_token.save(update_fields=['failed_attempts'])
 
-        latest_match = matching_qs.order_by('-created_at').first()
-        if latest_match:
-            if latest_match.used_at is not None:
-                raise ValueError("This verification code has already been used or replaced. Please request a new code.")
-            if latest_match.expires_at <= now:
-                raise ValueError("This verification code has expired. Please request a new code.")
-        raise ValueError("Invalid verification code. Please check the code and try again.")
+            latest_match = matching_qs.order_by('-created_at').first()
+            if latest_match:
+                if latest_match.used_at is not None:
+                    raise ValueError("This verification code has already been used or replaced. Please request a new code.")
+                if latest_match.expires_at <= now:
+                    raise ValueError("This verification code has expired. Please request a new code.")
+            raise ValueError("Invalid verification code. Please check the code and try again.")
 
-    user = token_rec.user
-    if user.status in (User.AccountStatus.SUSPENDED, User.AccountStatus.DEACTIVATED):
-        raise ValueError("This account has been suspended or deactivated.")
+        user = token_rec.user
+        if user.status in (User.AccountStatus.SUSPENDED, User.AccountStatus.DEACTIVATED):
+            raise ValueError("This account has been suspended or deactivated.")
 
-    user.is_verified = True
-    user.status = User.AccountStatus.ACTIVE
-    user.save(update_fields=['is_verified', 'status'])
+        user.is_verified = True
+        user.status = User.AccountStatus.ACTIVE
+        user.save(update_fields=['is_verified', 'status'])
 
-    EmailVerificationToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
+        EmailVerificationToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
     return user
 
 
@@ -522,24 +619,32 @@ def resolve_google_redirect_uri(requested_redirect_uri: str | None = None) -> st
             code='INVALID_REDIRECT_URI',
             status_code=400,
         )
+    if parsed.path.rstrip('/') != '/auth/google/callback':
+        raise GoogleAuthError(
+            "The requested redirect_uri path is not an authorized OAuth callback.",
+            code='INVALID_REDIRECT_URI',
+            status_code=400,
+        )
     return requested_redirect_uri
 
 
 def build_google_authorization_url(redirect_uri: str | None = None, mode: str = 'login') -> tuple[str, str]:
-    """Generates a real Google OAuth 2.0 authorization URL with a signed anti-CSRF state token."""
+    """Generates a real Google OAuth 2.0 authorization URL with a single-use signed anti-CSRF state token."""
     client_id, _ = _validate_google_oauth_config()
     effective_redirect_uri = resolve_google_redirect_uri(redirect_uri)
 
     now = timezone.now()
+    nonce = secrets.token_urlsafe(16)
+    cache.set(f"kinkeep:oauth_nonce:{nonce}", 1, timeout=600)
     state_payload = {
         'purpose': 'google_oauth_state',
-        'nonce': secrets.token_urlsafe(16),
+        'nonce': nonce,
         'redirect_uri': effective_redirect_uri,
         'mode': mode if mode in ('login', 'register') else 'login',
         'iat': int(now.timestamp()),
         'exp': int((now + timedelta(minutes=10)).timestamp()),
     }
-    state_token = jwt.encode(state_payload, getattr(settings, 'SECRET_KEY', JWT_SECRET), algorithm=JWT_ALGORITHM)
+    state_token = jwt.encode(state_payload, _jwt_secret(), algorithm=JWT_ALGORITHM)
 
     query = urlencode({
         'client_id': client_id,
@@ -554,11 +659,11 @@ def build_google_authorization_url(redirect_uri: str | None = None, mode: str = 
 
 
 def verify_google_state_token(state_token: str) -> dict:
-    """Validates the signed anti-CSRF OAuth state token."""
+    """Validates and consumes the single-use signed anti-CSRF OAuth state token."""
     try:
         payload = jwt.decode(
             state_token,
-            getattr(settings, 'SECRET_KEY', JWT_SECRET),
+            _jwt_secret(),
             algorithms=[JWT_ALGORITHM],
         )
     except jwt.ExpiredSignatureError as exc:
@@ -568,6 +673,13 @@ def verify_google_state_token(state_token: str) -> dict:
 
     if payload.get('purpose') != 'google_oauth_state':
         raise GoogleAuthError("Invalid Google authentication state purpose.", code='GOOGLE_STATE_INVALID', status_code=400)
+    nonce = payload.get('nonce')
+    if not nonce:
+        raise GoogleAuthError("Missing Google authentication state nonce.", code='GOOGLE_STATE_INVALID', status_code=400)
+    nonce_key = f"kinkeep:oauth_nonce:{nonce}"
+    if cache.get(nonce_key) is None:
+        raise GoogleAuthError("Google authentication state has already been used or expired.", code='GOOGLE_STATE_INVALID', status_code=400)
+    cache.delete(nonce_key)
     return payload
 
 
@@ -704,43 +816,53 @@ def authenticate_or_register_google_user(
 
 
 def create_password_reset_token(user: User) -> str:
-    """Creates a 1-hour single-use password reset token."""
+    """Creates a 1-hour single-use password reset token, invalidating any prior unused tokens."""
+    now = timezone.now()
     raw_token = secrets.token_urlsafe(32)
     token_hash = hash_token(raw_token)
-    expires_at = timezone.now() + timedelta(hours=1)
+    expires_at = now + timedelta(hours=1)
 
-    PasswordResetToken.objects.create(
-        user=user,
-        token_hash=token_hash,
-        expires_at=expires_at
-    )
+    with transaction.atomic():
+        PasswordResetToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
+        PasswordResetToken.objects.create(
+            user=user,
+            token_hash=token_hash,
+            expires_at=expires_at
+        )
     return raw_token
 
 
 def reset_password_with_token(raw_token: str, new_password: str) -> User:
-    """Consumes a password reset token, updates password, and revokes all active sessions."""
+    """Atomically consumes a password reset token, updates password, and revokes all active sessions."""
     hashed = hash_token(raw_token)
     now = timezone.now()
 
-    token_rec = PasswordResetToken.objects.filter(
-        token_hash=hashed,
-        used_at__isnull=True,
-        expires_at__gt=now
-    ).select_related('user').first()
+    with transaction.atomic():
+        token_rec = (
+            PasswordResetToken.objects.select_for_update(of=('self',))
+            .select_related('user')
+            .filter(
+                token_hash=hashed,
+                used_at__isnull=True,
+                expires_at__gt=now,
+            )
+            .first()
+        )
+        if not token_rec:
+            raise ValueError("Invalid or expired password reset token.")
 
-    if not token_rec:
-        raise ValueError("Invalid or expired password reset token.")
+        user = token_rec.user
+        if user.deleted_at is not None or user.status in (User.AccountStatus.SUSPENDED, User.AccountStatus.DEACTIVATED):
+            raise ValueError("This account is suspended, deactivated, or deleted.")
 
-    user = token_rec.user
-    user.set_password(new_password)
-    user.token_version = int(user.token_version or 1) + 1
-    user.save(update_fields=['password', 'token_version'])
+        user.set_password(new_password)
+        user.token_version = int(user.token_version or 1) + 1
+        user.save(update_fields=['password', 'token_version'])
 
-    token_rec.used_at = now
-    token_rec.save(update_fields=['used_at'])
+        PasswordResetToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
 
-    # Security measure: Revoke all existing sessions and access tokens on password reset
-    UserSession.objects.filter(user=user, is_revoked=False).update(is_revoked=True)
+        # Security measure: Revoke all existing sessions and access tokens on password reset
+        UserSession.objects.filter(user=user, is_revoked=False).update(is_revoked=True)
     return user
 
 

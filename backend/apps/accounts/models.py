@@ -67,6 +67,8 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDModel, TimestampedModel):
     last_login_at = models.DateTimeField(null=True, blank=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
     token_version = models.PositiveIntegerField(default=1)
+    two_factor_enabled = models.BooleanField(default=False)
+    two_factor_secret = models.CharField(max_length=64, blank=True, default='')
     identity_verification_status = models.CharField(
         max_length=20,
         default='UNVERIFIED',

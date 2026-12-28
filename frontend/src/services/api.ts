@@ -6,17 +6,16 @@ export const BACKEND_URL =
 export function resolveMediaUrl(rawUrl?: string | null): string {
   const val = (rawUrl || "").trim();
   if (!val) return "";
-  if (
-    /^https?:\/\//i.test(val) ||
-    val.startsWith("blob:") ||
-    val.startsWith("data:")
-  ) {
+  if (/^https?:\/\//i.test(val) || val.startsWith("blob:")) {
     return val;
   }
-  if (val.startsWith("/") && BACKEND_URL) {
+  if (val.startsWith("/") && !val.startsWith("//") && !val.startsWith("/\\") && BACKEND_URL) {
     return `${BACKEND_URL.replace(/\/$/, "")}${val}`;
   }
-  return val;
+  if (val.startsWith("/") && !val.startsWith("//") && !val.startsWith("/\\")) {
+    return val;
+  }
+  return "";
 }
 
 export interface ApiResponse<T = any> {

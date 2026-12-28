@@ -42,9 +42,14 @@ class CheckoutInitiateView(APIView):
         plan_slug = serializer.validated_data['plan_slug']
         provider_name = serializer.validated_data['provider']
         return_url = serializer.validated_data.get('return_url', '')
-        webhook_callback_url = request.build_absolute_uri(
-            f"/api/v1/payments/webhooks/{provider_name.lower()}/"
+        from django.conf import settings as django_settings
+        backend_base = str(getattr(django_settings, 'BACKEND_URL', '') or '').strip().rstrip('/')
+        webhook_callback_url = (
+            f"{backend_base}/api/v1/payments/webhooks/{provider_name.lower()}/"
+            if backend_base.startswith(('http://', 'https://'))
+            else request.build_absolute_uri(f"/api/v1/payments/webhooks/{provider_name.lower()}/")
         )
+        idemp_key = (request.headers.get('X-Idempotency-Key') or '').strip()
 
         plan = Plan.objects.filter(slug=plan_slug, is_active=True).first()
         if not plan:
@@ -61,6 +66,7 @@ class CheckoutInitiateView(APIView):
                 provider_name=provider_name,
                 return_url=return_url,
                 callback_url=webhook_callback_url,
+                idempotency_key=idemp_key,
             )
         except ValueError as exc:
             return Response(
@@ -103,6 +109,7 @@ class BankTransferSubmitView(APIView):
                 bank_reference=serializer.validated_data['bank_reference'],
                 evidence_note=serializer.validated_data.get('evidence_note', ''),
                 currency=serializer.validated_data.get('currency', 'ETB'),
+                idempotency_key=(request.headers.get('X-Idempotency-Key') or '').strip(),
             )
         except ValueError as exc:
             return Response(
@@ -153,6 +160,13 @@ class PaymentWebhookView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, provider):
+        provider_name = provider.upper()
+        if provider_name != 'CHAPA':
+            return Response(
+                {"status": "error", "message": "GET callback verification is only supported for Chapa hosted callbacks."},
+                status=status.HTTP_405_METHOD_NOT_ALLOWED,
+            )
+
         reference = (
             request.GET.get('trx_ref')
             or request.GET.get('tx_ref')
@@ -166,7 +180,7 @@ class PaymentWebhookView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        tx = PaymentTransaction.objects.filter(reference=reference, provider=provider.upper()).first()
+        tx = PaymentTransaction.objects.filter(reference=reference, provider=provider_name).first()
         if not tx:
             return Response(
                 {"status": "error", "message": f"Transaction '{reference}' not found."},
@@ -175,7 +189,7 @@ class PaymentWebhookView(APIView):
 
         ok, msg, details = verify_and_complete_payment(
             reference=reference,
-            callback_payload=dict(request.GET.items()),
+            callback_payload={"tx_ref": reference},
         )
         if not ok:
             logger.warning("Payment GET callback failed for %s (%s): %s", provider.upper(), reference, msg)

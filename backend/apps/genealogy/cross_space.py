@@ -40,13 +40,22 @@ def _notify_space_managers(family: Family, actor, title: str, description: str):
 
 
 def _serialize_minimal_person(person: Person) -> dict:
-    """Returns strictly non-sensitive identity attributes (no contacts, bio, photos, or stories)."""
+    """Returns strictly non-sensitive identity attributes (masking living minor birth years)."""
+    import datetime as _dt
+    byear = person.birth_year or (person.birth_date.year if person.birth_date else None)
+    is_minor = bool(
+        person.is_living
+        and (
+            person.privacy_level == Person.PrivacyLevel.RESTRICTED_MINORS
+            or (byear is not None and (_dt.date.today().year - int(byear)) < 18)
+        )
+    )
     return {
         "id": str(person.id),
         "full_name": person.full_name,
         "gender": person.gender,
         "is_living": person.is_living,
-        "birth_year": person.birth_year or (person.birth_date.year if person.birth_date else None),
+        "birth_year": None if is_minor else byear,
     }
 
 
@@ -184,6 +193,17 @@ class NetworkIdentityLinkListCreateView(APIView):
             return _error(
                 "FORBIDDEN",
                 "You must be an active member of both participating Family Spaces to request a cross-space identity link.",
+                status.HTTP_403_FORBIDDEN,
+            )
+
+        from apps.families.permissions import has_family_permission, is_family_manager
+        if not (
+            (is_family_manager(mem_a) or has_family_permission(mem_a, 'tree.cross_space_link'))
+            and (is_family_manager(mem_b) or has_family_permission(mem_b, 'tree.cross_space_link'))
+        ):
+            return _error(
+                "FORBIDDEN",
+                "You need cross-space link permissions in both Family Spaces to initiate an identity link.",
                 status.HTTP_403_FORBIDDEN,
             )
 

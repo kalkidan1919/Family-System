@@ -1887,6 +1887,15 @@ def detect_potential_duplicates(data: dict, family_id, exclude_person_id=None) -
                 score += 20
                 reasons.append("Shares recorded parent(s)")
 
+        import datetime as _dt
+        byear = candidate.birth_year or (candidate.birth_date.year if candidate.birth_date else None)
+        is_minor_cand = bool(
+            candidate.is_living
+            and (
+                candidate.privacy_level == Person.PrivacyLevel.RESTRICTED_MINORS
+                or (byear is not None and (_dt.date.today().year - int(byear)) < 18)
+            )
+        )
         duplicates.append({
             "id": cand_id,
             "full_name": candidate.full_name,
@@ -1894,11 +1903,11 @@ def detect_potential_duplicates(data: dict, family_id, exclude_person_id=None) -
             "father_name": candidate.father_name,
             "grandfather_name": candidate.grandfather_name,
             "amharic_name": candidate.amharic_name,
-            "aliases": candidate.aliases,
+            "aliases": "" if is_minor_cand else candidate.aliases,
             "gender": candidate.gender,
             "is_living": candidate.is_living,
-            "birth_year": candidate.birth_year,
-            "birth_place": candidate.birth_place,
+            "birth_year": None if is_minor_cand else candidate.birth_year,
+            "birth_place": "Protected (Minor)" if is_minor_cand else candidate.birth_place,
             "generation_level": candidate.generation_level,
             "confidence_score": min(score, 99),
             "match_reasons": reasons,
@@ -2162,7 +2171,7 @@ def export_family_tree_graph(family_id, focal_person_id: Optional[str] = None, m
                     "birthPlace": "Protected (Minor)" if is_minor else p.birth_place,
                     "biography": "" if is_minor else p.biography,
                     "culturalTitles": p.cultural_titles,
-                    "avatarUrl": p.avatar_url,
+                    "avatarUrl": __import__('apps.media_storage.object_store', fromlist=['sign_media_url']).sign_media_url(p.avatar_url),
                     "generationLevel": p.generation_level,
                     "isMinorMasked": is_minor,
                     "hasDuplicateName": bool(p_disambig.get("has_duplicate_name")),

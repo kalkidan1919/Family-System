@@ -26,8 +26,13 @@ def _accessible_tickets_queryset(user):
             FamilyRole.SystemRole.LEGACY_STEWARD,
         ],
     ).values_list('family_id', flat=True)
+    # Personal ACCOUNT/TECHNICAL tickets remain private to the creator unless created for workspace BILLING/STORAGE
+    workspace_categories = [
+        SupportTicket.Category.BILLING,
+        SupportTicket.Category.STORAGE,
+    ]
     return SupportTicket.objects.filter(
-        Q(user=user) | Q(family_id__in=admin_family_ids)
+        Q(user=user) | Q(family_id__in=admin_family_ids, category__in=workspace_categories)
     ).select_related('family').distinct()
 
 

@@ -57,7 +57,7 @@ class StoryListView(APIView):
                 Q(location_name__icontains=search)
             )
 
-        serializer = StorySerializer(queryset, many=True)
+        serializer = StorySerializer(queryset, many=True, context={'request': request})
         return success_response(data=serializer.data)
 
     @extend_schema(request=CreateStorySerializer, responses={201: StorySerializer})
@@ -125,7 +125,7 @@ class StoryDetailView(APIView):
         story.view_count += 1
         story.save(update_fields=['view_count'])
 
-        return success_response(data=StorySerializer(story).data)
+        return success_response(data=StorySerializer(story, context={'request': request}).data)
 
     def patch(self, request, story_id, id=None, slug=None):
         """Updates a story. Allowed strictly for the Family Creator."""

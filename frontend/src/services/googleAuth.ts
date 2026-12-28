@@ -24,7 +24,7 @@ export async function startGoogleOAuth(
     if (res.data.state) {
       sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, res.data.state);
     }
-    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") && !nextPath.startsWith("/\\")) {
       sessionStorage.setItem(GOOGLE_OAUTH_NEXT_KEY, nextPath);
     } else {
       sessionStorage.removeItem(GOOGLE_OAUTH_NEXT_KEY);
@@ -43,7 +43,7 @@ export function getStoredGoogleOAuthState(): string | null {
 export function getStoredGoogleOAuthNext(): string | null {
   if (typeof window === "undefined") return null;
   const val = sessionStorage.getItem(GOOGLE_OAUTH_NEXT_KEY);
-  return val && val.startsWith("/") && !val.startsWith("//") ? val : null;
+  return val && val.startsWith("/") && !val.startsWith("//") && !val.startsWith("/\\") ? val : null;
 }
 
 export function clearStoredGoogleOAuthState(): void {

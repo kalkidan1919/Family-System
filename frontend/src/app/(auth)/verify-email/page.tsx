@@ -24,7 +24,10 @@ function VerifyEmailContent() {
   const rawEmailParam = searchParams.get("email");
   const rawNextParam = searchParams.get("next");
   const safeNext =
-    rawNextParam && rawNextParam.startsWith("/") && !rawNextParam.startsWith("//")
+    rawNextParam &&
+    rawNextParam.startsWith("/") &&
+    !rawNextParam.startsWith("//") &&
+    !rawNextParam.startsWith("/\\")
       ? rawNextParam
       : null;
   const tokenParam = searchParams.get("token");

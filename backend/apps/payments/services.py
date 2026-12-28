@@ -24,6 +24,23 @@ def _append_query_params(url: str, extra: Dict[str, str]) -> str:
     return urlunparse((parsed.scheme, parsed.netloc, parsed.path, parsed.params, new_query, parsed.fragment))
 
 
+def _sanitize_return_url(raw_return_url: str, default_url: str) -> str:
+    """Restricts checkout return_url strictly to KinKeep's own allowed frontend origins (prevents open redirects)."""
+    val = (raw_return_url or '').strip()
+    if not val:
+        return default_url
+    parsed = urlparse(val)
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+        return default_url
+    req_origin = f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+    allowed = set()
+    for raw in [getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')] + list(getattr(settings, 'CORS_ALLOWED_ORIGINS', []) or []):
+        p = urlparse(str(raw or '').strip())
+        if p.scheme and p.netloc:
+            allowed.add(f"{p.scheme.lower()}://{p.netloc.lower()}")
+    return val if req_origin in allowed else default_url
+
+
 def initiate_subscription_checkout(
     family: Family,
     user: Any,
@@ -31,6 +48,7 @@ def initiate_subscription_checkout(
     provider_name: str,
     return_url: str = "",
     callback_url: str = "",
+    idempotency_key: str = "",
 ) -> Dict[str, Any]:
     """
     Creates an initiated payment transaction linked to the selected Plan and Family,
@@ -47,15 +65,42 @@ def initiate_subscription_checkout(
         currency = 'ETB'
         amount = plan.price_etb
 
+    if amount is None or amount <= 0:
+        raise ValueError("Selected plan has an invalid zero amount for checkout.")
+
+    clean_idemp = (idempotency_key or '').strip()[:100]
+    if clean_idemp:
+        existing_tx = PaymentTransaction.objects.filter(
+            family=family,
+            idempotency_key=clean_idemp,
+            provider=provider_name,
+            plan=plan,
+            status__in=[PaymentTransaction.TransactionStatus.INITIATED, PaymentTransaction.TransactionStatus.PENDING],
+        ).order_by('-created_at').first()
+        if existing_tx and existing_tx.checkout_url:
+            return {
+                "transaction_id": str(existing_tx.id),
+                "reference": existing_tx.reference,
+                "amount": str(existing_tx.amount),
+                "currency": existing_tx.currency,
+                "provider": existing_tx.provider,
+                "plan_slug": plan.slug,
+                "plan_name": plan.name,
+                "checkout_url": existing_tx.checkout_url,
+                "is_sandbox": False,
+                "gateway_mode": "real_gateway",
+                "status": existing_tx.status,
+            }
+
     reference = f"KK-TX-{uuid.uuid4().hex[:12].upper()}"
-    idempotency_key = f"IDEMP-{uuid.uuid4().hex}"
+    stored_idempotency_key = clean_idemp or f"IDEMP-{uuid.uuid4().hex}"
 
     frontend_base = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
     backend_base = getattr(settings, 'BACKEND_URL', 'http://localhost:8000').rstrip('/')
 
-    if not return_url:
-        return_url = f"{frontend_base}/{family.slug}/billing/checkout?plan={plan.slug}"
-    return_url = _append_query_params(return_url, {"tx_ref": reference, "payment_status": "returned"})
+    default_ret = f"{frontend_base}/{family.slug}/billing/checkout?plan={plan.slug}"
+    safe_return = _sanitize_return_url(return_url, default_ret)
+    return_url = _append_query_params(safe_return, {"tx_ref": reference, "payment_status": "returned"})
     if not callback_url:
         callback_url = f"{backend_base}/api/v1/payments/webhooks/{provider_name.lower()}/"
 
@@ -70,7 +115,7 @@ def initiate_subscription_checkout(
             amount=amount,
             currency=currency,
             status=PaymentTransaction.TransactionStatus.INITIATED,
-            idempotency_key=idempotency_key,
+            idempotency_key=stored_idempotency_key,
         )
 
         provider = get_payment_provider(provider_name)
@@ -120,6 +165,7 @@ def initiate_bank_transfer_payment(
     bank_reference: str,
     evidence_note: str = "",
     currency: str = "ETB",
+    idempotency_key: str = "",
 ) -> PaymentTransaction:
     """
     Records a manual Bank Transfer payment submission in PENDING state.
@@ -132,8 +178,29 @@ def initiate_bank_transfer_payment(
 
     curr = (currency or 'ETB').upper()
     amount = plan.price_usd if curr == 'USD' else plan.price_etb
+    if amount is None or amount <= 0:
+        raise ValueError("Selected plan has an invalid zero amount for bank transfer.")
+
+    dup_ref = PaymentTransaction.objects.filter(
+        provider=PaymentTransaction.PaymentProvider.BANK_TRANSFER,
+        provider_tx_id__iexact=cleaned_ref[:200],
+        status__in=[PaymentTransaction.TransactionStatus.PENDING, PaymentTransaction.TransactionStatus.COMPLETED],
+    ).exists()
+    if dup_ref:
+        raise ValueError("This bank transfer reference has already been submitted and is pending or completed.")
+
+    clean_idemp = (idempotency_key or '').strip()[:100]
+    if clean_idemp:
+        existing_bank = PaymentTransaction.objects.filter(
+            family=family,
+            idempotency_key=clean_idemp,
+            provider=PaymentTransaction.PaymentProvider.BANK_TRANSFER,
+        ).first()
+        if existing_bank:
+            return existing_bank
+
     reference = f"KK-TX-{uuid.uuid4().hex[:12].upper()}"
-    idempotency_key = f"IDEMP-BANK-{uuid.uuid4().hex}"
+    stored_idempotency_key = clean_idemp or f"IDEMP-BANK-{uuid.uuid4().hex}"
 
     with transaction.atomic():
         payment_tx = PaymentTransaction.objects.create(
@@ -148,7 +215,7 @@ def initiate_bank_transfer_payment(
             currency=curr,
             status=PaymentTransaction.TransactionStatus.PENDING,
             payment_method_type=(bank_name or 'Bank Transfer')[:50],
-            idempotency_key=idempotency_key,
+            idempotency_key=stored_idempotency_key,
             webhook_payload={
                 "submission_type": "BANK_TRANSFER",
                 "bank_name": (bank_name or '').strip(),
@@ -168,8 +235,11 @@ def _validate_amount_and_currency(
 ) -> Tuple[bool, str]:
     from apps.payments.providers.base import is_payment_sandbox_mode
 
-    reported_currency = details.get('currency') or payload_dict.get('currency')
-    reported_amount = details.get('amount') if details.get('amount') is not None else payload_dict.get('amount')
+    # Never fall back to caller-controlled query/body payload for authoritative amount/currency
+    reported_currency = details.get('currency') or details.get('trans_currency')
+    reported_amount = details.get('amount')
+    if reported_amount is None:
+        reported_amount = details.get('total_amount')
 
     if require_gateway_fields or not is_payment_sandbox_mode():
         if not reported_currency:
@@ -204,6 +274,8 @@ def _finalize_verified_payment(
     reference = payment_tx.reference
     callback_payload = callback_payload or {}
 
+    if payment_tx.status == PaymentTransaction.TransactionStatus.REFUNDED:
+        return False, "Refunded transactions cannot be re-activated.", {"reference": reference, "status": "REFUNDED"}
     if payment_tx.status == PaymentTransaction.TransactionStatus.COMPLETED:
         return True, "Already processed idempotently", {"reference": reference, "status": "COMPLETED"}
 
@@ -371,6 +443,18 @@ def process_payment_webhook(
     is_valid_sig, sig_msg = provider.verify_webhook_signature(raw_payload, headers)
     if not is_valid_sig:
         logger.warning("Rejected unverified webhook from %s: %s", provider_name, sig_msg)
+        try:
+            from apps.audit.models import AuditLog
+            from apps.audit.services import log_audit_event
+            log_audit_event(
+                action=AuditLog.ActionCategory.PAYMENT_WEBHOOK_REJECTED,
+                target_type='PaymentProvider',
+                target_id=provider_name,
+                target_label=provider_name,
+                details={'reason': sig_msg},
+            )
+        except Exception:
+            pass
         return False, f"Signature verification failed: {sig_msg}", {}
 
     reference = (
@@ -391,10 +475,16 @@ def process_payment_webhook(
     ).lower()
 
     with transaction.atomic():
-        payment_tx = PaymentTransaction.objects.select_for_update().filter(reference=reference).first()
+        payment_tx = (
+            PaymentTransaction.objects.select_for_update()
+            .filter(reference=reference, provider=provider_name.upper())
+            .first()
+        )
         if not payment_tx:
-            return False, f"Transaction '{reference}' not found", {}
+            return False, f"Transaction '{reference}' not found for provider {provider_name.upper()}", {}
 
+        if payment_tx.status == PaymentTransaction.TransactionStatus.REFUNDED:
+            return False, "Refunded transactions cannot be re-activated.", {"reference": reference, "status": "REFUNDED"}
         if payment_tx.status == PaymentTransaction.TransactionStatus.COMPLETED:
             return True, "Already processed idempotently", {"reference": reference, "status": "COMPLETED"}
 

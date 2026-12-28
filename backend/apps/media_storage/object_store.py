@@ -1,16 +1,90 @@
 import hashlib
+import hmac
 import logging
 import mimetypes
 import os
+import time
 from functools import lru_cache
 from typing import BinaryIO, Optional, Tuple
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 from django.conf import settings
 from django.core.exceptions import SuspiciousFileOperation
-from django.http import FileResponse, Http404, StreamingHttpResponse
+from django.http import FileResponse, Http404, HttpResponse, StreamingHttpResponse
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
 logger = logging.getLogger(__name__)
+_MEDIA_SIGN_BUCKET_SECONDS = 900  # 15-minute bucket keeps URLs cacheable & deterministic across calls
+_PROTECTED_MEDIA_PREFIX = '/api/v1/families/'
+_PROTECTED_MEDIA_MARKERS = ('/cover/', '/persons/photo/', '/memories/media/', '/events/cover/', '/media/')
+
+
+def _compute_media_hmac(path: str, bucket: int) -> str:
+    msg = f"kinkeep-media-v2:{bucket}:{path}".encode('utf-8')
+    key = settings.SECRET_KEY.encode('utf-8')
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()[:32]
+
+
+def sign_media_url(raw_url: str | None, max_age_seconds: int = 7200) -> str:
+    """
+    Appends a short-lived HMAC ?sig= token bound to the exact protected media path.
+    Deterministic inside a 15-minute bucket so repeated API/summary calls return identical signed URLs.
+    """
+    val = (raw_url or '').strip()
+    if not val:
+        return ''
+    parsed = urlparse(val)
+    path = parsed.path or ''
+    if not (path.startswith(_PROTECTED_MEDIA_PREFIX) and any(m in path for m in _PROTECTED_MEDIA_MARKERS)):
+        return val
+    bucket = int(time.time()) // _MEDIA_SIGN_BUCKET_SECONDS
+    token = f"{bucket}.{_compute_media_hmac(path, bucket)}"
+    query_items = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k != 'sig']
+    query_items.append(('sig', token))
+    return urlunparse((parsed.scheme, parsed.netloc, path, parsed.params, urlencode(query_items), parsed.fragment))
+
+
+def verify_signed_media_request(request, max_age_seconds: int = 7200) -> bool:
+    """Verifies ?sig= signed URL token against the exact requested path within TTL."""
+    raw_sig = (request.GET.get('sig') or '').strip()
+    if not raw_sig or '.' not in raw_sig:
+        return False
+    bucket_str, sig_hex = raw_sig.split('.', 1)
+    try:
+        bucket = int(bucket_str)
+    except ValueError:
+        return False
+    now_bucket = int(time.time()) // _MEDIA_SIGN_BUCKET_SECONDS
+    max_bucket_delta = max(1, (max_age_seconds // _MEDIA_SIGN_BUCKET_SECONDS) + 1)
+    if bucket > now_bucket + 1 or (now_bucket - bucket) > max_bucket_delta:
+        return False
+    expected = _compute_media_hmac(request.path, bucket)
+    return hmac.compare_digest(sig_hex, expected)
+
+
+def is_authorized_family_media_request(request, family, max_age_seconds: int = 7200) -> bool:
+    """
+    Enforces strict private media authorization:
+    - Authenticated users must be active non-platform-admin members of `family` (and family not suspended).
+    - Browser <img>/<video>/<audio> requests without Bearer/cookie auth must present a valid HMAC ?sig=.
+    """
+    from apps.families.models import Family, FamilyMembership
+    from apps.families.permissions import is_platform_admin
+
+    if getattr(family, 'status', None) == Family.FamilyStatus.SUSPENDED:
+        return False
+
+    user = getattr(request, 'user', None)
+    if user and getattr(user, 'is_authenticated', False):
+        if is_platform_admin(user):
+            return False
+        return FamilyMembership.objects.filter(
+            family=family,
+            user=user,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        ).exists()
+
+    return verify_signed_media_request(request, max_age_seconds=max_age_seconds)
 
 
 class StorageBackendError(APIException):
@@ -181,6 +255,18 @@ def put_storage_object(
     return hasher.hexdigest(), actual_bytes
 
 
+def _iter_file_range(local_path: str, start: int, length: int, chunk_size: int = 65536):
+    with open(local_path, 'rb') as f:
+        f.seek(start)
+        remaining = length
+        while remaining > 0:
+            chunk = f.read(min(chunk_size, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+            yield chunk
+
+
 def _build_local_file_response(
     local_path: str,
     guessed_type: str,
@@ -188,10 +274,10 @@ def _build_local_file_response(
     range_header: Optional[str] = None,
     cache_control_override: Optional[str] = None,
     content_disposition: Optional[str] = None,
-    nosniff: bool = False,
+    nosniff: bool = True,
 ):
     total_size = os.path.getsize(local_path)
-    cache_hdr = cache_control_override or f'public, max-age={cache_seconds}'
+    cache_hdr = cache_control_override or f'private, max-age={cache_seconds}'
     if range_header and range_header.strip().lower().startswith('bytes=') and total_size > 0:
         spec = range_header.strip()[6:].split(',')[0].strip()
         if '-' in spec:
@@ -206,16 +292,22 @@ def _build_local_file_response(
                     end = int(end_s) if end_s else total_size - 1
                 if 0 <= start <= end < total_size:
                     length = end - start + 1
-                    f = open(local_path, 'rb')
-                    f.seek(start)
-                    data = f.read(length)
-                    f.close()
-                    from django.http import HttpResponse
-                    resp = HttpResponse(data, status=206, content_type=guessed_type)
+                    if length <= 2 * 1024 * 1024:
+                        with open(local_path, 'rb') as f:
+                            f.seek(start)
+                            chunk_data = f.read(length)
+                        resp = HttpResponse(chunk_data, status=206, content_type=guessed_type)
+                    else:
+                        resp = StreamingHttpResponse(
+                            _iter_file_range(local_path, start, length),
+                            status=206,
+                            content_type=guessed_type,
+                        )
                     resp['Content-Range'] = f'bytes {start}-{end}/{total_size}'
                     resp['Content-Length'] = str(length)
                     resp['Accept-Ranges'] = 'bytes'
                     resp['Cache-Control'] = cache_hdr
+                    resp['Content-Security-Policy'] = "default-src 'none'; sandbox"
                     if content_disposition:
                         resp['Content-Disposition'] = content_disposition
                     if nosniff:
@@ -226,6 +318,7 @@ def _build_local_file_response(
     resp = FileResponse(open(local_path, 'rb'), content_type=guessed_type)
     resp['Accept-Ranges'] = 'bytes'
     resp['Cache-Control'] = cache_hdr
+    resp['Content-Security-Policy'] = "default-src 'none'; sandbox"
     if content_disposition:
         resp['Content-Disposition'] = content_disposition
     if nosniff:
@@ -238,16 +331,22 @@ def open_storage_response(
     content_type: Optional[str] = None,
     cache_seconds: int = 3600,
     range_header: Optional[str] = None,
-    is_private: bool = False,
+    is_private: bool = True,
     bucket_name: Optional[str] = None,
     content_disposition: Optional[str] = None,
     no_store: bool = False,
+    nosniff: bool = True,
 ):
     """
     Serves a stored media file cleanly from S3-compatible object storage or local MEDIA_ROOT.
-    Supports HTTP Range requests and strict private/no-store caching for protected files.
+    Supports HTTP Range streaming and strict private/nosniff/sandbox protections against Stored XSS.
     """
-    guessed_type = content_type or mimetypes.guess_type(storage_key)[0] or 'application/octet-stream'
+    guessed_type = (content_type or mimetypes.guess_type(storage_key)[0] or 'application/octet-stream').split(';')[0].strip().lower()
+    if guessed_type in ('text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml', 'application/javascript', 'text/javascript'):
+        guessed_type = 'application/octet-stream'
+    if not content_disposition and guessed_type in ('application/pdf', 'application/octet-stream'):
+        content_disposition = 'attachment'
+
     if no_store:
         cache_hdr = 'private, no-store, no-cache, must-revalidate, max-age=0'
     elif is_private:
@@ -268,7 +367,7 @@ def open_storage_response(
             resp = StreamingHttpResponse(
                 body.iter_chunks(chunk_size=65536),
                 status=206 if is_partial else 200,
-                content_type=obj.get('ContentType') or guessed_type,
+                content_type=guessed_type,
             )
             if obj.get('ContentLength') is not None:
                 resp['Content-Length'] = str(obj['ContentLength'])
@@ -276,9 +375,10 @@ def open_storage_response(
                 resp['Content-Range'] = str(obj['ContentRange'])
             resp['Accept-Ranges'] = 'bytes'
             resp['Cache-Control'] = cache_hdr
+            resp['Content-Security-Policy'] = "default-src 'none'; sandbox"
             if content_disposition:
                 resp['Content-Disposition'] = content_disposition
-            if is_private or no_store:
+            if nosniff or is_private or no_store:
                 resp['X-Content-Type-Options'] = 'nosniff'
             if no_store:
                 resp['Pragma'] = 'no-cache'
@@ -294,7 +394,7 @@ def open_storage_response(
                     range_header=range_header,
                     cache_control_override=cache_hdr,
                     content_disposition=content_disposition,
-                    nosniff=bool(is_private or no_store),
+                    nosniff=bool(nosniff or is_private or no_store),
                 )
             raise Http404("Media binary not found.") from exc
 
@@ -308,7 +408,7 @@ def open_storage_response(
         range_header=range_header,
         cache_control_override=cache_hdr,
         content_disposition=content_disposition,
-        nosniff=bool(is_private or no_store),
+        nosniff=bool(nosniff or is_private or no_store),
     )
 
 

@@ -43,6 +43,15 @@ class AuditLog(models.Model):
         VERIFICATION_REJECTED = 'VERIFICATION_REJECTED', _('Verification Rejected')
         MEMBER_ROLE_UPDATED = 'MEMBER_ROLE_UPDATED', _('Family Member Role Updated')
         MEMBER_REMOVED = 'MEMBER_REMOVED', _('Family Member Removed')
+        AUTH_LOGIN_SUCCESS = 'AUTH_LOGIN_SUCCESS', _('Authentication Login Succeeded')
+        AUTH_LOGIN_FAILED = 'AUTH_LOGIN_FAILED', _('Authentication Login Failed')
+        AUTH_LOGIN_LOCKED = 'AUTH_LOGIN_LOCKED', _('Authentication Temporarily Locked')
+        AUTH_PASSWORD_CHANGED = 'AUTH_PASSWORD_CHANGED', _('Password Changed')
+        AUTH_PASSWORD_RESET = 'AUTH_PASSWORD_RESET', _('Password Reset Completed')
+        AUTH_2FA_ENABLED = 'AUTH_2FA_ENABLED', _('Two-Factor Authentication Enabled')
+        AUTH_2FA_DISABLED = 'AUTH_2FA_DISABLED', _('Two-Factor Authentication Disabled')
+        ADMIN_ROLE_CHANGED = 'ADMIN_ROLE_CHANGED', _('Platform Staff Role Changed')
+        PAYMENT_WEBHOOK_REJECTED = 'PAYMENT_WEBHOOK_REJECTED', _('Payment Webhook Signature Rejected')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(

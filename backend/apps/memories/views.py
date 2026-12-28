@@ -59,7 +59,7 @@ class MemoryListView(APIView):
                 Q(location_name__icontains=search)
             )
 
-        serializer = MemorySerializer(queryset.distinct(), many=True)
+        serializer = MemorySerializer(queryset.distinct(), many=True, context={'request': request})
         return success_response(data=serializer.data)
 
     @extend_schema(request=CreateMemorySerializer, responses={201: MemorySerializer})
@@ -71,7 +71,7 @@ class MemoryListView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         family = request.family
-        serializer = CreateMemorySerializer(data=request.data)
+        serializer = CreateMemorySerializer(data=request.data, context={'family': family})
         serializer.is_valid(raise_exception=True)
 
         memory = serializer.save(
@@ -82,7 +82,7 @@ class MemoryListView(APIView):
         )
 
         return success_response(
-            data=MemorySerializer(memory).data,
+            data=MemorySerializer(memory, context={'request': request}).data,
             message=f"Memory '{memory.title}' added to vault.",
             status_code=status.HTTP_201_CREATED
         )
@@ -92,13 +92,19 @@ class MemoryDetailView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, memory_id, id=None, slug=None):
-        """Retrieves single memory details."""
+        """Retrieves single memory details (restricting unpublished/trashed memories to moderators/uploader)."""
         family = request.family
         memory = Memory.objects.filter(id=memory_id, family=family).first()
         if not memory:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Memory not found."}}, status=status.HTTP_404_NOT_FOUND)
 
-        return success_response(data=MemorySerializer(memory).data)
+        can_moderate = is_family_manager(request.family_membership) or has_family_permission(
+            request.family_membership, 'memories.moderate'
+        )
+        if memory.status != Memory.MemoryStatus.PUBLISHED and not can_moderate and memory.created_by_id != request.user.id:
+            return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Memory not found."}}, status=status.HTTP_404_NOT_FOUND)
+
+        return success_response(data=MemorySerializer(memory, context={'request': request}).data)
 
     def patch(self, request, memory_id, id=None, slug=None):
         """Updates memory metadata (title, description, tags, approximate date)."""
@@ -113,11 +119,11 @@ class MemoryDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        serializer = CreateMemorySerializer(memory, data=request.data, partial=True)
+        serializer = CreateMemorySerializer(memory, data=request.data, partial=True, context={'family': family})
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()
 
-        return success_response(data=MemorySerializer(updated).data, message="Memory updated.")
+        return success_response(data=MemorySerializer(updated, context={'request': request}).data, message="Memory updated.")
 
     def delete(self, request, memory_id, id=None, slug=None):
         """Moves a memory to trash."""
@@ -143,10 +149,15 @@ class MemoryTrashView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, id=None, slug=None):
-        """Lists memories currently in the trash."""
+        """Lists memories currently in the trash (moderators or uploader only)."""
         family = request.family
         trashed = Memory.objects.filter(family=family, status=Memory.MemoryStatus.TRASHED)
-        return success_response(data=MemorySerializer(trashed, many=True).data)
+        can_moderate = is_family_manager(request.family_membership) or has_family_permission(
+            request.family_membership, 'memories.moderate'
+        )
+        if not can_moderate:
+            trashed = trashed.filter(created_by=request.user)
+        return success_response(data=MemorySerializer(trashed, many=True, context={'request': request}).data)
 
     def post(self, request, memory_id=None, action=None, id=None, slug=None):
         """Restores or permanently deletes a trashed memory, or purges all trashed items."""
@@ -304,24 +315,25 @@ def store_memory_media_file(
     is_quarantined: bool = False,
 ):
     """
-    Validates, checks quota, stores an uploaded memory file under MEDIA_ROOT/memories/<family.id>/,
-    and records a MediaAsset ledger entry. Raises ValueError on validation/quota failure.
+    Validates magic bytes, blocks executable/SVG/HTML uploads, checks quota, stores an uploaded
+    memory file under MEDIA_ROOT/memories/<family.id>/, and records a MediaAsset ledger entry.
     """
-    import hashlib
     from django.db import transaction
     from apps.media_storage.models import MediaAsset
-    from apps.media_storage.services import check_family_storage_quota, MAX_FILE_SIZES
+    from apps.media_storage.services import (
+        MAX_FILE_SIZES, check_family_storage_quota, inspect_uploaded_binary,
+    )
+    from apps.media_storage.object_store import (
+        delete_storage_object, get_active_storage_bucket_label, put_storage_object, sign_media_url,
+    )
 
     if not file_obj:
         raise ValueError("Media file is required.")
 
-    ext = _infer_memory_ext(file_obj)
-    inferred_type = MEMORY_EXT_MEDIA_TYPE.get(ext)
-    if not inferred_type:
-        raise ValueError(
-            "Unsupported file type. Upload PNG, JPG, WebP, GIF, HEIC, AVIF, PDF, MP3, WAV, OGG, M4A, AAC, MP4, MOV, or WebM."
-        )
-
+    ext, canonical_mime, inferred_type = inspect_uploaded_binary(
+        file_obj,
+        requested_type=requested_type,
+    )
     req_upper = (requested_type or '').upper()
     media_type = req_upper if req_upper in dict(Memory.MediaType.choices) else inferred_type
     max_allowed = MAX_FILE_SIZES.get(media_type, 50 * 1024 * 1024)
@@ -333,9 +345,6 @@ def store_memory_media_file(
     storage_key = f"memories/{family.id}/{filename}"
     media_url = f"/api/v1/families/by-slug/{family.slug}/memories/media/{filename}/"
     thumbnail_url = media_url if inferred_type == Memory.MediaType.IMAGE else ""
-    mime_type = getattr(file_obj, 'content_type', '') or 'application/octet-stream'
-
-    from apps.media_storage.object_store import get_active_storage_bucket_label, put_storage_object, delete_storage_object
 
     with transaction.atomic():
         locked_family = Family.objects.select_for_update().get(pk=family.pk)
@@ -343,7 +352,7 @@ def store_memory_media_file(
         if not quota_ok:
             raise ValueError(quota_err)
 
-        checksum_hex, actual_bytes = put_storage_object(storage_key, file_obj, content_type=mime_type)
+        checksum_hex, actual_bytes = put_storage_object(storage_key, file_obj, content_type=canonical_mime)
         try:
             if actual_bytes != file_obj.size:
                 quota_ok_after, quota_err_after = check_family_storage_quota(locked_family, actual_bytes)
@@ -357,8 +366,8 @@ def store_memory_media_file(
             family=locked_family,
             uploaded_by=user,
             media_type=media_type,
-            file_name=file_obj.name[:255],
-            mime_type=mime_type[:120],
+            file_name=(getattr(file_obj, 'name', filename) or filename)[:255],
+            mime_type=canonical_mime[:120],
             file_size_bytes=actual_bytes,
             storage_key=storage_key,
             storage_bucket=get_active_storage_bucket_label(),
@@ -372,10 +381,13 @@ def store_memory_media_file(
     from apps.media_storage.services import emit_storage_threshold_notifications
     emit_storage_threshold_notifications(family, actor=user)
 
+    signed_media_url = sign_media_url(media_url)
+    signed_thumb_url = sign_media_url(thumbnail_url) if thumbnail_url else ""
+
     return {
         "media_asset_id": str(asset.id),
-        "url": media_url,
-        "thumbnail_url": thumbnail_url,
+        "url": signed_media_url,
+        "thumbnail_url": signed_thumb_url,
         "filename": filename,
         "original_name": file_obj.name,
         "media_type": media_type,
@@ -420,11 +432,10 @@ class MemoryMediaUploadView(APIView):
 
 
 class MemoryMediaServeView(APIView):
-    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, filename, id=None, slug=None):
-        """Serves an uploaded family memory file safely by unguessable UUID filename."""
+        """Serves an uploaded family memory file only to authorized family members or signed URLs."""
         if not SAFE_MEMORY_MEDIA_RE.match(filename):
             raise Http404("Invalid filename.")
 
@@ -436,11 +447,41 @@ class MemoryMediaServeView(APIView):
         if not family:
             raise Http404("Family not found.")
 
+        from apps.families.models import FamilyMembership
         from apps.media_storage.models import MediaAsset
-        from apps.media_storage.object_store import open_storage_response
+        from apps.media_storage.object_store import is_authorized_family_media_request, open_storage_response
+
+        if not is_authorized_family_media_request(request, family):
+            return Response(
+                {"success": False, "error": {"code": "UNAUTHORIZED", "message": "Authentication required to access private family media."}},
+                status=status.HTTP_401_UNAUTHORIZED if not request.user.is_authenticated else status.HTTP_403_FORBIDDEN,
+            )
 
         storage_key = f"memories/{family.id}/{filename}"
         asset = MediaAsset.objects.filter(family=family, storage_key=storage_key).first()
+
+        is_moderator = False
+        if request.user.is_authenticated:
+            membership = FamilyMembership.objects.filter(
+                family=family, user=request.user, status=FamilyMembership.MembershipStatus.ACTIVE
+            ).select_related('role').first()
+            if membership:
+                is_moderator = is_family_manager(membership) or has_family_permission(membership, 'memories.moderate')
+
+        if not is_moderator:
+            if asset and asset.is_quarantined:
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Pending or quarantined media requires moderator approval."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if asset and asset.memories.filter(
+                status__in=[Memory.MemoryStatus.PENDING_REVIEW, Memory.MemoryStatus.REJECTED, Memory.MemoryStatus.TRASHED]
+            ).exists() and not asset.memories.filter(status=Memory.MemoryStatus.PUBLISHED).exists():
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "This media item is not published."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
         resolved_mime = None
         if asset and asset.mime_type and asset.mime_type != 'application/octet-stream':
             resolved_mime = asset.mime_type.split(';')[0].strip()
@@ -451,6 +492,7 @@ class MemoryMediaServeView(APIView):
             storage_key,
             content_type=resolved_mime,
             range_header=request.headers.get('Range'),
+            is_private=True,
         )
 
 

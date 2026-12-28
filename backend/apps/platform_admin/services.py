@@ -255,13 +255,13 @@ def reconcile_payment_transaction(
             if not tx.provider_tx_id and cleaned_evidence:
                 tx.provider_tx_id = cleaned_evidence
                 update_fields.append('provider_tx_id')
-            if (
+            if tx.plan_id and tx.family_id and (
                 tx.provider == PaymentTransaction.PaymentProvider.BANK_TRANSFER
-                and tx.plan_id
-                and tx.family_id
+                or not tx.subscription_id
+                or tx.subscription.plan_id != tx.plan_id
+                or tx.subscription.status != FamilySubscription.SubscriptionStatus.ACTIVE
             ):
-                # Manual Bank Transfer claims do not receive gateway webhooks; Super Admin
-                # verification activates or upgrades/renews the selected plan and records the PAID invoice.
+                # Activate or upgrade/renew the selected plan and record the PAID invoice consistently
                 period_days = 365 if tx.plan.billing_interval == Plan.BillingInterval.ANNUAL else 30
                 period_end = now + timedelta(days=period_days)
                 sub, _ = FamilySubscription.objects.update_or_create(
@@ -291,7 +291,7 @@ def reconcile_payment_transaction(
                         billing_period_end=period_end,
                         line_items=[
                             {
-                                "description": f"KinKeep {tx.plan.name} ({tx.plan.billing_interval}) — Bank Transfer",
+                                "description": f"KinKeep {tx.plan.name} ({tx.plan.billing_interval}) — {tx.provider}",
                                 "amount": str(tx.amount),
                                 "currency": tx.currency or 'ETB',
                             }

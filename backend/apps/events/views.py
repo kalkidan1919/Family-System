@@ -68,7 +68,7 @@ class EventListView(APIView):
                 Q(description__icontains=search)
             )
 
-        serializer = EventSerializer(queryset, many=True)
+        serializer = EventSerializer(queryset, many=True, context={'request': request})
         return success_response(data=serializer.data)
 
     @extend_schema(request=CreateEventSerializer, responses={201: EventSerializer})
@@ -96,7 +96,7 @@ class EventListView(APIView):
             exclude_user_id=request.user.id,
         )
         return success_response(
-            data=EventSerializer(event).data,
+            data=EventSerializer(event, context={'request': request}).data,
             message=f"Event '{event.title}' created.",
             status_code=status.HTTP_201_CREATED
         )
@@ -113,7 +113,7 @@ class EventDetailView(APIView):
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}},
                 status=status.HTTP_404_NOT_FOUND
             )
-        return success_response(data=EventSerializer(event).data)
+        return success_response(data=EventSerializer(event, context={'request': request}).data)
 
     def patch(self, request, event_id, id=None, slug=None):
         """Updates event details."""
@@ -140,7 +140,7 @@ class EventDetailView(APIView):
             from apps.media_storage.services import delete_storage_asset_by_url
             delete_storage_asset_by_url(request.family, old_cover, expected_prefix='event_covers')
 
-        return success_response(data=EventSerializer(updated).data, message="Event updated.")
+        return success_response(data=EventSerializer(updated, context={'request': request}).data, message="Event updated.")
 
     def delete(self, request, event_id, id=None, slug=None):
         """Deletes an event."""
@@ -169,13 +169,20 @@ class EventGuestListView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, event_id, id=None, slug=None):
-        """Lists registered guests and their RSVP status."""
+        """Lists registered guests and their RSVP status (redacting guest PII for ordinary viewers)."""
         event = _resolve_family_event(request.family, event_id)
         if not event:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Event not found."}}, status=status.HTTP_404_NOT_FOUND)
 
+        include_guest_pii = (
+            has_family_permission(request.family_membership, 'events.manage')
+            or has_family_permission(request.family_membership, 'members.view')
+            or event.created_by_id == request.user.id
+        )
         guests = event.guests.all()
-        return success_response(data=EventGuestSerializer(guests, many=True).data)
+        return success_response(
+            data=EventGuestSerializer(guests, many=True, context={'include_guest_pii': include_guest_pii}).data
+        )
 
     def post(self, request, event_id, id=None, slug=None):
         """Adds or updates a guest RSVP on the event invitation list, optionally sending an email invite."""
@@ -201,6 +208,18 @@ class EventGuestListView(APIView):
                 return Response(
                     {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "A valid guest email address is required to send an invitation."}},
                     status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        is_host_or_manager = (
+            has_family_permission(request.family_membership, 'events.manage')
+            or event.created_by_id == request.user.id
+        )
+        if not is_host_or_manager:
+            user_email = (request.user.email or '').strip().lower()
+            if email and email.lower() != user_email:
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "You can only update your own RSVP or manage guests with event permissions."}},
+                    status=status.HTTP_403_FORBIDDEN,
                 )
 
         guest = None
@@ -301,6 +320,16 @@ class EventGuestSendInviteView(APIView):
         if not guest:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Guest not found."}}, status=status.HTTP_404_NOT_FOUND)
 
+        is_host_or_manager = (
+            has_family_permission(request.family_membership, 'events.manage')
+            or event.created_by_id == request.user.id
+        )
+        if not is_host_or_manager and (guest.email or '').strip().lower() != (request.user.email or '').strip().lower():
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "You can only modify your own RSVP."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         if not (guest.email or '').strip():
             return Response(
                 {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Guest does not have an email address."}},
@@ -362,6 +391,7 @@ class PublicEventRsvpView(APIView):
     """Public token-authenticated view for an invited guest to inspect an event invitation."""
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'public_guest'
 
     def get(self, request, token):
         token_hash = hash_rsvp_token(token)
@@ -382,6 +412,7 @@ class PublicEventRsvpRespondView(APIView):
     """Public token-authenticated endpoint allowing an invited guest to accept or decline."""
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'public_guest'
 
     def post(self, request, token):
         token_hash = hash_rsvp_token(token)
@@ -454,6 +485,16 @@ class EventGuestRSVPView(APIView):
         if not guest:
             return Response({"success": False, "error": {"code": "NOT_FOUND", "message": "Guest not found."}}, status=status.HTTP_404_NOT_FOUND)
 
+        is_host_or_manager = (
+            has_family_permission(request.family_membership, 'events.manage')
+            or event.created_by_id == request.user.id
+        )
+        if not is_host_or_manager and (guest.email or '').strip().lower() != (request.user.email or '').strip().lower():
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "You can only modify your own RSVP."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         rsvp_status = request.data.get('rsvp_status')
         if rsvp_status:
             normalized_status = str(rsvp_status).strip().upper()
@@ -523,39 +564,25 @@ class EventCoverUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if file_obj.size > 5 * 1024 * 1024:
-            return Response(
-                {"success": False, "error": {"code": "FILE_TOO_LARGE", "message": "Cover image must be under 5 MB."}},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        ext = os.path.splitext(file_obj.name)[1].lower().lstrip('.')
-        if ext not in ('png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'heic', 'avif'):
-            mime = (getattr(file_obj, 'content_type', '') or '').split(';')[0].strip().lower()
-            ext = {
-                'image/png': 'png',
-                'image/jpeg': 'jpg',
-                'image/jpg': 'jpg',
-                'image/webp': 'webp',
-                'image/gif': 'gif',
-                'image/heic': 'heic',
-                'image/heif': 'heic',
-                'image/avif': 'avif',
-            }.get(mime, '')
-        if not ext:
-            return Response(
-                {"success": False, "error": {"code": "INVALID_FORMAT", "message": "Only PNG, JPG, WebP, GIF, HEIC, and AVIF images are supported."}},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
         from django.db import transaction
         from apps.families.models import Family
-        from apps.media_storage.services import check_family_storage_quota, record_cover_photo_asset
-        from apps.media_storage.object_store import put_storage_object, delete_storage_object
+        from apps.media_storage.models import MediaAsset
+        from apps.media_storage.services import check_family_storage_quota, inspect_uploaded_binary, record_cover_photo_asset
+        from apps.media_storage.object_store import put_storage_object, delete_storage_object, sign_media_url
+
+        try:
+            ext, content_type, _ = inspect_uploaded_binary(
+                file_obj,
+                allowed_categories=(MediaAsset.MediaType.IMAGE,),
+                max_bytes_override=5 * 1024 * 1024,
+            )
+        except ValueError as exc:
+            msg = str(exc)
+            code = "FILE_TOO_LARGE" if "size exceeds" in msg.lower() else "INVALID_FORMAT"
+            return Response({"success": False, "error": {"code": code, "message": msg}}, status=status.HTTP_400_BAD_REQUEST)
 
         filename = f"{uuid.uuid4()}.{ext}"
         storage_key = f"event_covers/{family.id}/{filename}"
-        content_type = getattr(file_obj, 'content_type', '') or f"image/{'jpeg' if ext == 'jpg' else ext}"
         cover_url = f"/api/v1/families/by-slug/{family.slug}/events/cover/{filename}/"
 
         with transaction.atomic():
@@ -587,15 +614,14 @@ class EventCoverUploadView(APIView):
                 user=request.user,
             )
 
-        return success_response(data={"url": cover_url, "filename": filename}, status_code=status.HTTP_201_CREATED)
+        return success_response(data={"url": sign_media_url(cover_url), "filename": filename}, status_code=status.HTTP_201_CREATED)
 
 
 class EventCoverServeView(APIView):
-    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, filename, id=None, slug=None):
-        """Serves an uploaded event cover image safely by unguessable UUID filename."""
+        """Serves an uploaded event cover image only to authorized family members or signed URLs."""
         if not SAFE_EVENT_COVER_RE.match(filename):
             raise Http404("Invalid filename.")
 
@@ -607,9 +633,14 @@ class EventCoverServeView(APIView):
         if not family:
             raise Http404("Family not found.")
 
-        from apps.media_storage.object_store import open_storage_response
+        from apps.media_storage.object_store import is_authorized_family_media_request, open_storage_response
+        if not is_authorized_family_media_request(request, family):
+            return Response(
+                {"success": False, "error": {"code": "UNAUTHORIZED", "message": "Authentication required to access family media."}},
+                status=status.HTTP_401_UNAUTHORIZED if not request.user.is_authenticated else status.HTTP_403_FORBIDDEN,
+            )
 
-        return open_storage_response(f"event_covers/{family.id}/{filename}")
+        return open_storage_response(f"event_covers/{family.id}/{filename}", is_private=True)
 
 
 from apps.common.locations import ETHIOPIAN_CITY_COORDS, search_nominatim_places

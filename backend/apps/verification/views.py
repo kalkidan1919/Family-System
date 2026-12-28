@@ -68,8 +68,18 @@ class VerificationSubmissionListCreateView(APIView):
         raw_person_id = (request.data.get('target_person_id') or '').strip()
         if raw_person_id:
             target_person = Person.objects.filter(id=raw_person_id).first()
-            if not target_person or (family and target_person.family_id != family.id):
+            if not target_person:
+                return _err("VALIDATION_ERROR", "Target person was not found.", status.HTTP_400_BAD_REQUEST)
+            if family and target_person.family_id != family.id:
                 return _err("VALIDATION_ERROR", "Target person does not match the selected family.", status.HTTP_400_BAD_REQUEST)
+            if not FamilyMembership.objects.filter(
+                family_id=target_person.family_id,
+                user=request.user,
+                status=FamilyMembership.MembershipStatus.ACTIVE,
+            ).exists():
+                return _err("FORBIDDEN", "You can only link verification records to your own active family workspace.", status.HTTP_403_FORBIDDEN)
+            if not family:
+                family = target_person.family
 
         succession_request = None
         raw_succ_id = (request.data.get('succession_request_id') or '').strip()
@@ -136,7 +146,11 @@ class VerificationFileServeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, submission_id, file_id):
-        is_reviewer = bool(request.user.is_staff or request.user.is_superuser)
+        is_reviewer = bool(
+            getattr(request.user, 'is_active', False)
+            and getattr(request.user, 'deleted_at', None) is None
+            and (request.user.is_staff or request.user.is_superuser)
+        )
         doc_file = (
             VerificationDocumentFile.objects.select_related('submission')
             .filter(id=file_id, submission_id=submission_id)

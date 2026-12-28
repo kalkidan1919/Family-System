@@ -4,6 +4,8 @@ from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
+from apps.audit.models import AuditLog
+from apps.audit.services import extract_valid_client_ip, log_audit_event
 from apps.common.responses import success_response
 from apps.accounts.models import User
 from apps.accounts.serializers import (
@@ -15,21 +17,20 @@ from apps.accounts.serializers import (
 from apps.platform_admin.services import is_registration_allowed
 from apps.accounts.services import (
     EmailDeliveryError, GoogleAuthError,
-    create_user_session, rotate_refresh_token, revoke_session, revoke_session_by_id,
+    build_totp_provisioning_uri, check_login_lockout, clear_login_failures,
+    create_2fa_challenge_token, create_user_session, generate_totp_secret,
+    record_failed_login, rotate_refresh_token, revoke_session, revoke_session_by_id,
     create_email_verification_token, send_verification_email, verify_email_token_or_code,
     build_google_authorization_url, verify_google_state_token,
     exchange_google_code_for_id_token, verify_google_id_token,
     authenticate_or_register_google_user,
     create_password_reset_token, send_password_reset_email, reset_password_with_token,
-    change_user_password,
+    change_user_password, verify_2fa_challenge_token, verify_totp_code,
 )
 
 
 def _get_client_ip(request) -> str | None:
-    xff = (request.META.get('HTTP_X_FORWARDED_FOR') or '').strip()
-    if xff:
-        return xff.split(',')[0].strip() or request.META.get('REMOTE_ADDR')
-    return request.META.get('REMOTE_ADDR')
+    return extract_valid_client_ip(request)
 
 
 def _attach_access_cookie(response: Response, access_token: str) -> Response:
@@ -81,10 +82,10 @@ class RegisterView(APIView):
                 user = serializer.save()
                 raw_token, otp_code = create_email_verification_token(user)
                 send_verification_email(user, raw_token, otp_code)
-        except EmailDeliveryError as exc:
+        except EmailDeliveryError:
             return _error_response(
                 code="EMAIL_DELIVERY_FAILED",
-                message=str(exc),
+                message="Unable to deliver the verification email right now. Please try again later.",
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -101,7 +102,7 @@ class RegisterView(APIView):
 class LoginView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
-    throttle_scope = 'auth_sensitive'
+    throttle_scope = 'login_attempt'
 
     @extend_schema(
         request=LoginSerializer,
@@ -113,9 +114,35 @@ class LoginView(APIView):
 
         email = serializer.validated_data['email'].strip().lower()
         password = serializer.validated_data['password']
+        totp_code = (serializer.validated_data.get('totp_code') or '').strip()
+        ip = _get_client_ip(request)
+
+        if check_login_lockout(email, ip):
+            log_audit_event(
+                action=AuditLog.ActionCategory.AUTH_LOGIN_LOCKED,
+                target_type='User',
+                target_id=email,
+                target_label=email,
+                details={'reason': 'repeated_failed_logins'},
+                request=request,
+            )
+            return _error_response(
+                code="ACCOUNT_LOCKED",
+                message="Too many failed login attempts. Please wait 10 minutes before trying again.",
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
 
         user = User.objects.filter(email=email, deleted_at__isnull=True).first()
         if not user or not user.check_password(password):
+            attempts = record_failed_login(email, ip)
+            log_audit_event(
+                action=AuditLog.ActionCategory.AUTH_LOGIN_FAILED,
+                target_type='User',
+                target_id=str(user.id) if user else email,
+                target_label=email,
+                details={'attempt_count': attempts},
+                request=request,
+            )
             return _error_response(
                 code="INVALID_CREDENTIALS",
                 message="Invalid email address or password.",
@@ -143,10 +170,38 @@ class LoginView(APIView):
                 status_code=status.HTTP_403_FORBIDDEN,
             )
 
-        # Create authenticated session
-        ip = _get_client_ip(request)
-        ua = request.META.get('HTTP_USER_AGENT')
         remember_me = bool(serializer.validated_data.get('remember_me', False))
+        if user.two_factor_enabled and user.two_factor_secret:
+            if not totp_code:
+                challenge_token = create_2fa_challenge_token(user, remember_me=remember_me)
+                return success_response(
+                    data={
+                        "requires_2fa": True,
+                        "challenge_token": challenge_token,
+                    },
+                    message="Enter the 6-digit code from your authenticator app to complete sign-in.",
+                )
+            if not verify_totp_code(user.two_factor_secret, totp_code):
+                record_failed_login(email, ip)
+                log_audit_event(
+                    action=AuditLog.ActionCategory.AUTH_LOGIN_FAILED,
+                    target_type='User',
+                    target_id=str(user.id),
+                    target_label=user.email,
+                    actor=user,
+                    details={'reason': 'invalid_totp'},
+                    request=request,
+                )
+                return _error_response(
+                    code="INVALID_2FA_CODE",
+                    message="Invalid two-factor authentication code.",
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                )
+
+        clear_login_failures(email, ip)
+
+        # Create authenticated session
+        ua = request.META.get('HTTP_USER_AGENT')
         refresh_token, access_token = create_user_session(
             user, ip_address=ip, user_agent=ua, remember_me=remember_me
         )
@@ -154,6 +209,15 @@ class LoginView(APIView):
         # Update last login
         user.last_login_at = timezone.now()
         user.save(update_fields=['last_login_at'])
+        log_audit_event(
+            action=AuditLog.ActionCategory.AUTH_LOGIN_SUCCESS,
+            target_type='User',
+            target_id=str(user.id),
+            target_label=user.email,
+            actor=user,
+            details={'method': 'password_2fa' if user.two_factor_enabled else 'password'},
+            request=request,
+        )
 
         response = success_response(
             data={
@@ -354,35 +418,24 @@ class ResendVerificationEmailView(APIView):
 
         email = serializer.validated_data['email'].strip().lower()
         user = User.objects.filter(email=email, deleted_at__isnull=True).first()
-        if not user:
-            return _error_response(
-                code="USER_NOT_FOUND",
-                message="No account was found with that email address.",
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
-
-        if user.status in (User.AccountStatus.SUSPENDED, User.AccountStatus.DEACTIVATED):
-            return _error_response(
-                code="ACCOUNT_DISABLED",
-                message="This account has been suspended or deactivated.",
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-
-        if user.is_verified and user.status == User.AccountStatus.ACTIVE:
-            return _error_response(
-                code="ALREADY_VERIFIED",
-                message="This email address is already verified. You can sign in directly.",
-                status_code=status.HTTP_400_BAD_REQUEST,
+        if (
+            not user
+            or user.status in (User.AccountStatus.SUSPENDED, User.AccountStatus.DEACTIVATED)
+            or (user.is_verified and user.status == User.AccountStatus.ACTIVE)
+        ):
+            return success_response(
+                data={"verification_sent_to": email},
+                message="If an unverified account exists for that email address, a new verification code has been sent.",
             )
 
         try:
             with transaction.atomic():
                 raw_token, otp_code = create_email_verification_token(user)
                 send_verification_email(user, raw_token, otp_code)
-        except EmailDeliveryError as exc:
+        except EmailDeliveryError:
             return _error_response(
                 code="EMAIL_DELIVERY_FAILED",
-                message=str(exc),
+                message="Unable to deliver the verification email right now. Please try again later.",
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -405,18 +458,14 @@ class PasswordResetRequestView(APIView):
         email = serializer.validated_data['email'].strip().lower()
         user = User.objects.filter(email=email, deleted_at__isnull=True).first()
 
-        # To prevent user enumeration, always return success if no user exists
-        if user:
+        # To prevent user enumeration, always return uniform 200 regardless of account existence or email transport error
+        if user and user.status not in (User.AccountStatus.SUSPENDED, User.AccountStatus.DEACTIVATED):
             try:
                 with transaction.atomic():
                     reset_token = create_password_reset_token(user)
                     send_password_reset_email(user, reset_token)
-            except EmailDeliveryError as exc:
-                return _error_response(
-                    code="EMAIL_DELIVERY_FAILED",
-                    message=str(exc),
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                )
+            except EmailDeliveryError:
+                pass
 
         return success_response(
             message="If an account with that email exists, password reset instructions have been sent."
@@ -437,7 +486,7 @@ class PasswordResetConfirmView(APIView):
         new_password = serializer.validated_data['new_password']
 
         try:
-            reset_password_with_token(token, new_password)
+            reset_user = reset_password_with_token(token, new_password)
         except ValueError as e:
             return _error_response(
                 code="INVALID_RESET_TOKEN",
@@ -445,6 +494,14 @@ class PasswordResetConfirmView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
+        log_audit_event(
+            action=AuditLog.ActionCategory.AUTH_PASSWORD_RESET,
+            target_type='User',
+            target_id=str(reset_user.id),
+            target_label=reset_user.email,
+            actor=reset_user,
+            request=request,
+        )
         return success_response(message="Password has been reset successfully. Please log in with your new password.")
 
 
@@ -507,7 +564,7 @@ class ChangePasswordView(APIView):
     def post(self, request):
         from apps.accounts.serializers import ChangePasswordSerializer
 
-        serializer = ChangePasswordSerializer(data=request.data)
+        serializer = ChangePasswordSerializer(data=request.data, context={'user': request.user})
         serializer.is_valid(raise_exception=True)
 
         if not request.user.check_password(serializer.validated_data['current_password']):
@@ -522,6 +579,14 @@ class ChangePasswordView(APIView):
             serializer.validated_data['new_password'],
             ip_address=_get_client_ip(request),
             user_agent=request.META.get('HTTP_USER_AGENT'),
+        )
+        log_audit_event(
+            action=AuditLog.ActionCategory.AUTH_PASSWORD_CHANGED,
+            target_type='User',
+            target_id=str(request.user.id),
+            target_label=request.user.email,
+            actor=request.user,
+            request=request,
         )
         response = success_response(
             data={
@@ -705,4 +770,138 @@ class UserAvatarServeView(APIView):
             'heic': 'image/heic',
             'avif': 'image/avif',
         }.get(ext, 'application/octet-stream')
-        return open_storage_response(f"user_avatars/{profile.avatar_filename}", content_type=content_type, cache_seconds=3600)
+        return open_storage_response(
+            f"user_avatars/{profile.avatar_filename}",
+            content_type=content_type,
+            cache_seconds=3600,
+            nosniff=True,
+        )
+
+
+class TwoFactorLoginVerifyView(APIView):
+    """Completes login for TOTP-enabled accounts using a 5-minute signed challenge token + 6-digit code."""
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = 'login_attempt'
+
+    def post(self, request):
+        challenge_token = (request.data.get('challenge_token') or '').strip()
+        totp_code = (request.data.get('totp_code') or request.data.get('code') or '').strip()
+        if not challenge_token or not totp_code:
+            return _error_response("VALIDATION_ERROR", "challenge_token and totp_code are required.", status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user, remember_me = verify_2fa_challenge_token(challenge_token)
+        except ValueError as exc:
+            return _error_response("INVALID_CHALLENGE", str(exc), status.HTTP_401_UNAUTHORIZED)
+
+        ip = _get_client_ip(request)
+        if check_login_lockout(user.email, ip):
+            return _error_response("ACCOUNT_LOCKED", "Too many failed attempts. Wait 10 minutes before retrying.", status.HTTP_429_TOO_MANY_REQUESTS)
+
+        if not user.two_factor_enabled or not user.two_factor_secret or not verify_totp_code(user.two_factor_secret, totp_code):
+            record_failed_login(user.email, ip)
+            return _error_response("INVALID_2FA_CODE", "Invalid two-factor authentication code.", status.HTTP_401_UNAUTHORIZED)
+
+        clear_login_failures(user.email, ip)
+        refresh_token, access_token = create_user_session(
+            user, ip_address=ip, user_agent=request.META.get('HTTP_USER_AGENT'), remember_me=remember_me
+        )
+        user.last_login_at = timezone.now()
+        user.save(update_fields=['last_login_at'])
+        log_audit_event(
+            action=AuditLog.ActionCategory.AUTH_LOGIN_SUCCESS,
+            target_type='User',
+            target_id=str(user.id),
+            target_label=user.email,
+            actor=user,
+            details={'method': 'password_2fa'},
+            request=request,
+        )
+        response = success_response(
+            data={
+                "user": UserSerializer(user).data,
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+            },
+            message="Login successful.",
+        )
+        return _attach_access_cookie(response, access_token)
+
+
+class TwoFactorSetupView(APIView):
+    """Generates a pending TOTP secret & otpauth provisioning URI without enabling 2FA yet."""
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = 'auth_sensitive'
+
+    def post(self, request):
+        secret = generate_totp_secret()
+        request.user.two_factor_secret = secret
+        request.user.two_factor_enabled = False
+        request.user.save(update_fields=['two_factor_secret', 'two_factor_enabled', 'updated_at'])
+        return success_response(
+            data={
+                "secret": secret,
+                "otpauth_uri": build_totp_provisioning_uri(request.user, secret),
+                "two_factor_enabled": False,
+            },
+            message="Scan the QR or enter the secret in your authenticator app, then verify a 6-digit code to enable 2FA.",
+        )
+
+
+class TwoFactorEnableView(APIView):
+    """Verifies a live 6-digit TOTP code and activates 2FA for the user."""
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = 'auth_sensitive'
+
+    def post(self, request):
+        code = (request.data.get('code') or request.data.get('totp_code') or '').strip()
+        if not request.user.two_factor_secret:
+            return _error_response("2FA_NOT_SETUP", "Initialize two-factor setup first.", status.HTTP_400_BAD_REQUEST)
+        if not verify_totp_code(request.user.two_factor_secret, code):
+            return _error_response("INVALID_2FA_CODE", "Invalid 6-digit authenticator code.", status.HTTP_400_BAD_REQUEST)
+
+        request.user.two_factor_enabled = True
+        request.user.save(update_fields=['two_factor_enabled', 'updated_at'])
+        log_audit_event(
+            action=AuditLog.ActionCategory.AUTH_2FA_ENABLED,
+            target_type='User',
+            target_id=str(request.user.id),
+            target_label=request.user.email,
+            actor=request.user,
+            request=request,
+        )
+        return success_response(
+            data={"two_factor_enabled": True},
+            message="Two-factor authentication is now enabled on your account.",
+        )
+
+
+class TwoFactorDisableView(APIView):
+    """Disables 2FA after verifying current password (and current TOTP code)."""
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = 'auth_sensitive'
+
+    def post(self, request):
+        password = request.data.get('password') or ''
+        code = (request.data.get('code') or request.data.get('totp_code') or '').strip()
+        if request.user.has_usable_password() and not request.user.check_password(password):
+            return _error_response("INVALID_PASSWORD", "Current password is incorrect.", status.HTTP_400_BAD_REQUEST)
+        if request.user.two_factor_enabled and not verify_totp_code(request.user.two_factor_secret, code):
+            return _error_response("INVALID_2FA_CODE", "Valid 6-digit authenticator code required to disable 2FA.", status.HTTP_400_BAD_REQUEST)
+
+        request.user.two_factor_enabled = False
+        request.user.two_factor_secret = ''
+        request.user.save(update_fields=['two_factor_enabled', 'two_factor_secret', 'updated_at'])
+        log_audit_event(
+            action=AuditLog.ActionCategory.AUTH_2FA_DISABLED,
+            target_type='User',
+            target_id=str(request.user.id),
+            target_label=request.user.email,
+            actor=request.user,
+            request=request,
+        )
+        return success_response(
+            data={"two_factor_enabled": False},
+            message="Two-factor authentication has been disabled.",
+        )

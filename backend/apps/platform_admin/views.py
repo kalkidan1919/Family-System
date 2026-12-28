@@ -152,20 +152,45 @@ class HealthCheckView(APIView):
         )
 
 
+def _csv_safe(value: Any) -> str:
+    """Neutralizes spreadsheet formula injection (=, +, -, @, TAB, CR) in exported CSV cells."""
+    text = '' if value is None else str(value)
+    if text and text[0] in ('=', '+', '-', '@', '\t', '\r'):
+        return "'" + text
+    return text
+
+
+def _parse_strict_bool(raw: Any) -> bool:
+    """Parses strict booleans without letting 'false' evaluate to True."""
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, int) and raw in (0, 1):
+        return bool(raw)
+    if isinstance(raw, str):
+        norm = raw.strip().lower()
+        if norm in ('true', '1', 'yes'):
+            return True
+        if norm in ('false', '0', 'no'):
+            return False
+    raise ValueError("Expected a valid boolean value (true or false).")
+
+
 class PlatformPublicStatusView(APIView):
     """
     Public read-only operational status endpoint used by Maintenance Gate, Registration Gate,
-    and active due Platform Notice banners. Never exposes private data.
+    and active due ALL_USERS Platform Notice banners. Never leaks staff/internal notices.
     """
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
-        dispatch_due_scheduled_notices()
         cfg = get_general_platform_settings()
         now = timezone.now()
         notices = (
-            PlatformNotice.objects.filter(is_active=True)
+            PlatformNotice.objects.filter(
+                is_active=True,
+                target_audience=PlatformNotice.Audience.ALL_USERS,
+            )
             .filter(Q(scheduled_for__isnull=True) | Q(scheduled_for__lte=now))
             .order_by('-created_at')[:5]
         )
@@ -442,10 +467,10 @@ class AdminUserListView(APIView):
             writer.writerow(['ID', 'Full Name', 'Email', 'Status', 'Verified', 'Platform Staff', 'Superuser', 'Workspaces', 'Last Login', 'Registered'])
             for u in queryset[:1000]:
                 writer.writerow([
-                    str(u.id),
-                    u.full_name,
-                    u.email,
-                    u.status,
+                    _csv_safe(str(u.id)),
+                    _csv_safe(u.full_name),
+                    _csv_safe(u.email),
+                    _csv_safe(u.status),
                     u.is_verified,
                     u.is_staff,
                     u.is_superuser,
@@ -488,8 +513,8 @@ class AdminUserSuspendView(APIView):
         if user.id == request.user.id:
             return _error_response("SELF_ACTION_DENIED", "You cannot suspend your own administrator account.", status.HTTP_400_BAD_REQUEST)
 
-        if user.is_superuser and not request.user.is_superuser:
-            return _error_response("INSUFFICIENT_PRIVILEGES", "Only a root superuser can suspend a root superuser account.", status.HTTP_403_FORBIDDEN)
+        if (user.is_superuser or user.is_staff) and not request.user.is_superuser:
+            return _error_response("INSUFFICIENT_PRIVILEGES", "Only a root superuser can suspend an administrator account.", status.HTTP_403_FORBIDDEN)
 
         old_status = user.status
         reason = (request.data.get('reason') or '').strip() or 'Administrative suspension'
@@ -523,9 +548,16 @@ class AdminUserActivateView(APIView):
         if not user:
             return _error_response("NOT_FOUND", "User not found.", status.HTTP_404_NOT_FOUND)
 
+        if (user.is_superuser or user.is_staff) and not request.user.is_superuser:
+            return _error_response("INSUFFICIENT_PRIVILEGES", "Only a root superuser can reactivate an administrator account.", status.HTTP_403_FORBIDDEN)
+
         old_status = user.status
         if old_status == User.AccountStatus.PENDING and not user.is_verified:
-            if not bool(request.data.get('verify_email', False)):
+            try:
+                verify_email = _parse_strict_bool(request.data.get('verify_email', False))
+            except ValueError:
+                verify_email = False
+            if not verify_email:
                 return _error_response(
                     "EMAIL_VERIFICATION_REQUIRED",
                     "Cannot activate a pending unverified user without explicit email verification override.",
@@ -565,7 +597,11 @@ class AdminUserRoleUpdateView(APIView):
         if 'is_staff' not in request.data:
             return _error_response("VALIDATION_ERROR", "Boolean field 'is_staff' is required.", status.HTTP_400_BAD_REQUEST)
 
-        new_is_staff = bool(request.data.get('is_staff'))
+        try:
+            new_is_staff = _parse_strict_bool(request.data.get('is_staff'))
+        except ValueError:
+            return _error_response("VALIDATION_ERROR", "Boolean field 'is_staff' must be true or false.", status.HTTP_400_BAD_REQUEST)
+
         reason = (request.data.get('reason') or '').strip()
         if len(reason) < 5:
             return _error_response("REASON_REQUIRED", "A clear justification (at least 5 characters) is required for platform role changes.", status.HTTP_400_BAD_REQUEST)
@@ -579,10 +615,15 @@ class AdminUserRoleUpdateView(APIView):
         old_is_staff = user.is_staff
         with transaction.atomic():
             user.is_staff = new_is_staff
-            user.save(update_fields=['is_staff'])
+            update_fields = ['is_staff']
+            if not new_is_staff:
+                user.token_version = int(user.token_version or 1) + 1
+                update_fields.append('token_version')
+                UserSession.objects.filter(user=user, is_revoked=False).update(is_revoked=True)
+            user.save(update_fields=update_fields)
 
             log_audit_event(
-                action=AuditLog.ActionCategory.SETTINGS_UPDATE,
+                action=AuditLog.ActionCategory.ADMIN_ROLE_CHANGED,
                 target_type='UserRole',
                 target_id=str(user.id),
                 target_label=user.email,
@@ -925,14 +966,14 @@ class AdminPaymentListView(APIView):
             writer.writerow(['Reference', 'Provider Ref', 'Provider', 'Workspace', 'User Email', 'Amount', 'Currency', 'Status', 'Created At', 'Completed At'])
             for tx in queryset[:1000]:
                 writer.writerow([
-                    tx.reference,
-                    tx.provider_tx_id,
-                    tx.provider,
-                    tx.family.name if tx.family else '',
-                    tx.user.email if tx.user else '',
-                    str(tx.amount),
-                    tx.currency,
-                    tx.status,
+                    _csv_safe(tx.reference),
+                    _csv_safe(tx.provider_tx_id),
+                    _csv_safe(tx.provider),
+                    _csv_safe(tx.family.name if tx.family else ''),
+                    _csv_safe(tx.user.email if tx.user else ''),
+                    _csv_safe(str(tx.amount)),
+                    _csv_safe(tx.currency),
+                    _csv_safe(tx.status),
                     tx.created_at.isoformat(),
                     tx.completed_at.isoformat() if tx.completed_at else '',
                 ])
@@ -1023,7 +1064,10 @@ class AdminPlatformNoticeListCreateView(APIView):
         message = (request.data.get('message') or '').strip()
         notice_type = (request.data.get('notice_type') or PlatformNotice.NoticeType.FEATURE).strip().upper()
         target_audience = (request.data.get('target_audience') or PlatformNotice.Audience.ALL_USERS).strip().upper()
-        is_active = bool(request.data.get('is_active', True))
+        try:
+            is_active = _parse_strict_bool(request.data.get('is_active', True))
+        except ValueError:
+            return _error_response("VALIDATION_ERROR", "Boolean field 'is_active' must be true or false.", status.HTTP_400_BAD_REQUEST)
         raw_sched = request.data.get('scheduled_for')
         scheduled_for = _parse_iso_dt_or_date(str(raw_sched)) if raw_sched else None
 
@@ -1099,7 +1143,10 @@ class AdminPlatformNoticeDetailView(APIView):
             raw_sched = request.data.get('scheduled_for')
             notice.scheduled_for = _parse_iso_dt_or_date(str(raw_sched)) if raw_sched else None
         if 'is_active' in request.data:
-            notice.is_active = bool(request.data.get('is_active'))
+            try:
+                notice.is_active = _parse_strict_bool(request.data.get('is_active'))
+            except ValueError:
+                return _error_response("VALIDATION_ERROR", "Boolean field 'is_active' must be true or false.", status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
             notice.save()
@@ -1182,12 +1229,12 @@ class AdminAuditLogListView(APIView):
             for log in queryset[:1000]:
                 writer.writerow([
                     log.created_at.isoformat(),
-                    log.actor_email,
-                    log.action,
-                    log.target_type,
-                    log.target_label,
-                    log.target_id,
-                    log.ip_address or '',
+                    _csv_safe(log.actor_email),
+                    _csv_safe(log.action),
+                    _csv_safe(log.target_type),
+                    _csv_safe(log.target_label),
+                    _csv_safe(log.target_id),
+                    _csv_safe(log.ip_address or ''),
                 ])
             return response
 
@@ -1247,6 +1294,8 @@ class AdminSupportTicketDetailView(APIView):
 
         if not message_text and not new_status and not assign_self:
             return _error_response("EMPTY_MESSAGE", "Message text or status update is required.", status.HTTP_400_BAD_REQUEST)
+        if new_status and new_status not in [c[0] for c in SupportTicket.Status.choices]:
+            return _error_response("INVALID_STATUS", "Invalid ticket status.", status.HTTP_400_BAD_REQUEST)
 
         msg = None
         old_status = ticket.status
@@ -1264,8 +1313,6 @@ class AdminSupportTicketDetailView(APIView):
                 )
 
             if new_status:
-                if new_status not in [c[0] for c in SupportTicket.Status.choices]:
-                    return _error_response("INVALID_STATUS", "Invalid ticket status.", status.HTTP_400_BAD_REQUEST)
                 old_status = ticket.status
                 ticket.status = new_status
                 if new_status == SupportTicket.Status.RESOLVED and not ticket.resolved_at:
@@ -1361,6 +1408,12 @@ class AdminPlatformSettingsView(APIView):
         })
 
     def post(self, request):
+        if not request.user.is_superuser:
+            return _error_response(
+                "INSUFFICIENT_PRIVILEGES",
+                "Only a Root Superuser can modify global platform settings.",
+                status.HTTP_403_FORBIDDEN,
+            )
         key = (request.data.get('key') or '').strip()
         value = request.data.get('value', {})
         description = (request.data.get('description') or '').strip()
@@ -1380,13 +1433,19 @@ class AdminPlatformSettingsView(APIView):
             if quota_gb < 1 or timeout_h < 1:
                 return _error_response("VALIDATION_ERROR", "Storage quota and session timeout must be at least 1.", status.HTTP_400_BAD_REQUEST)
 
+            try:
+                maint_mode = _parse_strict_bool(value.get('maintenance_mode', False))
+                allow_reg = _parse_strict_bool(value.get('allow_registrations', True))
+            except ValueError:
+                return _error_response("VALIDATION_ERROR", "maintenance_mode and allow_registrations must be booleans.", status.HTTP_400_BAD_REQUEST)
+
             value = {
-                'maintenance_mode': bool(value.get('maintenance_mode', False)),
+                'maintenance_mode': maint_mode,
                 'maintenance_message': str(value.get('maintenance_message') or '').strip() or (
                     'KinKeep is currently undergoing scheduled platform maintenance. '
                     'Family archives are safe and access will resume shortly.'
                 ),
-                'allow_registrations': bool(value.get('allow_registrations', True)),
+                'allow_registrations': allow_reg,
                 'default_storage_quota_gb': quota_gb,
                 'session_timeout_hours': timeout_h,
             }
@@ -1466,7 +1525,12 @@ class AdminSuccessionReviewView(APIView):
     permission_classes = [IsPlatformSuperAdmin]
 
     def post(self, request, request_id):
-        approve = bool(request.data.get('approve', True))
+        if 'approve' not in request.data:
+            return _error_response("VALIDATION_ERROR", "Boolean field 'approve' is required.", status.HTTP_400_BAD_REQUEST)
+        try:
+            approve = _parse_strict_bool(request.data.get('approve'))
+        except ValueError:
+            return _error_response("VALIDATION_ERROR", "Boolean field 'approve' must be true or false.", status.HTTP_400_BAD_REQUEST)
         review_note = request.data.get('review_note', '')
         try:
             sr = platform_admin_review_succession_request(

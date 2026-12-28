@@ -1,12 +1,14 @@
 import uuid
 from django.conf import settings
+from django.db import transaction
+from django.db.models import F
 from rest_framework import status, permissions
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
-from apps.families.permissions import IsFamilyMember, IsFamilyAdmin
+from apps.families.permissions import IsFamilyMember, IsFamilyAdmin, has_family_permission
 from apps.common.responses import success_response
 from apps.events.models import Event
 from apps.guest_uploads.models import EventQRToken
@@ -47,6 +49,11 @@ class EventQRTokenManageView(APIView):
     @extend_schema(request=CreateQRTokenSerializer)
     def post(self, request, event_id, id=None, slug=None):
         """Generates a new cryptographic QR code token for table tents / attendee posters."""
+        if not has_family_permission(request.family_membership, 'events.manage'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Your role cannot generate event QR upload tokens."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         family = request.family
         fam_settings = family.settings or {}
         if str(fam_settings.get('privacy') or '').upper() == 'STRICT_PRIVATE' or fam_settings.get('allow_guest_uploads') is False:
@@ -107,6 +114,7 @@ class EventQRTokenRevokeView(APIView):
 class PublicQRInspectView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'public_guest'
 
     def get(self, request, raw_token):
         """Publicly inspects an event QR code for guests without an account."""
@@ -124,6 +132,7 @@ class PublicQRInspectView(APIView):
 class PublicGuestSessionStartView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'public_guest'
 
     @extend_schema(request=GuestSessionInitSerializer)
     def post(self, request):
@@ -165,6 +174,7 @@ class PublicGuestSessionStartView(APIView):
 class PublicGuestUploadView(APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
+    throttle_scope = 'public_guest'
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     @extend_schema(request=GuestMemoryUploadSerializer)
@@ -253,25 +263,30 @@ class PublicGuestUploadView(APIView):
         )
 
         caption = raw_caption or f"Photo by {session.guest_nickname}"
-        memory = Memory.objects.create(
-            family=family,
-            media_asset_id=media_asset_id,
-            title=caption[:100],
-            description=caption,
-            media_type=media_type,
-            media_url=media_url,
-            thumbnail_url=thumbnail_url,
-            event=event,
-            taken_at=event.start_datetime.date() if event.start_datetime else None,
-            taken_year=event.start_datetime.year if event.start_datetime else None,
-            location_name=event.location_name or '',
-            status=memory_status,
-            moderation_status=moderation_status,
-            guest_session=session
-        )
-
-        session.qr_token.uploads_count += 1
-        session.qr_token.save(update_fields=['uploads_count'])
+        with transaction.atomic():
+            locked_qr = EventQRToken.objects.select_for_update().get(id=session.qr_token_id)
+            if locked_qr.is_revoked or locked_qr.uploads_count >= locked_qr.max_uploads:
+                return Response(
+                    {"success": False, "error": {"code": "UPLOAD_LIMIT_REACHED", "message": "This QR code has reached its upload limit or been revoked."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            memory = Memory.objects.create(
+                family=family,
+                media_asset_id=media_asset_id,
+                title=caption[:100],
+                description=caption,
+                media_type=media_type,
+                media_url=media_url,
+                thumbnail_url=thumbnail_url,
+                event=event,
+                taken_at=event.start_datetime.date() if event.start_datetime else None,
+                taken_year=event.start_datetime.year if event.start_datetime else None,
+                location_name=event.location_name or '',
+                status=memory_status,
+                moderation_status=moderation_status,
+                guest_session=session
+            )
+            EventQRToken.objects.filter(id=locked_qr.id).update(uploads_count=F('uploads_count') + 1)
 
         from apps.families.models import FamilyRole
         from apps.notifications.models import Notification

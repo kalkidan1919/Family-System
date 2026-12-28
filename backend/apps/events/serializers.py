@@ -48,10 +48,20 @@ class EventSerializer(serializers.ModelSerializer):
     def get_host(self, obj):
         if not obj.created_by:
             return None
+        request = self.context.get('request')
+        membership = getattr(request, 'family_membership', None) if request else None
+        include_email = True
+        if membership:
+            from apps.families.permissions import has_family_permission
+            include_email = (
+                has_family_permission(membership, 'members.view')
+                or has_family_permission(membership, 'events.manage')
+                or obj.created_by_id == getattr(request.user, 'id', None)
+            )
         return {
             "id": str(obj.created_by.id),
             "full_name": obj.created_by.full_name or obj.created_by.email,
-            "email": obj.created_by.email,
+            "email": obj.created_by.email if include_email else None,
         }
 
     def get_host_name(self, obj):
@@ -60,7 +70,25 @@ class EventSerializer(serializers.ModelSerializer):
         return ""
 
     def get_host_email(self, obj):
-        return obj.created_by.email if obj.created_by else ""
+        if not obj.created_by:
+            return ""
+        request = self.context.get('request')
+        membership = getattr(request, 'family_membership', None) if request else None
+        if membership:
+            from apps.families.permissions import has_family_permission
+            if not (
+                has_family_permission(membership, 'members.view')
+                or has_family_permission(membership, 'events.manage')
+                or obj.created_by_id == getattr(request.user, 'id', None)
+            ):
+                return ""
+        return obj.created_by.email
+
+    def to_representation(self, instance):
+        from apps.media_storage.object_store import sign_media_url
+        data = super().to_representation(instance)
+        data['cover_image_url'] = sign_media_url(data.get('cover_image_url'))
+        return data
 
     def get_guest_count(self, obj):
         return obj.guests.count()
@@ -131,6 +159,14 @@ class EventGuestSerializer(serializers.ModelSerializer):
             'invitation_sent_at', 'responded_at', 'created_at'
         ]
         read_only_fields = ['id', 'event_id', 'invitation_sent_at', 'created_at']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self.context.get('include_guest_pii', True):
+            data['email'] = None
+            data['phone_number'] = ''
+            data['dietary_notes'] = ''
+        return data
 
 
 class EventGuestbookEntrySerializer(serializers.ModelSerializer):

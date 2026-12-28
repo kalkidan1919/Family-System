@@ -22,12 +22,14 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [nextPath, setNextPath] = useState<string | null>(null);
+  const [twoFactorChallenge, setTwoFactorChallenge] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState("");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const nextParam = params.get("next");
-    if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
+    if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") && !nextParam.startsWith("/\\")) {
       setNextPath(nextParam);
     }
     const emailParam = params.get("email");
@@ -41,10 +43,15 @@ export default function LoginPage() {
     setErrorMsg(null);
     setLoading(true);
 
-    const res = await apiRequest("/api/v1/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password, remember_me: rememberMe }),
-    });
+    const res = twoFactorChallenge
+      ? await apiRequest("/api/v1/auth/2fa/verify", {
+          method: "POST",
+          body: JSON.stringify({ challenge_token: twoFactorChallenge, code: totpCode.trim() }),
+        })
+      : await apiRequest("/api/v1/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password, remember_me: rememberMe }),
+        });
 
     setLoading(false);
 
@@ -55,6 +62,12 @@ export default function LoginPage() {
         return;
       }
       setErrorMsg(tr(res.error?.message || "Incorrect email or password. Please try again."));
+      return;
+    }
+
+    if (res.data?.requires_2fa && res.data?.challenge_token) {
+      setTwoFactorChallenge(res.data.challenge_token);
+      setTotpCode("");
       return;
     }
 
@@ -105,72 +118,108 @@ export default function LoginPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Email Address */}
-        <div>
-          <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#E4E4E7] mb-1.5">
-            {t("auth.emailLabel", "Email Address")}
-          </label>
-          <div className="relative">
-            <Mail className="w-4 h-4 text-[#A89F91] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t("auth.emailPlaceholder", "you@example.com")}
-              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#D5C9B8] dark:border-[#2D2D34] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58]/80 focus:border-[#C18B58] bg-[#FAF8F5]/60 dark:bg-[#101013] transition-all"
-            />
-          </div>
-        </div>
-
-        {/* Password */}
-        <div>
-          <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#E4E4E7] mb-1.5">
-            {t("auth.passwordLabel", "Password")}
-          </label>
-          <div className="relative">
-            <Lock className="w-4 h-4 text-[#A89F91] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type={showPassword ? "text" : "password"}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#D5C9B8] dark:border-[#2D2D34] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58]/80 focus:border-[#C18B58] bg-[#FAF8F5]/60 dark:bg-[#101013] transition-all"
-            />
+        {twoFactorChallenge ? (
+          <div className="space-y-3">
+            <div className="p-3 rounded-xl bg-[#FAF5EE] dark:bg-[#1E1A14] border border-[#EAE3D6] dark:border-[#34302A] text-xs text-[#5A5A5A] dark:text-[#D4D4D8]">
+              {tr("Enter the 6-digit verification code from your authenticator app to complete sign-in.")}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#E4E4E7] mb-1.5">
+                {tr("Authenticator Code")}
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={8}
+                required
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                placeholder="123456"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#D5C9B8] dark:border-[#2D2D34] text-sm tracking-widest text-center text-[#2B2B2B] dark:text-[#FAFAFA] bg-[#FAF8F5]/60 dark:bg-[#101013] focus:outline-none focus:ring-2 focus:ring-[#C18B58]/80 focus:border-[#C18B58]"
+              />
+            </div>
             <button
               type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? tr("Hide password") : tr("Show password")}
-              aria-pressed={showPassword}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] hover:bg-[#EAE3D6]/40 dark:hover:bg-[#242429] transition-colors"
+              onClick={() => {
+                setTwoFactorChallenge(null);
+                setTotpCode("");
+                setErrorMsg(null);
+              }}
+              className="text-xs font-semibold text-[#C18B58] hover:underline"
             >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              {tr("Back to password sign-in")}
             </button>
           </div>
-        </div>
+        ) : (
+          <>
+            {/* Email Address */}
+            <div>
+              <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#E4E4E7] mb-1.5">
+                {t("auth.emailLabel", "Email Address")}
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-[#A89F91] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t("auth.emailPlaceholder", "you@example.com")}
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#D5C9B8] dark:border-[#2D2D34] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58]/80 focus:border-[#C18B58] bg-[#FAF8F5]/60 dark:bg-[#101013] transition-all"
+                />
+              </div>
+            </div>
 
-        {/* Remember Me & Forgot Password Row */}
-        <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center space-x-2">
-            <input
-              id="remember"
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
-            />
-            <label htmlFor="remember" className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
-              {tr("Remember Me")}
-            </label>
-          </div>
-          <Link
-            href="/forgot-password"
-            className="text-xs font-semibold text-[#C18B58] hover:underline"
-          >
-            {t("auth.forgotPassword", "Forgot password?")}
-          </Link>
-        </div>
+            {/* Password */}
+            <div>
+              <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#E4E4E7] mb-1.5">
+                {t("auth.passwordLabel", "Password")}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#A89F91] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#D5C9B8] dark:border-[#2D2D34] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58]/80 focus:border-[#C18B58] bg-[#FAF8F5]/60 dark:bg-[#101013] transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? tr("Hide password") : tr("Show password")}
+                  aria-pressed={showPassword}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] hover:bg-[#EAE3D6]/40 dark:hover:bg-[#242429] transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Remember Me & Forgot Password Row */}
+            <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center space-x-2">
+                <input
+                  id="remember"
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                />
+                <label htmlFor="remember" className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
+                  {tr("Remember Me")}
+                </label>
+              </div>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-[#C18B58] hover:underline"
+              >
+                {t("auth.forgotPassword", "Forgot password?")}
+              </Link>
+            </div>
+          </>
+        )}
 
         {/* Sign In Button */}
         <button
