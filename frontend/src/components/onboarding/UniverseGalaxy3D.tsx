@@ -17,8 +17,9 @@ import {
   QrCode,
   ShieldCheck,
 } from "lucide-react";
-import RealQRCode from "@/components/events/RealQRCode";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { KinshipNodeMicroGraph } from "./KinshipNodeMicroGraph";
+import { EventQrScanVaultDemo } from "./EventQrScanVaultDemo";
 
 interface OrbitPlanet {
   id: string;
@@ -242,7 +243,7 @@ export function UniverseGalaxy3D() {
     <section
       id="features"
       ref={sectionRef}
-      className="relative bg-gradient-to-b from-[#17110C] via-[#120D09] to-[#17110C] text-white py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center overflow-hidden scroll-mt-16 md:snap-start"
+      className="relative bg-gradient-to-b from-[#17110C] via-[#120D09] to-[#17110C] text-white py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center overflow-hidden scroll-mt-16"
     >
       <motion.div
         initial={shouldReduceMotion ? false : { opacity: 0, y: 34, scale: 0.96 }}
@@ -389,24 +390,7 @@ export function UniverseGalaxy3D() {
                 {/* Feature-Specific Visual Overlay (Minimal Text, Visual First!) */}
                 <div className="absolute bottom-4 left-4 right-4">
                   {activePlanet.id === "tree" && (
-                    <div className="rounded-2xl bg-black/65 backdrop-blur-md border border-white/15 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-xs text-white">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#C18B58]/30 border border-[#C18B58]/60">
-                          {tr("Gen 1")}
-                        </span>
-                        <span className="text-[#E4BD88]">→</span>
-                        <span className="px-2.5 py-1 rounded-lg bg-[#C18B58]/30 border border-[#C18B58]/60">
-                          {tr("Gen 2")}
-                        </span>
-                        <span className="text-[#E4BD88]">→</span>
-                        <span className="px-2.5 py-1 rounded-lg bg-[#C18B58] text-white font-bold">
-                          ∞
-                        </span>
-                      </div>
-                      <span className="text-[11px] text-[#EADBC8]">
-                        {tr("Parents · Spouses · Uncles · Aunts")}
-                      </span>
-                    </div>
+                    <KinshipNodeMicroGraph compact darkSurface />
                   )}
 
                   {activePlanet.id === "heritage" && (
@@ -455,19 +439,7 @@ export function UniverseGalaxy3D() {
                   )}
 
                   {activePlanet.id === "events" && (
-                    <div className="rounded-2xl bg-black/65 backdrop-blur-md border border-white/15 p-3.5 flex items-center gap-4">
-                      <div className="rounded-xl bg-white p-1.5 shrink-0">
-                        <RealQRCode value="https://kinkeep.app/events/rsvp/demo" size={62} />
-                      </div>
-                      <div className="space-y-1">
-                        <p className="font-serif text-sm font-semibold text-white">
-                          {tr("Meskel Reunion · Meskerem 17")}
-                        </p>
-                        <p className="text-[11px] text-[#EADBC8]">
-                          {tr("Gregorian ⇄ Ethiopian · Scan to Upload")}
-                        </p>
-                      </div>
-                    </div>
+                    <EventQrScanVaultDemo compact darkSurface />
                   )}
 
                   {activePlanet.id === "workspace" && (
