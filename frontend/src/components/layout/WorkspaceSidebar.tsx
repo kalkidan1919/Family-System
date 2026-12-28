@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   GitFork,
   Users,
+  MessageSquare,
   Scroll,
   Clock,
   Calendar,
@@ -73,6 +74,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
     { name: t("nav.dashboard"), href: `/${familySlug}/dashboard`, icon: LayoutDashboard, visible: true },
     { name: t("nav.familyTree"), href: `/${familySlug}/tree`, icon: GitFork, visible: true },
     { name: t("nav.members"), href: `/${familySlug}/members`, icon: Users, visible: !access.loading && access.canViewMembers },
+    { name: tr("Family Chat"), href: `/${familySlug}/chat`, icon: MessageSquare, visible: true },
     {
       name: tr("Heritage & Stories"),
       href: `/${familySlug}/heritage`,

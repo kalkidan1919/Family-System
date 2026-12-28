@@ -1,0 +1,693 @@
+from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from rest_framework import permissions, status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.common.responses import success_response
+from apps.families.models import Family, FamilyMembership
+from apps.families.permissions import (
+    IsFamilyMember,
+    is_family_manager,
+    is_steward_equivalent,
+)
+from apps.media_storage.models import MediaAsset
+from apps.media_storage.object_store import (
+    is_authorized_family_media_request,
+    open_storage_response,
+)
+from apps.media_storage.services import (
+    delete_media_asset_and_file,
+    save_uploaded_media_file,
+)
+from apps.messaging.models import FamilyChatGroup, FamilyChatMember, FamilyChatMessage
+from apps.messaging.serializers import (
+    FamilyChatGroupSerializer,
+    FamilyChatMemberSerializer,
+    FamilyChatMessageSerializer,
+)
+from apps.messaging.services import (
+    create_family_chat_group,
+    ensure_default_family_chat_group,
+    is_group_admin_user,
+)
+
+
+def _get_active_family_group(family: Family, group_id):
+    return FamilyChatGroup.objects.filter(
+        id=group_id,
+        family=family,
+        is_active=True,
+    ).select_related('created_by').first()
+
+
+def _get_group_membership(group: FamilyChatGroup, user):
+    return FamilyChatMember.objects.filter(group=group, user=user).first()
+
+
+def _can_admin_group(group: FamilyChatGroup, family_membership: FamilyMembership, user) -> bool:
+    return is_group_admin_user(group, user) or is_steward_equivalent(family_membership)
+
+
+def _build_family_roster_payload(family: Family) -> list[dict]:
+    memberships = FamilyMembership.objects.filter(
+        family=family,
+        status=FamilyMembership.MembershipStatus.ACTIVE,
+    ).select_related('user', 'role').order_by('joined_at')
+    return [
+        {
+            'user_id': str(m.user_id),
+            'full_name': m.user.full_name or m.user.email,
+            'email': m.user.email,
+            'avatar_url': '',
+            'family_role': m.role.name,
+            'family_role_code': m.role.code,
+        }
+        for m in memberships
+    ]
+
+
+class ChatGroupListCreateView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, id=None, slug=None):
+        """
+        Lists common/custom family chat groups the caller belongs to.
+        Auto-initializes the default 'Family Circle' group on first access so the workspace creator
+        is automatically Group Admin.
+        """
+        family = request.family
+        ensure_default_family_chat_group(family, actor=request.user)
+
+        my_memberships = FamilyChatMember.objects.filter(
+            group__family=family,
+            group__is_active=True,
+            user=request.user,
+        ).select_related('group', 'group__created_by')
+
+        my_member_map = {str(m.group_id): m for m in my_memberships}
+        groups = [m.group for m in my_memberships]
+        groups.sort(key=lambda g: (not g.is_default, g.created_at))
+
+        can_create_group = (
+            is_family_manager(request.family_membership)
+            or any(m.role == FamilyChatMember.MemberRole.ADMIN for m in my_memberships)
+        )
+
+        serializer = FamilyChatGroupSerializer(
+            groups,
+            many=True,
+            context={'request': request, 'my_member_map': my_member_map},
+        )
+        return success_response(
+            data={
+                'groups': serializer.data,
+                'can_create_group': can_create_group,
+                'family_roster': _build_family_roster_payload(family),
+            }
+        )
+
+    def post(self, request, id=None, slug=None):
+        """Creates a new family chat group and assigns the creator as Group Admin."""
+        family = request.family
+        has_any_group_admin = FamilyChatMember.objects.filter(
+            group__family=family,
+            user=request.user,
+            role=FamilyChatMember.MemberRole.ADMIN,
+        ).exists()
+        if not (is_family_manager(request.family_membership) or has_any_group_admin):
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "FORBIDDEN",
+                        "message": "Only the Family Owner, Family Admin, or a Group Admin can create a group chat.",
+                    },
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        name = str(request.data.get('name') or '').strip()
+        if not name:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Group name is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(name) > 120:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Group name cannot exceed 120 characters."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        description = str(request.data.get('description') or '').strip()[:500]
+        member_ids = request.data.get('member_ids') or []
+        if not isinstance(member_ids, list):
+            member_ids = []
+
+        group = create_family_chat_group(
+            family=family,
+            creator=request.user,
+            name=name,
+            description=description,
+            initial_user_ids=member_ids,
+        )
+        my_m = _get_group_membership(group, request.user)
+        return success_response(
+            data=FamilyChatGroupSerializer(
+                group,
+                context={'request': request, 'my_member_map': {str(group.id): my_m}},
+            ).data,
+            message=f"Group '{group.name}' created.",
+            status_code=status.HTTP_201_CREATED,
+        )
+
+
+class ChatGroupDetailView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, group_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        my_m = _get_group_membership(group, request.user)
+        if not my_m:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "You are not a member of this group chat."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        role_map = {
+            str(m.user_id): m.role.name
+            for m in FamilyMembership.objects.filter(
+                family=request.family,
+                status=FamilyMembership.MembershipStatus.ACTIVE,
+            ).select_related('role')
+        }
+        members_qs = group.members.select_related('user').all()
+        return success_response(
+            data={
+                'group': FamilyChatGroupSerializer(
+                    group,
+                    context={'request': request, 'my_member_map': {str(group.id): my_m}},
+                ).data,
+                'members': FamilyChatMemberSerializer(
+                    members_qs,
+                    many=True,
+                    context={'family_role_map': role_map},
+                ).data,
+            }
+        )
+
+    def patch(self, request, group_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not _can_admin_group(group, request.family_membership, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only a Group Admin can update group settings."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        update_fields = []
+        if 'name' in request.data:
+            name = str(request.data.get('name') or '').strip()
+            if not name:
+                return Response(
+                    {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Group name cannot be empty."}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            group.name = name[:120]
+            update_fields.append('name')
+
+        if 'description' in request.data:
+            group.description = str(request.data.get('description') or '').strip()[:500]
+            update_fields.append('description')
+
+        if update_fields:
+            group.save(update_fields=update_fields + ['updated_at'])
+
+        my_m = _get_group_membership(group, request.user)
+        return success_response(
+            data=FamilyChatGroupSerializer(
+                group,
+                context={'request': request, 'my_member_map': {str(group.id): my_m} if my_m else {}},
+            ).data,
+            message="Group updated.",
+        )
+
+    def delete(self, request, group_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not _can_admin_group(group, request.family_membership, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only a Group Admin can delete this group."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if group.is_default:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "The default Family Circle group cannot be deleted."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        group.is_active = False
+        group.save(update_fields=['is_active', 'updated_at'])
+        return success_response(message="Group archived.")
+
+
+class ChatGroupMemberManageView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def get(self, request, group_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not _get_group_membership(group, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "You are not a member of this group chat."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        role_map = {
+            str(m.user_id): m.role.name
+            for m in FamilyMembership.objects.filter(
+                family=request.family,
+                status=FamilyMembership.MembershipStatus.ACTIVE,
+            ).select_related('role')
+        }
+        return success_response(
+            data=FamilyChatMemberSerializer(
+                group.members.select_related('user').all(),
+                many=True,
+                context={'family_role_map': role_map},
+            ).data
+        )
+
+    def post(self, request, group_id, id=None, slug=None):
+        """Adds an active relative from this family into the group chat (Group Admin only)."""
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not _can_admin_group(group, request.family_membership, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only a Group Admin can add members to this group."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        user_id = request.data.get('user_id')
+        if not user_id:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "user_id is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        target_membership = FamilyMembership.objects.filter(
+            family=request.family,
+            user_id=user_id,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        ).select_related('user', 'role').first()
+        if not target_membership:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "User is not an active member of this family workspace."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        role = str(request.data.get('role') or FamilyChatMember.MemberRole.MEMBER).upper()
+        if role not in (FamilyChatMember.MemberRole.ADMIN, FamilyChatMember.MemberRole.MEMBER):
+            role = FamilyChatMember.MemberRole.MEMBER
+
+        member, created = FamilyChatMember.objects.get_or_create(
+            group=group,
+            user=target_membership.user,
+            defaults={'role': role, 'added_by': request.user},
+        )
+        if not created:
+            return Response(
+                {"success": False, "error": {"code": "ALREADY_MEMBER", "message": "Relative is already in this group chat."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return success_response(
+            data=FamilyChatMemberSerializer(
+                member,
+                context={'family_role_map': {str(target_membership.user_id): target_membership.role.name}},
+            ).data,
+            message=f"{target_membership.user.full_name or target_membership.user.email} added to {group.name}.",
+            status_code=status.HTTP_201_CREATED,
+        )
+
+
+class ChatGroupMemberDetailView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def patch(self, request, group_id, member_id, id=None, slug=None):
+        """Promotes or demotes a group member's admin status (Group Admin only)."""
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not _can_admin_group(group, request.family_membership, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only a Group Admin can update member roles."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        member = FamilyChatMember.objects.filter(id=member_id, group=group).select_related('user').first()
+        if not member:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Group member not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        new_role = str(request.data.get('role') or '').upper()
+        if new_role not in (FamilyChatMember.MemberRole.ADMIN, FamilyChatMember.MemberRole.MEMBER):
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Role must be ADMIN or MEMBER."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if (
+            member.role == FamilyChatMember.MemberRole.ADMIN
+            and new_role == FamilyChatMember.MemberRole.MEMBER
+            and FamilyChatMember.objects.filter(group=group, role=FamilyChatMember.MemberRole.ADMIN).count() <= 1
+        ):
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "A group must keep at least one Group Admin."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        member.role = new_role
+        member.save(update_fields=['role'])
+        return success_response(
+            data=FamilyChatMemberSerializer(member).data,
+            message="Group member role updated.",
+        )
+
+    def delete(self, request, group_id, member_id, id=None, slug=None):
+        """Removes a member from the group chat (Group Admin or self leaving when not sole admin)."""
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        member = FamilyChatMember.objects.filter(id=member_id, group=group).select_related('user').first()
+        if not member:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Group member not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        is_self = member.user_id == request.user.id
+        if not is_self and not _can_admin_group(group, request.family_membership, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only a Group Admin can remove relatives from this group."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if (
+            member.role == FamilyChatMember.MemberRole.ADMIN
+            and FamilyChatMember.objects.filter(group=group, role=FamilyChatMember.MemberRole.ADMIN).count() <= 1
+        ):
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Assign another Group Admin before removing the last Group Admin."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        removed_name = member.user.full_name or member.user.email
+        member.delete()
+        return success_response(message=f"{removed_name} removed from {group.name}.")
+
+
+class ChatMessageListCreateView(APIView):
+    permission_classes = [IsFamilyMember]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request, group_id, id=None, slug=None):
+        """Lists messages in the group chat (chronological) and marks caller's read receipt."""
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        my_m = _get_group_membership(group, request.user)
+        if not my_m:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "You are not a member of this group chat."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        qs = group.messages.filter(is_deleted=False).select_related(
+            'sender', 'media_asset', 'reply_to', 'reply_to__sender'
+        )
+        q = (request.query_params.get('q') or '').strip()
+        if q:
+            qs = qs.filter(Q(text__icontains=q) | Q(attachment_name__icontains=q))
+
+        after_raw = (request.query_params.get('after') or '').strip()
+        if after_raw:
+            dt = parse_datetime(after_raw)
+            if dt is not None:
+                qs = qs.filter(created_at__gt=dt)
+
+        messages_list = list(qs.order_by('-created_at')[:120])
+        messages_list.reverse()
+
+        my_m.last_read_at = timezone.now()
+        my_m.save(update_fields=['last_read_at'])
+
+        chat_role_map = {
+            str(m.user_id): m.role
+            for m in group.members.all()
+        }
+        serializer = FamilyChatMessageSerializer(
+            messages_list,
+            many=True,
+            context={'request': request, 'family': request.family, 'chat_role_map': chat_role_map},
+        )
+        return success_response(data=serializer.data)
+
+    def post(self, request, group_id, id=None, slug=None):
+        """Sends a text message and/or attachment into the group chat."""
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        my_m = _get_group_membership(group, request.user)
+        if not my_m:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only group members can send messages."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        text = str(request.data.get('text') or '').strip()
+        file_obj = request.FILES.get('file')
+        if not text and not file_obj:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Write a message or attach a file to send."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(text) > 4000:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Message cannot exceed 4000 characters."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        reply_to = None
+        reply_to_id = request.data.get('reply_to_id')
+        if reply_to_id:
+            reply_to = FamilyChatMessage.objects.filter(
+                id=reply_to_id, group=group, is_deleted=False
+            ).first()
+
+        media_asset = None
+        attachment_name = ''
+        attachment_type = FamilyChatMessage.AttachmentType.NONE
+        attachment_mime = ''
+        attachment_size = 0
+
+        if file_obj:
+            try:
+                media_asset = save_uploaded_media_file(
+                    family=request.family,
+                    file_obj=file_obj,
+                    user=request.user,
+                )
+            except ValueError as exc:
+                err_msg = str(exc)
+                err_code = "STORAGE_QUOTA_EXCEEDED" if "quota exceeded" in err_msg.lower() else "VALIDATION_ERROR"
+                return Response(
+                    {"success": False, "error": {"code": err_code, "message": err_msg}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            attachment_name = media_asset.file_name
+            attachment_type = media_asset.media_type
+            attachment_mime = media_asset.mime_type
+            attachment_size = media_asset.file_size_bytes
+
+        with transaction.atomic():
+            msg = FamilyChatMessage.objects.create(
+                group=group,
+                sender=request.user,
+                text=text,
+                media_asset=media_asset,
+                attachment_name=attachment_name,
+                attachment_type=attachment_type,
+                attachment_mime=attachment_mime,
+                attachment_size=attachment_size,
+                reply_to=reply_to,
+            )
+            my_m.last_read_at = msg.created_at
+            my_m.save(update_fields=['last_read_at'])
+            group.updated_at = timezone.now()
+            group.save(update_fields=['updated_at'])
+
+        chat_role_map = {str(m.user_id): m.role for m in group.members.all()}
+        return success_response(
+            data=FamilyChatMessageSerializer(
+                msg,
+                context={'request': request, 'family': request.family, 'chat_role_map': chat_role_map},
+            ).data,
+            message="Message sent.",
+            status_code=status.HTTP_201_CREATED,
+        )
+
+
+class ChatMessageDetailView(APIView):
+    permission_classes = [IsFamilyMember]
+
+    def patch(self, request, group_id, message_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        msg = FamilyChatMessage.objects.filter(
+            id=message_id, group=group, is_deleted=False
+        ).select_related('sender', 'media_asset').first()
+        if not msg:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Message not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if msg.sender_id != request.user.id:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the sender can edit a message."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        new_text = str(request.data.get('text') or '').strip()
+        if not new_text and not msg.media_asset_id:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Message text cannot be empty."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        msg.text = new_text[:4000]
+        msg.edited_at = timezone.now()
+        msg.save(update_fields=['text', 'edited_at'])
+        chat_role_map = {str(m.user_id): m.role for m in group.members.all()}
+        return success_response(
+            data=FamilyChatMessageSerializer(
+                msg,
+                context={'request': request, 'family': request.family, 'chat_role_map': chat_role_map},
+            ).data,
+            message="Message updated.",
+        )
+
+    def delete(self, request, group_id, message_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        msg = FamilyChatMessage.objects.filter(
+            id=message_id, group=group, is_deleted=False
+        ).select_related('media_asset').first()
+        if not msg:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Message not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if msg.sender_id != request.user.id and not _can_admin_group(group, request.family_membership, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the sender or a Group Admin can delete this message."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        with transaction.atomic():
+            asset = msg.media_asset
+            msg.is_deleted = True
+            msg.text = ''
+            msg.media_asset = None
+            msg.save(update_fields=['is_deleted', 'text', 'media_asset'])
+            if asset:
+                delete_media_asset_and_file(asset)
+
+        return success_response(message="Message deleted.")
+
+
+class ChatMediaServeView(APIView):
+    """
+    Streams shared group chat attachments after checking family membership or signed ?sig= URL token.
+    Allows browser <img> and <audio> elements to load chat media safely across environments.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, asset_id, id=None, slug=None):
+        family = (
+            Family.objects.filter(slug=slug).first()
+            if slug
+            else Family.objects.filter(id=id).first()
+        )
+        if not family or not is_authorized_family_media_request(request, family):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Not authorized to view this attachment."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        msg = FamilyChatMessage.objects.filter(
+            group__family=family,
+            media_asset_id=asset_id,
+            is_deleted=False,
+        ).select_related('media_asset', 'group').first()
+        if not msg or not msg.media_asset:
+            raise Http404("Chat attachment not found.")
+
+        if request.user and getattr(request.user, 'is_authenticated', False):
+            if not FamilyChatMember.objects.filter(group=msg.group, user=request.user).exists():
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Only members of this group chat can view its attachments."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        asset: MediaAsset = msg.media_asset
+        return open_storage_response(
+            asset.storage_key,
+            content_type=asset.mime_type or 'application/octet-stream',
+            range_header=request.headers.get('Range'),
+            is_private=True,
+            bucket_name=asset.storage_bucket if asset.storage_bucket != 'local-media-vault' else None,
+        )

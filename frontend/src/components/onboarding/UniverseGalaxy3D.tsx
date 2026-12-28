@@ -87,8 +87,8 @@ const ORBIT_PLANETS: OrbitPlanet[] = [
   {
     id: "chat",
     title: "Family Chat",
-    badge: "Coming Soon",
-    isSoon: true,
+    badge: "Live Feature",
+    isSoon: false,
     icon: MessageSquare,
     image: "/assets/onboarding/family-chat-scene.jpg",
     imageAlt: "Ethiopian mother and daughter smiling together over a phone message circle",
@@ -242,25 +242,25 @@ export function UniverseGalaxy3D() {
     <section
       id="features"
       ref={sectionRef}
-      className="relative bg-gradient-to-b from-[#17110C] via-[#120D09] to-[#17110C] text-white py-20 sm:py-28 overflow-hidden scroll-mt-16"
+      className="relative bg-gradient-to-b from-[#17110C] via-[#120D09] to-[#17110C] text-white py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center overflow-hidden scroll-mt-16"
     >
       <motion.div
         style={shouldReduceMotion ? undefined : { scale: stageScale }}
-        className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
+        className="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
       >
         {/* Minimal Cosmic Section Title (clean direct hierarchy, no repetitive eyebrow) */}
-        <div className="mb-10 max-w-2xl">
-          <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-balance">
+        <div className="mb-5 max-w-2xl">
+          <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-balance">
             {tr("Click an orbiting planet to explore.")}
           </h2>
         </div>
 
         {/* SPLIT GALAXY LAYOUT: Left = Interactive Planetary Ring | Right = Visual Image Card */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center rounded-3xl border border-[#C18B58]/25 bg-[#0F0B08]/95 p-5 sm:p-8 shadow-[0_28px_72px_rgba(0,0,0,0.55)]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center rounded-3xl border border-[#C18B58]/25 bg-[#0F0B08]/95 p-4 sm:p-6 shadow-[0_28px_72px_rgba(0,0,0,0.55)]">
           {/* LEFT SIDE: 3D Heritage Galaxy + Circular Orbital Feature Planets */}
           <div className="lg:col-span-5 flex flex-col items-center">
             {/* Circular Orbital Canvas Stage */}
-            <div className="relative w-full max-w-[400px] aspect-square flex items-center justify-center">
+            <div className="relative w-full max-w-[300px] sm:max-w-[330px] aspect-square flex items-center justify-center">
               {webglReady && (
                 <div
                   ref={canvasRef}
@@ -353,7 +353,7 @@ export function UniverseGalaxy3D() {
                 animate={{ opacity: 1, scale: 1, x: 0 }}
                 exit={{ opacity: 0, scale: 0.98, x: -8 }}
                 transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-                className="relative aspect-[4/3] sm:aspect-[16/11] w-full rounded-3xl overflow-hidden border border-[#C18B58]/45 bg-[#19130E] shadow-2xl"
+                className="relative aspect-[16/10] max-h-[380px] w-full rounded-3xl overflow-hidden border border-[#C18B58]/45 bg-[#19130E] shadow-2xl"
               >
                 <Image
                   src={activePlanet.image}
@@ -479,10 +479,10 @@ export function UniverseGalaxy3D() {
                   )}
 
                   {activePlanet.id === "chat" && (
-                    <div className="rounded-2xl bg-black/70 backdrop-blur-md border border-amber-300/35 p-3.5 space-y-2">
-                      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-amber-300 font-semibold">
+                    <div className="rounded-2xl bg-black/70 backdrop-blur-md border border-[#C18B58]/45 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#E4BD88] font-semibold">
                         <span># {tr("Family Circle")}</span>
-                        <span>{tr("Planned Preview")}</span>
+                        <span>{tr("Admin & Media Sharing")}</span>
                       </div>
                       <div className="flex flex-col gap-1.5 text-xs">
                         <div className="self-start rounded-xl bg-white/15 px-3 py-1.5 text-white">

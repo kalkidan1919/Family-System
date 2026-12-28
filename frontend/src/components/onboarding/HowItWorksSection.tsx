@@ -55,22 +55,22 @@ export function HowItWorksSection() {
     <section
       id="how-it-works"
       ref={sectionRef}
-      className="bg-white dark:bg-[#111115] py-20 sm:py-28 border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16 overflow-hidden"
+      className="bg-white dark:bg-[#111115] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16 overflow-hidden"
     >
       <motion.div
         style={shouldReduceMotion ? undefined : { y: sectionY }}
-        className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
+        className="max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
       >
-        <div className="max-w-2xl mb-12">
-          <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
+        <div className="max-w-2xl mb-6">
+          <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
             {tr("Three steps from gathering to archive.")}
           </h2>
         </div>
 
         {/* Authored Interactive Split Stage (No cookie-cutter card grid) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
           {/* Left: Interactive Step Selector */}
-          <div className="lg:col-span-5 space-y-3">
+          <div className="lg:col-span-5 space-y-2.5">
             {WORKFLOW_STEPS.map((step, idx) => {
               const Icon = step.icon;
               const active = idx === activeIdx;
@@ -80,7 +80,7 @@ export function HowItWorksSection() {
                   type="button"
                   onClick={() => setActiveIdx(idx)}
                   aria-pressed={active}
-                  className={`group w-full cursor-pointer rounded-2xl border p-5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
+                  className={`group w-full cursor-pointer rounded-2xl border p-3.5 sm:p-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
                     active
                       ? "bg-[#FAF5EE] dark:bg-[#1B1712] border-[#C18B58] shadow-sm"
                       : "bg-[#FAF9F6] dark:bg-[#16161B] border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58]/50"
@@ -112,7 +112,7 @@ export function HowItWorksSection() {
 
           {/* Right: Dedicated Family Setup Scene + Live Step Overlay */}
           <div className="lg:col-span-7">
-            <div className="relative aspect-[4/3] w-full rounded-3xl overflow-hidden border border-[#E4DDD0] dark:border-[#2D2D34] bg-[#18120D] shadow-[0_24px_64px_rgba(24,23,22,0.1)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.5)]">
+            <div className="relative aspect-[16/10] max-h-[380px] w-full rounded-3xl overflow-hidden border border-[#E4DDD0] dark:border-[#2D2D34] bg-[#18120D] shadow-[0_24px_64px_rgba(24,23,22,0.1)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.5)]">
               <Image
                 src="/assets/onboarding/step-create-space.jpg"
                 alt="Young Ethiopian couple setting up their private family workspace at a sunny wooden table"

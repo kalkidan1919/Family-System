@@ -14,6 +14,23 @@ from apps.support.serializers import (
     UserSupportTicketCreateSerializer,
     UserSupportTicketSerializer,
 )
+from apps.support.chatbot import answer_visitor_question
+
+
+class VisitorChatbotView(APIView):
+    """
+    Public pre-registration KinKeep Guide chatbot endpoint.
+    Uses live database Plan metrics and accurate implemented platform knowledge.
+    """
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = 'public_guest'
+
+    def post(self, request):
+        message = str(request.data.get('message') or '').strip()[:600]
+        language = str(request.data.get('language') or 'en').strip().lower()
+        payload = answer_visitor_question(message=message, language=language)
+        return success_response(data=payload)
 
 
 def _accessible_tickets_queryset(user):

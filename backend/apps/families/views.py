@@ -1122,6 +1122,9 @@ class FamilyJoinRequestActionView(APIView):
                 join_req.review_notes = review_notes
                 join_req.save()
 
+            from apps.messaging.services import sync_user_to_default_chat_group
+            sync_user_to_default_chat_group(family, join_req.requester, added_by=request.user)
+
             create_notification(
                 family=family,
                 recipient=join_req.requester,
