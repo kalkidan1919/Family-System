@@ -3,6 +3,7 @@ import "./globals.css";
 import { PlatformStatusGate } from "@/components/platform/PlatformStatusGate";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
+import { VisitorChatbotWidget } from "@/components/common/VisitorChatbotWidget";
 
 export const metadata: Metadata = {
   title: "KinKeep — Digital Family Heritage & Memory Preservation Platform",
@@ -45,7 +46,10 @@ export default function RootLayout({
       <body className="min-h-screen bg-ivory-100 text-charcoal-900 antialiased selection:bg-gold-500 selection:text-white transition-colors duration-150">
         <ThemeProvider>
           <LanguageProvider>
-            <PlatformStatusGate>{children}</PlatformStatusGate>
+            <PlatformStatusGate>
+              {children}
+              <VisitorChatbotWidget />
+            </PlatformStatusGate>
           </LanguageProvider>
         </ThemeProvider>
       </body>
