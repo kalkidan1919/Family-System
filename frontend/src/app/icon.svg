@@ -5,28 +5,25 @@
       <stop offset="55%" stop-color="#C18B58" />
       <stop offset="100%" stop-color="#8F5B2D" />
     </linearGradient>
-    <linearGradient id="kk-ring" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+    <linearGradient id="kk-ring" x1="14" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FAF5EE" stop-opacity="0.9" />
       <stop offset="100%" stop-color="#EADBC8" stop-opacity="0.45" />
     </linearGradient>
   </defs>
   <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#kk-bg)" />
   <rect x="7.5" y="7.5" width="49" height="49" rx="12.5" stroke="url(#kk-ring)" stroke-width="1.5" />
-  <!-- Stylised K + rooted family branch -->
+  <!-- Orbital unity halo -->
+  <circle cx="32" cy="30" r="18.5" stroke="#FAF5EE" stroke-opacity="0.38" stroke-width="1.6" stroke-dasharray="4 3" />
+  <!-- Rooted tree & generational branches -->
   <path
-    d="M21 18V46M21 33L38 18M27.5 27.5L41 46"
+    d="M32 49V26.5M32 37.5C25 36.8 20.5 31.8 18.8 24.5M32 34.5C39 33.8 43.5 29 45.2 22.5M23 49H41"
     stroke="#FFFFFF"
-    stroke-width="4.2"
+    stroke-width="3.4"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-  <!-- Leaf / heirloom seed accent at crown -->
-  <circle cx="43.5" cy="18.5" r="3.4" fill="#FAF5EE" />
-  <path
-    d="M17.5 46H25"
-    stroke="#FAF5EE"
-    stroke-width="2.6"
-    stroke-linecap="round"
-    stroke-opacity="0.85"
-  />
+  <!-- Generational constellation crown nodes -->
+  <circle cx="32" cy="18.5" r="4.2" fill="#FAF5EE" />
+  <circle cx="18.5" cy="24" r="3.2" fill="#FAF5EE" fill-opacity="0.95" />
+  <circle cx="45.5" cy="22" r="3.2" fill="#FAF5EE" fill-opacity="0.95" />
 </svg>
