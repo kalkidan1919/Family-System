@@ -362,3 +362,27 @@ class DashboardAnalyticsAndAiInsightsTests(TestCase):
             )
             self.assertEqual(r_err.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
             self.assertEqual(r_err.data['error']['code'], 'AI_PROVIDER_UNAVAILABLE')
+
+        # 404 on primary model falls back cleanly to secondary Gemini model without leaking API key
+        not_found_resp = MagicMock()
+        not_found_resp.status_code = 404
+        not_found_resp.json.return_value = {'error': {'status': 'NOT_FOUND', 'message': 'Model not found'}}
+
+        ok_fallback_resp = MagicMock()
+        ok_fallback_resp.status_code = 200
+        ok_fallback_resp.json.return_value = {
+            'candidates': [{'content': {'parts': [{'text': 'Fallback model succeeded with 3 persons recorded.'}]}}]
+        }
+
+        with (
+            patch('apps.common.ai_insights._discover_gemini_models', return_value=[]),
+            patch('apps.common.ai_insights.requests.post', side_effect=[not_found_resp, ok_fallback_resp]) as m_fb,
+        ):
+            r_fb = client_a.post(
+                '/api/v1/families/by-slug/kebede-lineage/analytics/ai-insights',
+                {'question': 'How many people are in our tree?', 'range': '30d'},
+                format='json',
+            )
+            self.assertEqual(r_fb.status_code, status.HTTP_200_OK)
+            self.assertIn('Fallback model succeeded', r_fb.data['data']['answer'])
+            self.assertEqual(m_fb.call_count, 2)

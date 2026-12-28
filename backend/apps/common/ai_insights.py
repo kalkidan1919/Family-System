@@ -90,6 +90,47 @@ def _build_system_instruction(scope_label: str) -> str:
     )
 
 
+def _extract_provider_error_summary(resp: requests.Response, api_key: str) -> str:
+    """Safely extracts provider HTTP status and error reason without ever exposing secrets."""
+    try:
+        err_obj = (resp.json() or {}).get("error") or {}
+        err_status = str(err_obj.get("status") or "").strip()
+        err_msg = str(err_obj.get("message") or "").strip()
+    except ValueError:
+        err_status = ""
+        err_msg = (resp.text or "").strip()[:200]
+
+    if api_key and err_msg:
+        err_msg = err_msg.replace(api_key, "[REDACTED]")
+    err_msg = err_msg[:220]
+    code_part = f"HTTP {resp.status_code}" + (f" {err_status}" if err_status else "")
+    return f"{code_part}: {err_msg}" if err_msg else code_part
+
+
+def _discover_gemini_models(api_key: str, timeout: int) -> List[str]:
+    """Queries Gemini ListModels as a fallback if all static model names return 404."""
+    try:
+        resp = requests.get(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            headers={"x-goog-api-key": api_key},
+            timeout=min(timeout, 10),
+        )
+        if resp.status_code >= 400:
+            return []
+        models = (resp.json() or {}).get("models") or []
+        discovered: List[str] = []
+        for m in models:
+            methods = m.get("supportedGenerationMethods") or []
+            name = str(m.get("name") or "")
+            if "generateContent" in methods and name.startswith("models/"):
+                short = name.split("/", 1)[1]
+                if "gemini" in short.lower() and "embedding" not in short.lower():
+                    discovered.append(short)
+        return discovered[:4]
+    except requests.RequestException:
+        return []
+
+
 def _call_gemini(
     system_prompt: str,
     context_json: str,
@@ -97,11 +138,10 @@ def _call_gemini(
     question: str,
 ) -> Dict[str, Any]:
     api_key = getattr(settings, 'GEMINI_API_KEY', '').strip()
-    model = getattr(settings, 'GEMINI_MODEL', 'gemini-2.5-flash').strip() or 'gemini-2.5-flash'
+    configured_model = getattr(settings, 'GEMINI_MODEL', 'gemini-2.5-flash').strip() or 'gemini-2.5-flash'
     timeout = int(getattr(settings, 'AI_TIMEOUT_SECONDS', 20))
-    max_tokens = int(getattr(settings, 'AI_MAX_OUTPUT_TOKENS', 900))
+    max_tokens = max(int(getattr(settings, 'AI_MAX_OUTPUT_TOKENS', 900)), 1000)
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     contents = [
         {
             "role": "user",
@@ -122,45 +162,89 @@ def _call_gemini(
         "parts": [{"text": question}],
     })
 
-    payload = {
-        "systemInstruction": {"parts": [{"text": system_prompt}]},
-        "contents": contents,
-        "generationConfig": {
+    candidates_order: List[str] = []
+    for m in (
+        configured_model,
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-2.0-flash',
+        'gemini-2.0-flash-lite',
+    ):
+        if m and m not in candidates_order:
+            candidates_order.append(m)
+
+    last_error_summary = ""
+    tried: set[str] = set()
+    discovered_added = False
+
+    idx = 0
+    while idx < len(candidates_order):
+        model = candidates_order[idx]
+        idx += 1
+        if model in tried:
+            continue
+        tried.add(model)
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        gen_cfg: Dict[str, Any] = {
             "temperature": 0.2,
             "maxOutputTokens": max_tokens,
-        },
-    }
+        }
+        if model.startswith("gemini-2.5"):
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
 
-    try:
-        resp = requests.post(
-            url,
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": api_key,
-            },
-            json=payload,
-            timeout=timeout,
-        )
-    except requests.RequestException as exc:
-        logger.warning("Gemini request failed: %s", exc.__class__.__name__)
-        raise AIProviderUnavailable("AI analytics service is temporarily unreachable. Please try again shortly.") from exc
+        payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": contents,
+            "generationConfig": gen_cfg,
+        }
 
-    if resp.status_code >= 400:
-        logger.warning("Gemini returned HTTP %s", resp.status_code)
-        raise AIProviderUnavailable("AI analytics service returned an error response. Please try again shortly.")
+        try:
+            resp = requests.post(
+                url,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
+                json=payload,
+                timeout=timeout,
+            )
+        except requests.RequestException as exc:
+            logger.warning("Gemini request failed: %s", exc.__class__.__name__)
+            raise AIProviderUnavailable("AI analytics service is temporarily unreachable. Please try again shortly.") from exc
 
-    try:
-        body = resp.json()
-        candidates = body.get("candidates") or []
-        parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
-        answer = "\n".join(str(p.get("text") or "") for p in parts if p.get("text")).strip()
-    except (ValueError, KeyError, IndexError, TypeError) as exc:
-        raise AIProviderUnavailable("Received an unreadable response from the AI analytics provider.") from exc
+        if resp.status_code >= 400:
+            last_error_summary = _extract_provider_error_summary(resp, api_key)
+            logger.warning("Gemini model %s returned %s", model, last_error_summary)
+            # Retry with fallback/discovered models for model-not-found or per-model quota/config errors
+            if resp.status_code in (404, 429) or (resp.status_code == 400 and "model" in last_error_summary.lower()):
+                if not discovered_added and resp.status_code == 404:
+                    discovered_added = True
+                    for d_model in _discover_gemini_models(api_key, timeout):
+                        if d_model not in candidates_order:
+                            candidates_order.append(d_model)
+                continue
+            raise AIProviderUnavailable(
+                f"Gemini analytics error ({last_error_summary}). Please verify GEMINI_API_KEY and billing/quota settings."
+            )
 
-    if not answer:
-        raise AIProviderUnavailable("AI analytics provider returned an empty response.")
+        try:
+            body = resp.json()
+            candidates = body.get("candidates") or []
+            parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
+            answer = "\n".join(str(p.get("text") or "") for p in parts if p.get("text")).strip()
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise AIProviderUnavailable("Received an unreadable response from the AI analytics provider.") from exc
 
-    return {"answer": answer, "provider": "gemini", "model": model}
+        if not answer:
+            last_error_summary = f"HTTP 200 empty content from {model}"
+            continue
+
+        return {"answer": answer, "provider": "gemini", "model": model}
+
+    raise AIProviderUnavailable(
+        f"Gemini analytics service is currently unavailable ({last_error_summary or 'all candidate models rejected the request'})."
+    )
 
 
 def _call_openai(
