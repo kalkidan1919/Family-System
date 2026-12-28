@@ -10,9 +10,12 @@ export const metadata: Metadata = {
   title: "KinKeep — Digital Family Heritage & Memory Preservation Platform",
   description: "Preserve multi-generational family trees, biographical stories, historical timelines, and precious family memories.",
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-    shortcut: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/favicon.svg?v=2", type: "image/svg+xml" },
+      { url: "/favicon.ico?v=2", sizes: "any" },
+    ],
+    shortcut: "/favicon.ico?v=2",
+    apple: "/apple-icon.png",
   },
 };
 
