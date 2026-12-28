@@ -11,6 +11,8 @@ import { Footer } from "@/components/layout/Footer";
 import { FramerHeroCanvas } from "@/components/onboarding/FramerHeroCanvas";
 import { EraTimelineSection } from "@/components/onboarding/EraTimelineSection";
 import { HowItWorksSection } from "@/components/onboarding/HowItWorksSection";
+import { KinshipShowcaseSection } from "@/components/onboarding/KinshipShowcaseSection";
+import { EventQrVaultSection } from "@/components/onboarding/EventQrVaultSection";
 import { InteractiveDashboardStage } from "@/components/onboarding/InteractiveDashboardStage";
 import { BubblyMomentsSection } from "@/components/onboarding/BubblyMomentsSection";
 import { ScrollHairline } from "@/components/onboarding/ScrollHairline";
@@ -180,10 +182,16 @@ export default function OnboardingLandingPage() {
         {/* 3. INTERACTIVE ETHIOPIAN ERA FLIP-TIMELINE (1950s -> 1970s -> Today) */}
         <EraTimelineSection />
 
-        {/* 4. VISUAL HOW IT WORKS JOURNEY (#how-it-works -> How It Works) */}
+        {/* 4. VISUAL HOW IT WORKS JOURNEY (#how-it-works -> Steps) */}
         <HowItWorksSection />
 
-        {/* 5. SCROLL-SLIDING LIVING MOMENTS (#heritage -> About) */}
+        {/* 5. DEEP 2-SCROLL INTERACTIVE KINSHIP CONSTELLATION (#kinship-graph -> Kinship) */}
+        <KinshipShowcaseSection />
+
+        {/* 6. DEDICATED SPACIOUS EVENT QR SCAN-TO-VAULT FLOW (#qr-vault -> QR Vault) */}
+        <EventQrVaultSection />
+
+        {/* 7. SCROLL-SLIDING LIVING MOMENTS (#heritage -> Moments) */}
         <BubblyMomentsSection />
 
         {/* 6. LAST FEATURE SHOWCASE: REAL WORKSPACE DASHBOARD SCREENSHOT */}
