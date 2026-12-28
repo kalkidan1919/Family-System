@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import { Loader2, AlertCircle, Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { startGoogleOAuth } from "@/services/googleAuth";
@@ -12,6 +13,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 export default function LoginPage() {
   const router = useRouter();
   const { t, tr } = useLanguage();
+  const shouldReduceMotion = useReducedMotion();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -93,11 +95,22 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="animate-kk-fade-up bg-white dark:bg-[#141417] py-9 px-6 sm:px-9 shadow-[0_12px_40px_rgba(24,23,22,0.08)] dark:shadow-[0_16px_44px_rgba(0,0,0,0.45)] rounded-3xl border border-[#EAE3D6] dark:border-[#242429]">
+    <motion.div
+      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      className="bg-white dark:bg-[#141417] py-8 px-6 sm:px-9 shadow-[0_14px_44px_rgba(24,23,22,0.08)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.48)] rounded-3xl border border-[#EAE3D6] dark:border-[#242429]"
+    >
       {/* Brand Crest & Welcome Header */}
-      <div className="text-center mb-7">
+      <div className="text-center mb-6">
         <Link href="/" className="group inline-flex flex-col items-center gap-2 mb-3">
-          <KinKeepLogoMark className="w-11 h-11" />
+          <motion.span
+            whileHover={shouldReduceMotion ? undefined : { rotate: [-4, 5, -2, 0] }}
+            transition={{ duration: 0.45 }}
+            className="inline-block"
+          >
+            <KinKeepLogoMark className="w-11 h-11" />
+          </motion.span>
           <span className="lg:hidden font-serif font-bold text-xl text-[#2B2B2B] dark:text-[#FAFAFA]">
             KinKeep
           </span>
@@ -318,6 +331,6 @@ export default function LoginPage() {
           </div>
         </div>
       </form>
-    </div>
+    </motion.div>
   );
 }
