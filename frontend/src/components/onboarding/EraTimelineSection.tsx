@@ -77,7 +77,7 @@ export function EraTimelineSection() {
     <section
       id="era-timeline"
       ref={sectionRef}
-      className="md:snap-start relative bg-[#F6F1E9] dark:bg-[#0E0D11] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] overflow-hidden scroll-mt-16"
+      className="relative bg-[#F6F1E9] dark:bg-[#0E0D11] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] overflow-hidden scroll-mt-16"
     >
       <motion.div
         initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 34, scale: 0.96 }}
