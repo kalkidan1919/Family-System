@@ -44,6 +44,7 @@ LOCAL_APPS = [
     'apps.subscriptions',
     'apps.payments',
     'apps.notifications',
+    'apps.messaging',
     'apps.support',
     'apps.audit',
     'apps.platform_admin',

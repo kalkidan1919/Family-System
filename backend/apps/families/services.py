@@ -88,6 +88,9 @@ def create_family_workspace(
     from apps.families.legacy_services import ensure_founder_stewardship_initialized
     ensure_founder_stewardship_initialized(family)
 
+    from apps.messaging.services import ensure_default_family_chat_group
+    ensure_default_family_chat_group(family, actor=creator)
+
     return family
 
 def create_family_invitation(
@@ -321,6 +324,9 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
 
     from apps.families.legacy_services import attach_invited_user_to_pending_nomination
     attach_invited_user_to_pending_nomination(invitation=invitation, user=user)
+
+    from apps.messaging.services import sync_user_to_default_chat_group
+    sync_user_to_default_chat_group(invitation.family, user, added_by=invitation.invited_by)
 
     from apps.notifications.models import Notification
     from apps.notifications.services import notify_family_members
