@@ -193,14 +193,14 @@ export default function OnboardingLandingPage() {
         <section
           id="pricing"
           ref={pricingRef}
-          className="bg-white dark:bg-[#111115] py-20 sm:py-28 border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16"
+          className="bg-white dark:bg-[#111115] py-10 sm:py-14 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16"
         >
           <motion.div
             style={shouldReduceMotion ? undefined : { y: pricingY, opacity: pricingOpacity }}
-            className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
+            className="max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
           >
-            <div className="max-w-2xl mb-12">
-              <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
+            <div className="max-w-2xl mb-7">
+              <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
                 {tr("Room for every chapter of your story.")}
               </h2>
             </div>
@@ -293,7 +293,7 @@ export default function OnboardingLandingPage() {
         <section
           id="begin"
           ref={closingRef}
-          className="relative min-h-[480px] flex items-center overflow-hidden scroll-mt-16"
+          className="relative min-h-[380px] flex items-center overflow-hidden scroll-mt-16"
         >
           <motion.div
             style={shouldReduceMotion ? undefined : { scale: closingBgScale }}
@@ -309,7 +309,7 @@ export default function OnboardingLandingPage() {
             <div className="absolute inset-0 bg-gradient-to-r from-[#0B0907]/85 via-[#0B0907]/50 to-transparent" />
           </motion.div>
 
-          <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-24 w-full">
+          <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-14 sm:py-16 w-full">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
