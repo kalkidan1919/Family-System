@@ -7,7 +7,7 @@ import secrets
 import smtplib
 import struct
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from email.utils import parseaddr
 from urllib.parse import urlencode, quote, urlparse
 import jwt
@@ -17,10 +17,17 @@ from google.auth.transport import requests as google_auth_requests
 from django.conf import settings
 from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.html import escape
-from apps.accounts.models import User, UserProfile, UserSession, EmailVerificationToken, PasswordResetToken
+from apps.accounts.models import (
+    ConsumedOAuthNonce,
+    EmailVerificationToken,
+    PasswordResetToken,
+    User,
+    UserProfile,
+    UserSession,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -635,7 +642,6 @@ def build_google_authorization_url(redirect_uri: str | None = None, mode: str = 
 
     now = timezone.now()
     nonce = secrets.token_urlsafe(16)
-    cache.set(f"kinkeep:oauth_nonce:{nonce}", 1, timeout=600)
     state_payload = {
         'purpose': 'google_oauth_state',
         'nonce': nonce,
@@ -676,10 +682,20 @@ def verify_google_state_token(state_token: str) -> dict:
     nonce = payload.get('nonce')
     if not nonce:
         raise GoogleAuthError("Missing Google authentication state nonce.", code='GOOGLE_STATE_INVALID', status_code=400)
-    nonce_key = f"kinkeep:oauth_nonce:{nonce}"
-    if cache.get(nonce_key) is None:
-        raise GoogleAuthError("Google authentication state has already been used or expired.", code='GOOGLE_STATE_INVALID', status_code=400)
-    cache.delete(nonce_key)
+    now = timezone.now()
+    nonce_hash = hashlib.sha256(str(nonce).encode('utf-8')).hexdigest()
+    exp_ts = payload.get('exp')
+    expires_at = (
+        datetime.fromtimestamp(int(exp_ts), tz=dt_timezone.utc)
+        if exp_ts
+        else (now + timedelta(minutes=10))
+    )
+    try:
+        with transaction.atomic():
+            ConsumedOAuthNonce.objects.filter(expires_at__lt=now).delete()
+            ConsumedOAuthNonce.objects.create(nonce_hash=nonce_hash, expires_at=expires_at)
+    except IntegrityError as exc:
+        raise GoogleAuthError("Google authentication state has already been used or expired.", code='GOOGLE_STATE_INVALID', status_code=400) from exc
     return payload
 
 

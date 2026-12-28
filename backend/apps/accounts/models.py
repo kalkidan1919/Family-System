@@ -158,6 +158,7 @@ class EmailVerificationToken(UUIDModel):
     def is_valid(self):
         return self.used_at is None and self.expires_at > timezone.now()
 
+
 class PasswordResetToken(UUIDModel):
     """Single-use token for secure password recovery."""
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='password_reset_tokens')
@@ -172,3 +173,13 @@ class PasswordResetToken(UUIDModel):
     @property
     def is_valid(self):
         return self.used_at is None and self.expires_at > timezone.now()
+
+
+class ConsumedOAuthNonce(models.Model):
+    """Records consumed single-use Google OAuth state nonces across all Gunicorn workers."""
+    nonce_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'consumed_oauth_nonces'
