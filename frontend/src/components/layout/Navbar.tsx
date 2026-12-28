@@ -8,10 +8,12 @@ import {
   ArrowRight,
   CalendarRange,
   CreditCard,
+  GitFork,
   Home,
   Images,
   LayoutDashboard,
   LifeBuoy,
+  ListChecks,
   Menu,
   QrCode,
   Sparkles,
@@ -43,7 +45,9 @@ export function Navbar() {
     { href: "/#hero", sectionId: "hero", label: t("pub.home", "Home"), icon: Home },
     { href: "/#features", sectionId: "features", label: t("pub.features", "Features"), icon: Sparkles },
     { href: "/#era-timeline", sectionId: "era-timeline", label: tr("Timeline"), icon: CalendarRange },
-    { href: "/#how-it-works", sectionId: "how-it-works", label: t("pub.howItWorks", "How It Works"), icon: QrCode },
+    { href: "/#how-it-works", sectionId: "how-it-works", label: tr("Steps"), icon: ListChecks },
+    { href: "/#kinship-graph", sectionId: "kinship-graph", label: tr("Kinship"), icon: GitFork },
+    { href: "/#qr-vault", sectionId: "qr-vault", label: tr("QR Vault"), icon: QrCode },
     { href: "/#heritage", sectionId: "heritage", label: tr("Moments"), icon: Images },
     { href: "/#studio-canvas", sectionId: "studio-canvas", label: tr("Workspace"), icon: LayoutDashboard },
     { href: "/#pricing", sectionId: "pricing", label: t("pub.pricing", "Pricing"), icon: CreditCard },
@@ -52,7 +56,17 @@ export function Navbar() {
   // Track visible landing section so top header underline stays synced while scrolling
   useEffect(() => {
     if (pathname !== "/") return;
-    const ids = ["hero", "features", "era-timeline", "how-it-works", "heritage", "studio-canvas", "pricing"];
+    const ids = [
+      "hero",
+      "features",
+      "era-timeline",
+      "how-it-works",
+      "kinship-graph",
+      "qr-vault",
+      "heritage",
+      "studio-canvas",
+      "pricing",
+    ];
     const elements = ids
       .map((id) => document.getElementById(id))
       .filter(Boolean) as HTMLElement[];
@@ -147,13 +161,13 @@ export function Navbar() {
                     if (pathname === "/") setActiveSection(item.sectionId);
                   }}
                   onMouseEnter={() => setHoveredHref(item.href)}
-                  className={`relative inline-flex items-center gap-1.5 whitespace-nowrap px-2 xl:px-2.5 py-1.5 text-xs xl:text-[13px] font-medium transition-colors rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
+                  className={`relative inline-flex items-center gap-1 whitespace-nowrap px-1.5 xl:px-2 py-1.5 text-xs xl:text-[13px] font-medium transition-colors rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
                     isCurrent
                       ? "text-[#2B2B2B] dark:text-[#FAFAFA]"
                       : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] dark:hover:text-[#E4BD88]"
                   }`}
                 >
-                  <Icon className="hidden xl:inline-block w-3.5 h-3.5 opacity-80 shrink-0" />
+                  <Icon className="hidden 2xl:inline-block w-3.5 h-3.5 opacity-80 shrink-0" />
                   <span className="relative z-10">{item.label}</span>
                   {isHighlighted && (
                     <motion.span
