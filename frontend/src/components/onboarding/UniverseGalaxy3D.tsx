@@ -242,15 +242,19 @@ export function UniverseGalaxy3D() {
     <section
       id="features"
       ref={sectionRef}
-      className="relative bg-gradient-to-b from-[#17110C] via-[#120D09] to-[#17110C] text-white py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center overflow-hidden scroll-mt-16"
+      className="relative bg-gradient-to-b from-[#17110C] via-[#120D09] to-[#17110C] text-white py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center overflow-hidden scroll-mt-16 md:snap-start"
     >
       <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 34, scale: 0.96 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: false, amount: 0.14 }}
+        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
         style={shouldReduceMotion ? undefined : { scale: stageScale }}
         className="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
       >
         {/* Minimal Cosmic Section Title (clean direct hierarchy, no repetitive eyebrow) */}
         <div className="mb-5 max-w-2xl">
-          <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-balance">
+          <h2 className="font-serif text-2xl sm:text-[1.95rem] lg:text-[2.2rem] font-normal text-balance">
             {tr("Click an orbiting planet to explore.")}
           </h2>
         </div>
