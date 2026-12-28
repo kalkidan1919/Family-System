@@ -23,6 +23,7 @@ import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { SupportedLanguage, useLanguage } from "@/contexts/LanguageContext";
 import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
+import { PasswordRequirements } from "@/components/common/PasswordRequirements";
 import { Sun, Moon, Monitor } from "lucide-react";
 
 export default function UserProfilePage() {
@@ -384,7 +385,12 @@ export default function UserProfilePage() {
         )}
 
         {errorMsg && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
+          <div
+            key={errorMsg}
+            role="alert"
+            data-error-banner="true"
+            className="p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl text-xs text-red-700 dark:text-red-300 flex items-center gap-2"
+          >
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -726,6 +732,7 @@ export default function UserProfilePage() {
                     </button>
                   </div>
                 </div>
+                <PasswordRequirements password={newPassword} />
                 <div className="flex justify-end">
                   <button
                     type="submit"

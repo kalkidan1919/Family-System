@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Loader2, AlertCircle, CheckCircle, Check, AlertTriangle, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { PasswordRequirements } from "@/components/common/PasswordRequirements";
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -184,7 +185,7 @@ function ResetPasswordContent() {
           </div>
 
           {errorMsg && (
-            <div className="p-3 rounded-md bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-center space-x-2 text-left">
+            <div role="alert" data-error-banner="true" className="p-3 rounded-md bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-center space-x-2 text-left">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -216,42 +217,7 @@ function ResetPasswordContent() {
                 </button>
               </div>
 
-              {/* Password Strength Checklist */}
-              {newPassword.length > 0 && (
-                <div className="mt-3 p-3 bg-[#F6F1E9]/80 rounded-md border border-[#EAE3D6] dark:border-[#242429] space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#5A5A5A] dark:text-[#A1A1AA]">{tr("Password strength:")}</span>
-                    <span className="font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{strengthLabel}</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-[#EAE3D6] rounded-full overflow-hidden">
-                    <div
-                      className={`h-full ${strengthColor} transition-all duration-300`}
-                      style={{ width: `${(strengthCount / 4) * 100}%` }}
-                    />
-                  </div>
-                  <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold pt-1">
-                    {tr("YOUR PASSWORD MUST INCLUDE")}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
-                    <div className="flex items-center space-x-1.5">
-                      {hasMinLen ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                      <span>{tr("At least 12 characters")}</span>
-                    </div>
-                    <div className="flex items-center space-x-1.5">
-                      {hasUpperLower ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                      <span>{tr("Upper & lowercase")}</span>
-                    </div>
-                    <div className="flex items-center space-x-1.5">
-                      {hasNumber ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                      <span>{tr("At least one number")}</span>
-                    </div>
-                    <div className="flex items-center space-x-1.5">
-                      {hasSymbol ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <div className="w-1.5 h-1.5 rounded-full bg-[#9A9A9A] ml-1 mr-1" />}
-                      <span>{tr("At least one symbol")}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
+              <PasswordRequirements password={newPassword} />
             </div>
 
             {/* Confirm Password */}

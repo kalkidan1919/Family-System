@@ -4,6 +4,7 @@ import { PlatformStatusGate } from "@/components/platform/PlatformStatusGate";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { VisitorChatbotWidget } from "@/components/common/VisitorChatbotWidget";
+import { AutoScrollOnError } from "@/components/common/AutoScrollOnError";
 
 export const metadata: Metadata = {
   title: "KinKeep — Digital Family Heritage & Memory Preservation Platform",
@@ -47,6 +48,7 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             <PlatformStatusGate>
+              <AutoScrollOnError />
               {children}
               <VisitorChatbotWidget />
             </PlatformStatusGate>
