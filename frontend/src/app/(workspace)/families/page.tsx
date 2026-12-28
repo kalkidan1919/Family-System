@@ -192,6 +192,10 @@ export default function FamilySelectionPage() {
 
       if (famRes.success && Array.isArray(famRes.data)) {
         if (famRes.data.length === 0) {
+          if (typeof window !== "undefined" && !localStorage.getItem("kinkeep_onboarding_dismissed")) {
+            router.replace("/onboarding");
+            return;
+          }
           setFamilySpaces([]);
           setViewState("empty");
           return;
