@@ -14,6 +14,7 @@ import { HowItWorksSection } from "@/components/onboarding/HowItWorksSection";
 import { InteractiveDashboardStage } from "@/components/onboarding/InteractiveDashboardStage";
 import { BubblyMomentsSection } from "@/components/onboarding/BubblyMomentsSection";
 import { ScrollHairline } from "@/components/onboarding/ScrollHairline";
+import { SectionSnapNav } from "@/components/onboarding/SectionSnapNav";
 import { MagneticButton } from "@/components/onboarding/MagneticButton";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiRequest } from "@/services/api";
@@ -170,6 +171,7 @@ export default function OnboardingLandingPage() {
       <div className="min-h-screen flex flex-col bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#181716] dark:text-[#FAFAFA] overflow-x-clip">
         <Navbar />
         <ScrollHairline />
+        <SectionSnapNav />
 
         {/* 1. AUTO-PLAYING REEL COSMIC HERO (#hero -> Home) */}
         <FramerHeroCanvas />
@@ -193,14 +195,18 @@ export default function OnboardingLandingPage() {
         <section
           id="pricing"
           ref={pricingRef}
-          className="bg-white dark:bg-[#111115] py-10 sm:py-14 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16"
+          className="md:snap-start bg-white dark:bg-[#111115] py-10 sm:py-14 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16"
         >
           <motion.div
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 32, scale: 0.96 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: false, amount: 0.14 }}
+            transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
             style={shouldReduceMotion ? undefined : { y: pricingY, opacity: pricingOpacity }}
             className="max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
           >
             <div className="max-w-2xl mb-7">
-              <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
+              <h2 className="font-serif text-2xl sm:text-[1.95rem] lg:text-[2.2rem] font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
                 {tr("Room for every chapter of your story.")}
               </h2>
             </div>
@@ -217,10 +223,10 @@ export default function OnboardingLandingPage() {
                 return (
                   <motion.div
                     key={plan.slug}
-                    initial={{ opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: "-30px" }}
-                    transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1], delay: idx * 0.05 }}
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 24, scale: 0.95 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: false, amount: 0.15 }}
+                    transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1], delay: idx * 0.05 }}
                     className={`rounded-2xl p-5 flex flex-col justify-between transition-colors ${
                       isPopular
                         ? "bg-[#FAF5EE] dark:bg-[#1E1914] border-2 border-[#C18B58] shadow-md"
@@ -311,13 +317,13 @@ export default function OnboardingLandingPage() {
 
           <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-14 sm:py-16 w-full">
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.65 }}
-              className="max-w-lg space-y-6"
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 28, scale: 0.96 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: false, amount: 0.2 }}
+              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+              className="max-w-lg space-y-5"
             >
-              <h2 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-normal text-white leading-[1.06]">
+              <h2 className="font-serif text-3xl sm:text-4xl lg:text-[2.85rem] font-normal text-white leading-[1.08]">
                 {tr("Keep What Matters.")}
               </h2>
               <div>

@@ -5,6 +5,45 @@ import Image from "next/image";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useLanguage } from "@/contexts/LanguageContext";
 
+const CELEBRATION_MOMENTS = [
+  {
+    src: "/assets/onboarding/moment-wedding-blessing.jpg",
+    alt: "Ethiopian elders offering forehead blessings to bride and groom in traditional white and gold tilf robes",
+    tag: "Wedding Blessings",
+    objectPos: "object-[center_18%]",
+  },
+  {
+    src: "/assets/onboarding/moment-enkutatash-children.jpg",
+    alt: "Smiling Ethiopian cousins in white embroidered kemis carrying Adey Abeba flowers across sunset hills",
+    tag: "Enkutatash Holiday",
+    objectPos: "object-[center_18%]",
+  },
+  {
+    src: "/assets/onboarding/moment-baptism-courtyard.jpg",
+    alt: "Ethiopian grandmother cradling smiling baby surrounded by relatives and roses on naming and baptism day",
+    tag: "Baptism & Naming",
+    objectPos: "object-[center_20%]",
+  },
+  {
+    src: "/assets/onboarding/moment-sunday-buna.jpg",
+    alt: "Traditional clay jebena pouring Ethiopian coffee over green ketema beside framed elder portraits",
+    tag: "Sunday Buna Ceremony",
+    objectPos: "object-center",
+  },
+  {
+    src: "/assets/images/feature-events-qr.jpeg",
+    alt: "Bride and groom cheering amidst laughing Ethiopian wedding guests in gold embroidered garments",
+    tag: "Wedding Celebrations",
+    objectPos: "object-[center_18%]",
+  },
+  {
+    src: "/assets/images/feature-memory-archive.jpeg",
+    alt: "Hands holding vintage Amharic family letters and framed studio photographs",
+    tag: "Heirloom Letters",
+    objectPos: "object-center",
+  },
+];
+
 export function BubblyMomentsSection() {
   const { tr } = useLanguage();
   const shouldReduceMotion = useReducedMotion();
@@ -15,82 +54,72 @@ export function BubblyMomentsSection() {
     offset: ["start end", "end start"],
   });
 
-  // Opposite horizontal scroll-driven glide sized so both frames stay centered inside 1 viewport
-  const leftCardX = useTransform(scrollYProgress, [0, 1], ["-4%", "3%"]);
-  const rightCardX = useTransform(scrollYProgress, [0, 1], ["4%", "-3%"]);
-  const headerY = useTransform(scrollYProgress, [0, 0.5], [16, 0]);
+  const rowParallax = useTransform(scrollYProgress, [0, 1], [14, -14]);
 
   return (
     <section
       id="heritage"
       ref={sectionRef}
-      className="bg-[#FAF7F2] dark:bg-[#0D0D11] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16 overflow-hidden"
+      className="md:snap-start bg-[#FAF7F2] dark:bg-[#0D0D11] py-8 sm:py-12 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16 overflow-hidden"
     >
-      <div className="max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12">
-        <motion.div
-          style={shouldReduceMotion ? undefined : { y: headerY }}
-          className="mb-6 sm:mb-8 text-center will-change-transform"
-        >
-          <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
+      <motion.div
+        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 34, scale: 0.96 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: false, amount: 0.14 }}
+        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        className="max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
+      >
+        <div className="mb-6 text-center max-w-2xl mx-auto">
+          <h2 className="font-serif text-2xl sm:text-[1.95rem] lg:text-[2.2rem] font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
             {tr("Moments framed for generations.")}
           </h2>
-        </motion.div>
-
-        {/* Side-by-side Staggered Editorial Frames — fits cleanly inside 1 screen */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          <motion.div
-            style={shouldReduceMotion ? undefined : { x: leftCardX }}
-            className="will-change-transform"
-          >
-            <motion.figure
-              initial={{ opacity: 0, x: -28, scale: 0.96 }}
-              whileInView={{ opacity: 1, x: 0, scale: 1 }}
-              viewport={{ once: true, margin: "-40px" }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="group relative w-full aspect-[4/3] max-h-[380px] rounded-3xl overflow-hidden border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] shadow-[0_20px_54px_rgba(24,23,22,0.08)] dark:shadow-[0_20px_54px_rgba(0,0,0,0.45)]"
-            >
-              <Image
-                src="/assets/onboarding/moment-wedding-blessing.jpg"
-                alt="Ethiopian elders offering gentle forehead blessings to bride and groom in traditional white and gold tilf robes"
-                fill
-                sizes="(max-width: 768px) 100vw, 560px"
-                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-              <figcaption className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-black/60 backdrop-blur-md border border-white/20 px-4 py-1.5 text-xs font-semibold text-white">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E4BD88]" />
-                <span>{tr("Wedding Blessings")}</span>
-              </figcaption>
-            </motion.figure>
-          </motion.div>
-
-          <motion.div
-            style={shouldReduceMotion ? undefined : { x: rightCardX }}
-            className="md:mt-8 will-change-transform"
-          >
-            <motion.figure
-              initial={{ opacity: 0, x: 28, scale: 0.96 }}
-              whileInView={{ opacity: 1, x: 0, scale: 1 }}
-              viewport={{ once: true, margin: "-40px" }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
-              className="group relative w-full aspect-[4/3] max-h-[380px] rounded-3xl overflow-hidden border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] shadow-[0_20px_54px_rgba(24,23,22,0.08)] dark:shadow-[0_20px_54px_rgba(0,0,0,0.45)]"
-            >
-              <Image
-                src="/assets/onboarding/moment-enkutatash-children.jpg"
-                alt="Smiling Ethiopian cousins in white embroidered kemis carrying Adey Abeba flowers across sunset hills"
-                fill
-                sizes="(max-width: 768px) 100vw, 560px"
-                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-              <figcaption className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-black/60 backdrop-blur-md border border-white/20 px-4 py-1.5 text-xs font-semibold text-white">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#E4BD88]" />
-                <span>{tr("Enkutatash Dawn")}</span>
-              </figcaption>
-            </motion.figure>
-          </motion.div>
+          <p className="mt-1.5 text-xs sm:text-sm text-[#6B6357] dark:text-[#9898A4] font-light">
+            {tr("Weddings, Enkutatash, baptisms, coffee ceremonies, and family milestones saved together.")}
+          </p>
         </div>
-      </div>
+
+        {/* 6 Recorded Holiday, Event & Celebration Frames — Compact 3x2 Viewport-Fit Grid */}
+        <motion.div
+          style={shouldReduceMotion ? undefined : { y: rowParallax }}
+          className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5 will-change-transform"
+        >
+          {CELEBRATION_MOMENTS.map((item, idx) => (
+            <motion.figure
+              key={item.tag}
+              initial={
+                shouldReduceMotion
+                  ? { opacity: 1 }
+                  : {
+                      opacity: 0,
+                      y: idx % 2 === 0 ? 28 : 16,
+                      scale: 0.92,
+                    }
+              }
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: false, amount: 0.15 }}
+              transition={{
+                duration: 0.45,
+                delay: idx * 0.045,
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="group relative aspect-[16/10] max-h-[215px] w-full rounded-2xl overflow-hidden border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] shadow-[0_14px_38px_rgba(24,23,22,0.08)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.45)]"
+            >
+              <Image
+                src={item.src}
+                alt={item.alt}
+                fill
+                sizes="(max-width: 768px) 50vw, 380px"
+                className={`object-cover ${item.objectPos} transition-transform duration-500 ease-out group-hover:scale-105`}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+              <figcaption className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-semibold text-white">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#E4BD88]" />
+                <span>{tr(item.tag)}</span>
+              </figcaption>
+            </motion.figure>
+          ))}
+        </motion.div>
+      </motion.div>
     </section>
   );
 }
