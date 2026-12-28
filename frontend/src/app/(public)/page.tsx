@@ -14,7 +14,6 @@ import { HowItWorksSection } from "@/components/onboarding/HowItWorksSection";
 import { InteractiveDashboardStage } from "@/components/onboarding/InteractiveDashboardStage";
 import { BubblyMomentsSection } from "@/components/onboarding/BubblyMomentsSection";
 import { ScrollHairline } from "@/components/onboarding/ScrollHairline";
-import { SectionSnapNav } from "@/components/onboarding/SectionSnapNav";
 import { MagneticButton } from "@/components/onboarding/MagneticButton";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiRequest } from "@/services/api";
@@ -171,7 +170,6 @@ export default function OnboardingLandingPage() {
       <div className="min-h-screen flex flex-col bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#181716] dark:text-[#FAFAFA] overflow-x-clip">
         <Navbar />
         <ScrollHairline />
-        <SectionSnapNav />
 
         {/* 1. AUTO-PLAYING REEL COSMIC HERO (#hero -> Home) */}
         <FramerHeroCanvas />
@@ -195,7 +193,7 @@ export default function OnboardingLandingPage() {
         <section
           id="pricing"
           ref={pricingRef}
-          className="md:snap-start bg-white dark:bg-[#111115] py-10 sm:py-14 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16"
+          className="bg-white dark:bg-[#111115] py-10 sm:py-14 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16"
         >
           <motion.div
             initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 32, scale: 0.96 }}
