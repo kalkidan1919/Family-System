@@ -1,7 +1,7 @@
 # Django & Core Framework
 Django>=5.0.0,<5.2.0
 djangorestframework>=3.15.0
-django-cors-headers>=4.3.1
+django-cors-headers>=4.9.0
 drf-spectacular>=0.27.2
 
 # Database & Storage
