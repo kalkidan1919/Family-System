@@ -166,8 +166,91 @@ def _format_live_plans_summary(lang: str) -> str:
     )
 
 
+def _matches_word(text: str, words: tuple[str, ...]) -> bool:
+    return any(re.search(rf'\b{re.escape(w)}\b', text) for w in words)
+
+
 def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
     suggested = _suggested_defaults(lang)
+
+    # 0. Warm human greetings & casual small-talk
+    greeting_en = ('hi', 'hello', 'hey', 'selam', 'salam', 'yo', 'hola', 'greetings', 'good morning', 'good afternoon', 'good evening')
+    greeting_am = ('ሰላም', 'ታዲያስ', 'ጤና ይስጥልኝ', 'እንደምን')
+    has_feature_intent = any(
+        k in q
+        for k in (
+            'price', 'pricing', 'plan', 'cost', 'pay', 'chapa', 'telebirr', 'storage',
+            'chat', 'group', 'telegram', 'tree', 'genealogy', 'relative', 'uncle', 'aunt',
+            'event', 'qr', 'calendar', 'wedding', 'voice', 'audio', 'story', 'stories',
+            'memory', 'memories', 'photo', 'private', 'privacy', 'security', 'register',
+            'signup', 'ዋጋ', 'እቅድ', 'ክፍያ', 'ውይይት', 'ዛፍ', 'ዝግጅት', 'ታሪክ', 'ድምፅ', 'ግላዊ',
+        )
+    )
+
+    if not has_feature_intent and (_matches_word(q, greeting_en) or any(w in q for w in greeting_am)):
+        reply = (
+            "ሰላም! እንኳን በደህና መጡ! 👋 ዛሬ እንዴት ነዎት? ስለ KinKeep—የቤተሰብ ዛፍ፣ የአዛውንቶች የድምፅ ታሪኮች፣ የQR ዝግጅቶች፣ የቡድን ውይይት ወይም እቅዶች ማንኛውንም ጥያቄ ይጠይቁኝ!"
+            if lang == 'am'
+            else "Selam! Hello! 👋 Great to see you here. How can I help you today? Feel free to ask about our Family Tree, Ethiopian calendar & QR events, Family Group Chat, or pricing—or ask how to get started!"
+        )
+        return {
+            'reply': reply,
+            'quick_actions': _resolve_quick_actions(['features', 'register'], lang),
+            'suggested_prompts': suggested,
+            'mode': 'guide',
+        }
+
+    if not has_feature_intent and (_matches_word(q, ('how are you', 'how r u', 'whats up', "what's up")) or any(w in q for w in ('እንደምን ነህ', 'ደህና ነህ', 'ደህና ነሽ'))):
+        reply = (
+            "እግዚአብሔር ይመስገን፣ ደህና ነኝ! 😊 ስለ KinKeep ወይም ስለ ቤተሰብ ቅርስ ስፍራ አጀማመር ምን ልርዳዎ?"
+            if lang == 'am'
+            else "Doing wonderfully, thank you for asking! 😊 What would you like to explore about KinKeep today?"
+        )
+        return {
+            'reply': reply,
+            'quick_actions': _resolve_quick_actions(['features', 'pricing'], lang),
+            'suggested_prompts': suggested,
+            'mode': 'guide',
+        }
+
+    if not has_feature_intent and (_matches_word(q, ('thanks', 'thank you', 'thx', 'ty', 'appreciate')) or any(w in q for w in ('አመሰግናለሁ', 'እግዚአብሔር ይስጥልኝ'))):
+        reply = (
+            "ምንም አይደል! በማንኛውም ጊዜ ሌላ ጥያቄ ካለዎት እዚህ ነኝ።"
+            if lang == 'am'
+            else "You're very welcome! Whenever you're ready, you can create a free Family Workspace or ask me anything else."
+        )
+        return {
+            'reply': reply,
+            'quick_actions': _resolve_quick_actions(['register', 'pricing'], lang),
+            'suggested_prompts': suggested,
+            'mode': 'guide',
+        }
+
+    if not has_feature_intent and (_matches_word(q, ('bye', 'goodbye', 'see you', 'later')) or any(w in q for w in ('ቻው', 'ደህና ሁን', 'ደህና ሁኚ'))):
+        reply = (
+            "መልካም ጊዜ! KinKeepን ለመሞከር ሲዘጋጁ በደስታ እንጠብቅዎታለን። 👋"
+            if lang == 'am'
+            else "Take care! Whenever you're ready to start preserving your family heritage, KinKeep is right here. 👋"
+        )
+        return {
+            'reply': reply,
+            'quick_actions': _resolve_quick_actions(['register'], lang),
+            'suggested_prompts': suggested,
+            'mode': 'guide',
+        }
+
+    if not has_feature_intent and (_matches_word(q, ('who are you', 'what are you', 'what can you do', 'help')) or any(w in q for w in ('ማን ነህ', 'ምን ትሠራለህ', 'እገዛ'))):
+        reply = (
+            "እኔ የKinKeep መመሪያ ነኝ! ስለ የቤተሰብ ዛፍ፣ የድምፅ ታሪኮች፣ የቡድን ውይይት፣ የQR ዝግጅቶች እና የደንበኝነት እቅዶች ጥያቄዎችዎን እመልሳለሁ።"
+            if lang == 'am'
+            else "I'm the KinKeep Guide! I can answer questions about our interactive Family Tree, elder Voice Stories, Family Circle chat, Event QR uploads, privacy, and plans before you sign up."
+        )
+        return {
+            'reply': reply,
+            'quick_actions': _resolve_quick_actions(['features', 'pricing'], lang),
+            'suggested_prompts': suggested,
+            'mode': 'guide',
+        }
 
     if any(k in q for k in ('price', 'pricing', 'plan', 'cost', 'pay', 'chapa', 'telebirr', 'storage', 'gb', 'etb', 'usd', 'free', 'ዋጋ', 'እቅድ', 'ክፍያ', 'ማከማቻ', 'ነጻ', 'ቻፓ')):
         return {
