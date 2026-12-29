@@ -287,7 +287,9 @@ def answer_visitor_question(
         }
 
     # Attempt real AI response (Gemini or OpenAI) when configured in backend environment
-    if get_active_ai_provider():
+    active_provider = get_active_ai_provider()
+    fallback_reason = 'not_configured'
+    if active_provider:
         try:
             ai_res = ask_visitor_ai(
                 context_payload=_build_visitor_knowledge_context(),
@@ -303,9 +305,15 @@ def answer_visitor_question(
                     'provider': ai_res.get('provider'),
                     'model': ai_res.get('model'),
                 }
+            fallback_reason = 'empty_reply'
         except AIInsightsError as exc:
+            fallback_reason = f"{exc.code}: {str(exc)[:120]}"
             logger.info("Visitor chatbot fell back to local guide: %s", exc.code)
         except Exception as exc:  # pragma: no cover - defensive guard for external API failures
+            fallback_reason = exc.__class__.__name__
             logger.warning("Unexpected visitor AI chatbot fallback: %s", exc.__class__.__name__)
 
-    return _deterministic_visitor_reply(clean_msg.lower(), lang)
+    fallback = _deterministic_visitor_reply(clean_msg.lower(), lang)
+    fallback['provider_configured'] = bool(active_provider)
+    fallback['fallback_reason'] = fallback_reason
+    return fallback
