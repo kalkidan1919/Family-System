@@ -136,6 +136,10 @@ def _call_gemini(
     context_json: str,
     history: List[Dict[str, str]],
     question: str,
+    *,
+    context_label: str = "AUTHORIZED ANALYTICS CONTEXT (JSON)",
+    ack_text: str = "Understood. I will answer strictly from this authorized analytics data.",
+    temperature: float = 0.2,
 ) -> Dict[str, Any]:
     api_key = getattr(settings, 'GEMINI_API_KEY', '').strip()
     configured_model = getattr(settings, 'GEMINI_MODEL', 'gemini-2.5-flash').strip() or 'gemini-2.5-flash'
@@ -145,11 +149,11 @@ def _call_gemini(
     contents = [
         {
             "role": "user",
-            "parts": [{"text": f"AUTHORIZED ANALYTICS CONTEXT (JSON):\n{context_json}"}],
+            "parts": [{"text": f"{context_label}:\n{context_json}"}],
         },
         {
             "role": "model",
-            "parts": [{"text": "Understood. I will answer strictly from this authorized analytics data."}],
+            "parts": [{"text": ack_text}],
         },
     ]
     for turn in history:
@@ -187,7 +191,7 @@ def _call_gemini(
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         gen_cfg: Dict[str, Any] = {
-            "temperature": 0.2,
+            "temperature": temperature,
             "maxOutputTokens": max_tokens,
         }
         if model.startswith("gemini-2.5"):
@@ -252,6 +256,10 @@ def _call_openai(
     context_json: str,
     history: List[Dict[str, str]],
     question: str,
+    *,
+    context_label: str = "AUTHORIZED ANALYTICS CONTEXT (JSON)",
+    ack_text: str = "Understood. I will answer strictly from this authorized analytics data.",
+    temperature: float = 0.2,
 ) -> Dict[str, Any]:
     api_key = getattr(settings, 'OPENAI_API_KEY', '').strip()
     model = getattr(settings, 'OPENAI_MODEL', 'gpt-4o-mini').strip() or 'gpt-4o-mini'
@@ -260,8 +268,8 @@ def _call_openai(
 
     messages = [
         {"role": "system", "content": system_prompt},
-        {"role": "user", "content": f"AUTHORIZED ANALYTICS CONTEXT (JSON):\n{context_json}"},
-        {"role": "assistant", "content": "Understood. I will answer strictly from this authorized analytics data."},
+        {"role": "user", "content": f"{context_label}:\n{context_json}"},
+        {"role": "assistant", "content": ack_text},
     ]
     for turn in history:
         messages.append({"role": turn['role'], "content": turn['content']})
@@ -277,7 +285,7 @@ def _call_openai(
             json={
                 "model": model,
                 "messages": messages,
-                "temperature": 0.2,
+                "temperature": temperature,
                 "max_tokens": max_tokens,
             },
             timeout=timeout,
@@ -346,6 +354,81 @@ def ask_analytics_ai(
         result = _call_gemini(system_prompt, context_json, clean_history, clean_question)
     else:
         result = _call_openai(system_prompt, context_json, clean_history, clean_question)
+
+    response_data = {
+        "answer": result["answer"],
+        "provider": result["provider"],
+        "model": result["model"],
+        "cached": False,
+    }
+    if cache_key:
+        cache.set(cache_key, response_data, timeout=cache_ttl_seconds)
+    return response_data
+
+
+def _build_visitor_system_instruction(language: str) -> str:
+    lang_note = (
+        "Respond strictly in natural, respectful Amharic (አማርኛ / Ethiopic script), keeping KinKeep product names/technical terms like KinKeep, QR, Chapa, Telebirr, Stripe, GB, ETB, or USD clear."
+        if language == "am"
+        else "Respond clearly in warm, helpful English (unless the user explicitly wrote in Amharic script, in which case reply in Amharic)."
+    )
+    return (
+        "You are the official KinKeep Guide Assistant helping pre-registration visitors learn about KinKeep, "
+        "a private digital family heritage platform built for Ethiopian and global diaspora families. "
+        f"{lang_note} "
+        "Base every claim strictly on the supplied KINKEEP PLATFORM KNOWLEDGE JSON context (including live subscription plans, storage limits, features, privacy rules, and payment methods). "
+        "Never invent unbuilt features, fake discounts, guarantees, or private member data. Keep replies concise (2-5 sentences or compact bullet list). "
+        "Return ONLY valid JSON matching this schema with no extra prose outside JSON: "
+        '{"reply": "<concise helpful response>", "action_keys": ["register"|"pricing"|"features"|"kinship"|"qr_vault"|"how_it_works"|"login"|"support"], "suggested_prompts": ["<2-3 short relevant follow-up questions in the reply language>"]}.'
+    )
+
+
+def ask_visitor_ai(
+    *,
+    context_payload: Dict[str, Any],
+    question: str,
+    language: str = "en",
+    history: Any = None,
+    cache_ttl_seconds: int = 120,
+) -> Dict[str, Any]:
+    """
+    Executes a public pre-registration KinKeep Guide prompt via Gemini or OpenAI.
+    Raises AIProviderNotConfigured or AIProviderUnavailable on failure so callers can degrade cleanly.
+    """
+    clean_question = (question or "").strip()
+    if not clean_question:
+        raise AIValidationError("Please enter a question.")
+    if len(clean_question) > 600:
+        raise AIValidationError("Questions must be 600 characters or fewer.")
+
+    provider = get_active_ai_provider()
+    if not provider:
+        raise AIProviderNotConfigured("No AI API key configured.")
+
+    lang = "am" if str(language).lower().startswith("am") else "en"
+    clean_history = _sanitize_history(history)
+    context_json = json.dumps(context_payload, sort_keys=True, default=str)
+
+    cache_key = None
+    if not clean_history:
+        digest = hashlib.sha256(
+            f"visitor:{provider}:{lang}:{context_json}:{clean_question.lower()}".encode("utf-8")
+        ).hexdigest()
+        cache_key = f"kinkeep:visitor_ai:{digest}"
+        cached = cache.get(cache_key)
+        if cached:
+            return {**cached, "cached": True}
+
+    system_prompt = _build_visitor_system_instruction(lang)
+    call_kwargs = {
+        "context_label": "KINKEEP PLATFORM KNOWLEDGE (JSON)",
+        "ack_text": "Understood. I will answer pre-registration visitors accurately using this verified KinKeep knowledge base and live pricing.",
+        "temperature": 0.35,
+    }
+    if provider == "gemini":
+        result = _call_gemini(system_prompt, context_json, clean_history, clean_question, **call_kwargs)
+    else:
+        result = _call_openai(system_prompt, context_json, clean_history, clean_question, **call_kwargs)
 
     response_data = {
         "answer": result["answer"],
