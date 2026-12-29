@@ -90,6 +90,7 @@ export function FloatingAiAssistant({
           "What is the current growth rate of KinKeep?",
           "How has our subscription revenue changed?",
           "Which subscription plan is most popular?",
+          "Are there unusual changes in platform activity?",
           "Which areas need administrative attention?",
         ]
       : [
@@ -97,6 +98,7 @@ export function FloatingAiAssistant({
           "What progress have we made in documenting our family history?",
           "How many relationships are confirmed or awaiting review?",
           "What areas of our family documentation need more attention?",
+          "Compare our current activity with the previous period.",
         ];
 
   const defaultActions: FloatingAiAction[] =

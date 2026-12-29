@@ -28,7 +28,6 @@ import {
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { AnalyticsAiAssistant } from "@/components/analytics/AnalyticsAiAssistant";
 import { openKinKeepAiAssistant } from "@/components/analytics/FloatingAiAssistant";
 
 const WORKSPACE_RANGE_OPTIONS = [
@@ -1276,25 +1275,6 @@ export default function FamilyDashboardPage() {
           </div>
         </div>
       </div>
-
-      {/* 7. FULL INLINE FAMILY WORKSPACE AI ANALYTICS ASSISTANT */}
-      <AnalyticsAiAssistant
-        endpoint={`/api/v1/families/by-slug/${slug}/analytics/ai-insights`}
-        title="Family Heritage AI Assistant"
-        subtitle="Ask natural-language questions about your family's members, genealogy progress, stories, and activity."
-        range={analyticsRange}
-        dateFrom={customFrom}
-        dateTo={customTo}
-        aiConfigured={analyticsData?.ai_configured}
-        activeProvider={analyticsData?.active_ai_provider}
-        suggestedQuestions={[
-          "How many members are currently in our family workspace?",
-          "What progress have we made in documenting our family history?",
-          "How many relationships are confirmed or awaiting review?",
-          "What areas of our family documentation need more attention?",
-          "Compare our current activity with the previous period.",
-        ]}
-      />
     </div>
   );
 }

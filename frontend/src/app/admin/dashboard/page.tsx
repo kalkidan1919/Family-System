@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { AnalyticsAiAssistant } from "@/components/analytics/AnalyticsAiAssistant";
 import { openKinKeepAiAssistant } from "@/components/analytics/FloatingAiAssistant";
 
 const RANGE_OPTIONS = [
@@ -1118,25 +1117,6 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </div>
-
-      {/* Super Admin AI Analytics Assistant */}
-      <AnalyticsAiAssistant
-        endpoint="/api/v1/platform-admin/analytics/ai-insights/"
-        title="KinKeep Super Admin AI Assistant"
-        subtitle="Ask natural-language questions backed exclusively by live PostgreSQL platform analytics."
-        range={range}
-        dateFrom={customFrom}
-        dateTo={customTo}
-        aiConfigured={dashboardData?.ai_configured}
-        activeProvider={dashboardData?.active_ai_provider}
-        suggestedQuestions={[
-          "What is the current growth rate of KinKeep?",
-          "How has our subscription revenue changed?",
-          "Which subscription plan is most popular?",
-          "Are there unusual changes in platform activity?",
-          "Which areas need administrative attention?",
-        ]}
-      />
 
       {/* Figma Footer Trust Line */}
       <div className="pt-2 border-t border-[#EAE3D6] dark:border-[#242429] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
