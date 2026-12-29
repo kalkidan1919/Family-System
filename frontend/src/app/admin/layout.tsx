@@ -34,6 +34,7 @@ import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { FloatingAiAssistant } from "@/components/analytics/FloatingAiAssistant";
 
 interface AdminIdentity {
   id: string;
@@ -782,6 +783,7 @@ export default function SuperAdminLayout({
         <main className="flex-1 overflow-y-auto overscroll-contain min-w-0">
           {children}
         </main>
+        <FloatingAiAssistant mode="admin" />
       </div>
     </div>
   );

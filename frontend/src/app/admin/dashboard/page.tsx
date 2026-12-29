@@ -21,10 +21,12 @@ import {
   AlertCircle,
   Activity,
   Layers,
+  Bot,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { AnalyticsAiAssistant } from "@/components/analytics/AnalyticsAiAssistant";
+import { openKinKeepAiAssistant } from "@/components/analytics/FloatingAiAssistant";
 
 const RANGE_OPTIONS = [
   { id: "today", label: "Today" },
@@ -53,6 +55,7 @@ export default function AdminDashboardPage() {
   const [exporting, setExporting] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [hoverRevIdx, setHoverRevIdx] = useState<number | null>(null);
+  const [hoverGrowIdx, setHoverGrowIdx] = useState<number | null>(null);
 
   const loadStats = useCallback(async () => {
     if (range === "custom" && (!customFrom || !customTo)) {
@@ -203,6 +206,10 @@ export default function AdminDashboardPage() {
     label: g.month,
     val: g.workspaces,
   }));
+  const activeGrowIdx =
+    hoverGrowIdx !== null && userGrowPts[hoverGrowIdx]
+      ? hoverGrowIdx
+      : Math.max(0, userGrowPts.length - 1);
 
   // Subscription Donut Slices
   const subSegments = [
@@ -298,6 +305,15 @@ export default function AdminDashboardPage() {
           >
             <Download className="h-3.5 w-3.5 text-[#736B5E] dark:text-[#A1A1AA]" />
             <span>{exporting ? tr("Exporting...") : tr("Export report")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openKinKeepAiAssistant({ range })}
+            className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#241B12] dark:bg-[#C18B58] hover:bg-[#C18B58] dark:hover:bg-[#AA7345] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+          >
+            <Bot className="h-3.5 w-3.5 text-[#E4BD88] dark:text-white" />
+            <span>{tr("Ask AI")}</span>
           </button>
 
           <div className="relative">
@@ -609,23 +625,57 @@ export default function AdminDashboardPage() {
                 strokeWidth="2"
                 strokeLinecap="round"
               />
-              {userGrowPts.map((pt) => (
-                <g key={pt.label}>
-                  <circle cx={pt.x} cy={pt.y} r="3" fill="#C18B58" />
-                  <text
-                    x={pt.x}
-                    y={growH - 6}
-                    textAnchor="middle"
-                    className="fill-[#736B5E] dark:fill-[#A1A1AA] text-[10px]"
+              {userGrowPts.map((pt, idx) => {
+                const isActivePt = idx === activeGrowIdx;
+                return (
+                  <g
+                    key={pt.label}
+                    onMouseEnter={() => setHoverGrowIdx(idx)}
+                    onClick={() => setHoverGrowIdx(idx)}
+                    className="cursor-pointer"
                   >
-                    {pt.label}
-                  </text>
-                </g>
-              ))}
-              {wsGrowPts.map((pt) => (
-                <circle key={`ws-${pt.label}`} cx={pt.x} cy={pt.y} r="2.8" fill="#4A7C59" />
+                    <circle cx={pt.x} cy={pt.y} r="12" fill="transparent" />
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={isActivePt ? "5" : "3"}
+                      fill="#FFFFFF"
+                      stroke="#C18B58"
+                      strokeWidth={isActivePt ? "2.5" : "2"}
+                    />
+                    <text
+                      x={pt.x}
+                      y={growH - 6}
+                      textAnchor="middle"
+                      className={`text-[10px] ${
+                        isActivePt
+                          ? "fill-[#C18B58] font-bold"
+                          : "fill-[#736B5E] dark:fill-[#A1A1AA]"
+                      }`}
+                    >
+                      {pt.label}
+                    </text>
+                  </g>
+                );
+              })}
+              {wsGrowPts.map((pt, idx) => (
+                <circle
+                  key={`ws-${pt.label}`}
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={idx === activeGrowIdx ? "4.5" : "2.8"}
+                  fill="#4A7C59"
+                />
               ))}
             </svg>
+            {userGrowPts[activeGrowIdx] && wsGrowPts[activeGrowIdx] && (
+              <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#181716] dark:bg-[#242429] text-white px-3 py-1 text-[11px] font-medium">
+                <span>{userGrowPts[activeGrowIdx].label}:</span>
+                <strong className="text-[#E4BD88]">{userGrowPts[activeGrowIdx].val} {tr("Users")}</strong>
+                <span>·</span>
+                <strong className="text-[#7BE0A3]">{wsGrowPts[activeGrowIdx].val} {tr("Workspaces")}</strong>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { WorkspaceSidebar } from "@/components/layout/WorkspaceSidebar";
 import { WorkspaceTopBar } from "@/components/layout/WorkspaceTopBar";
 import { WorkspaceAccessProvider, useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { FloatingAiAssistant } from "@/components/analytics/FloatingAiAssistant";
 
 function WorkspaceGuardShell({
   familySlug,
@@ -68,6 +69,11 @@ function WorkspaceGuardShell({
         <main className="flex-1 p-6 sm:p-8 max-w-7xl w-full mx-auto">
           {children}
         </main>
+        <FloatingAiAssistant
+          mode="workspace"
+          familySlug={familySlug}
+          familyName={access.familyName || title}
+        />
       </div>
     </div>
   );
