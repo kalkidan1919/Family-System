@@ -3874,6 +3874,12 @@ export const PHRASES_AM: Record<string, string> = {
   "Banquet Decor": "የድግስ ማስዋቢያ",
   "AI Powered Guide": "በAI የሚደገፍ መመሪያ",
   "Reset conversation": "ውይይቱን እንደገና ጀምር",
+  "Heritage Galaxy": "የቅርስ ጋላክሲ",
+  "Era Timeline": "የዘመናት መስመር",
+  "Kinship Graph": "የዝምድና ዛፍ",
+  "QR Scan Vault": "የQR ስካን ካዝና",
+  "Moments Gallery": "የትዝታዎች ማዕከል",
+  "Workspace Preview": "የስፍራ ቅድመ እይታ",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {
