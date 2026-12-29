@@ -29,7 +29,8 @@ class VisitorChatbotView(APIView):
     def post(self, request):
         message = str(request.data.get('message') or '').strip()[:600]
         language = str(request.data.get('language') or 'en').strip().lower()
-        payload = answer_visitor_question(message=message, language=language)
+        history = request.data.get('history')
+        payload = answer_visitor_question(message=message, language=language, history=history)
         return success_response(data=payload)
 
 

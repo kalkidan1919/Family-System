@@ -3,7 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowUpRight, Bot, Loader2, MessageCircle, Send, Sparkles, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bot,
+  Loader2,
+  MessageCircle,
+  RotateCcw,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiRequest } from "@/services/api";
 
@@ -28,6 +37,7 @@ const VISITOR_ROUTES = [
   "/reset-password",
   "/terms",
   "/privacy",
+  "/support",
 ];
 
 const INITIAL_SUGGESTIONS_EN = [
@@ -54,26 +64,31 @@ export function VisitorChatbotWidget() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [aiLive, setAiLive] = useState(false);
   const [messages, setMessages] = useState<BotMessage[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
+  const resetConversation = (langCode: string) => {
     setMessages([
       {
         id: "welcome",
         sender: "bot",
         text:
-          language === "am"
+          langCode === "am"
             ? "ሰላም! እኔ የKinKeep መመሪያ ነኝ። ከመመዝገብዎ በፊት ስለ እቅዶች፣ የቤተሰብ ዛፍ፣ የቡድን ውይይት እና ዝግጅቶች ማንኛውንም ጥያቄ ይጠይቁኝ።"
             : "Selam! I'm the KinKeep Guide. Ask me anything about plans, pricing, Family Group Chat, Family Tree, or how to get started before signing up.",
         quickActions: [
-          { label: language === "am" ? "በነጻ ይጀምሩ" : "Start Free Space", href: "/register" },
-          { label: language === "am" ? "እቅዶችን ይመልከቱ" : "View Plans", href: "/#pricing" },
+          { label: langCode === "am" ? "በነጻ ይጀምሩ" : "Start Free Space", href: "/register" },
+          { label: langCode === "am" ? "እቅዶችን ይመልከቱ" : "View Plans", href: "/#pricing" },
         ],
       },
     ]);
-    setSuggestions(language === "am" ? INITIAL_SUGGESTIONS_AM : INITIAL_SUGGESTIONS_EN);
+    setSuggestions(langCode === "am" ? INITIAL_SUGGESTIONS_AM : INITIAL_SUGGESTIONS_EN);
+  };
+
+  useEffect(() => {
+    resetConversation(language);
   }, [language]);
 
   useEffect(() => {
@@ -86,9 +101,30 @@ export function VisitorChatbotWidget() {
 
   if (!isVisitorSurface) return null;
 
+  const navigateQuickAction = (href: string) => {
+    setOpen(false);
+    if (pathname === "/" && href.startsWith("/#")) {
+      const targetId = href.slice(2);
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth" });
+        return;
+      }
+    }
+    router.push(href);
+  };
+
   const sendQuestion = async (questionText: string) => {
     const clean = questionText.trim();
     if (!clean || loading) return;
+
+    const history = messages
+      .filter((m) => m.id !== "welcome")
+      .slice(-6)
+      .map((m) => ({
+        role: m.sender === "visitor" ? "user" : "assistant",
+        content: m.text,
+      }));
 
     const userMsg: BotMessage = {
       id: `v-${Date.now()}`,
@@ -101,16 +137,22 @@ export function VisitorChatbotWidget() {
 
     const res = await apiRequest<{
       reply: string;
+      mode?: "ai" | "guide";
+      provider?: string;
+      model?: string;
       quick_actions?: QuickAction[];
       suggested_prompts?: string[];
     }>("/api/v1/support/chatbot/", {
       method: "POST",
-      body: JSON.stringify({ message: clean, language }),
+      body: JSON.stringify({ message: clean, language, history }),
     });
 
     setLoading(false);
 
     if (res.success && res.data?.reply) {
+      if (res.data.mode === "ai") {
+        setAiLive(true);
+      }
       setMessages((prev) => [
         ...prev,
         {
@@ -130,9 +172,14 @@ export function VisitorChatbotWidget() {
           id: `b-${Date.now()}`,
           sender: "bot",
           text:
-            language === "am"
+            res.error?.message ||
+            (language === "am"
               ? "ይቅርታ፣ ምላሽ ማምጣት አልቻልኩም። እባክዎ ቆይተው እንደገና ይሞክሩ ወይም የእቅድ ክፍሉን ይመልከቱ።"
-              : "Sorry, I could not reach the guide service right now. Feel free to explore Features or Pricing on this page.",
+              : "Sorry, I could not reach the guide service right now. Feel free to explore Features or Pricing on this page."),
+          quickActions: [
+            { label: language === "am" ? "እቅዶችን ይመልከቱ" : "View Plans", href: "/#pricing" },
+            { label: language === "am" ? "በነጻ ይጀምሩ" : "Start Free Space", href: "/register" },
+          ],
         },
       ]);
     }
@@ -149,7 +196,7 @@ export function VisitorChatbotWidget() {
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
             role="dialog"
             aria-label={tr("KinKeep Visitor Assistant")}
-            className="w-[calc(100vw-2.5rem)] sm:w-[380px] h-[480px] max-h-[78vh] rounded-3xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] shadow-[0_24px_70px_rgba(24,23,22,0.22)] dark:shadow-[0_24px_70px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden"
+            className="w-[calc(100vw-2.5rem)] sm:w-[390px] h-[500px] max-h-[80vh] rounded-3xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] shadow-[0_24px_70px_rgba(24,23,22,0.22)] dark:shadow-[0_24px_70px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden"
           >
             {/* Chatbot Header */}
             <div className="px-4 py-3.5 bg-gradient-to-r from-[#241B12] to-[#3B2A1A] text-white flex items-center justify-between gap-2 shrink-0">
@@ -161,18 +208,29 @@ export function VisitorChatbotWidget() {
                   <p className="text-xs font-bold leading-tight">{tr("KinKeep Assistant")}</p>
                   <p className="text-[10px] text-[#EADBC8] flex items-center gap-1">
                     <Sparkles className="w-2.5 h-2.5" />
-                    <span>{tr("Ask before signing up")}</span>
+                    <span>{aiLive ? tr("AI Powered Guide") : tr("Ask before signing up")}</span>
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label={tr("Close")}
-                className="cursor-pointer p-1.5 rounded-full hover:bg-white/15 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => resetConversation(language)}
+                  aria-label={tr("Reset conversation")}
+                  title={tr("Reset conversation")}
+                  className="cursor-pointer p-1.5 rounded-full hover:bg-white/15 transition-colors text-[#EADBC8] hover:text-white"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label={tr("Close")}
+                  className="cursor-pointer p-1.5 rounded-full hover:bg-white/15 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Chat History */}
@@ -201,10 +259,7 @@ export function VisitorChatbotWidget() {
                         <button
                           key={act.href + act.label}
                           type="button"
-                          onClick={() => {
-                            setOpen(false);
-                            router.push(act.href);
-                          }}
+                          onClick={() => navigateQuickAction(act.href)}
                           className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/50 px-2.5 py-1 text-[11px] font-semibold text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#C18B58] hover:text-white transition-colors"
                         >
                           <span>{act.label}</span>
@@ -229,8 +284,9 @@ export function VisitorChatbotWidget() {
                   <button
                     key={prompt}
                     type="button"
+                    disabled={loading}
                     onClick={() => sendQuestion(prompt)}
-                    className="cursor-pointer text-left rounded-xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#18181D] hover:border-[#C18B58] px-2.5 py-1.5 text-[11px] text-[#4D4740] dark:text-[#D4D4DC] transition-colors"
+                    className="cursor-pointer text-left rounded-xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#18181D] hover:border-[#C18B58] disabled:opacity-50 px-2.5 py-1.5 text-[11px] text-[#4D4740] dark:text-[#D4D4DC] transition-colors"
                   >
                     {prompt}
                   </button>

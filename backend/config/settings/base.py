@@ -248,7 +248,7 @@ GOOGLE_OAUTH_REDIRECT_URI = os.getenv(
 
 # Modular AI Analytics Assistant Configuration (Keys stay strictly on backend)
 AI_PROVIDER = os.getenv('AI_PROVIDER', '').strip().lower()
-GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
+GEMINI_API_KEY = (os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY') or '').strip()
 GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash').strip() or 'gemini-2.5-flash'
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '').strip()
 OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini').strip() or 'gpt-4o-mini'

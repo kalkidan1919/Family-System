@@ -105,29 +105,6 @@ export default function AuthLayout({
               </span>
             </Link>
 
-            {/* Interactive Slide Picker Pills */}
-            <div className="flex flex-wrap gap-2">
-              {AUTH_SHOWCASE_SLIDES.map((s, i) => {
-                const Icon = s.icon;
-                const active = i === slideIdx;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setSlideIdx(i)}
-                    className={`cursor-pointer inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold border transition-all ${
-                      active
-                        ? "bg-[#C18B58] text-white border-[#E4BD88] shadow-md"
-                        : "bg-black/45 text-white/80 border-white/20 hover:bg-black/65 hover:text-white"
-                    }`}
-                  >
-                    <Icon className="w-3 h-3" />
-                    <span>{tr(s.label)}</span>
-                  </button>
-                );
-              })}
-            </div>
-
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeSlide.id}
