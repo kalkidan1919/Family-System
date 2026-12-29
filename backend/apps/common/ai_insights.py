@@ -220,9 +220,9 @@ def _call_gemini(
         if resp.status_code >= 400:
             last_error_summary = _extract_provider_error_summary(resp, api_key)
             logger.warning("Gemini model %s returned %s", model, last_error_summary)
-            # Retry with fallback/discovered models for model-not-found or per-model quota/config errors
-            if resp.status_code in (404, 429) or (resp.status_code == 400 and "model" in last_error_summary.lower()):
-                if not discovered_added and resp.status_code == 404:
+            # Retry with fallback/discovered models for transient capacity/quota/model-not-found errors
+            if resp.status_code in (404, 429, 500, 502, 503, 504) or (resp.status_code == 400 and "model" in last_error_summary.lower()):
+                if not discovered_added and resp.status_code in (404, 503):
                     discovered_added = True
                     for d_model in _discover_gemini_models(api_key, timeout):
                         if d_model not in candidates_order:
