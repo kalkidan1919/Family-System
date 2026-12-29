@@ -137,3 +137,39 @@ class VisitorChatbotTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data['data']['mode'], 'ai')
         self.assertEqual(res.data['data']['model'], 'gemini-2.5-flash-lite')
+
+    @override_settings(GEMINI_API_KEY='', OPENAI_API_KEY='', AI_PROVIDER='')
+    def test_visitor_chatbot_answers_greetings_and_small_talk_naturally(self):
+        res_hi = self.client.post(
+            '/api/v1/support/chatbot/',
+            {'message': 'hi', 'language': 'en'},
+            format='json',
+        )
+        self.assertEqual(res_hi.status_code, status.HTTP_200_OK)
+        self.assertIn('Selam!', res_hi.data['data']['reply'])
+        self.assertIn('How can I help you today?', res_hi.data['data']['reply'])
+
+        res_am = self.client.post(
+            '/api/v1/support/chatbot/',
+            {'message': 'ሰላም', 'language': 'am'},
+            format='json',
+        )
+        self.assertEqual(res_am.status_code, status.HTTP_200_OK)
+        self.assertIn('እንኳን በደህና መጡ', res_am.data['data']['reply'])
+
+        res_thanks = self.client.post(
+            '/api/v1/support/chatbot/',
+            {'message': 'thank you', 'language': 'en'},
+            format='json',
+        )
+        self.assertEqual(res_thanks.status_code, status.HTTP_200_OK)
+        self.assertIn('welcome', res_thanks.data['data']['reply'].lower())
+
+        # Word-boundary guard: 'history' contains 'hi' and should NOT match greeting
+        res_story = self.client.post(
+            '/api/v1/support/chatbot/',
+            {'message': 'Can we save family history stories?', 'language': 'en'},
+            format='json',
+        )
+        self.assertEqual(res_story.status_code, status.HTTP_200_OK)
+        self.assertIn('voice memoirs', res_story.data['data']['reply'].lower())
