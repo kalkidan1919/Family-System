@@ -148,33 +148,33 @@ export default function AdminSupportPage() {
                     <td className="px-3 py-4">
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{t.subject}</p>
                       <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                        {t.category} · {t.messages_count ?? 0} messages
+                        {tr(t.category)} · {t.messages_count ?? 0} {tr("messages")}
                       </p>
                     </td>
                     <td className="px-3 py-4">
-                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{t.user_email || "System"}</p>
-                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{t.family_name || "General"}</p>
+                      <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{t.user_email || tr("System")}</p>
+                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{t.family_name || tr("General")}</p>
                     </td>
                     <td className="px-3 py-4">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           t.priority === "URGENT" || t.priority === "HIGH"
-                            ? "bg-[#FDF2F2] text-[#9A3B3B]"
+                            ? "bg-[#FDF2F2] dark:bg-red-950/50 text-[#9A3B3B] dark:text-red-300"
                             : "bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]"
                         }`}
                       >
-                        {t.priority}
+                        {tr(t.priority)}
                       </span>
                     </td>
                     <td className="px-3 py-4">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           t.status === "RESOLVED" || t.status === "CLOSED"
-                            ? "bg-[#EAF3EC] text-[#4A7C59]"
-                            : "bg-amber-50 text-amber-800"
+                            ? "bg-[#EAF3EC] dark:bg-emerald-950/50 text-[#4A7C59] dark:text-emerald-300"
+                            : "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300"
                         }`}
                       >
-                        {t.status}
+                        {tr(t.status)}
                       </span>
                     </td>
                     <td className="py-4 pl-3 pr-6 text-right">
