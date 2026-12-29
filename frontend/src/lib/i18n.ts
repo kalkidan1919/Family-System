@@ -3872,6 +3872,8 @@ export const PHRASES_AM: Record<string, string> = {
   "Elders Blessing": "የሽማግሌዎች ምርቃት",
   "Hanna · Main Hall": "ሐና · ዋና አዳራሽ",
   "Banquet Decor": "የድግስ ማስዋቢያ",
+  "AI Powered Guide": "በAI የሚደገፍ መመሪያ",
+  "Reset conversation": "ውይይቱን እንደገና ጀምር",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {
