@@ -111,6 +111,7 @@ export async function apiRequest<T = any>(
     endpoint.includes("/auth/google") ||
     endpoint.includes("/auth/password-reset") ||
     endpoint.includes("/platform-admin/status") ||
+    endpoint.includes("/support/chatbot") ||
     endpoint.includes("/public/");
 
   // Only attach Bearer token if NOT an unauthenticated/auth endpoint
