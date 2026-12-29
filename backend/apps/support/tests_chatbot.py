@@ -111,3 +111,29 @@ class VisitorChatbotTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data['data']['mode'], 'guide')
         self.assertIn('Family Circle', res.data['data']['reply'])
+
+    @override_settings(GEMINI_API_KEY='test-gemini-key', OPENAI_API_KEY='', AI_PROVIDER='gemini')
+    @patch('apps.common.ai_insights.requests.get')
+    @patch('apps.common.ai_insights.requests.post')
+    def test_visitor_chatbot_fails_over_to_next_gemini_model_on_503(self, mock_post, mock_get):
+        mock_get.return_value = Mock(status_code=200, json=lambda: {'models': []})
+        resp_503 = Mock(status_code=503)
+        resp_503.json.return_value = {'error': {'status': 'UNAVAILABLE', 'message': 'High demand'}}
+        resp_200 = Mock(status_code=200)
+        resp_200.json.return_value = {
+            'candidates': [{'content': {'parts': [{'text': json.dumps({
+                'reply': 'Your relatives in Gondar and Toronto collaborate inside one shared family space.',
+                'action_keys': ['register'],
+                'suggested_prompts': ['Is it free to start?'],
+            })}]}}]
+        }
+        mock_post.side_effect = [resp_503, resp_200]
+
+        res = self.client.post(
+            '/api/v1/support/chatbot/',
+            {'message': 'Gondar and Toronto collaboration?', 'language': 'en'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['data']['mode'], 'ai')
+        self.assertEqual(res.data['data']['model'], 'gemini-2.5-flash-lite')
