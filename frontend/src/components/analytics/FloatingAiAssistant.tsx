@@ -40,11 +40,11 @@ export interface OpenAiAssistantEventDetail {
 }
 
 const RANGE_OPTIONS = [
-  { id: "today", label: "Today" },
-  { id: "7d", label: "7D" },
-  { id: "30d", label: "30D" },
-  { id: "1y", label: "12M" },
-  { id: "all", label: "All" },
+  { id: "today", label: "Daily (Today)" },
+  { id: "7d", label: "Weekly (Last 7 Days)" },
+  { id: "30d", label: "Monthly (Last 30 Days)" },
+  { id: "1y", label: "Yearly (Last 12 Months)" },
+  { id: "all", label: "All Time" },
 ] as const;
 
 export function openKinKeepAiAssistant(detail?: OpenAiAssistantEventDetail) {
@@ -299,28 +299,24 @@ export function FloatingAiAssistant({
                 </div>
               </div>
 
-              {/* Quick Time Window Selector inside Chatbot */}
+              {/* Quick Time Window Dropdown inside Chatbot */}
               <div className="flex items-center justify-between gap-2 text-[10px]">
                 <span className="inline-flex items-center gap-1 text-[#EADBC8]">
                   <Calendar className="w-3 h-3 text-[#E4BD88]" />
                   <span>{tr("Data Window")}:</span>
                 </span>
-                <div className="inline-flex items-center rounded-lg bg-black/25 p-0.5">
+                <select
+                  aria-label={tr("Data Window")}
+                  value={range}
+                  onChange={(e) => setRange(e.target.value)}
+                  className="cursor-pointer rounded-lg bg-black/35 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white focus:outline-none focus:border-[#E4BD88]"
+                >
                   {RANGE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setRange(opt.id)}
-                      className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
-                        range === opt.id
-                          ? "bg-[#C18B58] text-white"
-                          : "text-[#EADBC8]/80 hover:text-white"
-                      }`}
-                    >
+                    <option key={opt.id} value={opt.id} className="bg-[#241B12] text-white">
                       {tr(opt.label)}
-                    </button>
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
             </div>
 

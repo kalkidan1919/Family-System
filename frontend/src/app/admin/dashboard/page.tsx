@@ -21,20 +21,19 @@ import {
   AlertCircle,
   Activity,
   Layers,
-  Bot,
+  Calendar,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { openKinKeepAiAssistant } from "@/components/analytics/FloatingAiAssistant";
 
 const RANGE_OPTIONS = [
-  { id: "today", label: "Today" },
-  { id: "7d", label: "7D" },
-  { id: "30d", label: "30D" },
-  { id: "90d", label: "90D" },
-  { id: "1y", label: "12M" },
+  { id: "today", label: "Daily (Today)" },
+  { id: "7d", label: "Weekly (Last 7 Days)" },
+  { id: "30d", label: "Monthly (Last 30 Days)" },
+  { id: "90d", label: "Quarterly (Last 90 Days)" },
+  { id: "1y", label: "Yearly (Last 12 Months)" },
   { id: "all", label: "All Time" },
-  { id: "custom", label: "Custom" },
+  { id: "custom", label: "Custom Range" },
 ] as const;
 
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
@@ -250,25 +249,28 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex flex-wrap items-center rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-1 shadow-xs">
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setRange(opt.id)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
-                  range === opt.id
-                    ? "bg-[#FAF5EE] dark:bg-[#241E17] text-[#9C6635] dark:text-[#E4BD88]"
-                    : "text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
-                }`}
-              >
-                {tr(opt.label)}
-              </button>
-            ))}
+          <div className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-3 py-2 shadow-xs">
+            <Calendar className="h-3.5 w-3.5 text-[#C18B58] shrink-0" />
+            <select
+              aria-label={tr("Analytics time range")}
+              value={range}
+              onChange={(e) => setRange(e.target.value)}
+              className="cursor-pointer bg-transparent text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] focus:outline-none pr-1"
+            >
+              {RANGE_OPTIONS.map((opt) => (
+                <option
+                  key={opt.id}
+                  value={opt.id}
+                  className="bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA]"
+                >
+                  {tr(opt.label)}
+                </option>
+              ))}
+            </select>
           </div>
 
           {range === "custom" && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-2.5 py-1 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-2.5 py-1.5 text-xs">
               <input
                 type="date"
                 aria-label={tr("Start date")}
@@ -304,15 +306,6 @@ export default function AdminDashboardPage() {
           >
             <Download className="h-3.5 w-3.5 text-[#736B5E] dark:text-[#A1A1AA]" />
             <span>{exporting ? tr("Exporting...") : tr("Export report")}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openKinKeepAiAssistant({ range })}
-            className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#241B12] dark:bg-[#C18B58] hover:bg-[#C18B58] dark:hover:bg-[#AA7345] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
-          >
-            <Bot className="h-3.5 w-3.5 text-[#E4BD88] dark:text-white" />
-            <span>{tr("Ask AI")}</span>
           </button>
 
           <div className="relative">
