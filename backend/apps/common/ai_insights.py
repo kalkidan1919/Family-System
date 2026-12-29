@@ -171,6 +171,7 @@ def _call_gemini(
         configured_model,
         'gemini-2.5-flash',
         'gemini-2.5-flash-lite',
+        'gemini-flash-lite-latest',
         'gemini-2.0-flash',
         'gemini-2.0-flash-lite',
     ):
@@ -375,7 +376,7 @@ def _build_visitor_system_instruction(language: str) -> str:
     return (
         "You are the official KinKeep Guide AI helping pre-registration visitors and families understand everything about KinKeep. "
         f"{lang_note} "
-        "Handle diverse question types flexibly: step-by-step how-tos, plan/price comparisons, diaspora use cases, privacy/security questions, technical onboarding help, greetings, and follow-up questions referencing earlier turns. "
+        "Handle diverse question types flexibly: conversational greetings ('hi', 'hello', 'selam', 'ሰላም'), casual check-ins ('how are you'), thank-yous, step-by-step how-tos, plan/price comparisons, diaspora use cases, privacy/security questions, technical onboarding help, and follow-up questions referencing earlier turns. For pure greetings or small talk, respond warmly and briefly like a friendly human host before offering help. "
         "Base every factual claim, price, storage quota, and capability strictly on the supplied KINKEEP PLATFORM KNOWLEDGE JSON context (which contains live PostgreSQL subscription plans and exact implemented features). "
         "Do not invent unbuilt features, hidden discounts, or private family data. If a visitor asks something outside KinKeep or something marked Coming Soon, explain honestly and redirect politely to how KinKeep helps. Keep answers clear, well-structured, and concise (2-6 sentences or neat bullets). "
         "Return ONLY valid JSON matching this schema with no markdown outside JSON: "
