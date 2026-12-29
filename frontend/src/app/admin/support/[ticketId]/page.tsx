@@ -140,13 +140,13 @@ export default function AdminTicketDetailPage() {
       </div>
 
       {feedback && (
-        <div className="mt-6 max-w-4xl rounded-2xl border border-[#4A7C59]/40 bg-[#EAF3EC] p-4 text-xs text-[#2B5338] flex items-center gap-2">
+        <div className="mt-6 max-w-4xl rounded-2xl border border-[#4A7C59]/40 bg-[#EAF3EC] dark:bg-emerald-950/40 p-4 text-xs text-[#2B5338] dark:text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{feedback}</span>
         </div>
       )}
       {errorMsg && (
-        <div className="mt-6 max-w-4xl rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 flex items-center gap-2">
+        <div className="mt-6 max-w-4xl rounded-2xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-4 text-xs text-red-800 dark:text-red-300 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -182,7 +182,7 @@ export default function AdminTicketDetailPage() {
                   key={m.id}
                   className={`rounded-2xl p-4 text-xs border ${
                     m.is_internal_note
-                      ? "border-amber-200 bg-amber-50/70"
+                      ? "border-amber-200 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-950/35"
                       : "border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417]"
                   }`}
                 >
@@ -229,8 +229,8 @@ export default function AdminTicketDetailPage() {
                     onClick={() => setIsInternalNote(false)}
                     className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${
                       !isInternalNote
-                        ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] text-[#8E5C36]"
-                        : "border-[#EAE3D6] dark:border-[#242429] bg-white text-[#5A5A5A] dark:text-[#A1A1AA]"
+                        ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] text-[#8E5C36] dark:text-[#E4BD88]"
+                        : "border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#5A5A5A] dark:text-[#A1A1AA]"
                     }`}
                   >
                     {t("support.publicReply")}
@@ -240,7 +240,7 @@ export default function AdminTicketDetailPage() {
                     onClick={() => setIsInternalNote(true)}
                     className={`rounded-xl border px-3 py-2 text-left font-semibold transition ${
                       isInternalNote
-                        ? "border-amber-500 bg-amber-50 text-amber-900"
+                        ? "border-amber-500 bg-amber-50 dark:bg-amber-950/45 text-amber-900 dark:text-amber-200"
                         : "border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#5A5A5A] dark:text-[#A1A1AA]"
                     }`}
                   >
@@ -255,7 +255,7 @@ export default function AdminTicketDetailPage() {
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               placeholder={tr("Write administrative response (notifies user in-app & via email) or internal note...")}
-              className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-xs focus:border-[#C18B58] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] p-3 text-xs focus:border-[#C18B58] focus:bg-white dark:focus:bg-[#141417] focus:outline-none"
             />
 
             <div className="flex justify-end">
