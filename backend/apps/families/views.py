@@ -508,8 +508,29 @@ class InvitationInspectView(APIView):
             status=FamilyInvitation.InvitationStatus.PENDING
         ).select_related('family', 'role', 'invited_by').first()
 
-        if not invitation or not invitation.is_valid:
-            return Response({"success": False, "error": {"code": "INVALID_TOKEN", "message": "This invitation link is invalid or has expired."}}, status=status.HTTP_404_NOT_FOUND)
+        if not invitation:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "INVALID_TOKEN",
+                        "message": "This invitation link is invalid or has already been used.",
+                    },
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not invitation.is_valid:
+            return Response(
+                {
+                    "success": False,
+                    "error": {
+                        "code": "EXPIRED_TOKEN",
+                        "message": "This invitation has expired. Ask a family member for a new link.",
+                    },
+                },
+                status=status.HTTP_410_GONE,
+            )
 
         return success_response(data=InvitationDetailSerializer(invitation).data)
 
