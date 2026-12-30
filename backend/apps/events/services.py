@@ -104,8 +104,9 @@ def issue_and_send_event_guest_invite(
     guest.invitation_sent_at = timezone.now()
     guest.save(update_fields=['invitation_sent_at'])
 
+    guest._sms_status = None
     if (guest.phone_number or '').strip():
-        deliver_sms(
+        guest._sms_status = deliver_sms(
             guest.phone_number,
             f"Selam {greeting_name}, {host_name} invited you to \"{event.title}\" ({family.name}) on Adera. Please check your email ({to_email}) to accept or decline.",
         )

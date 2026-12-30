@@ -44,6 +44,8 @@ export default function InviteMemberPage() {
   const [generatedInviteLink, setGeneratedInviteLink] = useState("");
   const [smsPreviewText, setSmsPreviewText] = useState("");
   const [smsDispatched, setSmsDispatched] = useState(false);
+  const [smsChannel, setSmsChannel] = useState("");
+  const [smsError, setSmsError] = useState("");
 
   const inviteLink = generatedInviteLink;
 
@@ -111,6 +113,8 @@ export default function InviteMemberPage() {
       if (res.data.sms_status?.sms_text) {
         setSmsPreviewText(res.data.sms_status.sms_text);
         setSmsDispatched(Boolean(res.data.sms_status.sent));
+        setSmsChannel(res.data.sms_status.channel || "");
+        setSmsError(res.data.sms_status.error || "");
       }
       setSentSuccess(true);
     } else {
@@ -170,8 +174,10 @@ export default function InviteMemberPage() {
           {smsPreviewText && (
             <div className="max-w-md mx-auto p-3.5 bg-[#FAF5EE] dark:bg-[#231D17] rounded-xl border border-[#EAE3D6] dark:border-[#3A2F22] text-left space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#C18B58]">
-                  {smsDispatched ? tr("SMS Notice Sent") : tr("SMS Notice Text (Check Email Reminder)")}
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${smsDispatched ? "text-emerald-600 dark:text-emerald-400" : "text-[#C18B58]"}`}>
+                  {smsDispatched
+                    ? tr("SMS Notice Sent Automatically")
+                    : tr("SMS Notice Text (Not Sent Automatically)")}
                 </span>
                 <button
                   type="button"
@@ -186,6 +192,13 @@ export default function InviteMemberPage() {
                 </button>
               </div>
               <p className="text-[11px] text-[#4D4740] dark:text-[#D4D4DC] leading-relaxed">{smsPreviewText}</p>
+              {!smsDispatched && phoneNumber.trim() && (
+                <p className="text-[11px] rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 text-amber-800 dark:text-amber-300">
+                  {smsChannel === "smsethiopia" && smsError
+                    ? `${tr("SMSEthiopia could not deliver SMS:")} ${smsError}. ${tr("On free SMSEthiopia accounts, add the recipient phone number under Campaign -> Whitelist.")}`
+                    : tr("Automatic SMS is waiting for SMSETHIOPIA_API_KEY on Render (or redeploying). You can also send it directly using your phone SMS app below.")}
+                </p>
+              )}
               {phoneNumber.trim() && (
                 <a
                   href={`sms:${encodeURIComponent(phoneNumber.trim())}?body=${encodeURIComponent(smsPreviewText)}`}
@@ -205,6 +218,9 @@ export default function InviteMemberPage() {
                 setFullName("");
                 setPhoneNumber("");
                 setSmsPreviewText("");
+                setSmsDispatched(false);
+                setSmsChannel("");
+                setSmsError("");
                 setGeneratedInviteLink("");
               }}
               className="px-4 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]"

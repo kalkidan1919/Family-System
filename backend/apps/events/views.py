@@ -288,9 +288,16 @@ class EventGuestListView(APIView):
                     {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}, "data": EventGuestSerializer(guest).data},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
+            sms_info = getattr(guest, '_sms_status', None)
+            msg = f"Invitation email sent to {guest.email}."
+            if sms_info and sms_info.get('sent'):
+                msg = f"Invitation email and SMSEthiopia SMS sent to {guest.email} ({sms_info.get('msisdn')})."
+            elif sms_info and (guest.phone_number or '').strip():
+                detail = sms_info.get('error') or "SMSETHIOPIA_API_KEY not configured on server"
+                msg = f"Invitation email sent to {guest.email}. SMS not delivered ({detail})."
             return success_response(
                 data=EventGuestSerializer(guest).data,
-                message=f"Invitation email sent to {guest.email}.",
+                message=msg,
                 status_code=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
             )
 
@@ -345,9 +352,17 @@ class EventGuestSendInviteView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
+        sms_info = getattr(guest, '_sms_status', None)
+        msg = f"Invitation email sent to {guest.email}."
+        if sms_info and sms_info.get('sent'):
+            msg = f"Invitation email and SMSEthiopia SMS sent to {guest.email} ({sms_info.get('msisdn')})."
+        elif sms_info and (guest.phone_number or '').strip():
+            detail = sms_info.get('error') or "SMSETHIOPIA_API_KEY not configured on server"
+            msg = f"Invitation email sent to {guest.email}. SMS not delivered ({detail})."
+
         return success_response(
             data=EventGuestSerializer(guest).data,
-            message=f"Invitation email sent to {guest.email}.",
+            message=msg,
         )
 
 
