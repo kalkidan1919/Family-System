@@ -4209,6 +4209,22 @@ export const PHRASES_AM: Record<string, string> = {
   "No join requests submitted yet.": "እስካሁን የቀረበ የመቀላቀል ጥያቄ የለም።",
   "Rooted in family.": "በቤተሰብ ላይ የተመሠረተ።",
   "Help Center": "የእርዳታ ማዕከል",
+  "Phone for SMS notice (optional)": "ለSMS ማሳወቂያ ስልክ ቁጥር (አማራጭ)",
+  "Decrease seats": "ወንበሮችን ቀንስ",
+  "Increase seats": "ወንበሮችን ጨምር",
+  "Guest Attendance Breakdown": "የእንግዶች መገኘት ዝርዝር",
+  "No guests in this status yet.": "በዚህ ሁኔታ ውስጥ እስካሁን እንግዶች የሉም።",
+  "Invite Guests by Email & Manage Attendance": "እንግዶችን በኢሜይል ይጋብዙ እና መገኘትን ያስተዳድሩ",
+  "SMS Notice Sent Automatically": "የSMS ማሳወቂያ በራስ-ሰር ተልኳል",
+  "SMS Notice Text (Not Sent Automatically)": "የSMS ማሳወቂያ ጽሑፍ (በራስ-ሰር አልተላከም)",
+  "SMSEthiopia could not deliver SMS:": "SMSEthiopia መልዕክቱን ማድረስ አልቻለም፡",
+  "On free SMSEthiopia accounts, add the recipient phone number under Campaign -> Whitelist.": "በነጻ የSMSEthiopia መለያዎች ላይ የተቀባዩን ስልክ ቁጥር በCampaign -> Whitelist ስር ያክሉ።",
+  "Automatic SMS is waiting for SMSETHIOPIA_API_KEY on Render (or redeploying). You can also send it directly using your phone SMS app below.": "ራስ-ሰር SMS በRender ላይ SMSETHIOPIA_API_KEY እየጠበቀ ነው። ከታች ያለውን የስልክ SMS መተግበሪያ በመጠቀምም በቀጥታ መላክ ይችላሉ።",
+  "Go back": "ተመለስ",
+  "Return Home": "ወደ መነሻ ተመለስ",
+  "1 Seat Reserved (Set by Host)": "1 መቀመጫ ተይዟል (በአስተናጋጁ የተወሰነ)",
+  "Seats Reserved (Set by Host)": "መቀመጫዎች ተይዘዋል (በአስተናጋጁ የተወሰነ)",
+  "e.g. Dietary needs, fasting food, or arrival time": "ለምሳሌ፡ የምግብ ምርጫ፣ የጾም ምግብ ወይም የመድረሻ ሰዓት",
 };
 
 export function translateText(language: SupportedLanguage, text: string): string {
