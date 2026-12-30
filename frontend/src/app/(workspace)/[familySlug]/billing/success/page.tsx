@@ -188,7 +188,7 @@ function BillingSuccessContent() {
                 {tx.plan_name || tr("Paid Plan Active")}
               </h1>
               <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#736B5E] dark:text-[#B9AA95]">
-                {tr("Your payment has been verified by the server and your family workspace quota has been upgraded.")}
+                {tr("Your payment is confirmed. Your plan is active and your receipt is ready.")}
               </p>
             </div>
 
@@ -213,7 +213,7 @@ function BillingSuccessContent() {
                 <div>
                   <dt className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">{tr("Payment Gateway")}</dt>
                   <dd className="mt-0.5 font-semibold">
-                    {tx.provider}
+                    {tr(tx.provider)}
                     {tx.payment_method_type ? ` (${tx.payment_method_type})` : ""}
                   </dd>
                 </div>
@@ -245,7 +245,7 @@ function BillingSuccessContent() {
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
               {tx.provider === "CHAPA" && !tx.chapa_receipt_url && (
                 <p className="w-full text-center text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
-                  {tr("Chapa Test Mode payments do not generate a public chapa.link page; download your official Adera PDF receipt below.")}
+                  {tr("Download your Adera receipt below.")}
                 </p>
               )}
 

@@ -296,6 +296,28 @@ class MultiTenantWorkspaceTests(TestCase):
         member_emails = [m['user']['email'] for m in members_resp.data['data']]
         self.assertIn(self.user_b.email, member_emails)
 
+    def test_expired_invitation_is_distinct_from_invalid_token(self):
+        """Expired links answer 410 EXPIRED_TOKEN; unknown links stay 404 INVALID_TOKEN."""
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')
+        invite_resp = self.client.post(
+            reverse('family-invitations-by-slug', kwargs={'slug': self.family_a.slug}),
+            {"email": self.user_b.email, "role": "FAMILY_EDITOR"},
+            format='json',
+        )
+        raw_token = invite_resp.data['data']['invitation_token']
+        FamilyInvitation.objects.filter(family=self.family_a).update(expires_at=timezone.now() - timedelta(minutes=1))
+
+        self.client.credentials()
+        expired = self.client.get(f"/api/v1/invitations/{raw_token}")
+        self.assertEqual(expired.status_code, status.HTTP_410_GONE)
+        self.assertEqual(expired.data['error']['code'], 'EXPIRED_TOKEN')
+        unknown = self.client.get("/api/v1/invitations/not-a-real-token")
+        self.assertEqual(unknown.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(unknown.data['error']['code'], 'INVALID_TOKEN')
+
     def test_create_family_supports_both_slash_and_noslash(self):
         """Proves POST /api/v1/families works whether trailing slash is preserved or stripped."""
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token_a}')

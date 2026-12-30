@@ -37,7 +37,6 @@ export default function PlansPricingPage() {
   const access = useWorkspaceAccess();
   const { t, tr } = useLanguage();
 
-  const [currency, setCurrency] = useState<"ETB" | "USD">("ETB");
   const [plans, setPlans] = useState<any[]>([]);
   const [activePlanSlug, setActivePlanSlug] = useState<string>("free-heritage");
   const [subSummary, setSubSummary] = useState<any>(null);
@@ -123,7 +122,7 @@ export default function PlansPricingPage() {
       </div>
 
       <div className="mx-auto max-w-7xl px-6 py-10 md:px-10 space-y-12">
-        {/* Intro + Currency Selector */}
+        {/* Intro */}
         <div className="text-center max-w-2xl mx-auto">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C18B58]">
             {tr("Live Subscription Tiers")}
@@ -135,30 +134,6 @@ export default function PlansPricingPage() {
             {tr("Every tier keeps your family archive private, encrypted at rest, and exportable anytime.")}
           </p>
 
-          <div className="mt-6 inline-flex items-center rounded-2xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-1 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setCurrency("ETB")}
-              className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
-                currency === "ETB"
-                  ? "bg-[#C18B58] text-white shadow-xs"
-                  : "text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
-              }`}
-            >
-              {tr("ETB (Chapa / Telebirr / Bank)")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrency("USD")}
-              className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
-                currency === "USD"
-                  ? "bg-[#C18B58] text-white shadow-xs"
-                  : "text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
-              }`}
-            >
-              USD (Stripe)
-            </button>
-          </div>
         </div>
 
         {errorMsg && (
@@ -216,7 +191,7 @@ export default function PlansPricingPage() {
               {plans.map((plan) => {
                 const isCurrent = plan.slug === activePlanSlug;
                 const isPopular = plan.badge?.toLowerCase().includes("popular");
-                const isFree = Number(plan.price_etb) === 0 && Number(plan.price_usd) === 0;
+                const isFree = Number(plan.price_etb) === 0;
                 const featureEntries = Object.entries(plan.features || {});
 
                 return (
@@ -266,8 +241,6 @@ export default function PlansPricingPage() {
                         <span className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] whitespace-nowrap">
                           {isFree
                             ? tr("Free")
-                            : currency === "USD"
-                            ? `$${plan.price_usd}`
                             : `${Number(plan.price_etb).toLocaleString()} ETB`}
                         </span>
                         {!isFree && (
@@ -315,7 +288,14 @@ export default function PlansPricingPage() {
                     </div>
 
                     <div className="mt-7 pt-2">
-                      {isCurrent ? (
+                      {isCurrent && !isFree ? (
+                        <Link
+                          href={`/${slug}/billing/checkout?plan=${encodeURIComponent(plan.slug)}`}
+                          className="flex w-full items-center justify-center rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] py-2.5 text-center text-xs font-semibold text-[#3B6A49] transition hover:bg-[#DCEDE0] dark:bg-[#1E3325] dark:text-[#7BE0A3]"
+                        >
+                          {tr("Renew plan")}
+                        </Link>
+                      ) : isCurrent ? (
                         <div className="rounded-xl border border-[#4A7C59]/30 bg-[#EAF3EC] dark:bg-[#1E3325] py-2.5 text-center text-xs font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
                           ✓ {tr("Current Active Plan")}
                         </div>
@@ -325,11 +305,11 @@ export default function PlansPricingPage() {
                         </div>
                       ) : (
                         <Link
-                          href={`/${slug}/billing/checkout?plan=${encodeURIComponent(plan.slug)}&cur=${currency}`}
+                          href={`/${slug}/billing/checkout?plan=${encodeURIComponent(plan.slug)}`}
                           className="group/btn flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#C18B58] py-2.5 text-center text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] transition-all"
                         >
                           <span>
-                            {tr("Subscribe with")} {currency === "ETB" ? tr("Chapa / ETB") : "Stripe"}
+                            {tr("Pay with Chapa")}
                           </span>
                           <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/btn:translate-x-0.5" />
                         </Link>
@@ -353,7 +333,7 @@ export default function PlansPricingPage() {
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#4A7C59] dark:text-[#7BE0A3]">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>{tr("Upgrade or cancel anytime")}</span>
+                  <span>{tr("No automatic charges")}</span>
                 </span>
               </div>
 
@@ -426,10 +406,10 @@ export default function PlansPricingPage() {
             </div>
             <div>
               <h4 className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                {tr("Ethiopian & Diaspora Payment Options")}
+                {tr("Pay securely with Chapa")}
               </h4>
               <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                {tr("Chapa (Telebirr, CBEBirr, Awash, Amole & Cards), Stripe (USD), and verified Ethiopian Bank Transfers.")}
+                {tr("Telebirr, CBE Birr, Awash, Amole and bank cards. Manual bank transfer is also accepted.")}
               </p>
             </div>
           </div>

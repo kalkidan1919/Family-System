@@ -10,6 +10,7 @@ import {
   CreditCard,
   HelpCircle,
   ShieldCheck,
+  FileCheck2,
   Settings,
   Search,
   Lock,
@@ -325,6 +326,12 @@ export default function SuperAdminLayout({
       activeMatch: (p) => p.startsWith("/admin/support"),
     },
     {
+      label: tr("Document verification"),
+      href: "/admin/verifications",
+      icon: FileCheck2,
+      activeMatch: (p) => p.startsWith("/admin/verifications"),
+    },
+    {
       label: t("admin.auditLogs", "Audit Logs"),
       href: "/admin/audit-logs",
       icon: ShieldCheck,
@@ -343,6 +350,8 @@ export default function SuperAdminLayout({
       ? t("admin.users", "Users")
       : pathname?.startsWith("/admin/workspaces")
       ? t("admin.workspaces", "Family Workspaces")
+      : pathname?.startsWith("/admin/verifications")
+      ? tr("Document verification")
       : pathname?.startsWith("/admin/billing")
       ? tr(
           billingTab === "plans"

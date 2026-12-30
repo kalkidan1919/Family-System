@@ -9,7 +9,7 @@ from typing import Dict, Any, Tuple
 from urllib.parse import urlparse
 import urllib.request
 import urllib.error
-from .base import BasePaymentProvider, is_payment_sandbox_mode
+from .base import BasePaymentProvider, GatewayState, is_payment_sandbox_mode
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +53,15 @@ class ChapaPaymentProvider(BasePaymentProvider):
         self.base_url = os.getenv('CHAPA_BASE_URL', 'https://api.chapa.co/v1').rstrip('/')
         self.has_live_key = not _is_placeholder_secret(self.secret_key)
         self.has_webhook_secret = not _is_placeholder_secret(self.webhook_secret)
+
+    def _request_headers(self) -> Dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.secret_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            # The default "Python-urllib" agent is commonly rejected by API firewalls
+            "User-Agent": "Adera-Billing/1.0",
+        }
 
     def get_gateway_status(self) -> Dict[str, Any]:
         if self.has_live_key:
@@ -111,10 +120,7 @@ class ChapaPaymentProvider(BasePaymentProvider):
                 req = urllib.request.Request(
                     f"{self.base_url}/transaction/initialize",
                     data=json.dumps(payload).encode('utf-8'),
-                    headers={
-                        "Authorization": f"Bearer {self.secret_key}",
-                        "Content-Type": "application/json",
-                    },
+                    headers=self._request_headers(),
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=15) as resp:
@@ -173,30 +179,55 @@ class ChapaPaymentProvider(BasePaymentProvider):
         return False, "CHAPA_WEBHOOK_SECRET must be configured in production."
 
     def verify_transaction_status(self, reference: str, provider_tx_id: str = "") -> Tuple[bool, str, Dict[str, Any]]:
-        if self.has_live_key:
-            try:
-                req = urllib.request.Request(
-                    f"{self.base_url}/transaction/verify/{reference}",
-                    headers={
-                        "Authorization": f"Bearer {self.secret_key}",
-                        "Content-Type": "application/json",
-                    },
-                    method="GET",
-                )
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    data = json.loads(resp.read().decode('utf-8'))
-                    tx_data = data.get('data') or {}
-                    if tx_data.get('tx_ref') and str(tx_data.get('tx_ref')).strip() != reference:
-                        return False, "Chapa verification transaction reference mismatch.", tx_data
-                    if data.get('status') == 'success' and str(tx_data.get('status', '')).lower() == 'success':
-                        return True, "Verified with Chapa API.", tx_data
-                    return False, data.get('message', 'Chapa verification returned non-success status.'), tx_data
-            except urllib.error.HTTPError as exc:
-                err_msg = _extract_http_error_message(exc)
-                logger.error("Chapa HTTP error verifying %s: %s", reference, err_msg)
-                return False, f"Chapa verification failed: {err_msg}", {}
-            except Exception as exc:
-                logger.error("Error querying Chapa verification API for %s: %s", reference, exc)
-                return False, f"Chapa verification API request failed: {exc}", {}
+        """
+        Queries Chapa's verify API. details['gateway_state'] separates "not paid yet" and
+        "could not reach Chapa" from a real failure, so callers never fail a payment by mistake.
+        """
+        if not self.has_live_key:
+            return False, "Chapa API key (CHAPA_SECRET_KEY) is not configured; payment cannot be verified with Chapa.", {
+                "gateway_state": GatewayState.UNREACHABLE,
+            }
 
-        return False, "Chapa API key (CHAPA_SECRET_KEY) is not configured; payment cannot be verified with Chapa.", {}
+        try:
+            req = urllib.request.Request(
+                f"{self.base_url}/transaction/verify/{reference}",
+                headers=self._request_headers(),
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode('utf-8'))
+        except urllib.error.HTTPError as exc:
+            err_msg = _extract_http_error_message(exc)
+            if exc.code in (400, 404):
+                # Chapa answers 400/404 until the customer has actually attempted a payment
+                return False, "Chapa has not received a payment for this checkout yet.", {
+                    "gateway_state": GatewayState.PENDING,
+                }
+            logger.error("Chapa HTTP error verifying %s: %s", reference, err_msg)
+            return False, "Chapa could not confirm this payment right now. Please try again shortly.", {
+                "gateway_state": GatewayState.UNREACHABLE,
+            }
+        except Exception as exc:
+            logger.error("Error querying Chapa verification API for %s: %s", reference, exc)
+            return False, "Chapa could not be reached right now. Please try again shortly.", {
+                "gateway_state": GatewayState.UNREACHABLE,
+            }
+
+        tx_data = data.get('data') if isinstance(data, dict) else None
+        tx_data = dict(tx_data) if isinstance(tx_data, dict) else {}
+        if tx_data.get('tx_ref') and str(tx_data['tx_ref']).strip() != reference:
+            logger.error("Chapa verification reference mismatch for %s", reference)
+            return False, "Chapa verification transaction reference mismatch.", {
+                "gateway_state": GatewayState.UNREACHABLE,
+            }
+
+        gateway_status = str(tx_data.get('status') or '').strip().lower()
+        if data.get('status') == 'success' and gateway_status == 'success':
+            return True, "Verified with Chapa API.", {**tx_data, "gateway_state": GatewayState.PAID}
+        if any(word in gateway_status for word in ('fail', 'cancel', 'expired', 'reversed', 'refunded')):
+            return False, "Chapa reports that this payment was not completed. No subscription change was made.", {
+                **tx_data, "gateway_state": GatewayState.FAILED,
+            }
+        return False, "Your payment is still being processed by Chapa.", {
+            **tx_data, "gateway_state": GatewayState.PENDING,
+        }

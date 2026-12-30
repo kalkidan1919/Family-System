@@ -52,7 +52,7 @@ export default function EventQrManagementPage() {
         if (cached) {
           // Verify the cached token is still active (not revoked, expired, or maxed out)
           const inspectRes = await apiRequest(
-            `/api/v1/guest-uploads/public/qr/${encodeURIComponent(cached)}/`
+            `/api/v1/guest-uploads/public/qr/inspect/${encodeURIComponent(cached)}/`
           );
           if (!mounted) return;
           if (inspectRes.success && inspectRes.data?.valid) {

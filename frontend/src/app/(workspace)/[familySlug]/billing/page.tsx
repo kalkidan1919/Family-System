@@ -9,7 +9,6 @@ import {
   Users,
   Download,
   CheckCircle2,
-  AlertTriangle,
   Sparkles,
   Receipt,
   FileText,
@@ -42,11 +41,7 @@ export default function SubscriptionBillingPage() {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [billingError, setBillingError] = useState<string | null>(null);
 
-  const [showCancelModal, setShowCancelModal] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [isCancelling, setIsCancelling] = useState(false);
-  const [isResuming, setIsResuming] = useState(false);
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   const loadBilling = useCallback(async () => {
     if (!slug) return;
@@ -129,42 +124,11 @@ export default function SubscriptionBillingPage() {
     }
   };
 
-  const handleConfirmCancel = async () => {
-    setIsCancelling(true);
-    setBillingError(null);
-    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/subscription/cancel/`, {
-      method: "POST",
-    });
-    setIsCancelling(false);
-    setShowCancelModal(false);
-    if (res.success) {
-      setActionMsg(tr("Auto-renewal cancelled. Your plan remains active until the end of this period."));
-      await loadBilling();
-    } else {
-      setBillingError(tr(res.error?.message || "Unable to cancel subscription."));
-    }
-  };
-
-  const handleResumeSubscription = async () => {
-    setIsResuming(true);
-    setBillingError(null);
-    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/subscription/resume/`, {
-      method: "POST",
-    });
-    setIsResuming(false);
-    if (res.success) {
-      setActionMsg(tr("Subscription auto-renewal restored."));
-      await loadBilling();
-    } else {
-      setBillingError(tr(res.error?.message || "Unable to resume subscription."));
-    }
-  };
-
   const currentPlan = subData?.plan;
   const currentPlanName = currentPlan?.name || "Free Heritage";
   const currentPlanSlug = currentPlan?.slug || "free-heritage";
   const isPaidPlan =
-    Number(currentPlan?.price_etb || 0) > 0 || Number(currentPlan?.price_usd || 0) > 0;
+    Number(currentPlan?.price_etb || 0) > 0;
   const intervalLabel =
     currentPlan?.billing_interval === "ANNUAL" ? "Annual billing" : "Monthly billing";
   const periodEndFormatted = subData?.current_period_end
@@ -174,10 +138,15 @@ export default function SubscriptionBillingPage() {
         year: "numeric",
       })
     : null;
-  const renewalPrice =
-    subData?.currency === "USD"
-      ? `$${currentPlan?.price_usd ?? "0.00"} USD`
-      : `${currentPlan?.price_etb ?? "0.00"} ETB`;
+  const renewalPrice = `${Number(currentPlan?.price_etb || 0).toLocaleString()} ETB`;
+
+  // Only a recent checkout can still be paid; older ones were abandoned
+  const pendingChapaTx = transactions.find(
+    (tx) =>
+      tx.status === "PENDING" &&
+      tx.provider === "CHAPA" &&
+      Date.now() - new Date(tx.created_at).getTime() < 24 * 60 * 60 * 1000
+  );
 
   const usedMb = storageData?.storage_used_mb ?? 0;
   const usedGb = storageData?.storage_used_gb ?? 0;
@@ -233,12 +202,6 @@ export default function SubscriptionBillingPage() {
             {billingError}
           </div>
         )}
-        {actionMsg && (
-          <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
-            {actionMsg}
-          </div>
-        )}
-
         {loading ? (
           <div className="flex justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-14">
             <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
@@ -261,26 +224,17 @@ export default function SubscriptionBillingPage() {
                       {tr(subData?.status || "ACTIVE")}
                     </span>
                     <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr(intervalLabel)}</span>
-                    {subData?.cancel_at_period_end && (
-                      <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                        {periodEndFormatted}
-                      </span>
-                    )}
                   </div>
                   <h2 className="mt-2 font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {currentPlanName}
                   </h2>
                   <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                     {isPaidPlan && periodEndFormatted ? (
-                      subData?.cancel_at_period_end ? (
-                        <>
-                          {periodEndFormatted} ({subData?.days_remaining ?? 0})
-                        </>
-                      ) : (
-                        <>
-                          <strong>{periodEndFormatted}</strong> &bull; <strong>{renewalPrice}</strong>
-                        </>
-                      )
+                      <>
+                        {subData?.is_active_subscription === false ? tr("Ended on") : tr("Active until")} <strong>{periodEndFormatted}</strong> &bull; <strong>{renewalPrice}</strong>
+                        <br />
+                        {tr("Plans do not renew by themselves. Renew early and your remaining days are kept.")}
+                      </>
                     ) : (
                       <>{tr("Upgrade via Chapa or bank transfer for more storage and QR guest uploads.")}</>
                     )}
@@ -294,25 +248,14 @@ export default function SubscriptionBillingPage() {
                   >
                     {currentPlanSlug === "free-heritage" ? tr("Upgrade Plan") : tr("Change Plan")}
                   </Link>
-                  {isPaidPlan && subData?.id && !subData?.cancel_at_period_end && (
-                    <button
-                      type="button"
-                      onClick={() => setShowCancelModal(true)}
-                      className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-4 py-2.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#9A3B3B]"
-                    >
-                      {tr("Cancel Renewal")}
-                    </button>
-                  )}
-                  {isPaidPlan && subData?.id && subData?.cancel_at_period_end && (
-                    <button
-                      type="button"
-                      disabled={isResuming}
-                      onClick={handleResumeSubscription}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] px-4 py-2.5 text-xs font-semibold text-[#4A7C59] hover:bg-[#DCEDE0]"
+                  {isPaidPlan && (
+                    <Link
+                      href={`/${slug}/billing/checkout?plan=${encodeURIComponent(currentPlanSlug)}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-white px-5 py-2.5 text-xs font-semibold text-[#8E5C36] hover:bg-[#FAF5EE] dark:bg-[#141417] dark:text-[#D9A878]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>{isResuming ? tr("Resuming...") : tr("Resume Renewal")}</span>
-                    </button>
+                      <span>{tr("Renew plan")}</span>
+                    </Link>
                   )}
                 </div>
               </div>
@@ -388,21 +331,19 @@ export default function SubscriptionBillingPage() {
                     {tr("Official PDF receipts generated for every verified payment")}
                   </p>
                 </div>
-                {transactions.some((tx) => tx.status === "PENDING") && (
+                {pendingChapaTx && (
                   <Link
-                    href={`/${slug}/billing/checkout?ref=${encodeURIComponent(
-                      transactions.find((tx) => tx.status === "PENDING")?.reference || ""
-                    )}`}
+                    href={`/${slug}/billing/checkout?ref=${encodeURIComponent(pendingChapaTx.reference)}`}
                     className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
                   >
-                    {tr("Pending payment found — Verify or Resume")} &rarr;
+                    {tr("Unfinished payment: check status")} &rarr;
                   </Link>
                 )}
               </div>
 
               {invoices.length === 0 ? (
                 <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                  {tr("No paid invoices yet. When you subscribe to a plan via Chapa or another gateway, receipts appear here automatically.")}
+                  {tr("No paid invoices yet. When you subscribe to a plan with Chapa, receipts appear here automatically.")}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -458,40 +399,6 @@ export default function SubscriptionBillingPage() {
         )}
       </div>
 
-      {/* Cancel Modal */}
-      {showCancelModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-2xl">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FDF2F2] text-[#9A3B3B]">
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-              {tr("Cancel Subscription Renewal?")}
-            </h3>
-            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA] leading-relaxed">
-              <strong>{currentPlanName}</strong> · <strong>{periodEndFormatted}</strong>
-            </p>
-
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowCancelModal(false)}
-                className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
-              >
-                {tr("Keep My Plan")}
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmCancel}
-                disabled={isCancelling}
-                className="rounded-xl bg-[#9A3B3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#802E2E] disabled:opacity-50"
-              >
-                {isCancelling ? tr("Cancelling...") : tr("Confirm Cancellation")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -31,7 +31,7 @@ export function Footer() {
                 {tr("Ethiopia · Global Family Diaspora")}
               </p>
               <p>{tr("Ethiopian & Gregorian Calendars · EN & አማርኛ")}</p>
-              <p>{tr("ETB (Chapa & Bank Transfer) · USD (Stripe)")}</p>
+              <p>{tr("ETB (Chapa & Bank Transfer)")}</p>
             </div>
           </div>
 

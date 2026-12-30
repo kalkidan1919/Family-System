@@ -132,6 +132,11 @@ def compute_family_generation_map(
         if len(p_list) >= 2:
             for idx in range(len(p_list) - 1):
                 union_pairs.append((p_list[idx], p_list[idx + 1]))
+    # Children of the same parent belong to one generation, even when only one of them married
+    # into a deeper line (e.g. an unmarried aunt stays level with her sister)
+    for c_list in children_of.values():
+        for idx in range(len(c_list) - 1):
+            union_pairs.append((c_list[idx], c_list[idx + 1]))
 
     def _propagate_down() -> None:
         if processed != len(person_map):
@@ -162,7 +167,7 @@ def compute_family_generation_map(
         return False
 
     # 2. Align partners & co-parents onto the higher partner/co-parent tier
-    for _ in range(3):
+    for _ in range(max(3, min(len(person_map), 25))):
         shifted = False
         for u_id, v_id in union_pairs:
             if gen[u_id] != gen[v_id] and not _is_ancestor(u_id, v_id) and not _is_ancestor(v_id, u_id):

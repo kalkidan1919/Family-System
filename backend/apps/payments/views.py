@@ -21,6 +21,7 @@ from apps.payments.services import (
     verify_and_complete_payment,
 )
 from apps.payments.providers import get_payment_provider
+from apps.payments.providers.base import GatewayState
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ logger = logging.getLogger(__name__)
 class CheckoutInitiateView(APIView):
     """
     Initializes a payment transaction and returns a hosted checkout URL
-    for Telebirr, Chapa, or Stripe.
+    for Chapa, Adera's only online payment gateway.
     Restricted to Family Owner or explicitly authorized billing administrators.
     """
     permission_classes = [IsFamilyBillingAdmin]
@@ -152,7 +153,7 @@ class PaymentTransactionListView(APIView):
 class PaymentWebhookView(APIView):
     """
     Public unauthenticated callback endpoint receiving payment events from
-    Telebirr, Chapa, and Stripe.
+    Chapa.
     Supports both POST signed webhooks and Chapa GET callbacks (always verifying
     authoritative status server-side via the provider API).
     """
@@ -265,14 +266,21 @@ class VerifyPaymentStatusView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        ok, proc_msg, _ = verify_and_complete_payment(reference=payment_tx.reference)
+        ok, proc_msg, details = verify_and_complete_payment(reference=payment_tx.reference)
         payment_tx.refresh_from_db()
         if ok:
             return success_response(data=PaymentTransactionSerializer(payment_tx).data, message=proc_msg)
 
+        gateway_state = details.get('gateway_state')
+        if payment_tx.status == PaymentTransaction.TransactionStatus.FAILED:
+            code, http_status = "PAYMENT_FAILED", status.HTTP_400_BAD_REQUEST
+        elif gateway_state == GatewayState.PENDING:
+            code, http_status = "PAYMENT_PENDING", status.HTTP_409_CONFLICT
+        else:
+            code, http_status = "GATEWAY_UNREACHABLE", status.HTTP_503_SERVICE_UNAVAILABLE
         return Response(
-            {"success": False, "error": {"code": "PAYMENT_NOT_VERIFIED", "message": proc_msg}},
-            status=status.HTTP_400_BAD_REQUEST,
+            {"success": False, "error": {"code": code, "message": proc_msg}},
+            status=http_status,
         )
 
 
@@ -284,11 +292,4 @@ class PaymentGatewayStatusView(APIView):
     permission_classes = [IsFamilyBillingAdmin]
 
     def get(self, request, id=None, slug=None):
-        chapa = get_payment_provider('CHAPA')
-        telebirr = get_payment_provider('TELEBIRR')
-        stripe = get_payment_provider('STRIPE')
-        return success_response(data={
-            "chapa": chapa.get_gateway_status(),
-            "telebirr": {"configured": bool(getattr(telebirr, 'has_live_config', False))},
-            "stripe": {"configured": bool(getattr(stripe, 'has_live_config', False))},
-        })
+        return success_response(data={"chapa": get_payment_provider('CHAPA').get_gateway_status()})

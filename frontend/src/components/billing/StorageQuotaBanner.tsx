@@ -46,7 +46,7 @@ export function StorageQuotaBanner({
   useEffect(() => {
     if (externalData !== undefined || !slug) return;
     let active = true;
-    apiRequest(`/api/v1/families/by-slug/${slug}/subscriptions/storage/`).then((res) => {
+    apiRequest(`/api/v1/families/by-slug/${slug}/storage/`).then((res) => {
       if (active && res.success && res.data) {
         setFetchedData(res.data as StorageSummaryData);
       }
