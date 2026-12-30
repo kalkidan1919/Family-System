@@ -127,12 +127,7 @@ export default function FamilyStoriesPage() {
         <span className="rounded-lg bg-[#FAF5EE] dark:bg-[#231D17] border border-[#EADBC8] dark:border-[#3D3328] px-3 py-1.5 text-[#9C6635] dark:text-[#E4BD88]">
           {tr("Stories & Oral Histories")}
         </span>
-        <Link
-          href={`/${slug}/timeline`}
-          className="rounded-lg px-3 py-1.5 text-[#736B5E] dark:text-[#B9AA95] hover:bg-[#FAF8F5] dark:hover:bg-[#1D1814] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2]"
-        >
-          {tr("Historical Timeline")}
-        </Link>
+        <span className="sr-only">{tr("Stories Archive")}</span>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-[#EAE3D6] dark:border-[#342B22] gap-4">
