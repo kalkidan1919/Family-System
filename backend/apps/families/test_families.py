@@ -797,6 +797,57 @@ class MultiTenantWorkspaceTests(TestCase):
         self.assertEqual(acc_res.status_code, status.HTTP_200_OK)
         self.assertEqual(acc_res.data['data']['family_slug'], self.family_a.slug)
 
+    def test_smsethiopia_invitation_and_acceptance_notifications(self):
+        """SMSEthiopia normalizes Ethiopian numbers and notifies invitee ('check your email') and inviter on accept."""
+        from unittest.mock import patch, MagicMock
+        from django.test import override_settings
+        from apps.accounts.sms import normalize_msisdn
+
+        self.assertEqual(normalize_msisdn("0911234567"), "251911234567")
+        self.assertEqual(normalize_msisdn("+251911234567"), "251911234567")
+        self.assertEqual(normalize_msisdn("0712345678"), "251712345678")
+
+        self.user_a.phone_number = "+251911000011"
+        self.user_a.save(update_fields=['phone_number'])
+
+        mock_resp = MagicMock()
+        mock_resp.ok = True
+        mock_resp.json.return_value = {"status": "success", "message": "Accepted Successfully"}
+
+        self.client.force_authenticate(user=self.user_a)
+        with override_settings(SMSETHIOPIA_API_KEY='test-sms-key', SMSETHIOPIA_API_URL='https://smsethiopia.com/api/sms/send'):
+            with patch('apps.accounts.sms.requests.post', return_value=mock_resp) as mock_post:
+                inv_res = self.client.post(
+                    f"/api/v1/families/by-slug/{self.family_a.slug}/invitations",
+                    {
+                        "email": self.user_b.email,
+                        "phone_number": "0922334455",
+                        "role": "FAMILY_EDITOR",
+                        "invitee_name": "Tirunesh Dibaba",
+                    },
+                    format="json",
+                )
+                self.assertEqual(inv_res.status_code, status.HTTP_200_OK)
+                self.assertTrue(inv_res.data['data']['sms_status']['sent'])
+                self.assertEqual(inv_res.data['data']['sms_status']['channel'], 'smsethiopia')
+                self.assertEqual(inv_res.data['data']['sms_status']['msisdn'], '251922334455')
+
+                mock_post.assert_called_once()
+                call_args = mock_post.call_args
+                self.assertEqual(call_args[0][0], 'https://smsethiopia.com/api/sms/send')
+                self.assertEqual(call_args[1]['headers']['KEY'], 'test-sms-key')
+                self.assertEqual(call_args[1]['json']['msisdn'], '251922334455')
+                self.assertIn('check your email', call_args[1]['json']['text'])
+
+                token = inv_res.data['data']['invitation_token']
+                self.client.force_authenticate(user=self.user_b)
+                acc_res = self.client.post(f"/api/v1/invitations/{token}/accept/", {}, format="json")
+                self.assertEqual(acc_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(mock_post.call_count, 2)
+                accept_call = mock_post.call_args_list[1]
+                self.assertEqual(accept_call[1]['json']['msisdn'], '251911000011')
+                self.assertIn('accepted your invitation', accept_call[1]['json']['text'])
+
 
 
 

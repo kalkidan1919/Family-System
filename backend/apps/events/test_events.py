@@ -385,3 +385,62 @@ class EventTests(TestCase):
         self.assertEqual(ev_detail.data['data']['declined_count'], 1)
         self.assertEqual(Notification.objects.filter(recipient=self.user, category=Notification.Category.EVENT).count(), 2)
 
+    def test_event_invite_and_rsvp_dispatch_smsethiopia_notices(self):
+        """Event guest invite sends SMSEthiopia check-email notice, and RSVP notifies host via SMSEthiopia."""
+        import re
+        from unittest.mock import patch, MagicMock
+        from django.test import override_settings
+
+        self.user.phone_number = '0911998877'
+        self.user.save(update_fields=['phone_number'])
+
+        event = Event.objects.create(
+            family=self.family,
+            created_by=self.user,
+            title='Timket Celebration',
+            event_type=Event.EventType.HOLIDAY,
+            start_datetime=timezone.now() + timedelta(days=10),
+        )
+
+        sent_emails = []
+
+        def fake_deliver(to_email, subject, text_body, html_body):
+            sent_emails.append((to_email, subject, text_body, html_body))
+
+        mock_resp = MagicMock()
+        mock_resp.ok = True
+        mock_resp.json.return_value = {"status": "success", "message": "Accepted Successfully"}
+
+        with override_settings(SMSETHIOPIA_API_KEY='event-sms-key', SMSETHIOPIA_API_URL='https://smsethiopia.com/api/sms/send'):
+            with patch('apps.events.services._deliver_email', side_effect=fake_deliver):
+                with patch('apps.accounts.sms.requests.post', return_value=mock_resp) as mock_post:
+                    res = self.client.post(
+                        f'/api/v1/families/by-slug/{self.family.slug}/events/{event.id}/guests/',
+                        {
+                            'full_name': 'Hanna Tadesse',
+                            'email': 'hanna@example.com',
+                            'phone_number': '+251933445566',
+                            'send_invite': True,
+                        },
+                        format='json',
+                    )
+                    self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+                    self.assertEqual(mock_post.call_count, 1)
+                    self.assertEqual(mock_post.call_args[1]['json']['msisdn'], '251933445566')
+                    self.assertIn('check your email', mock_post.call_args[1]['json']['text'])
+
+                    m = re.search(r'/events/rsvp/([A-Za-z0-9_\-]+)', sent_emails[0][2])
+                    self.assertIsNotNone(m)
+                    rsvp_token = m.group(1)
+
+                    self.client.force_authenticate(user=None)
+                    rsp = self.client.post(
+                        f'/api/v1/event-rsvp/public/{rsvp_token}/respond/',
+                        {'rsvp_status': 'ATTENDING'},
+                        format='json',
+                    )
+                    self.assertEqual(rsp.status_code, status.HTTP_200_OK)
+                    self.assertEqual(mock_post.call_count, 2)
+                    self.assertEqual(mock_post.call_args_list[1][1]['json']['msisdn'], '251911998877')
+                    self.assertIn('Attending', mock_post.call_args_list[1][1]['json']['text'])
+

@@ -12,6 +12,7 @@ from django.db import transaction
 from apps.families.models import Family, FamilyRole, FamilyMembership, FamilyInvitation
 from apps.accounts.models import User
 from apps.accounts.services import _deliver_email
+from apps.accounts.sms import deliver_sms
 
 logger = logging.getLogger(__name__)
 
@@ -301,7 +302,7 @@ def send_family_invitation_email(
 def send_invitation_sms(invitation: FamilyInvitation, raw_token: str = '') -> dict:
     """
     Formats and optionally dispatches an SMS notice telling the invited relative to check their email.
-    Supports AfroMessage (AFROMESSAGE_TOKEN + AFROMESSAGE_SENDER_ID) or generic webhook (SMS_WEBHOOK_URL).
+    Supports SMSEthiopia (SMSETHIOPIA_API_KEY), AfroMessage, or generic webhook.
     """
     phone = (invitation.phone_number or '').strip()
     inviter_name = (invitation.invited_by.full_name or invitation.invited_by.email) if invitation.invited_by else "Your family"
@@ -313,39 +314,7 @@ def send_invitation_sms(invitation: FamilyInvitation, raw_token: str = '') -> di
     if not phone:
         return {"sent": False, "channel": "none", "sms_text": sms_text}
 
-    webhook_url = (os.getenv('SMS_WEBHOOK_URL') or '').strip()
-    afro_token = (os.getenv('AFROMESSAGE_TOKEN') or '').strip()
-    if afro_token:
-        try:
-            resp = requests.post(
-                "https://api.afromessage.com/api/send",
-                headers={"Authorization": f"Bearer {afro_token}", "Content-Type": "application/json"},
-                json={
-                    "to": phone,
-                    "message": sms_text,
-                    "sender": os.getenv('AFROMESSAGE_SENDER_ID', 'Adera'),
-                },
-                timeout=6,
-            )
-            if resp.ok:
-                return {"sent": True, "channel": "afromessage", "sms_text": sms_text}
-        except Exception as exc:
-            logger.warning("AfroMessage SMS dispatch failed for %s: %s", phone, exc)
-
-    if webhook_url:
-        try:
-            resp = requests.post(
-                webhook_url,
-                json={"to": phone, "message": sms_text},
-                timeout=6,
-            )
-            if resp.ok:
-                return {"sent": True, "channel": "webhook", "sms_text": sms_text}
-        except Exception as exc:
-            logger.warning("Webhook SMS dispatch failed for %s: %s", phone, exc)
-
-    logger.info("SMS invitation preview prepared for %s (%s): %s", phone, invitation.email, sms_text)
-    return {"sent": False, "channel": "preview", "sms_text": sms_text}
+    return deliver_sms(phone, sms_text)
 
 class InvitationEmailMismatchError(ValueError):
     """Raised when the signed-in user's email does not match the invitation's recipient email."""
@@ -418,6 +387,17 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
         role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN, FamilyRole.SystemRole.LEGACY_STEWARD],
         exclude_user_id=user.id,
     )
+
+    if invitation.invited_by and invitation.invited_by_id != user.id and (invitation.invited_by.phone_number or '').strip():
+        try:
+            inviter_label = (invitation.invited_by.full_name or '').strip() or "there"
+            member_label = (user.full_name or user.email or "Your relative").strip()
+            deliver_sms(
+                invitation.invited_by.phone_number,
+                f"Selam {inviter_label}, {member_label} accepted your invitation and joined the \"{invitation.family.name}\" family workspace on Adera.",
+            )
+        except Exception as exc:
+            logger.warning("Acceptance SMS dispatch skipped for inviter %s: %s", invitation.invited_by_id, exc)
 
     return membership
 

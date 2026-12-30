@@ -6,6 +6,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.accounts.services import _deliver_email, EmailDeliveryError  # noqa: F401
+from apps.accounts.sms import deliver_sms
 from apps.events.models import EventGuest
 from apps.events.utils import gregorian_to_ethiopian
 
@@ -102,4 +103,11 @@ def issue_and_send_event_guest_invite(
     _deliver_email(to_email, subject, text_body, html_body)
     guest.invitation_sent_at = timezone.now()
     guest.save(update_fields=['invitation_sent_at'])
+
+    if (guest.phone_number or '').strip():
+        deliver_sms(
+            guest.phone_number,
+            f"Selam {greeting_name}, {host_name} invited you to \"{event.title}\" ({family.name}) on Adera. Please check your email ({to_email}) to accept or decline.",
+        )
+
     return rsvp_link

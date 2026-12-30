@@ -62,6 +62,7 @@ function EventAttendanceContent() {
 
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [newPhone, setNewPhone] = useState("");
   const [newNote, setNewNote] = useState("");
   const [sendEmailInvite, setSendEmailInvite] = useState(true);
   const [newStatus, setNewStatus] = useState<"PENDING" | "ATTENDING" | "TENTATIVE" | "DECLINED">("PENDING");
@@ -180,6 +181,7 @@ function EventAttendanceContent() {
       body: JSON.stringify({
         full_name: newName.trim(),
         email: newEmail.trim(),
+        phone_number: newPhone.trim(),
         rsvp_status: sendEmailInvite ? "PENDING" : newStatus,
         party_size: newPartySize,
         send_invite: sendEmailInvite && Boolean(newEmail.trim()),
@@ -200,6 +202,7 @@ function EventAttendanceContent() {
     if (res.success && res.data) {
       setNewName("");
       setNewEmail("");
+      setNewPhone("");
       setNewNote("");
       setNewPartySize(1);
       setFeedbackMsg(
@@ -349,7 +352,7 @@ function EventAttendanceContent() {
               placeholder={tr("Guest full name *")}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+              className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
             />
             <input
               type="email"
@@ -359,19 +362,26 @@ function EventAttendanceContent() {
               onChange={(e) => setNewEmail(e.target.value)}
               className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
             />
+            <input
+              type="tel"
+              placeholder={tr("Phone for SMS notice (optional)")}
+              value={newPhone}
+              onChange={(e) => setNewPhone(e.target.value)}
+              className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+            />
             {sendEmailInvite ? (
               <input
                 type="text"
                 placeholder={tr("Personal note in email (optional)")}
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
-                className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+                className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
               />
             ) : (
               <select
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value as any)}
-                className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+                className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
               >
                 <option value="PENDING">{tr("Waiting Reply")}</option>
                 <option value="ATTENDING">{tr("Coming (Attending)")}</option>

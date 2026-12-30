@@ -448,6 +448,7 @@ class PublicEventRsvpRespondView(APIView):
         event = guest.event
         if event.created_by:
             from apps.notifications.models import Notification
+            from apps.accounts.sms import deliver_sms
             status_label = (
                 "is coming (Attending)" if rsvp_status == EventGuest.RSVPStatus.ATTENDING
                 else "declined (Not Coming)" if rsvp_status == EventGuest.RSVPStatus.DECLINED
@@ -461,6 +462,12 @@ class PublicEventRsvpRespondView(APIView):
                 description=f"{guest.full_name} {status_label} for \"{event.title}\" (party of {guest.party_size}).",
                 action_url=f"/{event.family.slug}/events/{event.slug or event.id}/attendance",
             )
+            if (event.created_by.phone_number or '').strip():
+                host_label = (event.created_by.full_name or '').strip() or "there"
+                deliver_sms(
+                    event.created_by.phone_number,
+                    f"Selam {host_label}, {guest.full_name} {status_label} for \"{event.title}\" on Adera.",
+                )
 
         return success_response(
             data=_serialize_public_rsvp_payload(guest),

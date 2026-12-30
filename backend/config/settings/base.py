@@ -240,6 +240,12 @@ BREVO_SENDER_EMAIL = os.getenv('BREVO_SENDER_EMAIL', '').strip()
 EMAIL_WEBHOOK_URL = os.getenv('EMAIL_WEBHOOK_URL', '').strip()
 EMAIL_WEBHOOK_SECRET = os.getenv('EMAIL_WEBHOOK_SECRET', '').strip()
 
+# SMS Configuration (SMSEthiopia REST API + optional fallbacks)
+SMSETHIOPIA_API_KEY = os.getenv('SMSETHIOPIA_API_KEY', '').strip()
+SMSETHIOPIA_API_URL = os.getenv(
+    'SMSETHIOPIA_API_URL', 'https://smsethiopia.com/api/sms/send'
+).strip()
+
 # Google OAuth 2.0 Configuration
 GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', '')
 GOOGLE_OAUTH_CLIENT_SECRET = os.getenv('GOOGLE_OAUTH_CLIENT_SECRET', '')
