@@ -120,8 +120,8 @@ function InvitationAcceptanceContent() {
   };
 
   const topBar = (
-    <header className="relative z-10 border-b border-[#EAE3D6]/90 bg-white/85 px-4 py-3.5 backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/85 sm:px-6">
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+    <header className="relative z-20 shrink-0 border-b border-[#EAE3D6]/90 bg-white/90 px-4 py-2.5 backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/90 sm:px-6">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -357,11 +357,11 @@ function InvitationAcceptanceContent() {
 
   if (loading) {
     return (
-      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D]">
         <HeritageBackdrop />
         {topBar}
-        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4">
-          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-10 text-center shadow-lg">
+        <div className="relative z-10 flex flex-1 overflow-y-auto px-4 py-6">
+          <div className="m-auto rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-10 text-center shadow-lg">
             <Loader2 className="w-8 h-8 animate-spin text-[#C18B58] mx-auto" />
             <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading family invitation...")}</p>
           </div>
@@ -372,11 +372,11 @@ function InvitationAcceptanceContent() {
 
   if (!invite) {
     return (
-      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D]">
         <HeritageBackdrop />
         {topBar}
-        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
-          <div className="max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+        <div className="relative z-10 flex flex-1 overflow-y-auto px-4 py-8">
+          <div className="m-auto max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <AlertCircle className="w-10 h-10 text-red-500 mx-auto" />
           <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Invitation Unavailable")}
@@ -398,11 +398,11 @@ function InvitationAcceptanceContent() {
 
   if (declinedDone || invite.status === "REVOKED") {
     return (
-      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D]">
         <HeritageBackdrop />
         {topBar}
-        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
-          <div className="max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+        <div className="relative z-10 flex flex-1 overflow-y-auto px-4 py-8">
+          <div className="m-auto max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <XCircle className="w-10 h-10 text-[#736B5E] mx-auto" />
           <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Invitation Declined")}
@@ -424,11 +424,11 @@ function InvitationAcceptanceContent() {
 
   if (invite.status === "ACCEPTED" && !acceptedOutcome) {
     return (
-      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D]">
         <HeritageBackdrop />
         {topBar}
-        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
-          <div className="max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+        <div className="relative z-10 flex flex-1 overflow-y-auto px-4 py-8">
+          <div className="m-auto max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
           <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Already Accepted")}
@@ -454,11 +454,11 @@ function InvitationAcceptanceContent() {
   if (acceptedOutcome) {
     const isMergeSuggested = acceptedOutcome.tree_outcome === "MERGE_SUGGESTED";
     return (
-      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D]">
         <HeritageBackdrop />
         {topBar}
-        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
-          <div className="max-w-xl w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
+        <div className="relative z-10 flex flex-1 overflow-y-auto px-4 py-8">
+          <div className="m-auto max-w-xl w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600">
             <CheckCircle2 className="w-6 h-6" />
           </div>
@@ -524,10 +524,11 @@ function InvitationAcceptanceContent() {
     (user?.email || "").trim().toLowerCase() !== (invite.email || "").trim().toLowerCase();
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D]">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D]">
       <HeritageBackdrop />
       {topBar}
-      <div className="relative z-10 mx-auto max-w-3xl space-y-6 px-4 py-10 md:py-14">
+      <div className="relative z-10 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 md:py-10">
         {/* Header Invitation Summary Card */}
         <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-6 md:p-8 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1000,6 +1001,7 @@ function InvitationAcceptanceContent() {
             </div>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

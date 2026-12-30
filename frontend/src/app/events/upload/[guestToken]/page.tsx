@@ -355,11 +355,11 @@ export default function PublicGuestUploadPage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#1D150F] text-[#2B2B2B] dark:bg-[#0B0B0D] dark:text-[#FAFAFA]">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-[#1D150F] text-[#2B2B2B] dark:bg-[#0B0B0D] dark:text-[#FAFAFA]">
       <HeritageBackdrop />
-      {/* Mobile-First Header */}
-      <header className="relative z-10 border-b border-[#EAE3D6]/90 dark:border-[#242429] bg-white/85 dark:bg-[#141417]/85 backdrop-blur-md px-4 py-3.5 sm:px-6">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
+      {/* Mobile-First Header (Fixed) */}
+      <header className="relative z-20 shrink-0 border-b border-[#EAE3D6]/90 dark:border-[#242429] bg-white/90 dark:bg-[#141417]/90 backdrop-blur-md px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               type="button"
@@ -385,7 +385,8 @@ export default function PublicGuestUploadPage() {
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto max-w-lg px-5 py-6">
+      <div className="relative z-10 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-lg px-5 py-6">
         {inspectLoading ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-12 text-center shadow-lg">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
@@ -714,6 +715,7 @@ export default function PublicGuestUploadPage() {
             </form>
           </div>
         )}
+        </div>
       </div>
 
       {/* Live Camera Capture Modal */}

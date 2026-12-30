@@ -44,11 +44,11 @@ export default function MaintenancePage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#1D150F] text-[#2B2B2B] dark:bg-[#0B0B0D] dark:text-[#FAFAFA] flex flex-col">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-[#1D150F] text-[#2B2B2B] dark:bg-[#0B0B0D] dark:text-[#FAFAFA]">
       <HeritageBackdrop />
 
-      <header className="relative z-10 border-b border-[#EAE3D6]/90 bg-white/85 px-4 py-3.5 backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/85 sm:px-6">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+      <header className="relative z-20 shrink-0 border-b border-[#EAE3D6]/90 bg-white/90 px-4 py-2.5 backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/90 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -70,8 +70,8 @@ export default function MaintenancePage() {
         </div>
       </header>
 
-      <main className="relative z-10 flex flex-1 items-center justify-center p-6">
-        <div className="max-w-lg w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 p-8 md:p-10 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)] backdrop-blur-md text-center">
+      <main className="relative z-10 flex flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="m-auto max-w-lg w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 p-8 md:p-10 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)] backdrop-blur-md text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] border border-[#EAE3D6] dark:border-[#242429]">
           <Wrench className="h-7 w-7" />
         </div>
