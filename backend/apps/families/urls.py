@@ -69,6 +69,9 @@ urlpatterns = [
 
 invitation_urlpatterns = [
     path('<str:token>', InvitationInspectView.as_view(), name='public-invitation-inspect'),
+    path('<str:token>/', InvitationInspectView.as_view(), name='public-invitation-inspect-slash'),
     path('<str:token>/accept', InvitationAcceptView.as_view(), name='public-invitation-accept'),
+    path('<str:token>/accept/', InvitationAcceptView.as_view(), name='public-invitation-accept-slash'),
     path('<str:token>/decline', InvitationDeclineView.as_view(), name='public-invitation-decline'),
+    path('<str:token>/decline/', InvitationDeclineView.as_view(), name='public-invitation-decline-slash'),
 ]

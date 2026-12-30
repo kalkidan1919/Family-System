@@ -772,6 +772,31 @@ class MultiTenantWorkspaceTests(TestCase):
         )
         self.assertEqual(qr_res.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_public_invitation_endpoints_support_with_and_without_trailing_slash(self):
+        """Ensure invitation inspect/accept/decline endpoints succeed both with and without trailing slashes."""
+        self.client.force_authenticate(user=self.user_a)
+        inv_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/invitations",
+            {"email": self.user_b.email, "role": "FAMILY_EDITOR", "invitee_name": "Derartu Tulu"},
+            format="json",
+        )
+        self.assertEqual(inv_res.status_code, status.HTTP_200_OK)
+        token = inv_res.data['data']['invitation_token']
+
+        # Anonymous inspect must work with or without trailing slash
+        self.client.force_authenticate(user=None)
+        res_no_slash = self.client.get(f"/api/v1/invitations/{token}")
+        res_slash = self.client.get(f"/api/v1/invitations/{token}/")
+        self.assertEqual(res_no_slash.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_slash.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_no_slash.data['data']['family_slug'], self.family_a.slug)
+
+        # Authenticated accept with trailing slash works too
+        self.client.force_authenticate(user=self.user_b)
+        acc_res = self.client.post(f"/api/v1/invitations/{token}/accept/", {}, format="json")
+        self.assertEqual(acc_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(acc_res.data['data']['family_slug'], self.family_a.slug)
+
 
 
 

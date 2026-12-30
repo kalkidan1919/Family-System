@@ -148,8 +148,8 @@ function InvitationAcceptanceContent() {
     setLoading(true);
     setErrorMsg(null);
     const [invRes, meRes] = await Promise.all([
-      apiRequest<InvitationDetail>(`/api/v1/invitations/${token}/`),
-      apiRequest<AuthMeUser>("/api/v1/auth/me/"),
+      apiRequest<InvitationDetail>(`/api/v1/invitations/${token}`),
+      apiRequest<AuthMeUser>("/api/v1/auth/me"),
     ]);
 
     if (!invRes.success || !invRes.data) {
@@ -213,7 +213,7 @@ function InvitationAcceptanceContent() {
     if (!invite) return;
     setDeclining(true);
     setErrorMsg(null);
-    const res = await apiRequest(`/api/v1/invitations/${token}/decline/`, {
+    const res = await apiRequest(`/api/v1/invitations/${token}/decline`, {
       method: "POST",
       body: JSON.stringify({}),
     });
@@ -226,7 +226,7 @@ function InvitationAcceptanceContent() {
   };
 
   const handleSwitchAccount = async () => {
-    await apiRequest("/api/v1/auth/logout/", { method: "POST", body: JSON.stringify({}) });
+    await apiRequest("/api/v1/auth/logout", { method: "POST", body: JSON.stringify({}) });
     window.location.href = loginUrl;
   };
 
@@ -276,7 +276,7 @@ function InvitationAcceptanceContent() {
               : [],
         };
 
-    const res = await apiRequest<AcceptOutcome>(`/api/v1/invitations/${token}/accept/`, {
+    const res = await apiRequest<AcceptOutcome>(`/api/v1/invitations/${token}/accept`, {
       method: "POST",
       body: JSON.stringify(payload),
     });
