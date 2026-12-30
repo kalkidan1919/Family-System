@@ -17,6 +17,7 @@ from apps.verification.services import (
     review_verification_submission,
     withdraw_verification_submission,
 )
+from apps.verification.scanner import scan_identity_document
 
 
 def _err(code: str, message: str, http_status: int):
@@ -237,4 +238,24 @@ class AdminVerificationReviewView(APIView):
         return success_response(
             data=VerificationSubmissionSerializer(updated, context={'admin_view': True}).data,
             message=f"Verification submission marked as {updated.status}.",
+        )
+
+
+class VerificationDocumentScanView(APIView):
+    """Scans an uploaded National ID, Passport, or Birth Certificate to pre-fill form inputs."""
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+    throttle_scope = 'auth_sensitive'
+
+    def post(self, request):
+        file_obj = request.FILES.get('file') or (request.FILES.getlist('files')[0] if request.FILES.getlist('files') else None)
+        doc_type = (request.data.get('document_type') or '').strip().upper()
+        try:
+            result = scan_identity_document(file_obj, hint_document_type=doc_type)
+        except ValueError as exc:
+            return _err("VALIDATION_ERROR", str(exc), status.HTTP_400_BAD_REQUEST)
+
+        return success_response(
+            data=result,
+            message=result.get("message") or "Document processed.",
         )

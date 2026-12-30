@@ -870,6 +870,133 @@ class MultiTenantWorkspaceTests(TestCase):
                 self.assertEqual(accept_call[1]['json']['msisdn'], '251911000011')
                 self.assertIn('accepted your invitation', accept_call[1]['json']['text'])
 
+    def test_dashboard_steward_only_and_personal_permission_override(self):
+        """Dashboard & analytics default to Steward/Owner only and support personal permission overrides."""
+        self.client.force_authenticate(user=self.user_a)
+        inv_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/invitations",
+            {"email": self.user_b.email, "role": "FAMILY_ADMIN"},
+            format="json",
+        )
+        token = inv_res.data['data']['invitation_token']
+        self.client.force_authenticate(user=self.user_b)
+        self.client.post(f"/api/v1/invitations/{token}/accept/", {}, format="json")
+
+        # Non-steward (even Admin) does not see Dashboard or access Analytics by default
+        fam_detail = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}")
+        self.assertFalse(fam_detail.data['data']['my_access']['can_view_dashboard'])
+        self.assertEqual(
+            self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/analytics").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Steward/Owner grants personal dashboard.view override to user_b
+        mem_b = FamilyMembership.objects.get(family=self.family_a, user=self.user_b)
+        self.client.force_authenticate(user=self.user_a)
+        patch_res = self.client.patch(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/members/{mem_b.id}",
+            {
+                "role": FamilyRole.SystemRole.ADMIN,
+                "permission_overrides": {"grant": ["dashboard.view"], "revoke": []},
+            },
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+
+        self.client.force_authenticate(user=self.user_b)
+        fam_detail_after = self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}")
+        self.assertTrue(fam_detail_after.data['data']['my_access']['can_view_dashboard'])
+        self.assertEqual(
+            self.client.get(f"/api/v1/families/by-slug/{self.family_a.slug}/analytics").status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_invitation_profile_mismatch_notifications_rewrite_and_admin_approval(self):
+        """
+        Invited member submissions with tree mismatches notify both admin & invited member,
+        allow the invited member to rewrite details, and apply their verified info upon admin approval.
+        """
+        from apps.genealogy.models import Person, PendingTreeChange, PersonAccountLink
+        from apps.notifications.models import Notification
+
+        existing = Person.objects.create(
+            family=self.family_a,
+            first_name="Abebe",
+            father_name="Kebede",
+            grandfather_name="Mekonnen",
+            gender="MALE",
+            birth_year=1985,
+            birth_place="Gondar",
+            created_by=self.user_a,
+        )
+
+        self.client.force_authenticate(user=self.user_a)
+        inv_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/invitations",
+            {"email": self.user_b.email, "role": "FAMILY_EDITOR", "full_name": "Abebe Kebede Mekonnen"},
+            format="json",
+        )
+        token = inv_res.data['data']['invitation_token']
+
+        # Invited user submits info differing from Gondar / 1985
+        self.client.force_authenticate(user=self.user_b)
+        acc_res = self.client.post(
+            f"/api/v1/invitations/{token}/accept/",
+            {
+                "profile": {
+                    "first_name": "Abebe",
+                    "father_name": "Kebede",
+                    "grandfather_name": "Mekonnen",
+                    "gender": "MALE",
+                    "birth_year": 1988,
+                    "birth_place": "Addis Ababa",
+                }
+            },
+            format="json",
+        )
+        self.assertEqual(acc_res.status_code, status.HTTP_200_OK)
+        out = acc_res.data['data']
+        self.assertEqual(out['tree_outcome'], 'MERGE_SUGGESTED')
+        self.assertTrue(out['has_mismatches'])
+        self.assertEqual(len(out['mismatches']), 2)
+        proposal_id = out['merge_proposal_id']
+
+        # Both Admin/Owner and Invited User receive mismatch notifications
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.user_a, category=Notification.Category.TREE, title__icontains="Mismatch"
+            ).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.user_b, category=Notification.Category.TREE, title__icontains="Mismatch"
+            ).exists()
+        )
+
+        # Invited member rewrites their info
+        rw_res = self.client.patch(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/tree/proposals/{proposal_id}/rewrite/",
+            {"first_name": "Abebe", "father_name": "Kebede", "grandfather_name": "Mekonnen", "birth_year": 1989, "birth_place": "Bahir Dar"},
+            format="json",
+        )
+        self.assertEqual(rw_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(rw_res.data['data']['payload']['rewritten_by_invitee'])
+
+        # Admin/Owner approves -> invited member's rewritten verified info overrides tree record
+        self.client.force_authenticate(user=self.user_a)
+        app_res = self.client.post(
+            f"/api/v1/families/by-slug/{self.family_a.slug}/tree/proposals/{proposal_id}/approve/",
+            {"mode": "MERGE"},
+            format="json",
+        )
+        self.assertEqual(app_res.status_code, status.HTTP_200_OK)
+        existing.refresh_from_db()
+        self.assertEqual(existing.birth_year, 1989)
+        self.assertEqual(existing.birth_place, "Bahir Dar")
+        self.assertTrue(
+            PersonAccountLink.objects.filter(family=self.family_a, person=existing, user=self.user_b, is_verified=True).exists()
+        )
+
 
 
 

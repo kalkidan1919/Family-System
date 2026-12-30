@@ -34,6 +34,7 @@ interface FamilySpace {
   name: string;
   slug: string;
   role: string;
+  canViewDashboard?: boolean;
   origin: string;
   memberCount: number;
   recentActivity: string;
@@ -216,6 +217,7 @@ export default function FamilySelectionPage() {
         name: f.name,
         slug: f.slug,
         role: f.my_role || "Member",
+        canViewDashboard: Boolean(f.my_can_view_dashboard),
         origin: [f.origin_city, f.origin_country].filter(Boolean).join(", ") || "Ethiopia",
         memberCount: f.member_count || 1,
         recentActivity: f.recent_activity || "Active family archive",
@@ -649,7 +651,7 @@ export default function FamilySelectionPage() {
 
                     <div className="px-5 pb-5 pt-3">
                       <Link
-                        href={`/${fam.slug}/dashboard`}
+                        href={fam.canViewDashboard ? `/${fam.slug}/dashboard` : `/${fam.slug}/tree`}
                         className="w-full py-2.5 px-3 rounded-xl border border-[#EAE3D6] dark:border-[#322921] bg-white dark:bg-[#1E1A16] hover:bg-[#C18B58] dark:hover:bg-[#C18B58] hover:border-[#C18B58] hover:text-white dark:hover:text-white text-[#1F1A16] dark:text-[#FAF5EE] text-xs font-semibold transition-all flex items-center justify-center gap-1.5"
                       >
                         <span>{t("families.openSpace", "Open Workspace")}</span>
@@ -1117,7 +1119,7 @@ export default function FamilySelectionPage() {
                 </button>
                 {previewTarget.already_member ? (
                   <Link
-                    href={`/${previewTarget.slug}/dashboard`}
+                    href={`/${previewTarget.slug}/tree`}
                     className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
                   >
                     {tr("Open Workspace")} &rarr;

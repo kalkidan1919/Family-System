@@ -138,6 +138,7 @@ class FamilyMembership(UUIDModel, TimestampedModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='family_memberships')
     role = models.ForeignKey(FamilyRole, on_delete=models.RESTRICT, related_name='memberships')
     nickname = models.CharField(max_length=120, blank=True, null=True)
+    permission_overrides = models.JSONField(default=dict, blank=True)
     status = models.CharField(
         max_length=20,
         choices=MembershipStatus.choices,

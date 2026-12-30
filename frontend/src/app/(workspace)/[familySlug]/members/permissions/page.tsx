@@ -28,6 +28,15 @@ interface WorkspaceMemberRow {
 
 const RBAC_MATRIX: PermissionRow[] = [
   {
+    key: "dashboard_view",
+    label: "View Workspace Dashboard & AI Analytics",
+    description: "Only the Family Owner / Legacy Steward by default (can be granted in personal role permissions).",
+    owner: true,
+    admin: false,
+    editor: false,
+    viewer: false,
+  },
+  {
     key: "view_tree",
     label: "View Family Tree, Heritage & Vault",
     description: "Browse ancestry charts, stories, events, and family memories.",

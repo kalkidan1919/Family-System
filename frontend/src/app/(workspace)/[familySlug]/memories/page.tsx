@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { Suspense, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   Sparkles,
   Search,
@@ -17,6 +17,8 @@ import {
   Film,
   Loader2,
   FolderPlus,
+  FolderOpen,
+  ChevronRight,
   Download,
   AlertCircle,
 } from "lucide-react";
@@ -45,7 +47,12 @@ interface VaultMemory {
 
 interface AlbumOption {
   id: string;
+  slug: string;
   title: string;
+  coverImage: string;
+  itemCount: number;
+  description: string;
+  createdAt: string;
 }
 
 function classifyEra(takenAt?: string | null, takenYear?: number | null): VaultMemory["era"] {
@@ -101,12 +108,20 @@ function mapBackendMemory(m: any): VaultMemory {
   };
 }
 
-export default function FamilyMemoriesVaultPage() {
+function FamilyMemoriesVaultContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const slug = (params?.familySlug as string) || "";
   const { t, tr } = useLanguage();
 
+  const initialTab = searchParams.get("tab") === "albums" ? "albums" : "vault";
+  const [viewTab, setViewTab] = useState<"vault" | "albums">(initialTab);
+  const [albumSearchQuery, setAlbumSearchQuery] = useState("");
   const [memories, setMemories] = useState<VaultMemory[]>([]);
+  useEffect(() => {
+    setViewTab(searchParams.get("tab") === "albums" ? "albums" : "vault");
+  }, [searchParams]);
+
   const [albums, setAlbums] = useState<AlbumOption[]>([]);
   const [moderationCount, setModerationCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -144,7 +159,19 @@ export default function FamilyMemoriesVaultPage() {
       }
 
       if (albumRes.success && Array.isArray(albumRes.data)) {
-        const albumList = albumRes.data.map((a: any) => ({ id: a.id, title: a.title }));
+        const albumList: AlbumOption[] = albumRes.data.map((a: any) => ({
+          id: a.id,
+          slug: a.slug || a.id,
+          title: a.title,
+          coverImage:
+            a.cover_media_url ||
+            a.memories?.[0]?.thumbnail_url ||
+            a.memories?.[0]?.media_url ||
+            "",
+          itemCount: a.memory_count ?? (Array.isArray(a.memories) ? a.memories.length : 0),
+          description: a.description || "",
+          createdAt: a.created_at ? new Date(a.created_at).toLocaleDateString() : "",
+        }));
         setAlbums(albumList);
         if (albumList.length > 0) {
           setTargetAlbumId((prev) => prev || albumList[0].id);
@@ -247,6 +274,15 @@ export default function FamilyMemoriesVaultPage() {
     });
   };
 
+  const filteredAlbums = albums.filter((alb) => {
+    if (!albumSearchQuery.trim()) return true;
+    const q = albumSearchQuery.toLowerCase();
+    return (
+      alb.title.toLowerCase().includes(q) ||
+      alb.description.toLowerCase().includes(q)
+    );
+  });
+
   const typeCounts = {
     all: memories.length,
     photo: memories.filter((m) => m.type === "photo").length,
@@ -263,23 +299,23 @@ export default function FamilyMemoriesVaultPage() {
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-ink">
               <Sparkles className="h-4 w-4" />
-              <span>{t("nav.memories", "Memories")}</span>
+              <span>{tr("Memories & Albums")}</span>
             </div>
             <h1 className="mt-1 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#F4EDE2] md:text-3xl">
-              {t("memories.title", "Family Memory Vault")}
+              {tr("Family Memory Vault & Albums")}
             </h1>
             <p className="mt-1 text-sm text-[#736B5E] dark:text-[#B9AA95]">
-              {t("memories.subtitle", "Permanent multi-generational family archive—photos, official documents, elders' audio & videos preserved across eras (separate from upcoming event planning).")}
+              {tr("Unified family media vault—browse individual photos, official documents, elder audio & videos, or organize them into curated albums.")}
             </p>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-3">
             <Link
-              href={`/${slug}/albums`}
+              href={`/${slug}/albums/new`}
               className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] px-4 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#EAE3D6] dark:hover:bg-[#2D241C]"
             >
-              <Layers className="h-4 w-4 text-brand-ink" />
-              <span>{t("nav.albums", "Albums")} ({albums.length})</span>
+              <Layers className="h-4 w-4 text-[#C18B58]" />
+              <span>{t("albums.createNew", "+ New Album")}</span>
             </Link>
             <Link
               href={`/${slug}/memories/moderation`}
@@ -315,6 +351,135 @@ export default function FamilyMemoriesVaultPage() {
           </div>
         )}
 
+        {/* Unified Memories <-> Albums Switcher */}
+        <div className="mb-6 flex flex-wrap items-center gap-2 border-b border-[#EAE3D6] dark:border-[#242429] pb-4">
+          <button
+            type="button"
+            onClick={() => setViewTab("vault")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              viewTab === "vault"
+                ? "bg-[#C18B58] text-white shadow-sm"
+                : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
+            }`}
+          >
+            <Grid className="h-3.5 w-3.5" />
+            <span>{tr("All Media Vault")} ({memories.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewTab("albums")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              viewTab === "albums"
+                ? "bg-[#C18B58] text-white shadow-sm"
+                : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            <span>{tr("Curated Albums")} ({albums.length})</span>
+          </button>
+        </div>
+
+        {viewTab === "albums" ? (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative min-w-[260px] sm:min-w-[320px]">
+                <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#A89F91]" />
+                <input
+                  type="text"
+                  placeholder={tr("Search albums by name or description...")}
+                  value={albumSearchQuery}
+                  onChange={(e) => setAlbumSearchQuery(e.target.value)}
+                  className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] py-2 pl-10 pr-4 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder-[#A89F91] focus:border-[#C18B58] focus:outline-none"
+                />
+              </div>
+              <Link
+                href={`/${slug}/albums/new`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
+              >
+                <Plus className="h-4 w-4" />
+                <span>{tr("Create New Album")}</span>
+              </Link>
+            </div>
+
+            {loading ? (
+              <div className="mt-8 flex justify-center p-12">
+                <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+              </div>
+            ) : filteredAlbums.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-[#D5CBB9] bg-white/80 dark:bg-[#141417]/80 p-12 text-center">
+                <FolderOpen className="mx-auto h-12 w-12 text-[#C18B58]/70" />
+                <h3 className="mt-4 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                  {albums.length === 0 ? tr("No Albums Created Yet") : tr("No Matching Albums")}
+                </h3>
+                <p className="mx-auto mt-1 max-w-md text-xs text-[#736B5E] dark:text-[#A1A1AA]">
+                  {albums.length === 0
+                    ? tr("Group uploaded photos, documents, and event moments from your Media Vault into curated family albums.")
+                    : tr("Try a different search keyword to find your album.")}
+                </p>
+                <Link
+                  href={`/${slug}/albums/new`}
+                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>{tr("Create First Album")}</span>
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredAlbums.map((album) => (
+                  <Link
+                    key={album.id}
+                    href={`/${slug}/albums/${album.id}`}
+                    className="group flex flex-col overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                  >
+                    <div className="relative h-56 w-full bg-[#EAE3D6] flex items-center justify-center">
+                      {album.coverImage ? (
+                        <img
+                          src={resolveMediaUrl(album.coverImage)}
+                          alt={album.title}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <Layers className="h-12 w-12 text-[#C18B58]/60" />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+
+                      <div className="absolute right-3.5 top-3.5 flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#2B2B2B] shadow-sm backdrop-blur-sm">
+                        <span>{album.itemCount} {tr("items")}</span>
+                      </div>
+
+                      <div className="absolute bottom-3 left-4 right-4 text-white">
+                        {album.createdAt && (
+                          <p className="text-[11px] font-medium text-[#F6F1E9]/90">
+                            {tr("Created")} {album.createdAt}
+                          </p>
+                        )}
+                        <h3 className="font-serif text-lg font-bold leading-tight">
+                          {album.title}
+                        </h3>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-1 flex-col justify-between p-5">
+                      <p className="text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA] line-clamp-2">
+                        {album.description || tr("Curated family photo and document collection.")}
+                      </p>
+
+                      <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-3 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                        <span>{album.itemCount} {tr("preserved memories")}</span>
+                        <div className="flex items-center gap-1 font-semibold text-[#C18B58]">
+                          <span>{tr("Open Album")}</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
         {/* Controls Bar: Type Tabs, Eras, People, Search */}
         <div className="flex flex-col gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-6 xl:flex-row xl:items-center xl:justify-between">
           {/* Media Type Tabs */}
@@ -648,7 +813,23 @@ export default function FamilyMemoriesVaultPage() {
             })}
           </div>
         )}
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+export default function FamilyMemoriesVaultPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[360px] items-center justify-center">
+          <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+        </div>
+      }
+    >
+      <FamilyMemoriesVaultContent />
+    </Suspense>
   );
 }

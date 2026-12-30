@@ -1980,16 +1980,20 @@ class PendingTreeChangeActionView(APIView):
                                 recompute_family_generations(family.id)
                             target_for_link = created_person
                         else:
+                            # When an invitation-sourced submission is approved by Admin/Steward,
+                            # the invited person's verified/rewritten fields are authoritative and update the tree record.
+                            prefer_submitted = payload.get('source') == 'INVITATION' or bool(request.data.get('prefer_submitted'))
                             for field_name in (
-                                'father_name', 'grandfather_name', 'amharic_name', 'aliases',
+                                'first_name', 'father_name', 'grandfather_name', 'amharic_name', 'aliases',
                                 'nickname', 'maiden_name', 'birth_date', 'birth_year',
-                                'birth_place', 'cultural_titles', 'biography', 'avatar_url',
+                                'birth_date_is_approximate', 'birth_place', 'cultural_titles', 'biography', 'avatar_url',
                             ):
                                 val = submitted_person.get(field_name)
-                                if val and not getattr(matched, field_name, None):
+                                if val not in (None, '') and (prefer_submitted or not getattr(matched, field_name, None)):
                                     setattr(matched, field_name, val)
-                            if matched.gender == Person.Gender.UNKNOWN and submitted_person.get('gender') and submitted_person.get('gender') != Person.Gender.UNKNOWN:
-                                matched.gender = submitted_person.get('gender')
+                            if submitted_person.get('gender') and submitted_person.get('gender') != Person.Gender.UNKNOWN:
+                                if prefer_submitted or matched.gender == Person.Gender.UNKNOWN:
+                                    matched.gender = submitted_person.get('gender')
                             matched.save()
                             if rel_items:
                                 _apply_bundled_relationships(family, matched, rel_items, actor=target_user, skip_existing=True)
@@ -2034,6 +2038,16 @@ class PendingTreeChangeActionView(APIView):
                     if created_person:
                         proposal.target_person = created_person
                     proposal.save()
+                    if proposal.proposed_by_id != request.user.id:
+                        create_notification(
+                            family=family,
+                            recipient=proposal.proposed_by,
+                            actor=request.user,
+                            category=Notification.Category.TREE,
+                            title="Tree Profile Approved",
+                            description=f"Your submitted tree information in {family.name} was approved and applied to the Family Tree.",
+                            action_url=f"/{family.slug}/tree",
+                        )
             except Exception as exc:
                 return Response(
                     {"success": False, "error": {"code": "INVALID_PROPOSAL", "message": str(exc)}},
@@ -2099,6 +2113,97 @@ class PendingTreeChangeActionView(APIView):
         return Response(
             {"success": False, "error": {"code": "BAD_REQUEST", "message": "Invalid action. Use 'approve' or 'reject'."}},
             status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class PendingTreeChangeRewriteView(APIView):
+    """
+    Allows the invited member who submitted a PENDING MERGE_SUGGESTION or ADD_PERSON proposal
+    to rewrite/correct their submitted profile details when mismatches are flagged, before
+    Admin/Steward approval.
+    """
+    permission_classes = [IsFamilyMember]
+
+    def patch(self, request, proposal_id, id=None, slug=None):
+        family = request.family
+        proposal = PendingTreeChange.objects.filter(
+            id=proposal_id,
+            family=family,
+            status=PendingTreeChange.Status.PENDING,
+        ).select_related('target_person', 'proposed_by').first()
+        if not proposal:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Pending proposal not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if proposal.proposed_by_id != request.user.id:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the member who submitted this profile can rewrite it."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if proposal.change_type not in (PendingTreeChange.ChangeType.MERGE_SUGGESTION, PendingTreeChange.ChangeType.ADD_PERSON):
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Only submitted member profile proposals can be rewritten."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        payload = dict(proposal.payload or {})
+        target_key = 'submitted_person' if proposal.change_type == PendingTreeChange.ChangeType.MERGE_SUGGESTION else 'person'
+        existing_person_data = dict(payload.get(target_key) or {})
+
+        updatable_fields = (
+            'first_name', 'father_name', 'grandfather_name', 'amharic_name',
+            'aliases', 'nickname', 'maiden_name', 'gender', 'birth_date',
+            'birth_year', 'birth_date_is_approximate', 'birth_place',
+            'cultural_titles', 'biography',
+        )
+        candidate = dict(existing_person_data)
+        for field_name in updatable_fields:
+            if field_name in request.data:
+                raw_val = request.data.get(field_name)
+                if field_name == 'birth_date':
+                    candidate[field_name] = raw_val or None
+                elif field_name == 'birth_year':
+                    candidate[field_name] = int(raw_val) if str(raw_val or '').strip().isdigit() else None
+                elif field_name == 'birth_date_is_approximate':
+                    candidate[field_name] = bool(raw_val)
+                elif field_name == 'gender':
+                    candidate[field_name] = str(raw_val or 'UNKNOWN').strip().upper()
+                else:
+                    candidate[field_name] = str(raw_val or '').strip()
+
+        ser = CreatePersonSerializer(data=candidate)
+        ser.is_valid(raise_exception=True)
+        cleaned_person = _json_safe(ser.validated_data)
+        payload[target_key] = cleaned_person
+        payload['rewritten_by_invitee'] = True
+        payload['rewritten_at'] = timezone.now().isoformat()
+
+        from apps.families.services import build_matched_person_snapshot, detect_profile_mismatches
+        if proposal.target_person:
+            mismatches = detect_profile_mismatches(ser.validated_data, proposal.target_person)
+            payload['mismatches'] = mismatches
+            payload['has_mismatches'] = len(mismatches) > 0
+            payload['matched_person_snapshot'] = build_matched_person_snapshot(proposal.target_person)
+
+        proposal.payload = payload
+        proposal.save(update_fields=['payload'])
+
+        _notify_tree_managers(
+            family=family,
+            actor=request.user,
+            title="Invited Member Rewrote Submitted Info",
+            description=(
+                f"{request.user.full_name or request.user.email} updated their submitted tree profile "
+                f"in {family.name}. Review and approve to apply to the Family Tree."
+            ),
+            action_url=f"/{family.slug}/tree/proposals",
+        )
+        return success_response(
+            data=PendingTreeChangeSerializer(proposal).data,
+            message="Your updated information was saved and sent to your Family Admin/Steward for approval.",
         )
 
 

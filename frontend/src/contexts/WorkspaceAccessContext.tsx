@@ -22,6 +22,7 @@ export interface WorkspaceAccessState {
   isOwner: boolean;
   isSteward: boolean;
   isOriginalFounder: boolean;
+  canViewDashboard: boolean;
   canManageBilling: boolean;
   canViewMembers: boolean;
   canManageMembers: boolean;
@@ -45,6 +46,7 @@ const DEFAULT_ACCESS: WorkspaceAccessState = {
   isOwner: false,
   isSteward: false,
   isOriginalFounder: false,
+  canViewDashboard: false,
   canManageBilling: false,
   canViewMembers: false,
   canManageMembers: false,
@@ -101,6 +103,7 @@ export function WorkspaceAccessProvider({
           isOwner: Boolean(access.is_owner),
           isSteward: Boolean(access.is_steward || access.is_owner),
           isOriginalFounder: Boolean(access.is_original_founder),
+          canViewDashboard: Boolean(access.can_view_dashboard || access.is_steward || access.is_owner),
           canManageBilling: Boolean(access.can_manage_billing),
           canViewMembers: Boolean(access.can_view_members),
           canManageMembers: Boolean(access.can_manage_members),
