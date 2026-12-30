@@ -515,3 +515,22 @@ html.dark input.kk-line-input::placeholder {
 /* Keeps names readable where a branch passes behind them */
 .kk-halo { text-shadow: 0 0 3px #FBF8F2, 0 0 3px #FBF8F2, 0 0 5px #FBF8F2; }
 .dark .kk-halo { text-shadow: 0 0 3px #14110E, 0 0 3px #14110E, 0 0 5px #14110E; }
+
+/* Landing page: the years slider and the date picker on dark */
+input[type="range"].kk-years { appearance: none; -webkit-appearance: none; height: 34px; background: transparent; }
+.kk-years::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, #F3C98B var(--fill), rgba(255, 255, 255, 0.28) var(--fill));
+}
+.kk-years::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.28); }
+.kk-years::-moz-range-progress { height: 4px; border-radius: 4px; background: #F3C98B; }
+.kk-years::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 30px; height: 30px; margin-top: -13px; border-radius: 50%;
+  background: #F3C98B; border: 7px solid #1D140D; box-shadow: 0 0 0 2px #F3C98B; transition: transform 0.2s;
+}
+.kk-years::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; background: #F3C98B; border: 7px solid #1D140D; box-shadow: 0 0 0 2px #F3C98B;
+}
+.kk-years:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.kk-years:focus-visible { outline: 2px solid #F3C98B; outline-offset: 6px; border-radius: 8px; }
+input.kk-date, html.dark input.kk-date { background: #2B1D12 !important; color: #fff !important; color-scheme: dark; }

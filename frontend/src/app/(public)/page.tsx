@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { MotionConfig, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
@@ -10,30 +9,18 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { FramerHeroCanvas } from "@/components/onboarding/FramerHeroCanvas";
 import { WordRibbon } from "@/components/onboarding/WordRibbon";
-import { EraTimelineSection } from "@/components/onboarding/EraTimelineSection";
-import { HowItWorksSection } from "@/components/onboarding/HowItWorksSection";
-import { KinshipShowcaseSection } from "@/components/onboarding/KinshipShowcaseSection";
-import { EventQrVaultSection } from "@/components/onboarding/EventQrVaultSection";
-import { InteractiveDashboardStage } from "@/components/onboarding/InteractiveDashboardStage";
-import { BubblyMomentsSection } from "@/components/onboarding/BubblyMomentsSection";
+import { ScrollStatement } from "@/components/landing/ScrollStatement";
+import { FeatureStage } from "@/components/landing/FeatureStage";
+import { YearsSlider } from "@/components/landing/YearsSlider";
+import { GuestAlbum } from "@/components/landing/GuestAlbum";
+import { TwoCalendars } from "@/components/landing/TwoCalendars";
+import { StartSteps } from "@/components/landing/StartSteps";
+import { PrivateByDefault } from "@/components/landing/PrivateByDefault";
+import { HEADING } from "@/components/landing/Reveal";
 import { ScrollHairline } from "@/components/onboarding/ScrollHairline";
 import { MagneticButton } from "@/components/onboarding/MagneticButton";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiRequest } from "@/services/api";
-
-const UniverseGalaxy3D = dynamic(
-  () => import("@/components/onboarding/UniverseGalaxy3D").then((m) => m.UniverseGalaxy3D),
-  {
-    ssr: false,
-    loading: () => (
-      <section id="features" className="bg-[#120D09] py-24 sm:py-32 scroll-mt-16">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
-          <div className="h-[540px] rounded-3xl border border-[#C18B58]/25 bg-[#0F0B08] animate-pulse" />
-        </div>
-      </section>
-    ),
-  }
-);
 
 interface LivePlan {
   id?: string;
@@ -174,47 +161,31 @@ export default function OnboardingLandingPage() {
         <Navbar />
         <ScrollHairline />
 
-        {/* 1. AUTO-PLAYING REEL COSMIC HERO (#hero -> Home) */}
         <FramerHeroCanvas />
         <WordRibbon />
+        <ScrollStatement />
+        <FeatureStage />
+        <YearsSlider />
+        <GuestAlbum />
+        <TwoCalendars />
+        <StartSteps />
+        <PrivateByDefault />
 
-        {/* 2. ETHIOPIAN HERITAGE GALAXY & EXPANDABLE FEATURE PLANETS (#features -> Features) */}
-        <UniverseGalaxy3D />
-
-        {/* 3. INTERACTIVE ETHIOPIAN ERA FLIP-TIMELINE (1950s -> 1970s -> Today) */}
-        <EraTimelineSection />
-
-        {/* 4. VISUAL HOW IT WORKS JOURNEY (#how-it-works -> Steps) */}
-        <HowItWorksSection />
-
-        {/* 5. DEEP 2-SCROLL INTERACTIVE KINSHIP CONSTELLATION (#kinship-graph -> Kinship) */}
-        <KinshipShowcaseSection />
-
-        {/* 6. DEDICATED SPACIOUS EVENT QR SCAN-TO-VAULT FLOW (#qr-vault -> QR Vault) */}
-        <EventQrVaultSection />
-
-        {/* 7. SCROLL-SLIDING LIVING MOMENTS (#heritage -> Moments) */}
-        <BubblyMomentsSection />
-
-        {/* 6. LAST FEATURE SHOWCASE: REAL WORKSPACE DASHBOARD SCREENSHOT */}
-        <InteractiveDashboardStage />
-
-        {/* 7. COMPACT 4-COLUMN PLANS & STORAGE (#pricing -> Pricing) */}
         <section
           id="pricing"
           ref={pricingRef}
-          className="bg-white dark:bg-[#111115] py-10 sm:py-14 min-h-[calc(100vh-4rem)] flex items-center border-t border-[#EAE3D6] dark:border-[#242429] scroll-mt-16"
+          className="bg-white dark:bg-[#111115] py-20 sm:py-28 scroll-mt-16"
         >
           <motion.div
             initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 32, scale: 0.96 }}
             whileInView={{ opacity: 1, y: 0, scale: 1 }}
-            viewport={{ once: false, amount: 0.14 }}
+            viewport={{ once: true, amount: 0.14 }}
             transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
             style={shouldReduceMotion ? undefined : { y: pricingY, opacity: pricingOpacity }}
-            className="max-w-7xl w-full mx-auto px-6 sm:px-8 lg:px-12 will-change-transform"
+            className="max-w-6xl w-full mx-auto px-6 sm:px-8"
           >
-            <div className="max-w-2xl mb-7">
-              <h2 className="font-serif text-2xl sm:text-[1.95rem] lg:text-[2.2rem] font-normal text-[#181716] dark:text-[#FAFAFA] text-balance">
+            <div className="max-w-2xl mb-10">
+              <h2 className={HEADING}>
                 {tr("Room for every chapter of your story.")}
               </h2>
             </div>
@@ -233,7 +204,7 @@ export default function OnboardingLandingPage() {
                     key={plan.slug}
                     initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 24, scale: 0.95 }}
                     whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                    viewport={{ once: false, amount: 0.15 }}
+                    viewport={{ once: true, amount: 0.15 }}
                     transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1], delay: idx * 0.05 }}
                     whileHover={shouldReduceMotion ? undefined : { y: -6 }}
                     onMouseMove={(e) => {
@@ -319,11 +290,10 @@ export default function OnboardingLandingPage() {
           </motion.div>
         </section>
 
-        {/* 6. CLOSING GOLDEN-HOUR HORIZON CTA (Single Focused Entry) */}
         <section
           id="begin"
           ref={closingRef}
-          className="relative min-h-[380px] flex items-center overflow-hidden scroll-mt-16"
+          className="relative min-h-[80vh] flex items-end overflow-hidden scroll-mt-16"
         >
           <motion.div
             style={shouldReduceMotion ? undefined : { scale: closingBgScale }}
@@ -336,25 +306,28 @@ export default function OnboardingLandingPage() {
               sizes="100vw"
               className="object-cover object-center"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0B0907]/85 via-[#0B0907]/50 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-tr from-[#0B0907]/90 via-[#0B0907]/40 to-transparent" />
           </motion.div>
 
-          <div className="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-14 sm:py-16 w-full">
+          <div className="relative z-10 max-w-6xl mx-auto px-6 sm:px-8 pb-16 pt-40 sm:pb-24 w-full">
             <motion.div
               initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 28, scale: 0.96 }}
               whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: false, amount: 0.2 }}
+              viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="max-w-lg space-y-5"
+              className="max-w-xl space-y-5"
             >
-              <h2 className="font-serif text-3xl sm:text-4xl lg:text-[2.85rem] font-normal text-white leading-[1.08]">
-                {tr("Keep What Matters.")}
+              <h2 className="text-balance font-serif text-5xl font-semibold leading-[1.05] tracking-tight text-white sm:text-7xl">
+                {tr("Someone will want to know.")}
               </h2>
+              <p className="text-[15px] leading-relaxed text-[#EFE4D5]">
+                {tr("One day a child in your family will ask where they come from. Start the answer today.")}
+              </p>
               <div>
                 <MagneticButton>
                   <Link
                     href="/register"
-                    className="group inline-flex items-center gap-2 rounded-full bg-brand hover:bg-brand-dark px-8 py-3.5 text-sm font-semibold text-white shadow-lg transition-all"
+                    className="group inline-flex items-center gap-2 rounded-full bg-[#F3C98B] hover:bg-[#FFDDA8] px-7 py-3.5 text-sm font-semibold text-[#22160D] transition-colors"
                   >
                     <span>{tr("Create Family Space")}</span>
                     <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />

@@ -62,7 +62,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/#heritage" className="hover:text-brand-ink transition-colors">
+                <Link href="/#privacy-promise" className="hover:text-brand-ink transition-colors">
                   {t("pub.about", "About")}
                 </Link>
               </li>

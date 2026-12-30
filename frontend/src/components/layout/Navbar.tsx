@@ -10,22 +10,14 @@ import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { MagneticButton } from "@/components/onboarding/MagneticButton";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const FEATURE_SECTION_IDS = [
-  "features",
-  "era-timeline",
-  "kinship-graph",
-  "qr-vault",
-  "heritage",
-  "studio-canvas",
-];
+const FEATURE_SECTION_IDS = ["features", "era-timeline", "qr-vault", "calendars", "privacy-promise"];
 
 const FEATURE_SUBLINKS = [
-  { href: "/#features", sectionId: "features", label: "Heritage Galaxy" },
-  { href: "/#era-timeline", sectionId: "era-timeline", label: "Era Timeline" },
-  { href: "/#kinship-graph", sectionId: "kinship-graph", label: "Kinship Graph" },
-  { href: "/#qr-vault", sectionId: "qr-vault", label: "QR Scan Vault" },
-  { href: "/#heritage", sectionId: "heritage", label: "Moments Gallery" },
-  { href: "/#studio-canvas", sectionId: "studio-canvas", label: "Workspace Preview" },
+  { href: "/#features", sectionId: "features", label: "What is inside" },
+  { href: "/#era-timeline", sectionId: "era-timeline", label: "Through the years" },
+  { href: "/#qr-vault", sectionId: "qr-vault", label: "Guest photos" },
+  { href: "/#calendars", sectionId: "calendars", label: "Language and calendar" },
+  { href: "/#privacy-promise", sectionId: "privacy-promise", label: "Privacy and questions" },
 ];
 
 export function Navbar() {
