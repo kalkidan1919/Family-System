@@ -67,7 +67,7 @@ def _build_visitor_knowledge_context() -> Dict[str, Any]:
     ]
 
     return {
-        'platform_name': 'Adera (አደራ)',
+        'platform_name': 'Adera',
         'mission': 'Private digital family heritage, multi-generation lineage, oral voice preservation, event QR vaults, and family group chat built for Ethiopian and global diaspora families.',
         'origin_country': 'Ethiopia (Ethiopia is fixed as the family origin country; Ethiopian & Gregorian calendars are synchronized across the platform)',
         'languages_and_themes': 'Full bilingual English and Amharic (አማርኛ) switching everywhere, plus persistent Light and Dark themes.',

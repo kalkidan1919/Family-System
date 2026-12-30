@@ -28,7 +28,7 @@ class BankTransferPaymentProvider(BasePaymentProvider):
             "is_sandbox": False,
             "raw_response": {
                 "method": "BANK_TRANSFER",
-                "instructions": "Transfer the exact amount to Adera (አደራ) Heritage PLC (CBE / Dashen / Awash) and submit the bank reference number for verification.",
+                "instructions": "Transfer the exact amount to Adera Heritage PLC (CBE / Dashen / Awash) and submit the bank reference number for verification.",
             },
         }
 

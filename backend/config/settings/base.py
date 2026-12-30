@@ -165,7 +165,7 @@ REST_FRAMEWORK = {
 
 # drf-spectacular OpenAPI Settings
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'Adera (አደራ) Family Heritage API',
+    'TITLE': 'Adera Family Heritage API',
     'DESCRIPTION': 'RESTful API documentation for Adera multi-tenant digital heritage platform.',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,

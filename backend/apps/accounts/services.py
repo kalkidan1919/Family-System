@@ -365,7 +365,7 @@ def _send_via_webhook(
         'subject': subject,
         'body': text_body,
         'htmlBody': html_body,
-        'senderName': 'Adera (አደራ)',
+        'senderName': 'Adera',
     }
     webhook_secret = (getattr(settings, 'EMAIL_WEBHOOK_SECRET', '') or '').strip()
     if webhook_secret:
@@ -519,7 +519,7 @@ def send_verification_email(user: User, raw_token: str, otp_code: str) -> None:
     subject = "Verify your Adera email address"
     text_body = (
         f"Hello {user.full_name},\n\n"
-        f"Welcome to Adera (አደራ)! Please verify your email address using the 6-digit verification code below:\n\n"
+        f"Welcome to Adera! Please verify your email address using the 6-digit verification code below:\n\n"
         f"Verification Code: {otp_code}\n\n"
         f"Or open this verification link directly in your browser:\n"
         f"{verification_link}\n\n"
@@ -532,7 +532,7 @@ def send_verification_email(user: User, raw_token: str, otp_code: str) -> None:
         f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 520px; margin: 0 auto; padding: 24px;\">"
         f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">Verify your Adera email</h2>"
         f"<p>Hello {safe_name},</p>"
-        f"<p>Welcome to Adera (አደራ). Enter the verification code below to confirm your email address:</p>"
+        f"<p>Welcome to Adera. Enter the verification code below to confirm your email address:</p>"
         f"<div style=\"margin: 20px 0; padding: 16px; background: #F6F1E9; border: 1px solid #EAE3D6; "
         f"border-radius: 8px; text-align: center; font-size: 28px; font-weight: bold; letter-spacing: 6px;\">"
         f"{otp_code}"

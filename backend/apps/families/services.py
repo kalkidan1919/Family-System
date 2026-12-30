@@ -206,7 +206,7 @@ def send_family_invitation_email(
     kinship: str = '',
     personal_message: str = '',
 ) -> None:
-    """Sends a real family workspace invitation email with Accept, Decline, and Visit Adera (አደራ) links."""
+    """Sends a real family workspace invitation email with Accept, Decline, and Visit Adera links."""
     frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
     encoded_token = quote(raw_token)
     invitation_link = f"{frontend_url}/invitations/{encoded_token}"
@@ -251,7 +251,7 @@ def send_family_invitation_email(
         f"{accept_link}\n\n"
         f"Decline Invitation:\n"
         f"{decline_link}\n\n"
-        f"Visit Adera (አደራ) Website:\n"
+        f"Visit Adera Website:\n"
         f"{frontend_url}\n\n"
         f"Or review the full invitation link: {invitation_link}\n"
         f"This invitation expires in 7 days.\n"
@@ -288,7 +288,7 @@ def send_family_invitation_email(
         f"<a href=\"{safe_decline}\" style=\"display: inline-block; padding: 11px 18px; border: 1px solid #D5C9B8; "
         f"color: #7A3E3E; text-decoration: none; border-radius: 6px; font-weight: 600; margin-right: 10px;\">Decline</a>"
         f"<a href=\"{safe_home}\" style=\"display: inline-block; padding: 11px 18px; background: #F6F1E9; "
-        f"color: #2B2B2B; text-decoration: none; border-radius: 6px; font-weight: 600;\">Visit Adera (አደራ)</a>"
+        f"color: #2B2B2B; text-decoration: none; border-radius: 6px; font-weight: 600;\">Visit Adera</a>"
         f"</div>"
         f"<p style=\"font-size: 12px; color: #7A7A7A;\">Invitation link: <a href=\"{safe_link}\" style=\"color: #C18B58;\">{safe_link}</a></p>"
         f"<p style=\"font-size: 12px; color: #7A7A7A;\">This invitation expires in 7 days.</p>"
