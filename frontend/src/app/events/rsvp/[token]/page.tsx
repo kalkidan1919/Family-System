@@ -153,16 +153,16 @@ export default function PublicEventRsvpPage() {
   const reservedSeats = Math.max(1, Number(guest?.party_size || 1));
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#F6F1E9] text-[#2B2B2B] dark:bg-[#0B0B0D] dark:text-[#F4EDE2]">
-      {/* Subtle Non-Distracting Heritage Background Image */}
+    <div className="relative min-h-screen overflow-hidden bg-[#1D150F] text-[#2B2B2B] dark:bg-[#0B0B0D] dark:text-[#F4EDE2]">
+      {/* Crisp Warm Ethiopian Gathering Backdrop with Dark Vignette (non-distracting behind elevated card) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center opacity-20 blur-[2px] scale-105 dark:opacity-15"
-        style={{ backgroundImage: "url('/assets/images/hero-family.jpeg')" }}
+        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center"
+        style={{ backgroundImage: "url('/assets/images/heritage-coffee.jpeg')" }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#F6F1E9]/85 via-[#F6F1E9]/80 to-[#EFE6D8]/95 dark:from-[#0B0B0D]/90 dark:via-[#0B0B0D]/85 dark:to-[#14110E]/95"
+        className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#1B140E]/60 via-[#1B140E]/45 to-[#1B140E]/75 dark:from-[#0B0B0D]/70 dark:via-[#0B0B0D]/55 dark:to-[#0B0B0D]/80"
       />
 
       <header className="relative z-10 border-b border-[#EAE3D6]/90 bg-white/85 px-4 py-3.5 backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/85 sm:px-6">
