@@ -1,5 +1,6 @@
 "use client";
 
+import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -286,7 +287,7 @@ export default function CreateFamilyPage() {
       {/* Top Header */}
       <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-4 sm:px-10 flex items-center justify-between">
         <Link href="/" className="flex items-center">
-          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
+          <span className="group inline-flex items-center gap-2.5"><KinKeepLogoMark className="h-9 w-9" /><span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span></span>
         </Link>
         <div className="flex items-center gap-3">
           <PreferenceControls compact />

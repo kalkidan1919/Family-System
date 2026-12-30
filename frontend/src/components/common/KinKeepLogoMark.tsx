@@ -9,39 +9,18 @@ export function KinKeepLogoMark({
 }) {
   const fill =
     variant === "dark"
-      ? "bg-[#2B2B2B] dark:bg-[#C18B58]"
-      : "bg-gradient-to-br from-[#D49E6A] via-[#C18B58] to-[#8F5B2D]";
+      ? "bg-[#2B2B2B] dark:bg-brand"
+      : "bg-gradient-to-br from-[#A56C38] to-[#6E4220]";
   return (
     <span
-      className={`${className} ${fill} inline-flex items-center justify-center rounded-xl text-white shadow-sm ring-1 ring-white/25 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3`}
+      className={`${className} ${fill} inline-flex items-center justify-center rounded-[26%] shadow-sm transition-transform duration-300 group-hover:scale-105`}
       aria-hidden="true"
     >
-      {/* Interconnected multi-generational lineage tree & orbital kinship symbol */}
-      <svg viewBox="0 0 40 40" className="w-[68%] h-[68%]" fill="none">
-        {/* Orbital unity ring */}
-        <circle
-          cx="20"
-          cy="19"
-          r="13.5"
-          stroke="currentColor"
-          strokeOpacity="0.35"
-          strokeWidth="1.4"
-          strokeDasharray="3 2.5"
-        />
-        {/* Rooted trunk & generational branches */}
-        <path
-          d="M20 32V17.5M20 24.5C15.5 24 12.5 20.5 11.5 16M20 22.5C24.5 22 27.5 19 28.5 14.5M14 32H26"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Crown generational stars / nodes */}
-        <circle cx="20" cy="11.5" r="3" fill="#FAF5EE" />
-        <circle cx="11.2" cy="15.5" r="2.3" fill="#FAF5EE" fillOpacity="0.92" />
-        <circle cx="28.8" cy="14" r="2.3" fill="#FAF5EE" fillOpacity="0.92" />
-        <circle cx="15.5" cy="18.2" r="1.4" fill="currentColor" />
-        <circle cx="24.5" cy="17.5" r="1.4" fill="currentColor" />
+      {/* Two leaves like open hands, holding what was entrusted to them */}
+      <svg viewBox="0 0 40 40" className="w-[84%] h-[84%]" fill="none">
+        <path d="M19 34.5C9.5 32.5 5.2 24.5 6.6 13.2C14.8 15.6 19.4 23 19 34.5Z" fill="#FFF8EE" />
+        <path d="M21 34.5C30.5 32.5 34.8 24.5 33.4 13.2C25.2 15.6 20.6 23 21 34.5Z" fill="#FFF8EE" />
+        <circle cx="20" cy="10" r="4.6" fill="#F3C98B" />
       </svg>
     </span>
   );

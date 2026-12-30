@@ -1,5 +1,6 @@
 "use client";
 
+import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -374,7 +375,7 @@ export default function UserProfilePage() {
       <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-4 sm:px-10 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center">
-            <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
+            <span className="group inline-flex items-center gap-2.5"><KinKeepLogoMark className="h-9 w-9" /><span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span></span>
           </Link>
           {isPlatformAdmin && (
             <Link
@@ -389,6 +390,7 @@ export default function UserProfilePage() {
           <PreferenceControls compact />
           <Link
             href="/families"
+            aria-label={t("support.backToWorkspaces")}
             className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] flex items-center"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
@@ -397,10 +399,12 @@ export default function UserProfilePage() {
           <button
             type="button"
             onClick={handleLogout}
+            aria-label={t("common.signOut")}
+            title={t("common.signOut")}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>{t("common.signOut")}</span>
+            <span className="hidden sm:inline">{t("common.signOut")}</span>
           </button>
         </div>
       </header>
