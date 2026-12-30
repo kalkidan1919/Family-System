@@ -166,6 +166,7 @@ class FamilyInvitation(UUIDModel, TimestampedModel):
 
     family = models.ForeignKey(Family, on_delete=models.CASCADE, related_name='invitations')
     email = models.EmailField(max_length=320)
+    phone_number = models.CharField(max_length=32, blank=True, default='')
     invitee_name = models.CharField(max_length=200, blank=True, default='')
     kinship_relation = models.CharField(max_length=120, blank=True, default='')
     kinship_focal_person = models.ForeignKey(

@@ -58,8 +58,14 @@ def verify_signed_media_request(request, max_age_seconds: int = 7200) -> bool:
     max_bucket_delta = max(1, (max_age_seconds // _MEDIA_SIGN_BUCKET_SECONDS) + 1)
     if bucket > now_bucket + 1 or (now_bucket - bucket) > max_bucket_delta:
         return False
-    expected = _compute_media_hmac(request.path, bucket)
-    return hmac.compare_digest(sig_hex, expected)
+    expected_exact = _compute_media_hmac(request.path, bucket)
+    expected_slash = _compute_media_hmac(request.path.rstrip('/') + '/', bucket)
+    expected_noslash = _compute_media_hmac(request.path.rstrip('/') or '/', bucket)
+    return (
+        hmac.compare_digest(sig_hex, expected_exact)
+        or hmac.compare_digest(sig_hex, expected_slash)
+        or hmac.compare_digest(sig_hex, expected_noslash)
+    )
 
 
 def is_authorized_family_media_request(request, family, max_age_seconds: int = 7200) -> bool:

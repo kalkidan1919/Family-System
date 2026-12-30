@@ -27,7 +27,8 @@ from apps.families.serializers import (
 )
 from apps.families.services import (
     create_family_workspace, create_family_invitation, resend_family_invitation,
-    send_family_invitation_email, accept_family_invitation, hash_token,
+    send_family_invitation_email, send_invitation_sms, accept_family_invitation,
+    accept_family_invitation_with_profile, hash_token,
     InvitationEmailMismatchError, ensure_system_roles_exist,
 )
 from apps.notifications.models import Notification
@@ -218,6 +219,7 @@ def _create_and_send_invitation(request):
                 inviter=request.user,
                 email=serializer.validated_data['email'],
                 role_code=serializer.validated_data['role'],
+                phone_number=serializer.validated_data.get('phone_number', ''),
                 invitee_name=serializer.validated_data.get('full_name', ''),
                 kinship_relation=serializer.validated_data.get('kinship', ''),
                 kinship_focal_person_id=serializer.validated_data.get('kinship_focal_person_id'),
@@ -254,15 +256,18 @@ def _create_and_send_invitation(request):
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
+    sms_info = send_invitation_sms(invitation, raw_token=raw_token)
     frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
     return success_response(
         data={
             "invitation_id": invitation.id,
             "email": invitation.email,
+            "phone_number": invitation.phone_number,
             "role": invitation.role.name,
             "invitation_token": raw_token,
             "invitation_url": f"{frontend_url}/invitations/{raw_token}",
             "steward_nomination_id": str(nomination.id) if nomination else None,
+            "sms_status": sms_info,
         },
         message=(
             f"Invitation email and pending successor nomination sent to {invitation.email}."
@@ -512,16 +517,27 @@ class InvitationAcceptView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsNonPlatformAdminUser]
 
     def post(self, request, token):
-        """Authenticated acceptance of an invitation token."""
+        """Authenticated acceptance of an invitation token with optional tree profile & duplicate check."""
+        profile_data = request.data.get('profile') if isinstance(request.data, dict) else None
+        if profile_data is None and isinstance(request.data, dict) and request.data.get('first_name'):
+            profile_data = request.data
+
         try:
-            membership = accept_family_invitation(token, request.user)
+            membership, tree_outcome = accept_family_invitation_with_profile(
+                token, request.user, profile_data=profile_data
+            )
         except InvitationEmailMismatchError as e:
             return Response({"success": False, "error": {"code": "INVITATION_EMAIL_MISMATCH", "message": str(e)}}, status=status.HTTP_403_FORBIDDEN)
-        except ValueError as e:
+        except Exception as e:
             return Response({"success": False, "error": {"code": "INVALID_INVITATION", "message": str(e)}}, status=status.HTTP_400_BAD_REQUEST)
 
+        payload = {
+            "family_slug": membership.family.slug,
+            "family_name": membership.family.name,
+            **tree_outcome,
+        }
         return success_response(
-            data={"family_slug": membership.family.slug, "family_name": membership.family.name},
+            data=payload,
             message=f"Welcome to the {membership.family.name} family workspace!"
         )
 
@@ -866,6 +882,7 @@ class FamilyDiscoverView(APIView):
             if dt and dt >= cutoff and req.family_id not in recent_declined_map:
                 recent_declined_map[req.family_id] = (dt + timedelta(hours=24)).isoformat()
 
+        from apps.media_storage.object_store import sign_media_url
         discoverable = []
         for fam in qs.order_by('name'):
             privacy = str((fam.settings or {}).get('privacy') or 'PRIVATE').upper()
@@ -880,7 +897,7 @@ class FamilyDiscoverView(APIView):
                 "privacy": privacy,
                 "origin_city": fam.origin_city or "",
                 "origin_country": fam.origin_country or "Ethiopia",
-                "cover_image_url": fam.cover_image_url or "",
+                "cover_image_url": sign_media_url(fam.cover_image_url or ""),
                 "member_count": fam.memberships.filter(status=FamilyMembership.MembershipStatus.ACTIVE).count(),
                 "already_member": fam.id in user_member_ids,
                 "has_pending_request": fam.id in pending_req_ids,
