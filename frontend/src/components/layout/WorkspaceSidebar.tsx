@@ -123,17 +123,14 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
           collapsed ? "justify-center w-11 h-10 mx-auto" : "gap-2.5 px-3 py-2"
         } rounded-xl text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
           isActive
-            ? "bg-[#FAF5EE] dark:bg-[#241E17] text-[#9C6635] dark:text-[#E4BD88] font-semibold border border-[#EADBC8] dark:border-[#3A2F22] shadow-xs"
+            ? "bg-[#1D140D] dark:bg-[#2B1D12] text-[#F3C98B] font-semibold border border-transparent"
             : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] border border-transparent"
         }`}
       >
-        {isActive && !collapsed && (
-          <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-[#C18B58]" />
-        )}
         <Icon
           className={`w-4 h-4 shrink-0 transition-transform duration-150 group-hover/nav:scale-105 ${
             isActive
-              ? "text-brand-ink dark:text-[#E4BD88]"
+              ? "text-[#F3C98B]"
               : "text-[#8A8174] dark:text-[#9898A4] group-hover/nav:text-[#C18B58]"
           }`}
         />

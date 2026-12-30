@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
-import { GitFork, Images, MessageCircle, Mic } from "lucide-react";
+import { CalendarHeart, Check, GitFork, Images, Mic } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { HEADING, Reveal, SECTION } from "./Reveal";
 
@@ -12,7 +12,7 @@ const FEATURES = [
   { id: "tree", icon: GitFork, name: "A tree that knows everyone", text: "Pick any two relatives and see exactly how they are related.", photo: "galaxy-lineage-notebook" },
   { id: "voice", icon: Mic, name: "Stories in their own voice", text: "Record your elders on any phone and keep every word.", photo: "voice-recording-scene" },
   { id: "photos", icon: Images, name: "Photos with their meaning", text: "Tag the people, the place and the year, so nobody has to ask who that was.", photo: "story-grandfather-album" },
-  { id: "chat", icon: MessageCircle, name: "A quiet place to talk", text: "A private family chat with voice notes and photos, and nobody else in it.", photo: "family-chat-scene" },
+  { id: "gathering", icon: CalendarHeart, name: "Gatherings nobody misses", text: "Plan a wedding, a holiday or a Sunday coffee, and see who is coming.", photo: "moment-sunday-buna" },
 ] as const;
 
 const GLASS = "rounded-2xl border border-white/20 bg-[#1A120C]/80 text-white shadow-2xl backdrop-blur-md";
@@ -89,18 +89,18 @@ function Preview({ id }: { id: (typeof FEATURES)[number]["id"] }) {
     );
   }
   return (
-    <div className="w-full max-w-sm space-y-2">
-      {[
-        ["Hirut", "Who is making the coffee on Sunday?", false],
-        ["Yonas", "I am! Tell Grandmother to rest.", false],
-        ["", "We will bring the children.", true],
-      ].map(([who, text, mine], i) => (
-        <motion.div key={i} {...pop(0.25 + i * 0.55)} className={`${GLASS} w-fit max-w-[85%] px-3.5 py-2.5 ${mine ? "ml-auto !bg-[#F3C98B] !text-[#22160D]" : ""}`}>
-          {who && <span className="block text-[11px] font-bold text-[#F3C98B]">{tr(who as string)}</span>}
-          <span className="text-[13px]">{tr(text as string)}</span>
-        </motion.div>
-      ))}
-    </div>
+    <motion.div {...pop(0.25)} className={`${GLASS} w-full max-w-md p-5`}>
+      <p className="font-serif text-xl font-semibold">{tr("Sunday coffee at Grandmother's")}</p>
+      <p className="mt-0.5 text-[13px] text-[#F3C98B]">{tr("Sunday at 3, Gondar")}</p>
+      <ul className="mt-4 space-y-2">
+        {[["Yonas", "Coming, with two children"], ["Marta", "Coming"], ["Dawit", "Coming, bringing bread"]].map(([who, answer], i) => (
+          <motion.li key={who} {...pop(0.6 + i * 0.4)} className="flex items-center gap-2.5 text-[13px]">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F3C98B] text-[#22160D]"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+            <b>{tr(who)}</b> <span className="text-[#DCCFBE]">{tr(answer)}</span>
+          </motion.li>
+        ))}
+      </ul>
+    </motion.div>
   );
 }
 

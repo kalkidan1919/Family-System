@@ -59,7 +59,7 @@ function WorkspaceGuardShell({
   }
 
   return (
-    <div className="h-screen overflow-hidden flex bg-ivory-100 dark:bg-[#0B0B0D]">
+    <div className="kk-app h-screen overflow-hidden flex bg-ivory-100 dark:bg-[#0B0B0D]">
       {/* Persistent Fixed / Collapsible Left Sidebar */}
       <WorkspaceSidebar familySlug={familySlug} familyName={title} />
 

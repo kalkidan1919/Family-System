@@ -10,11 +10,14 @@ import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { MagneticButton } from "@/components/onboarding/MagneticButton";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const FEATURE_SECTION_IDS = ["features", "era-timeline", "qr-vault", "calendars", "privacy-promise"];
+const FEATURE_SECTION_IDS = ["features", "era-timeline", "albums", "ask-adera", "family-chat", "qr-vault", "calendars", "privacy-promise"];
 
 const FEATURE_SUBLINKS = [
   { href: "/#features", sectionId: "features", label: "What is inside" },
   { href: "/#era-timeline", sectionId: "era-timeline", label: "Through the years" },
+  { href: "/#albums", sectionId: "albums", label: "Albums" },
+  { href: "/#ask-adera", sectionId: "ask-adera", label: "AI assistant" },
+  { href: "/#family-chat", sectionId: "family-chat", label: "Family chat" },
   { href: "/#qr-vault", sectionId: "qr-vault", label: "Guest photos" },
   { href: "/#calendars", sectionId: "calendars", label: "Language and calendar" },
   { href: "/#privacy-promise", sectionId: "privacy-promise", label: "Privacy and questions" },

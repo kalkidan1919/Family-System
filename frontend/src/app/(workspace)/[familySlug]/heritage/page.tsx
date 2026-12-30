@@ -250,7 +250,7 @@ export default function FamilyHeritagePage() {
       </div>
 
       {/* HERO COVER */}
-      <div className="relative rounded-2xl overflow-hidden bg-[#2B2B2B] text-white p-8 sm:p-12 border border-[#EAE3D6] shadow-sm">
+      <div className="kk-banner relative rounded-3xl overflow-hidden bg-[#1D140D] text-white p-8 sm:p-12 border border-[#EAE3D6] shadow-sm">
         <div className="absolute inset-0 z-0">
           {coverImage ? (
             <img
@@ -266,7 +266,7 @@ export default function FamilyHeritagePage() {
               className="object-cover object-center opacity-30 mix-blend-overlay"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#120D0A] via-[#120D0A]/75 to-[#120D0A]/25" />
         </div>
 
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-6">

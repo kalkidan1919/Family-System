@@ -534,3 +534,31 @@ input[type="range"].kk-years { appearance: none; -webkit-appearance: none; heigh
 .kk-years:hover::-webkit-slider-thumb { transform: scale(1.12); }
 .kk-years:focus-visible { outline: 2px solid #F3C98B; outline-offset: 6px; border-radius: 8px; }
 input.kk-date, html.dark input.kk-date { background: #2B1D12 !important; color: #fff !important; color-scheme: dark; }
+
+/*
+ * House style. The landing page sets the look; these rules carry it to onboarding, families,
+ * sign-in and the workspace so every page shares the same ink, borders, buttons and headings.
+ */
+:is(a, button, label).inline-flex:is(.rounded-md, .rounded-lg, .rounded-xl),
+:is(a, button):is(.font-medium, .font-semibold, .font-bold)[class*="px-"]:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl):not(.text-left, .justify-between),
+:is(a, button).justify-center:is(.rounded-lg, .rounded-xl),
+:is(a, button).text-center:is(.rounded-lg, .rounded-xl),
+button:is(.bg-brand, .bg-\[\#C18B58\]):is(.rounded-lg, .rounded-xl) {
+  border-radius: 9999px;
+}
+:is(a, button).bg-\[\#C18B58\] { background-color: #9C6635; }
+:is(a, button).bg-\[\#C18B58\]:hover { background-color: #7F5028; }
+.kk-banner :is(a, button):is(.bg-brand, .bg-\[\#C18B58\]) { background-color: #F3C98B; color: #22160D; }
+.kk-banner :is(a, button):is(.bg-brand, .bg-\[\#C18B58\]):hover { background-color: #FFDDA8; }
+
+:is(h1, h2, h3).font-serif { font-weight: 600; letter-spacing: -0.012em; }
+.kk-app main h1:is(.text-2xl, .text-3xl) { font-size: 2.4rem; line-height: 1.12; text-wrap: balance; }
+
+html:not(.dark) :is(.text-\[\#2B2B2B\], .text-\[\#343434\], .text-charcoal-900) { color: #181716; }
+html:not(.dark) :is(.text-\[\#5A5A5A\], .text-\[\#6B6B6B\], .text-\[\#7A7A7A\]) { color: #5F574D; }
+html:not(.dark) :is(.border-\[\#EAE3D6\], .border-border) { border-color: #E4DDD0; }
+
+/* The dark theme had two sets of surfaces, one brown and one neutral; the landing page's wins */
+html.dark :is(.dark\:bg-\[\#14110E\], .dark\:bg-\[\#0D0B0A\]) { background-color: var(--kk-bg); }
+html.dark .dark\:bg-\[\#1D1814\] { background-color: var(--kk-surface); }
+html.dark :is(.dark\:border-\[\#342B22\], .dark\:border-\[\#3D3328\]) { border-color: var(--kk-border); }

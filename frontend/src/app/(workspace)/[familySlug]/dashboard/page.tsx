@@ -321,7 +321,7 @@ export default function FamilyDashboardPage() {
         </p>
         <Link
           href={`/${slug}/tree`}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+          className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
         >
           <GitFork className="w-4 h-4" />
           <span>{tr("Open Family Tree")}</span>
@@ -333,8 +333,8 @@ export default function FamilyDashboardPage() {
   return (
     <div className="space-y-7 pb-16">
       {/* 1. HERO BANNER WITH DIRECT AI & ACTION TRIGGERS */}
-      <div className="relative rounded-2xl overflow-hidden bg-[#2B2B2B] text-white p-6 sm:p-9 shadow-sm border border-[#EAE3D6] dark:border-[#2D2D34]">
-        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30 z-0" />
+      <div className="kk-banner relative rounded-3xl overflow-hidden bg-[#1D140D] text-white p-6 sm:p-10">
+        <div className="absolute inset-0 bg-gradient-to-r from-[#120D0A] via-[#120D0A]/75 to-[#120D0A]/25 z-0" />
         <div
           className="absolute inset-0 bg-cover bg-center opacity-40 mix-blend-overlay z-0"
           style={{ backgroundImage: `url('${heroBgUrl}')` }}

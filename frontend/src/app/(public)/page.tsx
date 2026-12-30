@@ -12,6 +12,10 @@ import { WordRibbon } from "@/components/onboarding/WordRibbon";
 import { ScrollStatement } from "@/components/landing/ScrollStatement";
 import { FeatureStage } from "@/components/landing/FeatureStage";
 import { YearsSlider } from "@/components/landing/YearsSlider";
+import { AlbumWall } from "@/components/landing/AlbumWall";
+import { AskAdera } from "@/components/landing/AskAdera";
+import { FamilyChat } from "@/components/landing/FamilyChat";
+import { MoreInside } from "@/components/landing/MoreInside";
 import { GuestAlbum } from "@/components/landing/GuestAlbum";
 import { TwoCalendars } from "@/components/landing/TwoCalendars";
 import { StartSteps } from "@/components/landing/StartSteps";
@@ -166,8 +170,12 @@ export default function OnboardingLandingPage() {
         <ScrollStatement />
         <FeatureStage />
         <YearsSlider />
+        <AlbumWall />
+        <AskAdera />
+        <FamilyChat />
         <GuestAlbum />
         <TwoCalendars />
+        <MoreInside />
         <StartSteps />
         <PrivateByDefault />
 

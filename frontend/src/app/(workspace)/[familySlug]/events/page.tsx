@@ -159,7 +159,7 @@ export default function FamilyEventsPage() {
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2]">
       {/* Top Header */}
-      <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-5 py-6 shadow-sm sm:px-7">
+      <div className="border-b border-[#E4DDD0] dark:border-[#2D2D34] pb-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-brand-ink uppercase">
