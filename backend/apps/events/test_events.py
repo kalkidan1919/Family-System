@@ -375,8 +375,9 @@ class EventTests(TestCase):
         roster = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/{event.id}/guests/')
         self.assertEqual(roster.status_code, status.HTTP_200_OK)
         by_email = {g['email']: g for g in roster.data['data']}
+        # Even if an unauthenticated guest tries to raise party_size, host-assigned party_size (2) is preserved
         self.assertEqual(by_email['tigist@example.com']['rsvp_status'], 'ATTENDING')
-        self.assertEqual(by_email['tigist@example.com']['party_size'], 3)
+        self.assertEqual(by_email['tigist@example.com']['party_size'], 2)
         self.assertEqual(by_email['dawit@example.com']['rsvp_status'], 'DECLINED')
 
         ev_detail = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/events/{event.id}/')

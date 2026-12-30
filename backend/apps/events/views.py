@@ -440,11 +440,7 @@ class PublicEventRsvpRespondView(APIView):
 
         guest.rsvp_status = rsvp_status
         guest.responded_at = timezone.now()
-        if 'party_size' in request.data:
-            try:
-                guest.party_size = max(1, min(20, int(request.data['party_size'])))
-            except (TypeError, ValueError):
-                pass
+        # Only the event host/manager may assign or increase party_size; guests cannot raise their seat count.
         if 'dietary_notes' in request.data:
             guest.dietary_notes = str(request.data['dietary_notes'] or '')[:300]
         guest.save()

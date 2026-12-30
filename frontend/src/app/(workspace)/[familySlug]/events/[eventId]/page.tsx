@@ -43,6 +43,7 @@ export default function EventDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [rsvpStatus, setRsvpStatus] = useState<"ATTENDING" | "DECLINED" | "TENTATIVE" | null>(null);
+  const [rosterTab, setRosterTab] = useState<"ATTENDING" | "PENDING" | "TENTATIVE" | "DECLINED">("ATTENDING");
   const [rsvpSaving, setRsvpSaving] = useState(false);
   const [showRsvpFeedback, setShowRsvpFeedback] = useState(false);
   const [rsvpError, setRsvpError] = useState<string | null>(null);
@@ -215,9 +216,22 @@ export default function EventDetailsPage() {
     ? `${start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} – ${end.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
     : start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
-  const attendingCount = guests.filter((g) => g.rsvp_status === "ATTENDING").length;
-  const pendingCount = guests.filter((g) => g.rsvp_status === "PENDING" || g.rsvp_status === "TENTATIVE").length;
-  const declinedCount = guests.filter((g) => g.rsvp_status === "DECLINED").length;
+  const attendingGuests = guests.filter((g) => g.rsvp_status === "ATTENDING");
+  const maybeGuests = guests.filter((g) => g.rsvp_status === "TENTATIVE");
+  const waitingGuests = guests.filter((g) => !g.rsvp_status || g.rsvp_status === "PENDING");
+  const declinedGuests = guests.filter((g) => g.rsvp_status === "DECLINED");
+  const attendingCount = attendingGuests.length;
+  const maybeCount = maybeGuests.length;
+  const waitingCount = waitingGuests.length;
+  const declinedCount = declinedGuests.length;
+  const rosterByTab =
+    rosterTab === "ATTENDING"
+      ? attendingGuests
+      : rosterTab === "PENDING"
+      ? waitingGuests
+      : rosterTab === "TENTATIVE"
+      ? maybeGuests
+      : declinedGuests;
 
   const navUrl = buildVenueNavigationUrl({
     latitude: eventData.location_latitude,
@@ -661,26 +675,73 @@ export default function EventDetailsPage() {
                 </div>
               )}
 
-              <div className="mt-5 border-t border-[#F2ECE1] dark:border-[#242429] pt-4 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                <div className="flex justify-between py-1">
-                  <span>{tr("Coming (Confirmed):")}</span>
-                  <span className="font-bold text-[#4A7C59]">{attendingCount}</span>
+              <div className="mt-5 border-t border-[#F2ECE1] dark:border-[#242429] pt-4 space-y-3 text-xs">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA]">
+                  {tr("Guest Attendance Breakdown")}
+                </p>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { id: "ATTENDING" as const, label: tr("Coming"), count: attendingCount, cls: "text-[#4A7C59]" },
+                    { id: "PENDING" as const, label: tr("Pending"), count: waitingCount, cls: "text-amber-600" },
+                    { id: "TENTATIVE" as const, label: tr("Maybe"), count: maybeCount, cls: "text-[#C18B58]" },
+                    { id: "DECLINED" as const, label: tr("Not Coming"), count: declinedCount, cls: "text-[#9A3B3B]" },
+                  ].map((tab) => {
+                    const active = rosterTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setRosterTab(tab.id)}
+                        className={`cursor-pointer flex items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors ${
+                          active
+                            ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17]"
+                            : "border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] hover:border-[#C18B58]/60"
+                        }`}
+                      >
+                        <span className="font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{tab.label}</span>
+                        <span className={`font-bold ${tab.cls}`}>{tab.count}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="flex justify-between py-1">
-                  <span>{tr("Maybe / Waiting Reply:")}</span>
-                  <span className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{pendingCount}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span>{tr("Not Coming (Declined):")}</span>
-                  <span className="font-bold text-[#9A3B3B]">{declinedCount}</span>
+
+                {/* Guest List for Selected Status */}
+                <div className="rounded-xl border border-[#F2ECE1] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 max-h-44 overflow-y-auto space-y-1.5">
+                  {rosterByTab.length === 0 ? (
+                    <p className="py-2 text-center text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      {tr("No guests in this status yet.")}
+                    </p>
+                  ) : (
+                    rosterByTab.map((g: any) => (
+                      <div
+                        key={g.id}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-[#141417] px-2.5 py-1.5 text-[11px] border border-[#EAE3D6]/70 dark:border-[#242429]"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
+                            {g.full_name}
+                          </p>
+                          {g.email && (
+                            <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA] truncate">
+                              {g.email}
+                            </p>
+                          )}
+                        </div>
+                        <span className="shrink-0 font-mono text-[10px] text-[#C18B58]">
+                          ×{g.party_size || 1}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
 
               <Link
-                href={`/${slug}/events/${eventData.slug || eventId}/attendance`}
-                className="mt-4 block w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] py-2 text-center text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
+                href={`/${slug}/events/${eventData.slug || eventId}/attendance?status=${rosterTab.toLowerCase()}`}
+                className="mt-4 block w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] py-2 text-center text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6] dark:hover:bg-[#242429]"
               >
-                {tr("Invite Guests by Email & Attendance")}
+                {tr("Invite Guests by Email & Manage Attendance")}
               </Link>
             </div>
 

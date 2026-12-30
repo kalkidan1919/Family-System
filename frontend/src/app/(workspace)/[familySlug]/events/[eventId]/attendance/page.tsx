@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -34,16 +34,29 @@ interface GuestRsvp {
   respondedAt?: string;
 }
 
-export default function EventAttendancePage() {
+function EventAttendanceContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const { tr } = useLanguage();
   const slug = (params?.familySlug as string) || "";
   const eventId = (params?.eventId as string) || "";
 
+  const rawStatusParam = (searchParams.get("status") || "all").toLowerCase();
+  const initialFilter =
+    rawStatusParam === "attending"
+      ? "attending"
+      : rawStatusParam === "tentative" || rawStatusParam === "maybe"
+      ? "maybe"
+      : rawStatusParam === "pending"
+      ? "pending"
+      : rawStatusParam === "declined"
+      ? "declined"
+      : "all";
+
   const [eventTitle, setEventTitle] = useState("Event Attendance");
   const [guests, setGuests] = useState<GuestRsvp[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<string>(initialFilter);
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -115,13 +128,16 @@ export default function EventAttendancePage() {
     };
   }, [slug, eventId]);
 
-  const handleUpdateRsvp = async (guestId: string, rsvp_status: string) => {
+  const handleUpdateRsvp = async (guestId: string, rsvp_status?: string, party_size?: number) => {
     setErrorMsg(null);
+    const body: Record<string, any> = {};
+    if (rsvp_status) body.rsvp_status = rsvp_status;
+    if (typeof party_size === "number") body.party_size = Math.max(1, Math.min(20, party_size));
     const res = await apiRequest(
       `/api/v1/families/by-slug/${slug}/events/${eventId}/guests/${guestId}/rsvp/`,
       {
         method: "PATCH",
-        body: JSON.stringify({ rsvp_status }),
+        body: JSON.stringify(body),
       }
     );
     if (res.success && res.data) {
@@ -461,10 +477,30 @@ export default function EventAttendancePage() {
                         )}
                       </td>
                       <td className="px-3 py-3.5">
-                        <span className="inline-flex items-center gap-1">
-                          <Users className="h-3 w-3 text-[#C18B58]" />
-                          {g.partySize}
-                        </span>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={g.partySize <= 1}
+                            onClick={() => handleUpdateRsvp(g.id, undefined, g.partySize - 1)}
+                            className="h-5 w-5 rounded border border-[#EAE3D6] dark:border-[#342B22] text-[11px] font-bold hover:border-[#C18B58] disabled:opacity-40"
+                            title={tr("Decrease seats")}
+                          >
+                            -
+                          </button>
+                          <span className="inline-flex min-w-[24px] items-center justify-center gap-1 font-semibold">
+                            <Users className="h-3 w-3 text-[#C18B58]" />
+                            {g.partySize}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={g.partySize >= 20}
+                            onClick={() => handleUpdateRsvp(g.id, undefined, g.partySize + 1)}
+                            className="h-5 w-5 rounded border border-[#EAE3D6] dark:border-[#342B22] text-[11px] font-bold hover:border-[#C18B58] disabled:opacity-40"
+                            title={tr("Increase seats")}
+                          >
+                            +
+                          </button>
+                        </div>
                       </td>
                       <td className="px-3 py-3.5 text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
                         {g.invitationSentAt ? (
@@ -541,5 +577,19 @@ export default function EventAttendancePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function EventAttendancePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9] dark:bg-[#14110E]">
+          <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+        </div>
+      }
+    >
+      <EventAttendanceContent />
+    </Suspense>
   );
 }
