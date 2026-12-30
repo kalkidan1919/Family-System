@@ -160,6 +160,8 @@ export default function FamilyTreePage() {
   const [callerPersonId, setCallerPersonId] = useState<string | null>(null);
   const [callerPendingPersonId, setCallerPendingPersonId] = useState<string | null>(null);
   const [pendingProposalsCount, setPendingProposalsCount] = useState(0);
+  const [mergeSuggestions, setMergeSuggestions] = useState<any[]>([]);
+  const [mergeBusyId, setMergeBusyId] = useState<string | null>(null);
   const [canDirectEdit, setCanDirectEdit] = useState(false);
   const [maxGeneration, setMaxGeneration] = useState(0);
   const [memberVerificationDoc, setMemberVerificationDoc] = useState<OptionalMemberDocDraft>(
@@ -304,7 +306,17 @@ export default function FamilyTreePage() {
       setLoading(true);
       const focalParam = explicitFocalId ?? focusedPersonIdRef.current;
       const qs = focalParam ? `?focal_person_id=${encodeURIComponent(focalParam)}` : "";
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/tree/${qs}`);
+      const [res, propRes] = await Promise.all([
+        apiRequest(`/api/v1/families/by-slug/${slug}/tree/${qs}`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/`),
+      ]);
+      if (propRes.success && Array.isArray(propRes.data)) {
+        setMergeSuggestions(
+          propRes.data.filter(
+            (p: any) => p.status === "PENDING" && p.change_type === "MERGE_SUGGESTION"
+          )
+        );
+      }
       if (res.success && res.data) {
         const myPid: string | null = res.data.caller_person_id || null;
         setCallerPersonId(myPid);
@@ -1110,6 +1122,115 @@ export default function FamilyTreePage() {
           <Link href={`/${slug}/tree/kinship`} className="font-semibold text-[#C18B58] hover:underline">
             {tr("Go to Find My Relationship")} &rarr;
           </Link>
+        </div>
+      )}
+
+      {!loading && mergeSuggestions.length > 0 && (
+        <div className="rounded-2xl border border-[#C18B58]/50 bg-[#FBF7F0] dark:bg-[#1E1913] p-4 space-y-3 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#9A6839] dark:text-[#E5B88B]">
+              <Sparkles className="w-4 h-4 text-[#C18B58]" />
+              <span>
+                {tr("Suggested Profile Merges from Invitations")} ({mergeSuggestions.length})
+              </span>
+            </div>
+            <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+              {tr("New member profiles closely match relatives already in your Family Tree.")}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {mergeSuggestions.map((ms) => {
+              const payload = ms.payload || {};
+              const sub = payload.submitted_person || {};
+              const submittedName =
+                [sub.first_name, sub.father_name, sub.grandfather_name].filter(Boolean).join(" ") ||
+                payload.submitted_user_name ||
+                tr("Invited Relative");
+              const matchedName = payload.matched_person_name || ms.target_person_name || tr("Existing Profile");
+              const reasons: string[] = Array.isArray(payload.match_reasons) ? payload.match_reasons : [];
+              const busy = mergeBusyId === ms.id;
+
+              const decideMerge = async (action: "approve" | "reject", mode?: "MERGE" | "CREATE_SEPARATE") => {
+                setMergeBusyId(ms.id);
+                const actionRes = await apiRequest(
+                  `/api/v1/families/by-slug/${slug}/tree/proposals/${ms.id}/${action}/`,
+                  {
+                    method: "POST",
+                    body: JSON.stringify(mode ? { mode } : {}),
+                  }
+                );
+                setMergeBusyId(null);
+                if (actionRes.success) {
+                  setBanner({
+                    type: "success",
+                    text:
+                      action === "reject"
+                        ? tr("Merge suggestion dismissed.")
+                        : mode === "CREATE_SEPARATE"
+                        ? tr("Added as a separate relative on the Family Tree.")
+                        : tr("Profiles merged cleanly and user account linked!"),
+                  });
+                  await loadTree();
+                } else {
+                  setBanner({
+                    type: "error",
+                    text: actionRes.error?.message || tr("Could not process merge suggestion."),
+                  });
+                }
+              };
+
+              return (
+                <div
+                  key={ms.id}
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#2C2823] bg-white dark:bg-[#141417] p-3.5 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                      {submittedName} <span className="text-[#C18B58]">↔</span> {matchedName}{" "}
+                      {payload.confidence_score ? (
+                        <span className="ml-1 inline-flex rounded-full bg-[#C18B58]/15 px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
+                          {payload.confidence_score}% {tr("match")}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      {payload.submitted_user_email ? `${payload.submitted_user_email} · ` : ""}
+                      {reasons.length > 0 ? reasons.join(", ") : tr("Matched by name and lineage attributes")}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => decideMerge("approve", "MERGE")}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#C18B58] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                    >
+                      {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
+                      {tr("Merge Profiles")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => decideMerge("approve", "CREATE_SEPARATE")}
+                      className="rounded-lg border border-[#EAE3D6] dark:border-[#242429] px-3 py-1.5 text-[11px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1D1D22] disabled:opacity-50"
+                    >
+                      {tr("Keep Separate")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => decideMerge("reject")}
+                      className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] hover:text-red-600 disabled:opacity-50"
+                    >
+                      {tr("Dismiss")}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

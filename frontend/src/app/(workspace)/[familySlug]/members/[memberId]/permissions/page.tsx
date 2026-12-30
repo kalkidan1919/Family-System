@@ -65,28 +65,33 @@ export default function MemberPermissionsPage() {
   const roles = [
     {
       code: "FAMILY_VIEWER",
-      name: "Viewer",
-      desc: "Read-only access to published tree records, stories, events, and memories.",
+      name: "Viewer / Member",
+      desc: "Read-only archive access, plus participate in Family Group Chat and create public/private groups.",
     },
     {
       code: "FAMILY_EDITOR",
       name: "Editor",
-      desc: "Can add/edit persons, write stories, manage events, and upload photos or audio.",
-    },
-    {
-      code: "FAMILY_REVIEWER",
-      name: "Reviewer",
-      desc: "Can approve proposed tree edits and moderate guest event uploads.",
+      desc: "Can add/edit persons, write heritage stories & milestones, manage events, upload media, and chat.",
     },
     {
       code: "FAMILY_ADMIN",
       name: "Administrator",
-      desc: "Can invite members, assign roles, approve edits, and manage workspace settings.",
+      desc: "Can invite members, assign roles, approve tree proposals/merges, manage private chat groups & settings.",
     },
   ];
 
   const permissionToggles = [
-    { id: "tree_view", label: "View Family Tree & Stories", enabled: true },
+    { id: "tree_view", label: "View Family Tree, Heritage & Vault", enabled: true },
+    {
+      id: "chat_participate",
+      label: "Participate in Family Group Chat & Create Groups",
+      enabled: true,
+    },
+    {
+      id: "chat_moderate",
+      label: "Manage Private Chat Groups & Remove Chat Members",
+      enabled: ["FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+    },
     {
       id: "tree_edit",
       label: "Add & Edit Persons / Connections",
@@ -94,7 +99,7 @@ export default function MemberPermissionsPage() {
     },
     {
       id: "story_write",
-      label: "Write Stories & Add Timeline Milestones",
+      label: "Write Stories & Historical Milestones",
       enabled: ["FAMILY_EDITOR", "FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
     },
     {
@@ -109,8 +114,8 @@ export default function MemberPermissionsPage() {
     },
     {
       id: "memory_review",
-      label: "Approve Tree Proposals & Moderate Guest Uploads",
-      enabled: ["FAMILY_REVIEWER", "FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+      label: "Approve Tree Proposals, Merges & Moderate Guest Uploads",
+      enabled: ["FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
     },
     {
       id: "member_invite",

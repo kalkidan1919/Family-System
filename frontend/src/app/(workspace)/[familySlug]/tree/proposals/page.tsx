@@ -174,6 +174,21 @@ export default function TreeProposalsPage() {
       };
     }
 
+    if (p.change_type === "MERGE_SUGGESTION") {
+      const sub = payload.submitted_person || {};
+      const submittedName = [sub.first_name, sub.father_name, sub.grandfather_name].filter(Boolean).join(" ") || payload.submitted_user_name || "Invited Member";
+      const score = payload.confidence_score ? `${payload.confidence_score}% match` : "Match suggested";
+      return {
+        personName: `${submittedName} ↔ ${payload.matched_person_name || p.target_person_name || "Tree Profile"}`,
+        summary: `Invitation Profile Merge Suggestion (${score})`,
+        details: [
+          payload.submitted_user_email ? `Account: ${payload.submitted_user_email}` : "",
+          sub.birth_year ? `Birth Year: ${sub.birth_year}` : "",
+          Array.isArray(payload.match_reasons) && payload.match_reasons.length > 0 ? payload.match_reasons.join(", ") : "",
+        ].filter(Boolean).join(" · "),
+        relationships: [],
+      };
+    }
     return {
       personName: p.target_person_name || "Profile Edit",
       summary: p.change_type.replace(/_/g, " "),

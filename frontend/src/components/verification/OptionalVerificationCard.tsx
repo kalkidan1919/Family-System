@@ -184,7 +184,7 @@ export function OptionalVerificationCard({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
               {tr("Verification Purpose")}
@@ -216,19 +216,6 @@ export function OptionalVerificationCard({
               <option value="DEATH_CERTIFICATE">{tr("Death Certificate")}</option>
               <option value="OTHER_OFFICIAL">{tr("Other Official Document")}</option>
             </select>
-          </div>
-          <div>
-            <label className="block font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
-              {tr("Last 4 Digits (Optional)")}
-            </label>
-            <input
-              type="text"
-              maxLength={8}
-              value={last4}
-              onChange={(e) => setLast4(e.target.value)}
-              placeholder="e.g. 4821"
-              className="w-full px-3 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#3D3328] bg-white dark:bg-[#14110E]"
-            />
           </div>
         </div>
 
