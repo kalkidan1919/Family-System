@@ -14,7 +14,7 @@ export default function SendAccountNoticePage() {
 
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [subject, setSubject] = useState("Notice from KinKeep Platform Administration");
+  const [subject, setSubject] = useState("Notice from Adera (አደራ) Platform Administration");
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [sentInfo, setSentInfo] = useState<string | null>(null);
@@ -28,7 +28,7 @@ export default function SendAccountNoticePage() {
       if (res.success && res.data) {
         setUser(res.data);
         setMessage(
-          `Hello ${res.data.full_name || res.data.email},\n\nThis is an official communication from KinKeep Platform Administration regarding your account.\n\nWarmly,\nKinKeep Platform Team`
+          `Hello ${res.data.full_name || res.data.email},\n\nThis is an official communication from Adera (አደራ) Platform Administration regarding your account.\n\nWarmly,\nAdera Platform Team`
         );
       } else {
         setErrorMsg(tr(res.error?.message || "Failed to load user."));

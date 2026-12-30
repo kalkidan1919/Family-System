@@ -153,7 +153,7 @@ function BillingSuccessContent() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `KinKeep-${tx.invoice_number || tx.reference}.pdf`;
+      a.download = `Adera-${tx.invoice_number || tx.reference}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -218,7 +218,7 @@ function BillingSuccessContent() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">{tr("KinKeep Reference")}</dt>
+                  <dt className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">{tr("Adera Reference")}</dt>
                   <dd className="mt-0.5 font-mono font-semibold">{tx.reference}</dd>
                 </div>
                 {tx.provider_tx_id && tx.provider_tx_id !== tx.reference && (
@@ -245,7 +245,7 @@ function BillingSuccessContent() {
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
               {tx.provider === "CHAPA" && !tx.chapa_receipt_url && (
                 <p className="w-full text-center text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
-                  {tr("Chapa Test Mode payments do not generate a public chapa.link page; download your official KinKeep PDF receipt below.")}
+                  {tr("Chapa Test Mode payments do not generate a public chapa.link page; download your official Adera PDF receipt below.")}
                 </p>
               )}
 

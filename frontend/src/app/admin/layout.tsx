@@ -232,7 +232,7 @@ export default function SuperAdminLayout({
             {tr("Platform Admin Sign-In Required")}
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-[#736B5E] dark:text-[#A1A1AA]">
-            {tr("Please sign in with an authorized Platform Administrator account to access KinKeep platform controls.")}
+            {tr("Please sign in with an authorized Platform Administrator account to access Adera platform controls.")}
           </p>
           <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
             <Link
@@ -419,7 +419,7 @@ export default function SuperAdminLayout({
                 <KinKeepLogoMark className="w-8 h-8 shrink-0" />
                 <div className="min-w-0">
                   <span className="block font-serif text-lg font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] leading-none">
-                    KinKeep
+                    Adera <span className="text-xs font-medium text-[#C18B58]">(አደራ)</span>
                   </span>
                   <span className="block mt-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[#C18B58]">
                     {tr("ADMIN CONSOLE")}
@@ -565,7 +565,7 @@ export default function SuperAdminLayout({
                   </p>
                 </div>
                 <p className="px-1 text-[10px] text-[#A89F91] dark:text-[#71717A] font-medium">
-                  KinKeep Admin · v2.8
+                  Adera (አደራ) Admin · v2.8
                 </p>
               </>
             )}

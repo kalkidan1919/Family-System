@@ -243,7 +243,7 @@ function BillingCheckoutContent() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `KinKeep-${invoiceNumber || "Receipt"}.pdf`;
+      a.download = `Adera-${invoiceNumber || "Receipt"}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -478,7 +478,7 @@ function BillingCheckoutContent() {
                         </p>
                         <p className="text-[#736B5E] dark:text-[#B9AA95]">
                           {tr("Transfer")} <strong>{plan.price_etb} ETB</strong>{" "}
-                          {tr("to KinKeep Heritage PLC (CBE / Dashen / Awash) and enter your bank transaction reference below. An administrator will verify settlement before activating your plan.")}
+                          {tr("to Adera (አደራ) Heritage PLC (CBE / Dashen / Awash) and enter your bank transaction reference below. An administrator will verify settlement before activating your plan.")}
                         </p>
                         <div>
                           <label className="mb-1 block font-semibold">{tr("Bank Used")} *</label>

@@ -175,7 +175,7 @@ export default function AdminUsersPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "kinkeep-users.csv";
+      a.download = "adera-users.csv";
       a.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -237,7 +237,7 @@ export default function AdminUsersPage() {
     setNoticeSentDone(false);
     setNoticeSubject("Please review your account security");
     setNoticeBody(
-      `Hi ${u.full_name || u.email},\nPlease review your recent sign-in activity and confirm that your account details are up to date.\n— The KinKeep team`
+      `Hi ${u.full_name || u.email},\nPlease review your recent sign-in activity and confirm that your account details are up to date.\n— The Adera team`
     );
   };
 
@@ -486,7 +486,7 @@ export default function AdminUsersPage() {
               {tr("Your user directory starts here")}
             </h3>
             <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-              {tr("New accounts will appear here when people register for KinKeep.")}
+              {tr("New accounts will appear here when people register for Adera.")}
             </p>
             <button
               type="button"
@@ -829,7 +829,7 @@ export default function AdminUsersPage() {
             <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] leading-relaxed">
               {suspendModalUser.status === "SUSPENDED"
                 ? tr("This user will be able to sign in and access associated workspaces again. Existing workspace permissions and subscriptions are unchanged.")
-                : tr("This user will be signed out and will not be able to access KinKeep until reactivated. This does not cancel subscriptions or delete account data.")}
+                : tr("This user will be signed out and will not be able to access Adera until reactivated. This does not cancel subscriptions or delete account data.")}
             </p>
 
             <div>

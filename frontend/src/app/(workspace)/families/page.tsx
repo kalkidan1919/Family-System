@@ -296,7 +296,7 @@ export default function FamilySelectionPage() {
         {/* Brand */}
         <Link href="/" className="flex items-center">
           <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">
-            KinKeep
+            Adera <span className="text-base font-medium text-[#C18B58]">(አደራ)</span>
           </span>
         </Link>
 
@@ -904,7 +904,7 @@ export default function FamilySelectionPage() {
 
       {/* Footer */}
       <footer className="py-6 border-t border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
-        <p>{tr("© 2026 KinKeep. Rooted in family. All stories belong.")}</p>
+        <p>{tr("© 2026 Adera (አደራ). Rooted in family. All stories belong.")}</p>
       </footer>
     </div>
   );

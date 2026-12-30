@@ -56,7 +56,7 @@ export default function HeritageExportPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `kinkeep-${slug}-archive.zip`;
+      a.download = `adera-${slug}-archive.zip`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

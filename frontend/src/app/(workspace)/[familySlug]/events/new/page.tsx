@@ -774,7 +774,7 @@ export default function CreateEventPage() {
                   3. QR Code &amp; Guest Upload Settings
                 </h2>
                 <p className="mt-0.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                  KinKeep automatically generates a functional, downloadable, and printable QR code for this event.
+                  Adera automatically generates a functional, downloadable, and printable QR code for this event.
                 </p>
 
                 <div className="mt-6 space-y-4">

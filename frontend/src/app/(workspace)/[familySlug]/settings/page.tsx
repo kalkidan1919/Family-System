@@ -435,7 +435,7 @@ export default function WorkspaceSettingsPage() {
                     <option value="STRICT_PRIVATE">{tr("Strict Private (Admin Approval + Masked Minors)")}</option>
                   </select>
                   <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-1">
-                    {tr("All KinKeep Family Spaces are invite-only and isolated from non-members.")}
+                    {tr("All Adera Family Spaces are invite-only and isolated from non-members.")}
                   </p>
                 </div>
 

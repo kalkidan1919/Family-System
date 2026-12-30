@@ -348,7 +348,7 @@ export default function PlansPricingPage() {
                     {tr("Compare Plan Capabilities")}
                   </h3>
                   <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                    {tr("Side-by-side comparison pulled directly from active KinKeep subscription tiers.")}
+                    {tr("Side-by-side comparison pulled directly from active Adera subscription tiers.")}
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#4A7C59] dark:text-[#7BE0A3]">

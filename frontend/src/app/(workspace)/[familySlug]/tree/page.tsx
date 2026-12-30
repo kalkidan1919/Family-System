@@ -1116,7 +1116,7 @@ export default function FamilyTreePage() {
             <span>
               {callerPendingPersonId
                 ? `${tr("Your request to link your account to")} "${personById[callerPendingPersonId]?.fullName || tr("profile")}" ${tr("is awaiting Owner verification.")}`
-                : tr('Your KinKeep account is not yet linked to your profile in this tree. Click your node below to link your account and unlock automatic "Find My Relationship".')}
+                : tr('Your Adera account is not yet linked to your profile in this tree. Click your node below to link your account and unlock automatic "Find My Relationship".')}
             </span>
           </div>
           <Link href={`/${slug}/tree/kinship`} className="font-semibold text-[#C18B58] hover:underline">
@@ -2753,7 +2753,7 @@ export default function FamilyTreePage() {
                     onChange={(e) => setLinkToMyAccount(e.target.checked)}
                     className="rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
                   />
-                  <span>{tr("This profile is me (link to my KinKeep account)")}</span>
+                  <span>{tr("This profile is me (link to my Adera account)")}</span>
                 </label>
               )}
 

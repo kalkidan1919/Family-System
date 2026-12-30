@@ -96,7 +96,7 @@ export default function AdminDashboardPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "kinkeep-platform-audit-logs.csv";
+      a.download = "adera-platform-audit-logs.csv";
       a.click();
       URL.revokeObjectURL(url);
     } catch {

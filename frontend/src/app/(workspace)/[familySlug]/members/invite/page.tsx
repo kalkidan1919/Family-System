@@ -31,7 +31,7 @@ export default function InviteMemberPage() {
   const [showRoleComparison, setShowRoleComparison] = useState(false);
   const [role, setRole] = useState("FAMILY_EDITOR");
   const [message, setMessage] = useState(
-    "Come help us keep our family’s stories, photos, and traditions together on KinKeep."
+    "Come help us keep our family’s stories, photos, and traditions together on Adera."
   );
   const [nominateAsSteward, setNominateAsSteward] = useState(false);
   const [verificationDoc, setVerificationDoc] = useState<OptionalMemberDocDraft>(EMPTY_MEMBER_DOC_DRAFT);

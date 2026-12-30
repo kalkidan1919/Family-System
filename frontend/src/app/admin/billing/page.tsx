@@ -228,7 +228,7 @@ export default function AdminBillingPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "kinkeep-payments.csv";
+      a.download = "adera-payments.csv";
       a.click();
       URL.revokeObjectURL(url);
     } catch {

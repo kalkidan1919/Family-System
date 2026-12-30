@@ -528,7 +528,7 @@ export default function PersonProfilePage() {
         {!person.caller_has_person_link ? (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[#5A5A5A] dark:text-[#A1A1AA]">
             <span>
-              {tr("Link your KinKeep account to your own profile in the Family Tree to see your exact relationship.")}
+              {tr("Link your Adera account to your own profile in the Family Tree to see your exact relationship.")}
             </span>
             <Link
               href={`/${slug}/tree/kinship`}
