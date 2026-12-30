@@ -376,7 +376,7 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
     sync_user_to_default_chat_group(invitation.family, user, added_by=invitation.invited_by)
 
     from apps.notifications.models import Notification
-    from apps.notifications.services import notify_family_members
+    from apps.notifications.services import create_notification, notify_family_members
     notify_family_members(
         family=invitation.family,
         title="New Family Member Joined",
@@ -400,6 +400,67 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
             logger.warning("Acceptance SMS dispatch skipped for inviter %s: %s", invitation.invited_by_id, exc)
 
     return membership
+
+
+def detect_profile_mismatches(submitted_person: dict, matched_person) -> list[dict]:
+    """
+    Compares key fields submitted by an invited member against an existing Family Tree Person.
+    Returns structured mismatches when both sides have non-empty values that differ.
+    """
+    if not matched_person or not isinstance(submitted_person, dict):
+        return []
+
+    checks = [
+        ('first_name', 'First Name'),
+        ('father_name', "Father's Name"),
+        ('grandfather_name', "Grandfather's Name"),
+        ('amharic_name', 'Amharic Name'),
+        ('gender', 'Gender'),
+        ('birth_date', 'Birth Date'),
+        ('birth_year', 'Birth Year'),
+        ('birth_place', 'Birth Place'),
+    ]
+    mismatches = []
+    for field_key, label in checks:
+        raw_sub = submitted_person.get(field_key)
+        raw_tree = getattr(matched_person, field_key, None)
+        sub_val = str(raw_sub).strip() if raw_sub not in (None, '') else ''
+        tree_val = str(raw_tree).strip() if raw_tree not in (None, '') else ''
+        if field_key == 'gender':
+            if sub_val.upper() in ('', 'UNKNOWN') or tree_val.upper() in ('', 'UNKNOWN'):
+                continue
+            if sub_val.upper() != tree_val.upper():
+                mismatches.append({
+                    'field': field_key,
+                    'label': label,
+                    'tree_value': tree_val,
+                    'invited_value': sub_val,
+                })
+        elif sub_val and tree_val and sub_val.lower() != tree_val.lower():
+            mismatches.append({
+                'field': field_key,
+                'label': label,
+                'tree_value': tree_val,
+                'invited_value': sub_val,
+            })
+    return mismatches
+
+
+def build_matched_person_snapshot(matched_person) -> dict:
+    if not matched_person:
+        return {}
+    return {
+        'id': str(matched_person.id),
+        'full_name': matched_person.full_name,
+        'first_name': matched_person.first_name or '',
+        'father_name': matched_person.father_name or '',
+        'grandfather_name': matched_person.grandfather_name or '',
+        'amharic_name': matched_person.amharic_name or '',
+        'gender': matched_person.gender or 'UNKNOWN',
+        'birth_date': matched_person.birth_date.isoformat() if matched_person.birth_date else '',
+        'birth_year': matched_person.birth_year or '',
+        'birth_place': matched_person.birth_place or '',
+    }
 
 
 @transaction.atomic
@@ -429,7 +490,7 @@ def accept_family_invitation_with_profile(
     from apps.genealogy.services import detect_potential_duplicates, recompute_family_generations
     from apps.genealogy.views import _apply_bundled_relationships, _json_safe, _validate_bundled_relationships
     from apps.notifications.models import Notification
-    from apps.notifications.services import notify_family_members
+    from apps.notifications.services import create_notification, notify_family_members
 
     # Derive birth_year cleanly from birth_date when omitted
     birth_year = raw_profile.get('birth_year')
@@ -491,16 +552,22 @@ def accept_family_invitation_with_profile(
     if strong_matches:
         top = strong_matches[0]
         matched_person = Person.objects.filter(id=top['id'], family=family).first()
+        mismatches = detect_profile_mismatches(p_ser.validated_data, matched_person)
+        has_mismatches = len(mismatches) > 0
         proposal = PendingTreeChange.objects.create(
             family=family,
             proposed_by=user,
             change_type=PendingTreeChange.ChangeType.MERGE_SUGGESTION,
             target_person=matched_person,
             payload=_json_safe({
+                "source": "INVITATION",
                 "matched_person_id": str(top['id']),
                 "matched_person_name": top.get('full_name', ''),
+                "matched_person_snapshot": build_matched_person_snapshot(matched_person),
                 "confidence_score": top.get('confidence_score', 0),
                 "match_reasons": top.get('match_reasons', []),
+                "mismatches": mismatches,
+                "has_mismatches": has_mismatches,
                 "submitted_person": p_ser.validated_data,
                 "submitted_relationships": normalized_rels,
                 "submitted_user_id": str(user.id),
@@ -509,19 +576,83 @@ def accept_family_invitation_with_profile(
             }),
             status=PendingTreeChange.Status.PENDING,
         )
+        submitted_label = f"{first_name} {person_input.get('father_name', '')}".strip() or (user.full_name or user.email)
+        mismatch_summary = "; ".join(
+            f"{m['label']}: tree '{m['tree_value']}' vs submitted '{m['invited_value']}'"
+            for m in mismatches[:4]
+        )
+
+        # Notify Admins / Stewards / Owners
         notify_family_members(
             family=family,
-            title="Tree Match Suggested for New Member",
+            title="Tree Profile Mismatch Requires Review" if has_mismatches else "Tree Match Suggested for New Member",
             description=(
-                f"{user.full_name or user.email} joined and closely matches existing relative "
-                f"{top.get('full_name', '')} ({top.get('confidence_score', 0)}% match). Review to merge on the Family Tree."
+                f"{submitted_label} joined and matched tree relative {top.get('full_name', '')} ({top.get('confidence_score', 0)}% match), "
+                + (
+                    f"with field mismatches ({mismatch_summary}). Review or await member correction before approving."
+                    if has_mismatches
+                    else "Awaiting Admin/Steward approval to merge into the Family Tree."
+                )
             ),
             category=Notification.Category.TREE,
             actor=user,
-            action_url=f"/{family.slug}/tree",
+            action_url=f"/{family.slug}/tree/proposals",
             role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN, FamilyRole.SystemRole.LEGACY_STEWARD],
             exclude_user_id=user.id,
         )
+
+        # Notify the invited person themselves (especially on mismatches so they can rewrite/confirm)
+        create_notification(
+            family=family,
+            recipient=user,
+            actor=user,
+            category=Notification.Category.TREE,
+            title="Tree Information Mismatch — Review & Confirm" if has_mismatches else "Tree Profile Submitted for Approval",
+            description=(
+                f"Your submitted details matched existing relative {top.get('full_name', '')} with differences ({mismatch_summary}). "
+                "Please review or rewrite your details if needed; your Admin/Steward must approve before updating the Family Tree."
+                if has_mismatches
+                else f"Your submitted details matched {top.get('full_name', '')} and were sent to your Family Admin/Steward for approval."
+            ),
+            action_url=f"/{family.slug}/tree/proposals",
+        )
+
+        # Also notify any account linked to the existing matched_person (so both people see mismatch)
+        if has_mismatches and matched_person:
+            linked_accounts = PersonAccountLink.objects.filter(
+                family=family, person=matched_person
+            ).exclude(user=user).select_related('user')
+            for link in linked_accounts:
+                create_notification(
+                    family=family,
+                    recipient=link.user,
+                    actor=user,
+                    category=Notification.Category.TREE,
+                    title="Tree Profile Information Mismatch",
+                    description=(
+                        f"{submitted_label} joined and matched your tree profile ({matched_person.full_name}), "
+                        f"with mismatched fields ({mismatch_summary}). Admin/Steward approval is pending."
+                    ),
+                    action_url=f"/{family.slug}/tree/proposals",
+                )
+                if (link.user.phone_number or '').strip():
+                    try:
+                        deliver_sms(
+                            link.user.phone_number,
+                            f"Selam {link.user.full_name or 'there'}, {submitted_label}'s submitted profile had differences with {matched_person.full_name} in {family.name}. Check your Adera notifications.",
+                        )
+                    except Exception:
+                        pass
+
+        if has_mismatches and (user.phone_number or '').strip():
+            try:
+                deliver_sms(
+                    user.phone_number,
+                    f"Selam {user.full_name or first_name}, some details you submitted in {family.name} differed from the existing family tree record. Check your Adera notifications to review or rewrite them.",
+                )
+            except Exception:
+                pass
+
         return membership, {
             "tree_outcome": "MERGE_SUGGESTED",
             "merge_proposal_id": str(proposal.id),
@@ -529,25 +660,50 @@ def accept_family_invitation_with_profile(
             "matched_person_name": top.get('full_name', ''),
             "confidence_score": top.get('confidence_score', 0),
             "match_reasons": top.get('match_reasons', []),
+            "has_mismatches": has_mismatches,
+            "mismatches": mismatches,
         }
 
-    created_person = p_ser.save(family=family, created_by=user)
-    if normalized_rels:
-        _apply_bundled_relationships(family, created_person, normalized_rels, actor=user)
-    else:
-        recompute_family_generations(family.id)
-
-    if not PersonAccountLink.objects.filter(family=family, user=user).exists():
-        PersonAccountLink.objects.create(
-            family=family,
-            person=created_person,
-            user=user,
-            is_verified=True,
-            verified_at=timezone.now(),
-        )
+    # No existing duplicate match -> queue for Admin / Steward approval before entering the tree
+    proposal = PendingTreeChange.objects.create(
+        family=family,
+        proposed_by=user,
+        change_type=PendingTreeChange.ChangeType.ADD_PERSON,
+        target_person=None,
+        payload=_json_safe({
+            "source": "INVITATION",
+            "person": p_ser.validated_data,
+            "relationships": normalized_rels,
+            "link_to_my_account": True,
+            "submitted_user_id": str(user.id),
+            "submitted_user_name": user.full_name or user.email,
+            "submitted_user_email": user.email,
+        }),
+        status=PendingTreeChange.Status.PENDING,
+    )
+    submitted_name = f"{first_name} {person_input.get('father_name', '')}".strip() or first_name
+    notify_family_members(
+        family=family,
+        title="New Invited Member Tree Profile Awaiting Approval",
+        description=f"{user.full_name or user.email} accepted the invitation and submitted profile details for {submitted_name}. Review and approve to add them to the Family Tree.",
+        category=Notification.Category.TREE,
+        actor=user,
+        action_url=f"/{family.slug}/tree/proposals",
+        role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN, FamilyRole.SystemRole.LEGACY_STEWARD],
+        exclude_user_id=user.id,
+    )
+    create_notification(
+        family=family,
+        recipient=user,
+        actor=user,
+        category=Notification.Category.TREE,
+        title="Tree Profile Submitted for Approval",
+        description=f"Your profile ({submitted_name}) was sent to your Family Admin/Steward for review before entering the {family.name} tree.",
+        action_url=f"/{family.slug}/tree/proposals",
+    )
 
     return membership, {
-        "tree_outcome": "AUTO_ADDED",
-        "person_id": str(created_person.id),
-        "person_name": created_person.full_name,
+        "tree_outcome": "PENDING_APPROVAL",
+        "proposal_id": str(proposal.id),
+        "person_name": submitted_name,
     }

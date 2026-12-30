@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   Users,
   GitFork,
@@ -71,6 +71,7 @@ interface DashboardSummary {
 
 export default function FamilyDashboardPage() {
   const params = useParams();
+  const router = useRouter();
   const slug = (params?.familySlug as string) || "";
   const access = useWorkspaceAccess();
   const { t, tr } = useLanguage();
@@ -144,12 +145,20 @@ export default function FamilyDashboardPage() {
   }, [slug, analyticsRange, customFrom, customTo, tr]);
 
   useEffect(() => {
-    void fetchDashboard();
-  }, [fetchDashboard]);
+    if (!access.loading && !access.canViewDashboard && slug) {
+      router.replace(`/${slug}/tree`);
+    }
+  }, [access.loading, access.canViewDashboard, slug, router]);
 
   useEffect(() => {
+    if (access.loading || !access.canViewDashboard) return;
+    void fetchDashboard();
+  }, [fetchDashboard, access.loading, access.canViewDashboard]);
+
+  useEffect(() => {
+    if (access.loading || !access.canViewDashboard) return;
     void fetchWorkspaceAnalytics();
-  }, [fetchWorkspaceAnalytics]);
+  }, [fetchWorkspaceAnalytics, access.loading, access.canViewDashboard]);
 
   const handleRefreshAll = () => {
     void fetchDashboard();
@@ -291,6 +300,35 @@ export default function FamilyDashboardPage() {
       ["FAMILY_OWNER", "FAMILY_LEGACY_STEWARD", "FAMILY_ADMIN", "FAMILY_EDITOR"].includes(
         access.roleCode
       ));
+
+  if (access.loading) {
+    return (
+      <div className="flex min-h-[340px] items-center justify-center">
+        <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+      </div>
+    );
+  }
+
+  if (!access.canViewDashboard) {
+    return (
+      <div className="mx-auto max-w-lg rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center space-y-4 shadow-sm">
+        <ShieldCheck className="mx-auto h-10 w-10 text-[#C18B58]" />
+        <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+          {tr("Workspace Dashboard Is Steward-Only")}
+        </h2>
+        <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
+          {tr("Workspace analytics and dashboard reporting are restricted to the Family Legacy Steward (unless granted in your personal role permissions).")}
+        </p>
+        <Link
+          href={`/${slug}/tree`}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+        >
+          <GitFork className="w-4 h-4" />
+          <span>{tr("Open Family Tree")}</span>
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-7 pb-16">

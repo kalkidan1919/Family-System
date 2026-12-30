@@ -11,10 +11,19 @@ import {
   Loader2,
   UserCheck,
   Link2,
+  Pencil,
+  AlertTriangle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+
+interface ProposalMismatch {
+  field: string;
+  label: string;
+  tree_value: string;
+  invited_value: string;
+}
 
 interface TreeProposal {
   id: string;
@@ -28,6 +37,9 @@ interface TreeProposal {
   reviewNotes: string;
   timestamp: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
+  rawPayload: any;
+  mismatches: ProposalMismatch[];
+  rewrittenByInvitee: boolean;
 }
 
 interface PersonLinkItem {
@@ -56,6 +68,25 @@ export default function TreeProposalsPage() {
   const [pendingLinks, setPendingLinks] = useState<PersonLinkItem[]>([]);
   const [relationshipClaims, setRelationshipClaims] = useState<any[]>([]);
   const [reviewNoteById, setReviewNoteById] = useState<Record<string, string>>({});
+  const [currentUserId, setCurrentUserId] = useState<string>("");
+  const [editingProposalId, setEditingProposalId] = useState<string | null>(null);
+  const [rewriteDraft, setRewriteDraft] = useState<{
+    first_name: string;
+    father_name: string;
+    grandfather_name: string;
+    amharic_name: string;
+    gender: string;
+    birth_year: string;
+    birth_place: string;
+  }>({
+    first_name: "",
+    father_name: "",
+    grandfather_name: "",
+    amharic_name: "",
+    gender: "UNKNOWN",
+    birth_year: "",
+    birth_place: "",
+  });
 
   // Cross-Space Identity Linking state (Phase 2)
   const [crossSpaceLinks, setCrossSpaceLinks] = useState<any[]>([]);
@@ -201,17 +232,24 @@ export default function TreeProposalsPage() {
 
   const fetchProposalsAndLinks = useCallback(async () => {
     setLoading(true);
-    const [propRes, linksRes, csRes, famRes, claimsRes] = await Promise.all([
+    const [propRes, linksRes, csRes, famRes, claimsRes, meRes] = await Promise.all([
       apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/`),
       apiRequest(`/api/v1/families/by-slug/${slug}/person-links/`),
       apiRequest(`/api/v1/families/by-slug/${slug}/cross-space-links/`),
       apiRequest(`/api/v1/families/`),
       apiRequest(`/api/v1/families/by-slug/${slug}/relationship-claims/`),
+      apiRequest(`/api/v1/auth/me`),
     ]);
+
+    if (meRes.success && meRes.data) {
+      const meObj = (meRes.data as any).user || meRes.data;
+      if (meObj?.id) setCurrentUserId(String(meObj.id));
+    }
 
     if (propRes.success && Array.isArray(propRes.data)) {
       const liveProposals: TreeProposal[] = propRes.data.map((p: any) => {
         const formatted = formatProposalDetails(p);
+        const payload = p.payload || {};
         return {
           id: p.id,
           type: p.change_type,
@@ -228,6 +266,9 @@ export default function TreeProposalsPage() {
             year: "numeric",
           }),
           status: p.status,
+          rawPayload: payload,
+          mismatches: Array.isArray(payload.mismatches) ? payload.mismatches : [],
+          rewrittenByInvitee: Boolean(payload.rewritten_by_invitee),
         };
       });
       setProposals(liveProposals);
@@ -378,6 +419,51 @@ export default function TreeProposalsPage() {
       await fetchProposalsAndLinks();
     } else {
       setFeedback({ type: "error", text: tr(res.error?.message || `Failed to ${action} claim.`) });
+    }
+  };
+
+  const startRewrite = (prop: TreeProposal) => {
+    const pObj =
+      prop.type === "MERGE_SUGGESTION"
+        ? prop.rawPayload?.submitted_person || {}
+        : prop.rawPayload?.person || prop.rawPayload || {};
+    setRewriteDraft({
+      first_name: pObj.first_name || "",
+      father_name: pObj.father_name || "",
+      grandfather_name: pObj.grandfather_name || "",
+      amharic_name: pObj.amharic_name || "",
+      gender: pObj.gender || "UNKNOWN",
+      birth_year: pObj.birth_year ? String(pObj.birth_year) : "",
+      birth_place: pObj.birth_place || "",
+    });
+    setEditingProposalId(prop.id);
+  };
+
+  const submitRewrite = async (proposalId: string) => {
+    setBusyId(proposalId);
+    setFeedback(null);
+    const res = await apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/${proposalId}/rewrite/`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        first_name: rewriteDraft.first_name.trim(),
+        father_name: rewriteDraft.father_name.trim(),
+        grandfather_name: rewriteDraft.grandfather_name.trim(),
+        amharic_name: rewriteDraft.amharic_name.trim(),
+        gender: rewriteDraft.gender,
+        birth_year: rewriteDraft.birth_year.trim() ? Number(rewriteDraft.birth_year.trim()) : null,
+        birth_place: rewriteDraft.birth_place.trim(),
+      }),
+    });
+    setBusyId(null);
+    if (res.success) {
+      setEditingProposalId(null);
+      setFeedback({
+        type: "success",
+        text: tr(res.message || "Your updated information was saved and sent to your Family Admin/Steward for approval."),
+      });
+      await fetchProposalsAndLinks();
+    } else {
+      setFeedback({ type: "error", text: tr(res.error?.message || "Failed to update your submitted information.") });
     }
   };
 
@@ -633,12 +719,131 @@ export default function TreeProposalsPage() {
                   </div>
                 </div>
 
-                <div className="p-3.5 bg-[#F6F1E9]/50 rounded-lg border border-[#EAE3D6] dark:border-[#242429] text-xs space-y-1">
-                  <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{prop.relationshipSummary}</p>
+                <div className="p-3.5 bg-[#F6F1E9]/50 dark:bg-[#1A1A1F] rounded-lg border border-[#EAE3D6] dark:border-[#242429] text-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{prop.relationshipSummary}</p>
+                    {prop.rewrittenByInvitee && (
+                      <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-semibold">
+                        {tr("Rewritten by invited member — awaiting approval")}
+                      </span>
+                    )}
+                  </div>
                   {prop.details && (
                     <p className="text-[#5A5A5A] dark:text-[#A1A1AA] font-light">{prop.details}</p>
                   )}
+                  {prop.mismatches.length > 0 && (
+                    <div className="mt-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 p-3 space-y-1">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{tr("Mismatches Found (Existing Tree vs. Invited Member Info)")}</span>
+                      </div>
+                      {prop.mismatches.map((mm, idx) => (
+                        <p key={idx} className="text-[11px] text-amber-900 dark:text-amber-200">
+                          <strong>{tr(mm.label)}:</strong> {tr("Tree has")} &ldquo;{mm.tree_value}&rdquo; &rarr;{" "}
+                          {tr("Submitted")} &ldquo;{mm.invited_value}&rdquo;
+                        </p>
+                      ))}
+                      <p className="text-[10px] text-amber-800/90 dark:text-amber-300/90 pt-0.5">
+                        {tr("When approved by Family Admin/Steward, the invited member's verified information becomes the registered tree record.")}
+                      </p>
+                    </div>
+                  )}
                 </div>
+
+                {currentUserId &&
+                  prop.proposedById === currentUserId &&
+                  (prop.type === "MERGE_SUGGESTION" || prop.type === "ADD_PERSON") && (
+                    <div className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3.5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                          {tr("Your Submitted Tree Information")}
+                        </span>
+                        {editingProposalId !== prop.id && (
+                          <button
+                            type="button"
+                            onClick={() => startRewrite(prop)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#C18B58] px-3 py-1.5 text-[11px] font-semibold text-[#C18B58] hover:bg-[#FAF5EE]"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>{tr("Rewrite / Correct My Info")}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {editingProposalId === prop.id && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                          <input
+                            type="text"
+                            placeholder={tr("First Name *")}
+                            value={rewriteDraft.first_name}
+                            onChange={(e) => setRewriteDraft({ ...rewriteDraft, first_name: e.target.value })}
+                            className="rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] px-2.5 py-1.5"
+                          />
+                          <input
+                            type="text"
+                            placeholder={tr("Father's Name")}
+                            value={rewriteDraft.father_name}
+                            onChange={(e) => setRewriteDraft({ ...rewriteDraft, father_name: e.target.value })}
+                            className="rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] px-2.5 py-1.5"
+                          />
+                          <input
+                            type="text"
+                            placeholder={tr("Grandfather's Name")}
+                            value={rewriteDraft.grandfather_name}
+                            onChange={(e) => setRewriteDraft({ ...rewriteDraft, grandfather_name: e.target.value })}
+                            className="rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] px-2.5 py-1.5"
+                          />
+                          <input
+                            type="text"
+                            placeholder={tr("Amharic Name")}
+                            value={rewriteDraft.amharic_name}
+                            onChange={(e) => setRewriteDraft({ ...rewriteDraft, amharic_name: e.target.value })}
+                            className="rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] px-2.5 py-1.5"
+                          />
+                          <select
+                            value={rewriteDraft.gender}
+                            onChange={(e) => setRewriteDraft({ ...rewriteDraft, gender: e.target.value })}
+                            className="rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] px-2.5 py-1.5"
+                          >
+                            <option value="UNKNOWN">{tr("Gender: Unspecified")}</option>
+                            <option value="MALE">{tr("Male")}</option>
+                            <option value="FEMALE">{tr("Female")}</option>
+                          </select>
+                          <input
+                            type="number"
+                            placeholder={tr("Birth Year")}
+                            value={rewriteDraft.birth_year}
+                            onChange={(e) => setRewriteDraft({ ...rewriteDraft, birth_year: e.target.value })}
+                            className="rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] px-2.5 py-1.5"
+                          />
+                          <input
+                            type="text"
+                            placeholder={tr("Birth Place")}
+                            value={rewriteDraft.birth_place}
+                            onChange={(e) => setRewriteDraft({ ...rewriteDraft, birth_place: e.target.value })}
+                            className="sm:col-span-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] px-2.5 py-1.5"
+                          />
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingProposalId(null)}
+                              className="rounded-lg border border-[#D5C9B8] px-3 py-1.5 text-[11px] font-semibold"
+                            >
+                              {tr("Cancel")}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === prop.id || !rewriteDraft.first_name.trim()}
+                              onClick={() => submitRewrite(prop.id)}
+                              className="rounded-lg bg-[#C18B58] px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                            >
+                              {tr("Save & Resubmit")}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 {canApprove && (
                   <div className="space-y-3 pt-1">
@@ -668,7 +873,11 @@ export default function TreeProposalsPage() {
                         className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>{tr("Approve & Merge into Tree")}</span>
+                        <span>
+                          {prop.type === "MERGE_SUGGESTION"
+                            ? tr("Approve & Apply Member Info to Tree")
+                            : tr("Approve & Merge into Tree")}
+                        </span>
                       </button>
                     </div>
                   </div>

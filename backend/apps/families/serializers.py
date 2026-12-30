@@ -36,7 +36,7 @@ class FamilyMembershipSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FamilyMembership
-        fields = ['id', 'family_id', 'user', 'role', 'role_code', 'nickname', 'status', 'joined_at']
+        fields = ['id', 'family_id', 'user', 'role', 'role_code', 'nickname', 'permission_overrides', 'status', 'joined_at']
         read_only_fields = ['id', 'family_id', 'user', 'role', 'joined_at']
 
 ALLOWED_FAMILY_PRIVACY_MODES = ('PRIVATE', 'RESTRICTED', 'STRICT_PRIVATE', 'MEMBERS_ONLY', 'FAMILY_NETWORK')
@@ -153,6 +153,23 @@ class InviteMemberSerializer(serializers.Serializer):
 class UpdateMemberRoleSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=FamilyRole.SystemRole.choices)
     nickname = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    permission_overrides = serializers.DictField(required=False)
+
+    def validate_permission_overrides(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("permission_overrides must be an object.")
+        from apps.families.permissions import FULL_CREATOR_PERMISSIONS
+        cleaned = {}
+        for key in ('grant', 'revoke'):
+            raw_list = value.get(key) or []
+            if not isinstance(raw_list, list):
+                raise serializers.ValidationError(f"permission_overrides.{key} must be a list.")
+            cleaned[key] = sorted({
+                str(code).strip()
+                for code in raw_list
+                if isinstance(code, str) and str(code).strip() in FULL_CREATOR_PERMISSIONS
+            })
+        return cleaned
 
 class FamilyInvitationListSerializer(serializers.ModelSerializer):
     role_name = serializers.CharField(source='role.name', read_only=True)

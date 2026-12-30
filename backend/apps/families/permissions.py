@@ -9,6 +9,7 @@ STEWARD_ROLE_CODES = {
 }
 
 FULL_CREATOR_PERMISSIONS = {
+    'dashboard.view',
     'tree.view', 'tree.edit', 'tree.approve', 'tree.cross_space_link',
     'stories.view', 'stories.create',
     'timeline.view', 'heritage.view', 'events.view', 'events.manage',
@@ -72,7 +73,7 @@ def is_family_manager(membership: FamilyMembership) -> bool:
 def get_membership_permission_codes(membership: FamilyMembership) -> set[str]:
     """
     Resolves effective permissions from the membership's role defaults plus any
-    explicit RolePermission grants attached to that role.
+    explicit RolePermission grants and per-member personal permission_overrides.
     """
     role = membership.role
     perms = set(DEFAULT_ROLE_PERMISSIONS.get(role.code, set()))
@@ -80,6 +81,15 @@ def get_membership_permission_codes(membership: FamilyMembership) -> set[str]:
         'permission__code', flat=True
     )
     perms.update(custom_codes)
+    if not is_steward_equivalent(membership):
+        overrides = getattr(membership, 'permission_overrides', None) or {}
+        if isinstance(overrides, dict):
+            for code in overrides.get('grant') or []:
+                if isinstance(code, str) and code.strip():
+                    perms.add(code.strip())
+            for code in overrides.get('revoke') or []:
+                if isinstance(code, str) and code.strip():
+                    perms.discard(code.strip())
     return perms
 
 

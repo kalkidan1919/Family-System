@@ -71,7 +71,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
   };
 
   const primaryNav = [
-    { name: t("nav.dashboard"), href: `/${familySlug}/dashboard`, icon: LayoutDashboard, visible: true },
+    { name: t("nav.dashboard"), href: `/${familySlug}/dashboard`, icon: LayoutDashboard, visible: !access.loading && access.canViewDashboard },
     { name: t("nav.familyTree"), href: `/${familySlug}/tree`, icon: GitFork, visible: true },
     { name: t("nav.members"), href: `/${familySlug}/members`, icon: Users, visible: !access.loading && access.canViewMembers },
     { name: tr("Family Chat"), href: `/${familySlug}/chat`, icon: MessageSquare, visible: true },
@@ -83,8 +83,13 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
       visible: true,
     },
     { name: t("nav.events"), href: `/${familySlug}/events`, icon: Calendar, visible: true },
-    { name: t("nav.memories"), href: `/${familySlug}/memories`, icon: ImageIcon, visible: true },
-    { name: t("nav.albums"), href: `/${familySlug}/albums`, icon: FolderArchive, visible: true },
+    {
+      name: tr("Memories & Albums"),
+      href: `/${familySlug}/memories`,
+      matchPrefixes: [`/${familySlug}/memories`, `/${familySlug}/albums`],
+      icon: ImageIcon,
+      visible: true,
+    },
   ].filter((item) => item.visible);
 
   const secondaryNav = [

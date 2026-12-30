@@ -29,6 +29,7 @@ import {
   EMPTY_MEMBER_DOC_DRAFT,
   OptionalMemberDocDraft,
   OptionalMemberVerificationField,
+  ScannedDocFields,
   submitOptionalMemberVerification,
 } from "@/components/verification/OptionalMemberVerificationField";
 
@@ -67,10 +68,18 @@ interface AuthMeUser {
   phone_number?: string;
 }
 
+interface MismatchItem {
+  field: string;
+  label: string;
+  tree_value: string;
+  invited_value: string;
+}
+
 interface AcceptOutcome {
   family_slug: string;
   family_name: string;
-  tree_outcome?: "AUTO_ADDED" | "MERGE_SUGGESTED" | "NONE";
+  tree_outcome?: "AUTO_ADDED" | "PENDING_APPROVAL" | "MERGE_SUGGESTED" | "NONE";
+  proposal_id?: string;
   person_id?: string;
   person_name?: string;
   merge_proposal_id?: string;
@@ -78,6 +87,8 @@ interface AcceptOutcome {
   matched_person_name?: string;
   confidence_score?: number;
   match_reasons?: string[];
+  has_mismatches?: boolean;
+  mismatches?: MismatchItem[];
 }
 
 const RELATION_OPTIONS = [
@@ -467,16 +478,45 @@ function InvitationAcceptanceContent() {
           </h1>
 
           {isMergeSuggested ? (
-            <div className="mt-4 rounded-2xl border border-[#C18B58]/40 bg-[#FBF7F0] dark:bg-[#1E1913] p-4 space-y-2">
+            <div className="mt-4 rounded-2xl border border-[#C18B58]/40 bg-[#FBF7F0] dark:bg-[#1E1913] p-4 space-y-2.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#C18B58]">
                 <GitFork className="w-4 h-4" />
-                {tr("Potential Match Found on Family Tree")}
+                {acceptedOutcome.has_mismatches
+                  ? tr("Tree Match Found — Differences Detected for Review")
+                  : tr("Potential Match Found on Family Tree")}
               </div>
               <p className="text-xs text-[#4E473D] dark:text-[#D4CFC7] leading-relaxed">
                 {tr("Our system found an existing relative on the Family Tree who closely resembles your submitted profile:")}{" "}
                 <strong className="text-[#2B2B2B] dark:text-[#FAFAFA]">{acceptedOutcome.matched_person_name}</strong>{" "}
                 ({acceptedOutcome.confidence_score}% {tr("match")}).{" "}
-                {tr("A merge suggestion has been placed directly on the Family Tree page so you or your Family Admin can merge them cleanly without creating duplicates.")}
+                {acceptedOutcome.has_mismatches
+                  ? tr("Both you and the Family Admin/Steward were notified of mismatched details. You can rewrite your info or wait for admin approval before merging into the tree.")
+                  : tr("This submission is queued for Family Admin / Steward approval before merging cleanly into the Family Tree.")}
+              </p>
+              {Array.isArray(acceptedOutcome.mismatches) && acceptedOutcome.mismatches.length > 0 && (
+                <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 dark:bg-amber-950/30 p-3 space-y-1.5 text-[11px]">
+                  <p className="font-semibold text-amber-900 dark:text-amber-300">
+                    {tr("Detected Mismatches (Tree Record vs. Your Info):")}
+                  </p>
+                  {acceptedOutcome.mismatches.map((mm, idx) => (
+                    <p key={idx} className="text-amber-900 dark:text-amber-200">
+                      <strong>{tr(mm.label)}:</strong> {tr("Tree has")} &ldquo;{mm.tree_value}&rdquo; &rarr;{" "}
+                      {tr("You entered")} &ldquo;{mm.invited_value}&rdquo;
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : acceptedOutcome.tree_outcome === "PENDING_APPROVAL" ? (
+            <div className="mt-4 rounded-2xl border border-[#C18B58]/40 bg-[#FBF7F0] dark:bg-[#1E1913] p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#C18B58]">
+                <GitFork className="w-4 h-4" />
+                {tr("Submitted for Admin / Steward Tree Approval")}
+              </div>
+              <p className="text-xs text-[#4E473D] dark:text-[#D4CFC7] leading-relaxed">
+                {tr("Your membership is active! Your profile")} (
+                <strong className="text-[#2B2B2B] dark:text-[#FAFAFA]">{acceptedOutcome.person_name}</strong>){" "}
+                {tr("has been checked against the family tree and sent to your Family Admin or Legacy Steward for approval before entering the tree. You can also review or rewrite your submitted details anytime.")}
               </p>
             </div>
           ) : acceptedOutcome.tree_outcome === "AUTO_ADDED" ? (
@@ -498,19 +538,27 @@ function InvitationAcceptanceContent() {
           )}
 
           <div className="mt-6 flex flex-wrap gap-3">
+            {(isMergeSuggested || acceptedOutcome.tree_outcome === "PENDING_APPROVAL") && (
+              <Link
+                href={`/${acceptedOutcome.family_slug}/tree/proposals`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+              >
+                <GitFork className="w-4 h-4" />
+                {acceptedOutcome.has_mismatches ? tr("Review & Rewrite Submitted Info") : tr("Track Tree Approval")}
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
             <Link
               href={`/${acceptedOutcome.family_slug}/tree`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold ${
+                isMergeSuggested || acceptedOutcome.tree_outcome === "PENDING_APPROVAL"
+                  ? "border border-[#EAE3D6] dark:border-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1D1D22]"
+                  : "bg-[#C18B58] text-white hover:bg-[#A97544]"
+              }`}
             >
               <GitFork className="w-4 h-4" />
-              {isMergeSuggested ? tr("Review Merge on Family Tree") : tr("Explore Family Tree")}
+              {tr("Explore Family Tree")}
               <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <Link
-              href={`/${acceptedOutcome.family_slug}/dashboard`}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1D1D22]"
-            >
-              {tr("Open Workspace Dashboard")}
             </Link>
           </div>
           </div>
@@ -686,15 +734,40 @@ function InvitationAcceptanceContent() {
             <div className="border-b border-[#EAE3D6] dark:border-[#242429] pb-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#C18B58]">
                 <GitFork className="w-4 h-4" />
-                {tr("Step 2: Complete Your Family Tree Profile")}
+                {tr("Step 2: Upload Document & Complete Your Family Tree Profile")}
               </div>
               <h2 className="mt-1 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Tell Us Where You Belong in the Lineage")}
               </h2>
               <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                {tr("We automatically check if you already appear in the tree so existing memories & branches can merge cleanly, or add you right away.")}
+                {tr("Upload your National ID, Passport, or Birth Certificate first to auto-fill your details, complete any remaining fields below, and submit for Admin / Steward review against the family tree.")}
               </p>
             </div>
+
+            {/* Step 2A: Always-Visible Document Upload + Scanner at Top */}
+            <OptionalMemberVerificationField
+              value={verificationDoc}
+              onChange={setVerificationDoc}
+              alwaysExpanded
+              enableScan
+              onScanExtracted={(ext: ScannedDocFields) => {
+                if (ext.first_name) setFirstName(ext.first_name);
+                if (ext.father_name) setFatherName(ext.father_name);
+                if (ext.grandfather_name) setGrandfatherName(ext.grandfather_name);
+                if (ext.amharic_name) setAmharicName(ext.amharic_name);
+                if (ext.gender === "MALE" || ext.gender === "FEMALE") setGender(ext.gender);
+                if (ext.birth_date) setBirthDate(ext.birth_date);
+                if (ext.birth_year) setBirthYear(String(ext.birth_year));
+                if (ext.birth_place) setBirthPlace(ext.birth_place);
+                if (ext.document_number_last4 || ext.detected_document_type) {
+                  setVerificationDoc((prev) => ({
+                    ...prev,
+                    documentType: ext.detected_document_type || prev.documentType,
+                    documentNumberLast4: ext.document_number_last4 || prev.documentNumberLast4,
+                  }));
+                }
+              }}
+            />
 
             {/* Ethiopian 3-Part Name + Amharic */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -967,8 +1040,6 @@ function InvitationAcceptanceContent() {
                 className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:outline-none"
               />
             </div>
-
-            <OptionalMemberVerificationField value={verificationDoc} onChange={setVerificationDoc} />
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EAE3D6] dark:border-[#242429]">
               <button

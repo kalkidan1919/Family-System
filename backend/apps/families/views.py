@@ -18,7 +18,7 @@ from apps.families.models import Family, FamilyMembership, FamilyRole, FamilyInv
 from apps.families.permissions import (
     IsFamilyMember, IsFamilyAdmin, IsFamilyOwner, IsNonPlatformAdminUser,
     IsFamilyMemberDirectoryAllowed, get_membership_permission_codes,
-    is_steward_equivalent,
+    has_family_permission, is_steward_equivalent,
 )
 from apps.families.serializers import (
     FamilySerializer, FamilyMembershipSerializer, CreateFamilySerializer,
@@ -53,6 +53,7 @@ class FamilyListCreateView(APIView):
             fam_data = FamilySerializer(m.family).data
             fam_data['my_role'] = m.role.name
             fam_data['my_role_code'] = m.role.code
+            fam_data['my_can_view_dashboard'] = has_family_permission(m, 'dashboard.view')
             payload.append(fam_data)
         return success_response(data=payload)
 
@@ -88,12 +89,14 @@ def build_member_access_payload(membership: FamilyMembership) -> dict:
         "is_owner": is_creator_equivalent,
         "is_steward": is_creator_equivalent,
         "is_original_founder": is_founder,
+        "can_view_dashboard": is_creator_equivalent or ('dashboard.view' in perms),
         "can_manage_billing": is_creator_equivalent or ('billing.manage' in perms),
         "can_view_members": 'members.view' in perms,
         "can_manage_members": 'members.manage' in perms,
         "can_manage_settings": 'settings.manage' in perms,
         "can_manage_legacy": is_creator_equivalent or ('legacy.manage' in perms),
         "language_mode": (membership.family.settings or {}).get("language_mode", "AMHARIC_ENGLISH"),
+        "permission_overrides": getattr(membership, 'permission_overrides', None) or {},
         "permissions": sorted(perms),
     }
 
@@ -419,6 +422,16 @@ class FamilyMemberDetailView(APIView):
         membership.role = new_role
         if 'nickname' in serializer.validated_data:
             membership.nickname = serializer.validated_data['nickname']
+        if 'permission_overrides' in serializer.validated_data:
+            overrides = serializer.validated_data['permission_overrides']
+            steward_only_codes = {'dashboard.view', 'billing.manage', 'billing.view', 'legacy.manage'}
+            requested_codes = set(overrides.get('grant', [])) | set(overrides.get('revoke', []))
+            if (requested_codes & steward_only_codes) and not is_steward_equivalent(request.family_membership):
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the Family Owner or Legacy Steward can grant or restrict Dashboard/Billing/Legacy personal permissions."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            membership.permission_overrides = overrides
         membership.save()
 
         AuditLog.objects.create(
@@ -1188,6 +1201,11 @@ class FamilyAnalyticsView(APIView):
     permission_classes = [IsFamilyMember]
 
     def get(self, request, id=None, slug=None):
+        if not has_family_permission(request.family_membership, 'dashboard.view'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Dashboard & Analytics access is restricted to the Family Legacy Steward (or explicitly permitted roles)."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         from apps.common.ai_insights import get_active_ai_provider
         from apps.families.analytics import build_family_analytics
 
@@ -1219,6 +1237,11 @@ class FamilyAnalyticsAiInsightsView(APIView):
     throttle_scope = 'ai_insights'
 
     def post(self, request, id=None, slug=None):
+        if not has_family_permission(request.family_membership, 'dashboard.view'):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Dashboard AI Analytics is restricted to the Family Legacy Steward (or explicitly permitted roles)."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         from apps.common.ai_insights import AIInsightsError, ask_analytics_ai
         from apps.families.analytics import build_family_ai_context, build_family_analytics
 

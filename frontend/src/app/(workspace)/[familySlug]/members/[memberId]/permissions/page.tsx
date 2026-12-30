@@ -6,18 +6,48 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Check, Loader2, AlertCircle } from "lucide-react";
 import { WorkspacePermissionGuard } from "@/components/auth/WorkspacePermissionGuard";
 import { apiRequest } from "@/services/api";
+import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface MemberDetails {
   id: string;
   nickname?: string;
+  permission_overrides?: { grant?: string[]; revoke?: string[] };
   role?: { code?: string; name?: string };
   user?: { full_name?: string; email?: string };
 }
 
+const ROLE_DEFAULT_CAPABILITIES: Record<string, Set<string>> = {
+  FAMILY_OWNER: new Set([
+    "dashboard.view", "tree.view", "tree.edit", "tree.approve",
+    "stories.create", "memories.upload", "memories.moderate", "events.manage",
+    "members.view", "members.manage", "settings.manage",
+  ]),
+  FAMILY_LEGACY_STEWARD: new Set([
+    "dashboard.view", "tree.view", "tree.edit", "tree.approve",
+    "stories.create", "memories.upload", "memories.moderate", "events.manage",
+    "members.view", "members.manage", "settings.manage",
+  ]),
+  FAMILY_ADMIN: new Set([
+    "tree.view", "tree.edit", "tree.approve",
+    "stories.create", "memories.upload", "memories.moderate", "events.manage",
+    "members.view", "members.manage", "settings.manage",
+  ]),
+  FAMILY_EDITOR: new Set([
+    "tree.view", "tree.edit", "stories.create", "memories.upload", "events.manage",
+  ]),
+  FAMILY_REVIEWER: new Set([
+    "tree.view", "tree.approve", "memories.moderate",
+  ]),
+  FAMILY_VIEWER: new Set([
+    "tree.view",
+  ]),
+};
+
 export default function MemberPermissionsPage() {
   const router = useRouter();
   const params = useParams();
+  const access = useWorkspaceAccess();
   const { tr } = useLanguage();
   const familySlug = (params?.familySlug as string) || "";
   const memberId = (params?.memberId as string) || "";
@@ -25,6 +55,8 @@ export default function MemberPermissionsPage() {
   const [member, setMember] = useState<MemberDetails | null>(null);
   const [selectedRole, setSelectedRole] = useState("FAMILY_VIEWER");
   const [nickname, setNickname] = useState("");
+  const [grantSet, setGrantSet] = useState<string[]>([]);
+  const [revokeSet, setRevokeSet] = useState<string[]>([]);
   const [fetching, setFetching] = useState(true);
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -48,6 +80,8 @@ export default function MemberPermissionsPage() {
         if (found) {
           setSelectedRole(found.role?.code || "FAMILY_VIEWER");
           setNickname(found.nickname || "");
+          setGrantSet(Array.isArray(found.permission_overrides?.grant) ? found.permission_overrides.grant : []);
+          setRevokeSet(Array.isArray(found.permission_overrides?.revoke) ? found.permission_overrides.revoke : []);
         } else {
           setErrorMsg(tr("Family member record was not found."));
         }
@@ -81,53 +115,67 @@ export default function MemberPermissionsPage() {
   ];
 
   const permissionToggles = [
-    { id: "tree_view", label: "View Family Tree, Heritage & Vault", enabled: true },
     {
-      id: "chat_participate",
-      label: "Participate in Family Group Chat & Create Groups",
-      enabled: true,
+      id: "dashboard.view",
+      label: "View Workspace Dashboard & AI Analytics (Steward-Only by Default)",
+      stewardOnly: true,
     },
     {
-      id: "chat_moderate",
-      label: "Manage Private Chat Groups & Remove Chat Members",
-      enabled: ["FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
-    },
-    {
-      id: "tree_edit",
+      id: "tree.edit",
       label: "Add & Edit Persons / Connections",
-      enabled: ["FAMILY_EDITOR", "FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+      stewardOnly: false,
     },
     {
-      id: "story_write",
+      id: "stories.create",
       label: "Write Stories & Historical Milestones",
-      enabled: ["FAMILY_EDITOR", "FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+      stewardOnly: false,
     },
     {
-      id: "memory_upload",
+      id: "memories.upload",
       label: "Upload Memories, Photos & Albums",
-      enabled: ["FAMILY_EDITOR", "FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+      stewardOnly: false,
     },
     {
-      id: "events_manage",
+      id: "events.manage",
       label: "Create & Manage Events / QR Codes",
-      enabled: ["FAMILY_EDITOR", "FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+      stewardOnly: false,
     },
     {
-      id: "memory_review",
+      id: "tree.approve",
       label: "Approve Tree Proposals, Merges & Moderate Guest Uploads",
-      enabled: ["FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+      stewardOnly: false,
     },
     {
-      id: "member_invite",
+      id: "members.manage",
       label: "Invite Relatives & Assign Roles",
-      enabled: ["FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+      stewardOnly: false,
     },
     {
-      id: "workspace_settings",
+      id: "settings.manage",
       label: "Manage Workspace & Privacy Settings",
-      enabled: ["FAMILY_ADMIN", "FAMILY_OWNER", "FAMILY_LEGACY_STEWARD"].includes(selectedRole),
+      stewardOnly: false,
     },
   ];
+
+  const isCapabilityEnabled = (code: string) => {
+    const defaults = ROLE_DEFAULT_CAPABILITIES[selectedRole] || new Set<string>();
+    if (revokeSet.includes(code)) return false;
+    if (grantSet.includes(code)) return true;
+    return defaults.has(code);
+  };
+
+  const togglePersonalCapability = (code: string, stewardOnly: boolean) => {
+    if (stewardOnly && !access.isSteward && !access.isOwner) return;
+    const defaults = ROLE_DEFAULT_CAPABILITIES[selectedRole] || new Set<string>();
+    const currentlyEnabled = isCapabilityEnabled(code);
+    const nextEnabled = !currentlyEnabled;
+    const nextGrant = grantSet.filter((c) => c !== code);
+    const nextRevoke = revokeSet.filter((c) => c !== code);
+    if (nextEnabled && !defaults.has(code)) nextGrant.push(code);
+    if (!nextEnabled && defaults.has(code)) nextRevoke.push(code);
+    setGrantSet(nextGrant);
+    setRevokeSet(nextRevoke);
+  };
 
   const isStewardLocked =
     member?.role?.code === "FAMILY_OWNER" || member?.role?.code === "FAMILY_LEGACY_STEWARD";
@@ -145,6 +193,10 @@ export default function MemberPermissionsPage() {
         body: JSON.stringify({
           role: selectedRole,
           nickname: nickname.trim(),
+          permission_overrides: {
+            grant: grantSet,
+            revoke: revokeSet,
+          },
         }),
       }
     );
@@ -235,7 +287,11 @@ export default function MemberPermissionsPage() {
                     <button
                       key={r.code}
                       type="button"
-                      onClick={() => setSelectedRole(r.code)}
+                      onClick={() => {
+                        setSelectedRole(r.code);
+                        setGrantSet([]);
+                        setRevokeSet([]);
+                      }}
                       className={`p-4 rounded-xl border text-left transition-all ${
                         selectedRole === r.code
                           ? "border-gold-500 bg-gold-50/50 ring-1 ring-gold-500"
@@ -253,22 +309,36 @@ export default function MemberPermissionsPage() {
               </div>
 
               <div className="pt-4 border-t border-border space-y-3">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-charcoal-700">
-                  {tr("Active Capabilities for this Role")}
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-charcoal-700">
+                    {tr("Personal Role Capabilities & Dashboard Limitation")}
+                  </label>
+                  <span className="text-[11px] text-charcoal-600">
+                    {tr("Click any permission to customize for this member")}
+                  </span>
+                </div>
                 <div className="divide-y divide-border/60 rounded-xl border border-border bg-ivory-50/30 p-2">
-                  {permissionToggles.map((item) => (
-                    <div key={item.id} className="py-2 px-3 flex items-center justify-between text-xs">
-                      <span className="font-medium text-charcoal-800">{tr(item.label)}</span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          item.enabled ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-500"
-                        }`}
-                      >
-                        {item.enabled ? tr("Granted") : tr("Restricted")}
-                      </span>
-                    </div>
-                  ))}
+                  {permissionToggles.map((item) => {
+                    const enabled = isCapabilityEnabled(item.id);
+                    const lockedForNonSteward = item.stewardOnly && !access.isSteward && !access.isOwner;
+                    return (
+                      <div key={item.id} className="py-2.5 px-3 flex items-center justify-between gap-3 text-xs">
+                        <span className="font-medium text-charcoal-800 dark:text-[#E4E4E7]">{tr(item.label)}</span>
+                        <button
+                          type="button"
+                          disabled={lockedForNonSteward}
+                          onClick={() => togglePersonalCapability(item.id, item.stewardOnly)}
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition ${
+                            enabled
+                              ? "bg-green-100 text-green-800 hover:bg-green-200"
+                              : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                          } ${lockedForNonSteward ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                        >
+                          {enabled ? tr("Granted") : tr("Restricted")}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

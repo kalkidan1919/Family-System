@@ -30,6 +30,7 @@ interface FamilySpace {
   name: string;
   slug: string;
   role: string;
+  canViewDashboard?: boolean;
   origin: string;
   memberCount: number;
   recentActivity: string;
@@ -206,6 +207,7 @@ export default function FamilySelectionPage() {
           name: f.name,
           slug: f.slug,
           role: f.my_role || "Member",
+          canViewDashboard: Boolean(f.my_can_view_dashboard),
           origin: [f.origin_city, f.origin_country].filter(Boolean).join(", ") || "Ethiopia",
           memberCount: f.member_count || 1,
           recentActivity: "Active family archive",
@@ -516,7 +518,7 @@ export default function FamilySelectionPage() {
                     {/* Open Space Action */}
                     <div className="mt-6 pt-4 border-t border-[#EAE3D6] dark:border-[#242429]">
                       <Link
-                        href={`/${fam.slug}/dashboard`}
+                        href={fam.canViewDashboard ? `/${fam.slug}/dashboard` : `/${fam.slug}/tree`}
                         className="w-full py-2 px-3 rounded-md bg-[#F6F1E9] dark:bg-[#1C1C22] hover:bg-[#C18B58] hover:text-white text-[#2B2B2B] dark:text-[#F4EDE2] text-xs font-semibold transition-colors flex items-center justify-center space-x-1"
                       >
                         <span>{t("families.openSpace", "Open Workspace")}</span>
@@ -635,7 +637,7 @@ export default function FamilySelectionPage() {
                           </button>
                           {fam.already_member ? (
                             <Link
-                              href={`/${fam.slug}/dashboard`}
+                              href={`/${fam.slug}/tree`}
                               className="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 text-xs font-semibold"
                             >
                               {tr("Open Workspace")} &rarr;
@@ -877,7 +879,7 @@ export default function FamilySelectionPage() {
                 </button>
                 {previewTarget.already_member ? (
                   <Link
-                    href={`/${previewTarget.slug}/dashboard`}
+                    href={`/${previewTarget.slug}/tree`}
                     className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
                   >
                     {tr("Open Workspace")} &rarr;

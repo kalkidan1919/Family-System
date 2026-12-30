@@ -135,3 +135,49 @@ class VerificationModuleTests(TestCase):
         sub = VerificationSubmission.objects.get(id=sub_id)
         self.assertEqual(sub.status, VerificationSubmission.Status.WITHDRAWN)
         self.assertEqual(VerificationDocumentFile.objects.filter(submission_id=sub_id).count(), 0)
+
+    def test_scan_document_validates_format_and_extracts_fields(self):
+        from unittest.mock import MagicMock, patch
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.user_token}")
+
+        fake_bad = SimpleUploadedFile("bad.exe", b"MZnotanimage", content_type="application/octet-stream")
+        bad_res = self.client.post(
+            "/api/v1/verification/scan-document/",
+            {"file": fake_bad, "document_type": "PASSPORT"},
+            format="multipart",
+        )
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {
+                                "text": '{"first_name":"Selam","father_name":"Tadesse","grandfather_name":"Bekele","gender":"FEMALE","birth_year":"1996","birth_place":"Hawassa","document_number_last4":"7890","detected_document_type":"NATIONAL_ID_FAYDA"}'
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+
+        with override_settings(GEMINI_API_KEY="test-gemini-key"):
+            with patch("apps.verification.scanner.requests.post", return_value=mock_resp):
+                scan_res = self.client.post(
+                    "/api/v1/verification/scan-document/",
+                    {"file": self._png_upload("id.png"), "document_type": "NATIONAL_ID_FAYDA"},
+                    format="multipart",
+                )
+        self.assertEqual(scan_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(scan_res.data["data"]["scanned"])
+        ext = scan_res.data["data"]["extracted"]
+        self.assertEqual(ext["first_name"], "Selam")
+        self.assertEqual(ext["father_name"], "Tadesse")
+        self.assertEqual(ext["birth_year"], "1996")
+        self.assertEqual(ext["document_number_last4"], "7890")
