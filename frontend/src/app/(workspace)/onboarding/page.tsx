@@ -153,8 +153,8 @@ export default function FirstTimeOnboardingPage() {
       </header>
 
       {/* Main Centered Onboarding Stage */}
-      <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-5xl bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md border border-[#EAE3D6] dark:border-[#242429] rounded-3xl shadow-[0_24px_64px_rgba(24,23,22,0.14)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.6)] p-8 sm:p-11 md:p-12">
+      <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-3xl bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md border border-[#EAE3D6] dark:border-[#242429] rounded-3xl shadow-[0_24px_64px_rgba(24,23,22,0.14)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.6)] p-6 sm:p-10">
           {/* Step Progress Pills */}
           <div className="flex items-center justify-between gap-2 mb-8">
             <div className="flex items-center gap-2">

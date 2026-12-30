@@ -359,7 +359,7 @@ export default function PublicGuestUploadPage() {
       <HeritageBackdrop />
       {/* Mobile-First Header */}
       <header className="relative z-10 border-b border-[#EAE3D6]/90 dark:border-[#242429] bg-white/85 dark:bg-[#141417]/85 backdrop-blur-md px-4 py-3.5 sm:px-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               type="button"
@@ -385,7 +385,7 @@ export default function PublicGuestUploadPage() {
         </div>
       </header>
 
-      <div className="relative z-10 mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+      <div className="relative z-10 mx-auto max-w-lg px-5 py-6">
         {inspectLoading ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-12 text-center shadow-lg">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
@@ -394,7 +394,7 @@ export default function PublicGuestUploadPage() {
             </p>
           </div>
         ) : inspectError || !eventInfo ? (
-          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 sm:p-10 text-center shadow-lg">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-lg">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FDF2F2] text-[#9A3B3B]">
               <AlertTriangle className="h-7 w-7" />
             </div>
@@ -406,7 +406,7 @@ export default function PublicGuestUploadPage() {
             </p>
           </div>
         ) : isSubmitted ? (
-          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 sm:p-10 text-center shadow-xl">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-xl">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
@@ -516,7 +516,7 @@ export default function PublicGuestUploadPage() {
             {/* Main Upload Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Step 1: Two Clear Options — Camera Directly OR Upload from Gallery */}
-              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-7 sm:p-9 shadow-lg">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-6 shadow-lg">
                 <h2 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   1. Capture or Choose Photos ({files.length})
                 </h2>
@@ -633,7 +633,7 @@ export default function PublicGuestUploadPage() {
               </div>
 
               {/* Step 2: Guest Identity & Blessing */}
-              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-7 sm:p-9 shadow-lg space-y-5">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-6 shadow-lg space-y-4">
                 <h2 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   2. {tr("Sign Your Contribution")}
                 </h2>

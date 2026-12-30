@@ -158,7 +158,7 @@ export default function PublicEventRsvpPage() {
       <HeritageBackdrop />
 
       <header className="relative z-10 border-b border-[#EAE3D6]/90 bg-white/85 px-4 py-3.5 backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/85 sm:px-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -180,7 +180,7 @@ export default function PublicEventRsvpPage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+      <main className="relative z-10 mx-auto max-w-2xl px-4 py-8 sm:py-12">
         {loading ? (
           <div className="rounded-3xl border border-[#EAE3D6] bg-white/95 p-12 text-center shadow-lg backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/95">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
@@ -206,16 +206,16 @@ export default function PublicEventRsvpPage() {
         ) : (
           <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] bg-white/95 shadow-[0_20px_60px_rgba(36,27,18,0.12)] backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/95 dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
             {/* Warm Heritage Accent Banner inside Card */}
-            <div className="bg-gradient-to-r from-[#241B12] via-[#312316] to-[#3B2A1A] px-7 py-7 text-white sm:px-10 sm:py-9">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-widest text-[#E4BD88] border border-white/15">
-                  <Sparkles className="h-3.5 w-3.5" />
+            <div className="bg-gradient-to-r from-[#241B12] via-[#312316] to-[#3B2A1A] px-6 py-6 text-white sm:px-8 sm:py-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#E4BD88] border border-white/15">
+                  <Sparkles className="h-3 w-3" />
                   <span>
                     {event.family_name} · {tr("Event Invitation")}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C18B58]/25 px-3.5 py-1.5 text-xs font-semibold text-[#F7E5CE] border border-[#C18B58]/40">
-                  <Users className="h-3.5 w-3.5 text-[#E4BD88]" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C18B58]/25 px-3 py-1 text-[11px] font-semibold text-[#F7E5CE] border border-[#C18B58]/40">
+                  <Users className="h-3 w-3 text-[#E4BD88]" />
                   <span>
                     {reservedSeats === 1
                       ? tr("1 Seat Reserved (Set by Host)")
@@ -224,45 +224,45 @@ export default function PublicEventRsvpPage() {
                 </span>
               </div>
 
-              <h1 className="mt-4 font-serif text-3xl font-bold leading-snug text-white sm:text-4xl">
+              <h1 className="mt-3 font-serif text-2xl font-bold leading-snug text-white sm:text-3xl">
                 {event.title}
               </h1>
               {event.title_amharic && (
-                <p className="mt-1.5 text-base font-medium text-[#EADBC8]">
+                <p className="mt-1 text-sm font-medium text-[#EADBC8]">
                   {event.title_amharic}
                 </p>
               )}
 
-              <p className="mt-3.5 text-sm text-[#EAE3D6]/90">
+              <p className="mt-3 text-xs text-[#EAE3D6]/90">
                 {tr("Hello")} <strong className="text-white">{guest.full_name}</strong>,{" "}
                 <strong className="text-[#E4BD88]">{event.host_name}</strong>{" "}
                 {tr("invited you to this gathering.")}
               </p>
             </div>
 
-            <div className="p-7 sm:p-10">
+            <div className="p-6 sm:p-8">
               {guest.personal_message && (
-                <blockquote className="mb-6 rounded-xl border-l-4 border-[#C18B58] bg-[#FAF5EE] px-5 py-4 text-sm italic text-[#4A4338] dark:bg-[#1F1A15] dark:text-[#E5DACB]">
+                <blockquote className="mb-5 rounded-xl border-l-4 border-[#C18B58] bg-[#FAF5EE] px-4 py-3 text-xs italic text-[#4A4338] dark:bg-[#1F1A15] dark:text-[#E5DACB]">
                   &ldquo;{guest.personal_message}&rdquo;
                 </blockquote>
               )}
 
-              <div className="space-y-4 rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-5 text-sm dark:border-[#2D2620] dark:bg-[#1A1612]">
-                <div className="flex items-start gap-3">
-                  <CalendarIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#C18B58]" />
+              <div className="space-y-3 rounded-2xl border border-[#EAE3D6] bg-[#FAF8F5] p-4 text-xs dark:border-[#2D2620] dark:bg-[#1A1612]">
+                <div className="flex items-start gap-2.5">
+                  <CalendarIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#C18B58]" />
                   <div>
                     <p className="font-semibold">{formattedDate}</p>
                     {event.ethiopian_date && (
-                      <p className="mt-0.5 text-xs font-medium text-[#C18B58]">{event.ethiopian_date}</p>
+                      <p className="text-[11px] font-medium text-[#C18B58]">{event.ethiopian_date}</p>
                     )}
                   </div>
                 </div>
-                <div className="flex items-start justify-between gap-3 border-t border-[#EAE3D6]/70 pt-3.5 dark:border-[#2D2620]">
-                  <div className="flex items-start gap-3">
-                    <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#C18B58]" />
+                <div className="flex items-start justify-between gap-2.5 border-t border-[#EAE3D6]/70 pt-2.5 dark:border-[#2D2620]">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#C18B58]" />
                     <div>
                       <p className="font-semibold">{event.location_name || tr("Venue TBA")}</p>
-                      <p className="mt-0.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
+                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                         {[event.location_address, event.location_city, event.location_country]
                           .filter(Boolean)
                           .join(", ")}
@@ -274,9 +274,9 @@ export default function PublicEventRsvpPage() {
                       href={navUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-[#C18B58] border border-[#EAE3D6] hover:border-[#C18B58] dark:bg-[#141417] dark:border-[#2D2620]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#C18B58] border border-[#EAE3D6] hover:border-[#C18B58] dark:bg-[#141417] dark:border-[#2D2620]"
                     >
-                      <Navigation className="h-3.5 w-3.5" />
+                      <Navigation className="h-3 w-3" />
                       <span>{tr("Directions")}</span>
                     </a>
                   )}
@@ -284,20 +284,20 @@ export default function PublicEventRsvpPage() {
               </div>
 
               {event.description && (
-                <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-[#736B5E] dark:text-[#B9AA95]">
+                <p className="mt-4 whitespace-pre-line text-xs leading-relaxed text-[#736B5E] dark:text-[#B9AA95]">
                   {event.description}
                 </p>
               )}
 
               {errorMsg && (
-                <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
                   {errorMsg}
                 </div>
               )}
 
               {(savedStatus || guest.rsvp_status !== "PENDING") && (
                 <div
-                  className={`mt-6 flex items-center gap-2.5 rounded-xl border px-4 py-3.5 text-sm font-semibold ${
+                  className={`mt-5 flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold ${
                     guest.rsvp_status === "ATTENDING"
                       ? "border-emerald-200 bg-[#EAF3EC] text-[#3B6448]"
                       : guest.rsvp_status === "DECLINED"
@@ -306,11 +306,11 @@ export default function PublicEventRsvpPage() {
                   }`}
                 >
                   {guest.rsvp_status === "ATTENDING" ? (
-                    <CheckCircle2 className="h-5 w-5 shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
                   ) : guest.rsvp_status === "DECLINED" ? (
-                    <XCircle className="h-5 w-5 shrink-0" />
+                    <XCircle className="h-4 w-4 shrink-0" />
                   ) : (
-                    <HelpCircle className="h-5 w-5 shrink-0" />
+                    <HelpCircle className="h-4 w-4 shrink-0" />
                   )}
                   <span>
                     {guest.rsvp_status === "ATTENDING"
@@ -322,9 +322,9 @@ export default function PublicEventRsvpPage() {
                 </div>
               )}
 
-              <div className="mt-7 space-y-5 border-t border-[#EAE3D6] pt-7 dark:border-[#242429]">
+              <div className="mt-6 space-y-4 border-t border-[#EAE3D6] pt-6 dark:border-[#242429]">
                 <div>
-                  <label className="mb-2 block text-sm font-semibold">
+                  <label className="mb-1.5 block text-xs font-semibold">
                     {tr("Note for Host (Optional)")}
                   </label>
                   <input
@@ -332,20 +332,20 @@ export default function PublicEventRsvpPage() {
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder={tr("e.g. Dietary needs, fasting food, or arrival time")}
-                    className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-4 py-3 text-sm focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#1E1A16]"
+                    className="w-full rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#1E1A16]"
                   />
                 </div>
 
                 <div>
-                  <p className="mb-3 text-sm font-semibold text-[#736B5E] dark:text-[#A1A1AA]">
+                  <p className="mb-2.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Will you be coming?")}
                   </p>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <button
                       type="button"
                       disabled={submitting}
                       onClick={() => handleRespond("ATTENDING")}
-                      className={`cursor-pointer flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold transition ${
+                      className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-xs font-semibold transition ${
                         guest.rsvp_status === "ATTENDING"
                           ? "bg-[#4A7C59] text-white shadow-sm"
                           : "border border-[#4A7C59]/40 bg-[#EAF3EC] text-[#3B6448] hover:bg-[#DCEDE0]"
@@ -359,7 +359,7 @@ export default function PublicEventRsvpPage() {
                       type="button"
                       disabled={submitting}
                       onClick={() => handleRespond("TENTATIVE")}
-                      className={`cursor-pointer flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold transition ${
+                      className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-xs font-semibold transition ${
                         guest.rsvp_status === "TENTATIVE"
                           ? "bg-[#C18B58] text-white shadow-sm"
                           : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
@@ -373,7 +373,7 @@ export default function PublicEventRsvpPage() {
                       type="button"
                       disabled={submitting}
                       onClick={() => handleRespond("DECLINED")}
-                      className={`cursor-pointer flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold transition ${
+                      className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-xs font-semibold transition ${
                         guest.rsvp_status === "DECLINED"
                           ? "bg-[#9A3B3B] text-white shadow-sm"
                           : "border border-red-200 bg-red-50 text-[#9A3B3B] hover:bg-red-100"
