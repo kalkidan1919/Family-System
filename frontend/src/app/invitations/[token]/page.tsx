@@ -149,7 +149,7 @@ function InvitationAcceptanceContent() {
     setErrorMsg(null);
     const [invRes, meRes] = await Promise.all([
       apiRequest<InvitationDetail>(`/api/v1/invitations/${token}`),
-      apiRequest<AuthMeUser>("/api/v1/auth/me"),
+      apiRequest<{ user?: AuthMeUser } & Partial<AuthMeUser>>("/api/v1/auth/me"),
     ]);
 
     if (!invRes.success || !invRes.data) {
@@ -172,10 +172,16 @@ function InvitationAcceptanceContent() {
       setRelativeId(inv.tree_persons_preview[0].id);
     }
 
-    if (meRes.success && meRes.data?.email) {
-      setUser(meRes.data);
-      if (!parsed.first && meRes.data.full_name) {
-        const fromUser = splitFullName(meRes.data.full_name);
+    const resolvedUser: AuthMeUser | null = meRes.data?.user?.email
+      ? meRes.data.user
+      : meRes.data?.email
+      ? (meRes.data as AuthMeUser)
+      : null;
+
+    if (meRes.success && resolvedUser?.email) {
+      setUser(resolvedUser);
+      if (!parsed.first && resolvedUser.full_name) {
+        const fromUser = splitFullName(resolvedUser.full_name);
         setFirstName(fromUser.first);
         setFatherName(fromUser.father);
         setGrandfatherName(fromUser.grandfather);
