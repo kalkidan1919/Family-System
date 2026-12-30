@@ -10,6 +10,8 @@ const backendOrigin = (() => {
   }
 })();
 
+const isLocalBackend = !backendOrigin || backendOrigin.startsWith("http://");
+
 const connectSrc = [
   "'self'",
   backendOrigin,
@@ -19,7 +21,7 @@ const connectSrc = [
   "https://api.chapa.co",
   "https://*.tile.openstreetmap.org",
   "https://nominatim.openstreetmap.org",
-  ...(!isProd ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
+  ...(!isProd || isLocalBackend ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
 ]
   .filter(Boolean)
   .join(" ");
@@ -29,25 +31,19 @@ const imgSrc = [
   "data:",
   "blob:",
   backendOrigin,
-  "https://*.onrender.com",
-  "https://*.r2.cloudflarestorage.com",
-  "https://*.supabase.co",
-  "https://*.googleusercontent.com",
-  "https://*.tile.openstreetmap.org",
-  "https://unpkg.com",
-  ...(!isProd ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
+  "https:",
+  ...(!isProd || isLocalBackend ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
 ]
   .filter(Boolean)
   .join(" ");
 
 const mediaSrc = [
   "'self'",
+  "data:",
   "blob:",
   backendOrigin,
-  "https://*.onrender.com",
-  "https://*.r2.cloudflarestorage.com",
-  "https://*.supabase.co",
-  ...(!isProd ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
+  "https:",
+  ...(!isProd || isLocalBackend ? ["http://127.0.0.1:8000", "http://localhost:8000"] : []),
 ]
   .filter(Boolean)
   .join(" ");
@@ -60,19 +56,23 @@ const cspDirectives = [
   `img-src ${imgSrc}`,
   `media-src ${mediaSrc}`,
   `connect-src ${connectSrc}`,
-  "frame-src 'self' https://accounts.google.com https://checkout.chapa.co",
+  "frame-src 'self' https://accounts.google.com https://checkout.chapa.co https://www.openstreetmap.org https://openstreetmap.org",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self' https://accounts.google.com https://checkout.chapa.co",
-  ...(isProd ? ["upgrade-insecure-requests"] : []),
+  ...(isProd && !isLocalBackend ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
-  {
-    key: "Strict-Transport-Security",
-    value: "max-age=31536000; includeSubDomains; preload",
-  },
+  ...(!isLocalBackend
+    ? [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=31536000; includeSubDomains; preload",
+        },
+      ]
+    : []),
   {
     key: "X-Content-Type-Options",
     value: "nosniff",

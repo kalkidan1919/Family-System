@@ -258,30 +258,33 @@ export default function FamilyEventsPage() {
           </div>
         </div>
 
-        {/* Category Pills */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">{tr("Filter by:")}</span>
-          {[
-            { id: "all", label: "All Types" },
-            { id: "holiday", label: "Holidays (በዓላት)" },
-            { id: "wedding", label: "Weddings (ሰርግ)" },
-            { id: "birthday", label: "Milestone Birthdays (ልደት)" },
-            { id: "reunion", label: "Reunions (መገናኛ)" },
-            { id: "graduation", label: "Graduations (ምረቃ)" },
-            { id: "memorial", label: "Memorials (መታሰቢያ)" },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                selectedCategory === cat.id
-                  ? "bg-[#C18B58] text-white"
-                  : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA] hover:border-[#C18B58]"
-              }`}
+        {/* Category Filter Dropdown */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <label
+              htmlFor="events-category-filter"
+              className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]"
             >
-              {tr(cat.label)}
-            </button>
-          ))}
+              {tr("Category:")}
+            </label>
+            <select
+              id="events-category-filter"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:outline-none"
+            >
+              <option value="all">{tr("All Event Types")}</option>
+              <option value="holiday">{tr("Holidays (በዓላት)")}</option>
+              <option value="wedding">{tr("Weddings (ሰርግ)")}</option>
+              <option value="birthday">{tr("Milestone Birthdays (ልደት)")}</option>
+              <option value="reunion">{tr("Reunions (መገናኛ)")}</option>
+              <option value="graduation">{tr("Graduations (ምረቃ)")}</option>
+              <option value="memorial">{tr("Memorials (መታሰቢያ)")}</option>
+            </select>
+          </div>
+          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+            {tr("Events coordinate upcoming gatherings, venue directions, RSVPs, and live guest QR photo feeds.")}
+          </p>
         </div>
 
         {errorMsg && (

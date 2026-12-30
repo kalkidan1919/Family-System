@@ -24,7 +24,6 @@ import {
   Users,
   ChevronDown,
   ChevronUp,
-  Layers,
   Target,
   CheckCircle2,
 } from "lucide-react";
@@ -136,7 +135,7 @@ export default function FamilyTreePage() {
   const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<"DUAL_SIDE" | "SUBTREE" | "ANCESTORS" | "DESCENDANTS" | "NETWORK">("DUAL_SIDE");
+  const [viewMode, setViewMode] = useState<"SUBTREE" | "DUAL_SIDE" | "NETWORK">("SUBTREE");
   const hasInitializedViewRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGeneration, setSelectedGeneration] = useState<number | "ALL">("ALL");
@@ -161,6 +160,8 @@ export default function FamilyTreePage() {
   const [callerPersonId, setCallerPersonId] = useState<string | null>(null);
   const [callerPendingPersonId, setCallerPendingPersonId] = useState<string | null>(null);
   const [pendingProposalsCount, setPendingProposalsCount] = useState(0);
+  const [mergeSuggestions, setMergeSuggestions] = useState<any[]>([]);
+  const [mergeBusyId, setMergeBusyId] = useState<string | null>(null);
   const [canDirectEdit, setCanDirectEdit] = useState(false);
   const [maxGeneration, setMaxGeneration] = useState(0);
   const [memberVerificationDoc, setMemberVerificationDoc] = useState<OptionalMemberDocDraft>(
@@ -305,7 +306,17 @@ export default function FamilyTreePage() {
       setLoading(true);
       const focalParam = explicitFocalId ?? focusedPersonIdRef.current;
       const qs = focalParam ? `?focal_person_id=${encodeURIComponent(focalParam)}` : "";
-      const res = await apiRequest(`/api/v1/families/by-slug/${slug}/tree/${qs}`);
+      const [res, propRes] = await Promise.all([
+        apiRequest(`/api/v1/families/by-slug/${slug}/tree/${qs}`),
+        apiRequest(`/api/v1/families/by-slug/${slug}/tree/proposals/`),
+      ]);
+      if (propRes.success && Array.isArray(propRes.data)) {
+        setMergeSuggestions(
+          propRes.data.filter(
+            (p: any) => p.status === "PENDING" && p.change_type === "MERGE_SUGGESTION"
+          )
+        );
+      }
       if (res.success && res.data) {
         const myPid: string | null = res.data.caller_person_id || null;
         setCallerPersonId(myPid);
@@ -365,9 +376,7 @@ export default function FamilyTreePage() {
 
         if (!hasInitializedViewRef.current) {
           hasInitializedViewRef.current = true;
-          if (!myPid) {
-            setViewMode("NETWORK");
-          }
+          setViewMode("SUBTREE");
         }
 
         if (!focalParam) {
@@ -1116,15 +1125,122 @@ export default function FamilyTreePage() {
         </div>
       )}
 
-      {/* 2. CONTROLS BAR: PERSPECTIVE, FOCUS SELECTOR, SEARCH, FILTERS & ZOOM */}
+      {!loading && mergeSuggestions.length > 0 && (
+        <div className="rounded-2xl border border-[#C18B58]/50 bg-[#FBF7F0] dark:bg-[#1E1913] p-4 space-y-3 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#9A6839] dark:text-[#E5B88B]">
+              <Sparkles className="w-4 h-4 text-[#C18B58]" />
+              <span>
+                {tr("Suggested Profile Merges from Invitations")} ({mergeSuggestions.length})
+              </span>
+            </div>
+            <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+              {tr("New member profiles closely match relatives already in your Family Tree.")}
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {mergeSuggestions.map((ms) => {
+              const payload = ms.payload || {};
+              const sub = payload.submitted_person || {};
+              const submittedName =
+                [sub.first_name, sub.father_name, sub.grandfather_name].filter(Boolean).join(" ") ||
+                payload.submitted_user_name ||
+                tr("Invited Relative");
+              const matchedName = payload.matched_person_name || ms.target_person_name || tr("Existing Profile");
+              const reasons: string[] = Array.isArray(payload.match_reasons) ? payload.match_reasons : [];
+              const busy = mergeBusyId === ms.id;
+
+              const decideMerge = async (action: "approve" | "reject", mode?: "MERGE" | "CREATE_SEPARATE") => {
+                setMergeBusyId(ms.id);
+                const actionRes = await apiRequest(
+                  `/api/v1/families/by-slug/${slug}/tree/proposals/${ms.id}/${action}/`,
+                  {
+                    method: "POST",
+                    body: JSON.stringify(mode ? { mode } : {}),
+                  }
+                );
+                setMergeBusyId(null);
+                if (actionRes.success) {
+                  setBanner({
+                    type: "success",
+                    text:
+                      action === "reject"
+                        ? tr("Merge suggestion dismissed.")
+                        : mode === "CREATE_SEPARATE"
+                        ? tr("Added as a separate relative on the Family Tree.")
+                        : tr("Profiles merged cleanly and user account linked!"),
+                  });
+                  await loadTree();
+                } else {
+                  setBanner({
+                    type: "error",
+                    text: actionRes.error?.message || tr("Could not process merge suggestion."),
+                  });
+                }
+              };
+
+              return (
+                <div
+                  key={ms.id}
+                  className="rounded-xl border border-[#EAE3D6] dark:border-[#2C2823] bg-white dark:bg-[#141417] p-3.5 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                      {submittedName} <span className="text-[#C18B58]">↔</span> {matchedName}{" "}
+                      {payload.confidence_score ? (
+                        <span className="ml-1 inline-flex rounded-full bg-[#C18B58]/15 px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
+                          {payload.confidence_score}% {tr("match")}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      {payload.submitted_user_email ? `${payload.submitted_user_email} · ` : ""}
+                      {reasons.length > 0 ? reasons.join(", ") : tr("Matched by name and lineage attributes")}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => decideMerge("approve", "MERGE")}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#C18B58] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                    >
+                      {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle2 className="w-3 h-3" />}
+                      {tr("Merge Profiles")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => decideMerge("approve", "CREATE_SEPARATE")}
+                      className="rounded-lg border border-[#EAE3D6] dark:border-[#242429] px-3 py-1.5 text-[11px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1D1D22] disabled:opacity-50"
+                    >
+                      {tr("Keep Separate")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => decideMerge("reject")}
+                      className="rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] hover:text-red-600 disabled:opacity-50"
+                    >
+                      {tr("Dismiss")}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 2. STREAMLINED CONTROLS BAR: 3 VIEWS, PERSPECTIVE PERSON SELECTOR, UNIFIED SEARCH & ZOOM */}
       <div className="bg-white dark:bg-[#141417] p-3.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] flex flex-wrap items-center justify-between gap-3">
-        {/* Perspective Mode Switcher */}
+        {/* Clean 3-Mode Perspective Switcher */}
         <div className="flex flex-wrap items-center rounded-lg border border-[#D5C9B8] dark:border-[#34343C] p-0.5 bg-[#F6F1E9]/60 dark:bg-[#14110E] text-xs gap-0.5">
           {[
-            { id: "DUAL_SIDE", label: tr("Dual-Side Lineage"), icon: Layers },
-            { id: "SUBTREE", label: tr("Hierarchy Subtree"), icon: Users },
-            { id: "ANCESTORS", label: tr("Ancestors"), icon: ChevronUp },
-            { id: "DESCENDANTS", label: tr("Descendants"), icon: ChevronDown },
+            { id: "SUBTREE", label: tr("Focused Tree"), icon: Users },
+            { id: "DUAL_SIDE", label: tr("Ancestors"), icon: ChevronUp },
             { id: "NETWORK", label: tr("Complete Tree"), icon: GitFork },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1134,11 +1250,10 @@ export default function FamilyTreePage() {
                 key={tab.id}
                 type="button"
                 onClick={() => {
-                  setViewMode(tab.id as any);
-                  if (tab.id === "ANCESTORS" && ancestorDepth === 0) setAncestorDepth(2);
-                  if (tab.id === "DESCENDANTS" && descendantDepth === 0) setDescendantDepth(2);
+                  setViewMode(tab.id as "SUBTREE" | "DUAL_SIDE" | "NETWORK");
+                  if (tab.id === "DUAL_SIDE" && ancestorDepth === 0) setAncestorDepth(2);
                 }}
-                className={`px-3 py-1.5 rounded-md font-semibold flex items-center space-x-1.5 transition-colors ${
+                className={`cursor-pointer px-3 py-1.5 rounded-md font-semibold flex items-center space-x-1.5 transition-colors ${
                   active
                     ? "bg-[#C18B58] text-white shadow-xs"
                     : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
@@ -1151,7 +1266,7 @@ export default function FamilyTreePage() {
           })}
         </div>
 
-        {/* Center Person Selector + Instant Disambiguated Quick Jump */}
+        {/* Selected Top-Perspective Person Selector */}
         {persons.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Target className="w-3.5 h-3.5 text-[#C18B58]" />
@@ -1163,7 +1278,7 @@ export default function FamilyTreePage() {
             >
               {persons.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {tr("Focus:")} {p.fullName}
+                  {tr("Top Person:")} {p.fullName}
                   {p.isCurrentUser ? ` (${tr("You")})` : ""}
                   {p.hasDuplicateName && p.disambiguationLabel ? ` — ${p.disambiguationLabel}` : ""}
                 </option>
@@ -1173,16 +1288,16 @@ export default function FamilyTreePage() {
               <button
                 type="button"
                 onClick={() => focusAndCenterPerson(callerPersonId)}
-                className="px-2.5 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#3D3328] text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#F6F1E9] dark:hover:bg-[#231D17] text-xs font-medium flex items-center space-x-1"
+                className="cursor-pointer px-2.5 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#3D3328] text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#F6F1E9] dark:hover:bg-[#231D17] text-xs font-medium flex items-center space-x-1"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#C18B58]" />
-                <span>{tr("Focus on me")}</span>
+                <span>{tr("Me")}</span>
               </button>
             )}
           </div>
         )}
 
-        {/* Global Search & Zoom (Available in All Perspectives) */}
+        {/* Unified Global Search & Single Zoom Control */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative w-full sm:w-56">
             <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#7A7A7A] dark:text-[#A1A1AA]" />
@@ -1201,10 +1316,10 @@ export default function FamilyTreePage() {
                     type="button"
                     onClick={() => {
                       focusAndCenterPerson(match.id);
-                      setSelectedPerson(match);
+                      setViewMode("SUBTREE");
                       setSearchQuery("");
                     }}
-                    className="w-full text-left px-3 py-2 text-xs hover:bg-[#FAF5EE] dark:hover:bg-[#231D17] flex items-center justify-between gap-2"
+                    className="cursor-pointer w-full text-left px-3 py-2 text-xs hover:bg-[#FAF5EE] dark:hover:bg-[#231D17] flex items-center justify-between gap-2"
                   >
                     <span className="font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] truncate">{match.fullName}</span>
                     <span className="text-[10px] text-[#C18B58] shrink-0">G{match.generation}</span>
@@ -1237,8 +1352,8 @@ export default function FamilyTreePage() {
           <div className="flex items-center border border-[#D5C9B8] dark:border-[#3D3328] rounded-md overflow-hidden bg-white dark:bg-[#14110E]">
             <button
               type="button"
-              onClick={() => setZoomLevel(Math.max(50, zoomLevel - 15))}
-              className="p-1.5 hover:bg-[#F6F1E9] dark:hover:bg-[#231D17] text-[#5A5A5A] dark:text-[#B9AA95]"
+              onClick={() => setZoomLevel(Math.max(55, zoomLevel - 15))}
+              className="cursor-pointer p-1.5 hover:bg-[#F6F1E9] dark:hover:bg-[#231D17] text-[#5A5A5A] dark:text-[#B9AA95]"
               title={tr("Zoom out")}
             >
               <ZoomOut className="w-3.5 h-3.5" />
@@ -1248,8 +1363,8 @@ export default function FamilyTreePage() {
             </span>
             <button
               type="button"
-              onClick={() => setZoomLevel(Math.min(150, zoomLevel + 15))}
-              className="p-1.5 hover:bg-[#F6F1E9] dark:hover:bg-[#231D17] text-[#5A5A5A] dark:text-[#B9AA95]"
+              onClick={() => setZoomLevel(Math.min(145, zoomLevel + 15))}
+              className="cursor-pointer p-1.5 hover:bg-[#F6F1E9] dark:hover:bg-[#231D17] text-[#5A5A5A] dark:text-[#B9AA95]"
               title={tr("Zoom in")}
             >
               <ZoomIn className="w-3.5 h-3.5" />
@@ -1260,7 +1375,7 @@ export default function FamilyTreePage() {
                 setZoomLevel(100);
                 if (focusedPerson?.id) focusAndCenterPerson(focusedPerson.id);
               }}
-              className="p-1.5 hover:bg-[#F6F1E9] dark:hover:bg-[#231D17] text-[#5A5A5A] dark:text-[#B9AA95] border-l border-[#D5C9B8] dark:border-[#3D3328]"
+              className="cursor-pointer p-1.5 hover:bg-[#F6F1E9] dark:hover:bg-[#231D17] text-[#5A5A5A] dark:text-[#B9AA95] border-l border-[#D5C9B8] dark:border-[#3D3328]"
               title={tr("Reset Zoom & Center")}
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -1303,13 +1418,13 @@ export default function FamilyTreePage() {
               <span>+ {tr("Add Your First Family Member")}</span>
             </button>
           </div>
-        ) : (viewMode === "DUAL_SIDE" || viewMode === "ANCESTORS" || viewMode === "DESCENDANTS") && focusedPerson ? (
+        ) : viewMode === "DUAL_SIDE" && focusedPerson ? (
           <div
             className="min-w-full transition-transform"
             style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: "top left" }}
           >
             <DualSideFamilyTreeView
-              perspective={viewMode}
+              perspective="DUAL_SIDE"
               focusedPerson={focusedPerson}
               persons={persons}
               personById={personById}
@@ -1318,7 +1433,10 @@ export default function FamilyTreePage() {
               onChangeAncestorDepth={setAncestorDepth}
               onChangeDescendantDepth={setDescendantDepth}
               onSelectPerson={selectPersonIfNotDragged}
-              onFocusPerson={(pid) => focusAndCenterPerson(pid)}
+              onFocusPerson={(pid) => {
+                focusAndCenterPerson(pid);
+                setViewMode("SUBTREE");
+              }}
               onQuickAddParent={(childId, gender) => openAddModal(childId, "PARENT_OF", gender)}
             />
           </div>
@@ -1328,7 +1446,6 @@ export default function FamilyTreePage() {
             persons={persons}
             personById={personById}
             zoomLevel={zoomLevel}
-            onZoomChange={setZoomLevel}
             onSelectPerson={selectPersonIfNotDragged}
             onFocusPerson={(pid) => focusAndCenterPerson(pid)}
           />
@@ -1407,6 +1524,10 @@ export default function FamilyTreePage() {
                               setSelectedPerson(person);
                               setShowConnectForm(false);
                             }}
+                            onFocus={() => {
+                              focusAndCenterPerson(person.id);
+                              setViewMode("SUBTREE");
+                            }}
                           />
                         </div>
                       ))}
@@ -1456,7 +1577,7 @@ export default function FamilyTreePage() {
           <div className="w-full max-w-md bg-white dark:bg-[#141417] h-full shadow-2xl border-l border-[#EAE3D6] dark:border-[#242429] flex flex-col justify-between overflow-y-auto">
             <div>
               {/* Drawer Header */}
-              <div className="p-6 bg-[#F6F1E9]/60 border-b border-[#EAE3D6] dark:border-[#242429] flex items-start justify-between">
+              <div className="p-6 bg-[#F6F1E9]/60 dark:bg-[#1A1612] border-b border-[#EAE3D6] dark:border-[#242429] flex items-start justify-between">
                 <div className="flex items-center space-x-3.5">
                   {selectedPerson.avatarUrl ? (
                     <img
@@ -1508,10 +1629,10 @@ export default function FamilyTreePage() {
                       setViewMode("SUBTREE");
                       setSelectedPerson(null);
                     }}
-                    className="py-2 px-3 rounded-md bg-[#C18B58] text-white hover:bg-[#b07d4b] font-semibold flex items-center justify-center space-x-1.5"
+                    className="cursor-pointer py-2 px-3 rounded-md bg-[#C18B58] text-white hover:bg-[#b07d4b] font-semibold flex items-center justify-center space-x-1.5"
                   >
                     <Users className="w-3.5 h-3.5" />
-                    <span>{tr("Hierarchy Below")}</span>
+                    <span>{tr("Put at Top of Tree")}</span>
                   </button>
                   <button
                     type="button"
@@ -1521,14 +1642,14 @@ export default function FamilyTreePage() {
                       setViewMode("DUAL_SIDE");
                       setSelectedPerson(null);
                     }}
-                    className="py-2 px-3 rounded-md bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/50 text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#F3E9DB] font-semibold flex items-center justify-center space-x-1.5"
+                    className="cursor-pointer py-2 px-3 rounded-md bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/50 text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#F3E9DB] font-semibold flex items-center justify-center space-x-1.5"
                   >
                     <Target className="w-3.5 h-3.5" />
-                    <span>{tr("Ancestry View")}</span>
+                    <span>{tr("View Ancestors")}</span>
                   </button>
                 </div>
 
-                <div className="space-y-2 p-3.5 bg-[#F6F1E9]/40 rounded-xl border border-[#EAE3D6] dark:border-[#242429]">
+                <div className="space-y-2 p-3.5 bg-[#F6F1E9]/40 dark:bg-[#1A1612] rounded-xl border border-[#EAE3D6] dark:border-[#242429]">
                   <div className="flex items-center justify-between">
                     <span className="text-[#5A5A5A] dark:text-[#A1A1AA] flex items-center">
                       <Calendar className="w-3.5 h-3.5 mr-1.5 text-[#C18B58]" /> Lifespan
@@ -1562,7 +1683,7 @@ export default function FamilyTreePage() {
                   <h4 className="text-[11px] uppercase font-bold tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA]">
                     {tr("Recorded Connections")}
                   </h4>
-                  <div className="p-3 bg-[#F6F1E9]/40 rounded-xl border border-[#EAE3D6] dark:border-[#242429] space-y-2">
+                  <div className="p-3 bg-[#F6F1E9]/40 dark:bg-[#1A1612] rounded-xl border border-[#EAE3D6] dark:border-[#242429] space-y-2">
                     <div>
                       <strong>{tr("Parents:")}</strong>{" "}
                       {selectedPerson.parentIds.length === 0 ? (
@@ -2983,26 +3104,19 @@ function DualSideFamilyTreeView({
                   </div>
                   <div className="flex flex-wrap gap-3">
                     {paternal.map((entry) => (
-                      <div key={entry.person.id} className="space-y-1.5">
-                        <PersonCard
-                          person={entry.person}
-                          subtitle={`${tr("Parent of")} ${entry.viaChildName}${
-                            entry.relationshipType !== "BIOLOGICAL"
-                              ? ` (${tr(entry.relationshipType.toLowerCase())})`
-                              : ""
-                          }`}
-                          isFocused={false}
-                          accentSide="PATERNAL"
-                          onSelect={() => onSelectPerson(entry.person)}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => onFocusPerson(entry.person.id)}
-                          className="text-[10px] font-semibold text-[#9C6635] hover:underline pl-1"
-                        >
-                          {tr("Focus tree on")} {entry.person.firstName} &rarr;
-                        </button>
-                      </div>
+                      <PersonCard
+                        key={entry.person.id}
+                        person={entry.person}
+                        subtitle={`${tr("Parent of")} ${entry.viaChildName}${
+                          entry.relationshipType !== "BIOLOGICAL"
+                            ? ` (${tr(entry.relationshipType.toLowerCase())})`
+                            : ""
+                        }`}
+                        isFocused={false}
+                        accentSide="PATERNAL"
+                        onSelect={() => onSelectPerson(entry.person)}
+                        onFocus={() => onFocusPerson(entry.person.id)}
+                      />
                     ))}
                     {depth === 1 && !hasFatherRecorded && (
                       <button
@@ -3031,26 +3145,19 @@ function DualSideFamilyTreeView({
                   </div>
                   <div className="flex flex-wrap gap-3">
                     {maternal.map((entry) => (
-                      <div key={entry.person.id} className="space-y-1.5">
-                        <PersonCard
-                          person={entry.person}
-                          subtitle={`${tr("Parent of")} ${entry.viaChildName}${
-                            entry.relationshipType !== "BIOLOGICAL"
-                              ? ` (${tr(entry.relationshipType.toLowerCase())})`
-                              : ""
-                          }`}
-                          isFocused={false}
-                          accentSide="MATERNAL"
-                          onSelect={() => onSelectPerson(entry.person)}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => onFocusPerson(entry.person.id)}
-                          className="text-[10px] font-semibold text-[#2E6F64] hover:underline pl-1"
-                        >
-                          {tr("Focus tree on")} {entry.person.firstName} &rarr;
-                        </button>
-                      </div>
+                      <PersonCard
+                        key={entry.person.id}
+                        person={entry.person}
+                        subtitle={`${tr("Parent of")} ${entry.viaChildName}${
+                          entry.relationshipType !== "BIOLOGICAL"
+                            ? ` (${tr(entry.relationshipType.toLowerCase())})`
+                            : ""
+                        }`}
+                        isFocused={false}
+                        accentSide="MATERNAL"
+                        onSelect={() => onSelectPerson(entry.person)}
+                        onFocus={() => onFocusPerson(entry.person.id)}
+                      />
                     ))}
                     {depth === 1 && !hasMotherRecorded && (
                       <button
@@ -3074,23 +3181,16 @@ function DualSideFamilyTreeView({
               {centerEntries.length > 0 && (
                 <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#1A1612] border border-[#EAE3D6] dark:border-[#342B22] flex flex-wrap gap-3">
                   {centerEntries.map((entry) => (
-                    <div key={entry.person.id} className="space-y-1.5">
-                      <PersonCard
-                        person={entry.person}
-                        subtitle={`${
-                          entry.side === "BOTH" ? `${tr("Both Sides")} · ` : ""
-                        }${tr("Parent of")} ${entry.viaChildName}`}
-                        isFocused={false}
-                        onSelect={() => onSelectPerson(entry.person)}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => onFocusPerson(entry.person.id)}
-                        className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
-                      >
-                        {tr("Focus tree on")} {entry.person.firstName} &rarr;
-                      </button>
-                    </div>
+                    <PersonCard
+                      key={entry.person.id}
+                      person={entry.person}
+                      subtitle={`${
+                        entry.side === "BOTH" ? `${tr("Both Sides")} · ` : ""
+                      }${tr("Parent of")} ${entry.viaChildName}`}
+                      isFocused={false}
+                      onSelect={() => onSelectPerson(entry.person)}
+                      onFocus={() => onFocusPerson(entry.person.id)}
+                    />
                   ))}
                 </div>
               )}
@@ -3132,25 +3232,18 @@ function DualSideFamilyTreeView({
                 {partners.map((pt) => {
                   const ptMeta = focusedPerson.partners.find((x) => x.person_id === pt.id);
                   return (
-                    <div key={pt.id} className="space-y-1">
-                      <PersonCard
-                        person={pt}
-                        subtitle={
-                          ptMeta
-                            ? `${tr("Partner")} (${tr(ptMeta.relationship_type.toLowerCase())})`
-                            : tr("Partner / Spouse")
-                        }
-                        isFocused={false}
-                        onSelect={() => onSelectPerson(pt)}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => onFocusPerson(pt.id)}
-                        className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
-                      >
-                        {tr("Focus tree on")} {pt.firstName} &rarr;
-                      </button>
-                    </div>
+                    <PersonCard
+                      key={pt.id}
+                      person={pt}
+                      subtitle={
+                        ptMeta
+                          ? `${tr("Partner")} (${tr(ptMeta.relationship_type.toLowerCase())})`
+                          : tr("Partner / Spouse")
+                      }
+                      isFocused={false}
+                      onSelect={() => onSelectPerson(pt)}
+                      onFocus={() => onFocusPerson(pt.id)}
+                    />
                   );
                 })}
               </div>
@@ -3164,21 +3257,14 @@ function DualSideFamilyTreeView({
               </p>
               <div className="flex flex-wrap gap-3">
                 {siblingsWithKind.map(({ person: sib, label }) => (
-                  <div key={sib.id} className="space-y-1">
-                    <PersonCard
-                      person={sib}
-                      subtitle={label}
-                      isFocused={false}
-                      onSelect={() => onSelectPerson(sib)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => onFocusPerson(sib.id)}
-                      className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
-                    >
-                      {tr("Focus tree on")} {sib.firstName} &rarr;
-                    </button>
-                  </div>
+                  <PersonCard
+                    key={sib.id}
+                    person={sib}
+                    subtitle={label}
+                    isFocused={false}
+                    onSelect={() => onSelectPerson(sib)}
+                    onFocus={() => onFocusPerson(sib.id)}
+                  />
                 ))}
               </div>
             </div>
@@ -3190,21 +3276,14 @@ function DualSideFamilyTreeView({
               </p>
               <div className="flex flex-wrap gap-3">
                 {extendedWithKind.map(({ person: extP, label }) => (
-                  <div key={extP.id} className="space-y-1">
-                    <PersonCard
-                      person={extP}
-                      subtitle={label}
-                      isFocused={false}
-                      onSelect={() => onSelectPerson(extP)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => onFocusPerson(extP.id)}
-                      className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
-                    >
-                      {tr("Focus tree on")} {extP.firstName} &rarr;
-                    </button>
-                  </div>
+                  <PersonCard
+                    key={extP.id}
+                    person={extP}
+                    subtitle={label}
+                    isFocused={false}
+                    onSelect={() => onSelectPerson(extP)}
+                    onFocus={() => onFocusPerson(extP.id)}
+                  />
                 ))}
               </div>
             </div>
@@ -3256,25 +3335,18 @@ function DualSideFamilyTreeView({
                 </div>
                 <div className="flex flex-wrap gap-4">
                   {list.map((child) => (
-                    <div key={child.id} className="space-y-1">
-                      <PersonCard
-                        person={child}
-                        subtitle={
-                          child.parentNames.length > 0
-                            ? `${tr("Parents:")} ${child.parentNames.join(" & ")}`
-                            : tr("Descendant")
-                        }
-                        isFocused={false}
-                        onSelect={() => onSelectPerson(child)}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => onFocusPerson(child.id)}
-                        className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
-                      >
-                        {tr("Focus tree on")} {child.firstName} &rarr;
-                      </button>
-                    </div>
+                    <PersonCard
+                      key={child.id}
+                      person={child}
+                      subtitle={
+                        child.parentNames.length > 0
+                          ? `${tr("Parents:")} ${child.parentNames.join(" & ")}`
+                          : tr("Descendant")
+                      }
+                      isFocused={false}
+                      onSelect={() => onSelectPerson(child)}
+                      onFocus={() => onFocusPerson(child.id)}
+                    />
                   ))}
                 </div>
               </div>
@@ -3300,27 +3372,20 @@ function DualSideFamilyTreeView({
           </p>
           <div className="flex flex-wrap gap-4">
             {otherUnconnectedPersons.map((p) => (
-              <div key={p.id} className="space-y-1">
-                <PersonCard
-                  person={p}
-                  subtitle={
-                    p.parentNames.length > 0
-                      ? `${tr("Parents:")} ${p.parentNames.join(" & ")}`
-                      : p.childIds.length > 0
-                      ? `${p.childIds.length} ${p.childIds.length > 1 ? tr("recorded children") : tr("recorded child")}`
-                      : tr("Parents & branch links not recorded yet")
-                  }
-                  isFocused={false}
-                  onSelect={() => onSelectPerson(p)}
-                />
-                <button
-                  type="button"
-                  onClick={() => onFocusPerson(p.id)}
-                  className="text-[10px] font-semibold text-[#C18B58] hover:underline pl-1"
-                >
-                  {tr("Focus tree on")} {p.firstName} &rarr;
-                </button>
-              </div>
+              <PersonCard
+                key={p.id}
+                person={p}
+                subtitle={
+                  p.parentNames.length > 0
+                    ? `${tr("Parents:")} ${p.parentNames.join(" & ")}`
+                    : p.childIds.length > 0
+                    ? `${p.childIds.length} ${p.childIds.length > 1 ? tr("recorded children") : tr("recorded child")}`
+                    : tr("Parents & branch links not recorded yet")
+                }
+                isFocused={false}
+                onSelect={() => onSelectPerson(p)}
+                onFocus={() => onFocusPerson(p.id)}
+              />
             ))}
           </div>
         </div>
@@ -3334,7 +3399,6 @@ function SubtreeHierarchyView({
   persons,
   personById,
   zoomLevel,
-  onZoomChange,
   onSelectPerson,
   onFocusPerson,
 }: {
@@ -3342,60 +3406,78 @@ function SubtreeHierarchyView({
   persons: PersonNode[];
   personById: Record<string, PersonNode>;
   zoomLevel: number;
-  onZoomChange: (next: number) => void;
   onSelectPerson: (p: PersonNode) => void;
   onFocusPerson: (pid: string) => void;
 }) {
   const { tr } = useLanguage();
   const [maxDepth, setMaxDepth] = useState<number>(999);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
-  const [subtreeFilter, setSubtreeFilter] = useState("");
 
-  // Build ancestor breadcrumb up to the earliest recorded ancestor
-  const breadcrumbTrail = useMemo(() => {
-    const trail: PersonNode[] = [rootPerson];
-    const visited = new Set<string>([rootPerson.id]);
-    let curr: PersonNode | undefined = rootPerson;
-    let guard = 0;
-    while (curr && guard < 30) {
-      guard += 1;
-      const parentList: PersonNode[] = curr.parentIds
-        .map((pid: string) => personById[pid])
-        .filter((p): p is PersonNode => Boolean(p && !visited.has(p.id)));
-      if (parentList.length === 0) break;
-      const nextAncestor: PersonNode =
-        parentList.find((p: PersonNode) => p.gender === "MALE") || parentList[0];
-      visited.add(nextAncestor.id);
-      trail.unshift(nextAncestor);
-      curr = nextAncestor;
+  // Immediate perspective relatives connected above or sideways to the top focal person
+  const topPerspectiveContext = useMemo(() => {
+    const parents = rootPerson.parentIds
+      .map((pid) => personById[pid])
+      .filter((p): p is PersonNode => Boolean(p))
+      .map((p) => ({
+        person: p,
+        relation:
+          p.gender === "MALE" ? tr("Father") : p.gender === "FEMALE" ? tr("Mother") : tr("Parent"),
+      }));
+
+    const siblings: { person: PersonNode; relation: string }[] = [];
+    const seenSibIds = new Set<string>([rootPerson.id]);
+    if (rootPerson.parentIds.length > 0) {
+      const parentSet = new Set(rootPerson.parentIds);
+      for (const p of persons) {
+        if (seenSibIds.has(p.id)) continue;
+        if (p.parentIds.some((pid) => parentSet.has(pid))) {
+          seenSibIds.add(p.id);
+          siblings.push({
+            person: p,
+            relation:
+              p.gender === "MALE"
+                ? tr("Brother")
+                : p.gender === "FEMALE"
+                ? tr("Sister")
+                : tr("Sibling"),
+          });
+        }
+      }
     }
-    return trail;
-  }, [rootPerson, personById]);
 
-  const filterMatches = useMemo(() => {
-    const q = subtreeFilter.trim().toLowerCase();
-    if (!q) return [];
-    return persons
-      .filter((p) =>
-        [
-          p.fullName,
-          p.amharicName,
-          p.motherName,
-          p.spouseSummary,
-          p.birthPlace,
-          p.disambiguationLabel,
-        ]
-          .filter(Boolean)
-          .some((v) => String(v).toLowerCase().includes(q))
-      )
-      .slice(0, 8);
-  }, [persons, subtreeFilter]);
+    const unclesAunts: { person: PersonNode; relation: string }[] = [];
+    const parentIdSet = new Set(rootPerson.parentIds);
+    const seenUaIds = new Set<string>([rootPerson.id, ...rootPerson.parentIds]);
+    for (const parent of parents.map((x) => x.person)) {
+      for (const gpId of parent.parentIds) {
+        const gp = personById[gpId];
+        if (!gp) continue;
+        for (const uaId of gp.childIds) {
+          if (parentIdSet.has(uaId) || seenUaIds.has(uaId)) continue;
+          const ua = personById[uaId];
+          if (!ua) continue;
+          seenUaIds.add(uaId);
+          unclesAunts.push({
+            person: ua,
+            relation:
+              ua.gender === "MALE"
+                ? tr("Uncle")
+                : ua.gender === "FEMALE"
+                ? tr("Aunt")
+                : tr("Relative"),
+          });
+        }
+      }
+    }
+
+    return { parents, siblings, unclesAunts };
+  }, [rootPerson, persons, personById, tr]);
 
   const toggleCollapse = (pid: string) => {
     setCollapsedIds((prev) => ({ ...prev, [pid]: !prev[pid] }));
   };
 
-  // Count total unique descendants below root
+  // Count total unique descendants below top person
   const totalDescendants = useMemo(() => {
     const seen = new Set<string>([rootPerson.id]);
     const queue: string[] = [rootPerson.id];
@@ -3413,11 +3495,43 @@ function SubtreeHierarchyView({
     return seen.size - 1;
   }, [rootPerson.id, personById]);
 
+  const getPerspectiveSubtitle = (node: PersonNode, depth: number) => {
+    if (depth === 1) {
+      return node.isCurrentUser ? tr("You · Top Perspective") : tr("Selected · Top Perspective");
+    }
+    if (depth === 2) {
+      return node.gender === "MALE"
+        ? `${tr("Son of")} ${rootPerson.firstName}`
+        : node.gender === "FEMALE"
+        ? `${tr("Daughter of")} ${rootPerson.firstName}`
+        : `${tr("Child of")} ${rootPerson.firstName}`;
+    }
+    if (depth === 3) {
+      return node.gender === "MALE"
+        ? `${tr("Grandson of")} ${rootPerson.firstName}`
+        : node.gender === "FEMALE"
+        ? `${tr("Granddaughter of")} ${rootPerson.firstName}`
+        : `${tr("Grandchild of")} ${rootPerson.firstName}`;
+    }
+    if (depth === 4) {
+      return node.gender === "MALE"
+        ? tr("Great-Grandson")
+        : node.gender === "FEMALE"
+        ? tr("Great-Granddaughter")
+        : tr("Great-Grandchild");
+    }
+    return `${tr("Descendant")} (+${depth - 1} ${tr("Gen")})`;
+  };
+
   const renderBranch = (node: PersonNode, depth: number, lineageVisited: Set<string>): React.ReactNode => {
     const children = node.childIds
       .map((cid) => personById[cid])
       .filter((c): c is PersonNode => Boolean(c && !lineageVisited.has(c.id)))
-      .sort((a, b) => (a.birthYear === "Unknown" ? 9999 : Number(a.birthYear)) - (b.birthYear === "Unknown" ? 9999 : Number(b.birthYear)));
+      .sort(
+        (a, b) =>
+          (a.birthYear === "Unknown" ? 9999 : Number(a.birthYear)) -
+          (b.birthYear === "Unknown" ? 9999 : Number(b.birthYear))
+      );
 
     const partners = node.partnerIds
       .map((pid) => personById[pid])
@@ -3434,7 +3548,7 @@ function SubtreeHierarchyView({
       <div key={`${node.id}-${depth}`} className="flex flex-col items-center">
         {/* Node + Partner Pair */}
         <div
-          className={`flex items-center gap-2 p-2 rounded-2xl transition-colors ${
+          className={`flex items-center gap-2.5 p-2 rounded-2xl transition-colors ${
             isRoot
               ? "bg-[#FAF5EE] dark:bg-[#241E17] border-2 border-[#C18B58]/60 shadow-sm"
               : "bg-transparent"
@@ -3443,66 +3557,55 @@ function SubtreeHierarchyView({
           <div className="space-y-1">
             <PersonCard
               person={node}
-              subtitle={
-                isRoot
-                  ? tr("Subtree Root (Level 1)")
-                  : `${tr("Tier")} ${depth} · ${children.length} ${children.length === 1 ? tr("child") : tr("children")}`
-              }
+              subtitle={getPerspectiveSubtitle(node, depth)}
               isFocused={isRoot}
               accentSide={node.relativeSide === "MATERNAL" ? "MATERNAL" : "PATERNAL"}
               onSelect={() => onSelectPerson(node)}
+              onFocus={!isRoot ? () => onFocusPerson(node.id) : undefined}
             />
-            <div className="flex items-center justify-between px-1 text-[10px]">
-              {!isRoot ? (
-                <button
-                  type="button"
-                  onClick={() => onFocusPerson(node.id)}
-                  className="font-semibold text-[#C18B58] hover:underline"
-                >
-                  {tr("View hierarchy below")} &darr;
-                </button>
-              ) : (
-                <span className="font-semibold text-[#9C6635]">
-                  {totalDescendants} {totalDescendants === 1 ? tr("descendant below") : tr("descendants below")}
-                </span>
-              )}
-              {hasChildren && depth < maxDepth && (
-                <button
-                  type="button"
-                  onClick={() => toggleCollapse(node.id)}
-                  className="px-2 py-0.5 rounded-full bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58] hover:text-[#2B2B2B] font-semibold"
-                >
-                  {isCollapsed ? `+ ${children.length}` : tr("Collapse")}
-                </button>
-              )}
-            </div>
+            {(isRoot || (hasChildren && depth < maxDepth)) && (
+              <div className="flex items-center justify-between px-1 text-[10px]">
+                {isRoot ? (
+                  <span className="font-semibold text-[#9C6635] dark:text-[#E4BD88]">
+                    {totalDescendants}{" "}
+                    {totalDescendants === 1 ? tr("descendant below") : tr("descendants below")}
+                  </span>
+                ) : (
+                  <span className="text-[#7A7A7A] dark:text-[#A1A1AA]">
+                    {children.length} {children.length === 1 ? tr("child") : tr("children")}
+                  </span>
+                )}
+                {hasChildren && depth < maxDepth && (
+                  <button
+                    type="button"
+                    onClick={() => toggleCollapse(node.id)}
+                    className="cursor-pointer px-2 py-0.5 rounded-full bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] font-semibold"
+                  >
+                    {isCollapsed ? `+ ${children.length}` : tr("Collapse")}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {partners.length > 0 && (
             <>
               <div className="flex flex-col items-center px-1">
                 <div className="w-6 border-t-2 border-dashed border-[#C18B58]/60" />
-                <span className="text-[9px] font-semibold text-[#9C6635] mt-0.5">{tr("Spouse")}</span>
+                <span className="text-[9px] font-semibold text-[#9C6635] dark:text-[#E4BD88] mt-0.5">
+                  {tr("Spouse")}
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 {partners.slice(0, 2).map((partner) => (
-                  <div key={partner.id} className="space-y-1">
-                    <PersonCard
-                      person={partner}
-                      subtitle={
-                        partner.parentsSummary || `${tr("Partner of")} ${node.firstName}`
-                      }
-                      isFocused={false}
-                      onSelect={() => onSelectPerson(partner)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => onFocusPerson(partner.id)}
-                      className="text-[10px] font-semibold text-[#2E6F64] hover:underline pl-1"
-                    >
-                      {tr("Switch root to")} {partner.firstName}
-                    </button>
-                  </div>
+                  <PersonCard
+                    key={partner.id}
+                    person={partner}
+                    subtitle={isRoot ? tr("Spouse / Partner") : `${tr("Partner of")} ${node.firstName}`}
+                    isFocused={false}
+                    onSelect={() => onSelectPerson(partner)}
+                    onFocus={() => onFocusPerson(partner.id)}
+                  />
                 ))}
               </div>
             </>
@@ -3512,10 +3615,7 @@ function SubtreeHierarchyView({
         {/* Children Connectors & Sub-Branches */}
         {hasChildren && !isCollapsed && (
           <div className="flex flex-col items-center">
-            {/* Vertical trunk down from parent/couple */}
             <div className="w-[2px] h-7 bg-[#C18B58]/70" />
-
-            {/* Child branches row */}
             <div className="relative flex items-start justify-center gap-6 pt-6">
               {children.length > 1 && (
                 <div
@@ -3525,7 +3625,6 @@ function SubtreeHierarchyView({
               )}
               {children.map((child) => (
                 <div key={child.id} className="relative flex flex-col items-center">
-                  {/* Vertical drop stem from horizontal connector bar */}
                   <div className="w-[2px] h-6 bg-[#C18B58]/70 -mt-6 mb-1" />
                   {renderBranch(child, depth + 1, nextVisited)}
                 </div>
@@ -3537,125 +3636,89 @@ function SubtreeHierarchyView({
     );
   };
 
+  const hasContextChips =
+    topPerspectiveContext.parents.length > 0 ||
+    topPerspectiveContext.siblings.length > 0 ||
+    topPerspectiveContext.unclesAunts.length > 0;
+
   return (
-    <div className="space-y-6">
-      {/* Subtree Header Bar: Search Jump + Breadcrumb + Depth & Zoom */}
-      <div className="p-4 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] space-y-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#7A7A7A] dark:text-[#A1A1AA]" />
-            <input
-              type="text"
-              value={subtreeFilter}
-              onChange={(e) => setSubtreeFilter(e.target.value)}
-              placeholder={tr("Jump to any relative (name, mother, spouse, birthplace)...")}
-              className="w-full pl-8 pr-3 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-[11px] font-semibold text-[#5A5A5A] dark:text-[#A1A1AA]">
-              {tr("Levels shown:")}
-            </label>
-            <select
-              value={maxDepth}
-              onChange={(e) => setMaxDepth(Number(e.target.value))}
-              className="px-2 py-1 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
-            >
-              <option value={999}>{tr("All Generations")}</option>
-              <option value={2}>2 {tr("Levels")}</option>
-              <option value={3}>3 {tr("Levels")}</option>
-              <option value={4}>4 {tr("Levels")}</option>
-              <option value={5}>5 {tr("Levels")}</option>
-              <option value={7}>7 {tr("Levels")}</option>
-              <option value={10}>10 {tr("Levels")}</option>
-            </select>
-
-            <div className="flex items-center border border-[#D5C9B8] dark:border-[#34343C] rounded-md overflow-hidden bg-white dark:bg-[#141417]">
-              <button
-                type="button"
-                onClick={() => onZoomChange(Math.max(60, zoomLevel - 10))}
-                className="p-1.5 hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] text-[#5A5A5A] dark:text-[#A1A1AA]"
-                title={tr("Zoom out")}
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-              <span className="px-2 text-[11px] font-mono text-[#2B2B2B] dark:text-[#FAFAFA] border-x border-[#D5C9B8] dark:border-[#34343C]">
-                {zoomLevel}%
+    <div className="space-y-5">
+      {/* Compact Top Perspective Bar: Immediate Parents/Siblings/Uncles & Depth Only (No Duplicate Search/Zoom) */}
+      <div className="px-4 py-3 rounded-xl bg-[#FAF5EE]/80 dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#2E261E] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {hasContextChips ? (
+            <>
+              <span className="text-[11px] font-semibold text-[#7A7A7A] dark:text-[#A1A1AA] mr-1">
+                {tr("From")} {rootPerson.firstName}:
               </span>
-              <button
-                type="button"
-                onClick={() => onZoomChange(Math.min(130, zoomLevel + 10))}
-                className="p-1.5 hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] text-[#5A5A5A] dark:text-[#A1A1AA]"
-                title={tr("Zoom in")}
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {Object.values(collapsedIds).some(Boolean) && (
-              <button
-                type="button"
-                onClick={() => setCollapsedIds({})}
-                className="px-2.5 py-1 rounded border border-[#C18B58] bg-white dark:bg-[#141417] text-[#9C6635] font-semibold hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22]"
-              >
-                {tr("Expand All")}
-              </button>
-            )}
-          </div>
+              {topPerspectiveContext.parents.map(({ person, relation }) => (
+                <button
+                  key={person.id}
+                  type="button"
+                  onClick={() => onFocusPerson(person.id)}
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-white dark:bg-[#141417] border border-[#C18B58]/40 px-2.5 py-1 text-[11px] hover:border-[#C18B58] transition-colors"
+                >
+                  <span className="text-[#C18B58] font-semibold">{relation}:</span>
+                  <span className="font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{person.firstName}</span>
+                </button>
+              ))}
+              {topPerspectiveContext.siblings.slice(0, 4).map(({ person, relation }) => (
+                <button
+                  key={person.id}
+                  type="button"
+                  onClick={() => onFocusPerson(person.id)}
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#34343C] px-2.5 py-1 text-[11px] hover:border-[#C18B58] transition-colors"
+                >
+                  <span className="text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">{relation}:</span>
+                  <span className="font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{person.firstName}</span>
+                </button>
+              ))}
+              {topPerspectiveContext.unclesAunts.slice(0, 4).map(({ person, relation }) => (
+                <button
+                  key={person.id}
+                  type="button"
+                  onClick={() => onFocusPerson(person.id)}
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#34343C] px-2.5 py-1 text-[11px] hover:border-[#C18B58] transition-colors"
+                >
+                  <span className="text-[#2E6F64] dark:text-[#66B2A3] font-semibold">{relation}:</span>
+                  <span className="font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">{person.firstName}</span>
+                </button>
+              ))}
+            </>
+          ) : (
+            <span className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+              {tr("Showing hierarchy from")} <strong className="text-[#2B2B2B] dark:text-[#FAFAFA]">{rootPerson.fullName}</strong> {tr("at the top")}
+            </span>
+          )}
         </div>
 
-        {/* Disambiguated Quick Jump Results */}
-        {subtreeFilter.trim() && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {filterMatches.length === 0 ? (
-              <span className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
-                {tr("No matching relative found in this workspace.")}
-              </span>
-            ) : (
-              filterMatches.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    onFocusPerson(m.id);
-                    setSubtreeFilter("");
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] hover:border-[#C18B58] text-left"
-                >
-                  <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] block">{m.fullName}</span>
-                  {m.disambiguationLabel && (
-                    <span className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA] block">{m.disambiguationLabel}</span>
-                  )}
-                </button>
-              ))
-            )}
-          </div>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          <select
+            value={maxDepth}
+            onChange={(e) => setMaxDepth(Number(e.target.value))}
+            aria-label={tr("Levels shown:")}
+            className="px-2.5 py-1 rounded-md border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA]"
+          >
+            <option value={999}>{tr("All Generations")}</option>
+            <option value={2}>2 {tr("Levels")}</option>
+            <option value={3}>3 {tr("Levels")}</option>
+            <option value={4}>4 {tr("Levels")}</option>
+            <option value={5}>5 {tr("Levels")}</option>
+          </select>
 
-        {/* Ancestor Breadcrumb Path */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] pt-1 border-t border-[#EAE3D6] dark:border-[#242429]">
-          <span className="font-semibold text-[#7A7A7A] dark:text-[#A1A1AA] mr-1">{tr("Lineage Path:")}</span>
-          {breadcrumbTrail.map((anc, idx) => (
-            <span key={anc.id} className="inline-flex items-center gap-1.5">
-              {idx > 0 && <span className="text-[#C18B58]">&rarr;</span>}
-              <button
-                type="button"
-                onClick={() => onFocusPerson(anc.id)}
-                className={`px-2 py-0.5 rounded-full border ${
-                  anc.id === rootPerson.id
-                    ? "bg-[#C18B58] text-white border-[#C18B58] font-semibold"
-                    : "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58]"
-                }`}
-              >
-                {anc.fullName}
-              </button>
-            </span>
-          ))}
+          {Object.values(collapsedIds).some(Boolean) && (
+            <button
+              type="button"
+              onClick={() => setCollapsedIds({})}
+              className="cursor-pointer px-2.5 py-1 rounded-md border border-[#C18B58] bg-white dark:bg-[#141417] text-[#9C6635] dark:text-[#E4BD88] font-semibold hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22]"
+            >
+              {tr("Expand All")}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Connected Top-Down Hierarchy Tree Canvas (single smooth pan/zoom viewport without nested scroll clipping) */}
+      {/* Connected Top-Down Hierarchy Tree Canvas */}
       <div className="pb-6">
         <div
           className="w-max min-w-full flex flex-col items-center py-4 transition-transform"
@@ -3674,12 +3737,14 @@ function PersonCard({
   isFocused,
   accentSide,
   onSelect,
+  onFocus,
 }: {
   person: PersonNode;
   subtitle: string;
   isFocused: boolean;
   accentSide?: "PATERNAL" | "MATERNAL";
   onSelect: () => void;
+  onFocus?: () => void;
 }) {
   const { tr } = useLanguage();
   const borderClass = isFocused
@@ -3688,13 +3753,27 @@ function PersonCard({
     ? "border-[#C18B58]/50"
     : accentSide === "MATERNAL"
     ? "border-[#2E6F64]/50"
-    : "border-[#EAE3D6]";
+    : "border-[#EAE3D6] dark:border-[#2B2B33]";
 
   return (
     <div
       onClick={onSelect}
       className={`p-4 rounded-xl border bg-white dark:bg-[#141417] cursor-pointer transition-all duration-200 min-w-[215px] max-w-[255px] shadow-[0_2px_8px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)] hover:-translate-y-0.5 relative group ${borderClass}`}
     >
+      {onFocus && !isFocused && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onFocus();
+          }}
+          title={tr("Put at top of tree")}
+          aria-label={tr("Put at top of tree")}
+          className="cursor-pointer absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/40 text-[#C18B58] flex items-center justify-center opacity-75 md:opacity-0 md:group-hover:opacity-100 hover:bg-[#C18B58] hover:text-white transition-all"
+        >
+          <Target className="w-3 h-3" />
+        </button>
+      )}
       <div className="flex items-center space-x-3 mb-2.5">
         {person.avatarUrl ? (
           <img
@@ -3711,7 +3790,7 @@ function PersonCard({
             {person.firstName.charAt(0)}
           </div>
         )}
-        <div className="overflow-hidden">
+        <div className="overflow-hidden pr-4">
           <h4 className="font-serif font-bold text-sm text-[#2B2B2B] dark:text-[#FAFAFA] truncate group-hover:text-[#C18B58] transition-colors">
             {person.fullName}
           </h4>

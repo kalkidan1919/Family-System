@@ -269,7 +269,7 @@ export default function FamilyMemoriesVaultPage() {
               {t("memories.title", "Family Memory Vault")}
             </h1>
             <p className="mt-1 text-sm text-[#736B5E] dark:text-[#B9AA95]">
-              {t("memories.subtitle", "Preserve cherished photos, videos, and audio recordings across generations.")}
+              {t("memories.subtitle", "Permanent multi-generational family archive—photos, official documents, elders' audio & videos preserved across eras (separate from upcoming event planning).")}
             </p>
           </div>
 

@@ -62,6 +62,8 @@ class FamilyChatMessageSerializer(serializers.ModelSerializer):
             'attachment_size',
             'reply_to_id',
             'reply_preview',
+            'is_pinned',
+            'reactions',
             'is_deleted',
             'created_at',
             'edited_at',
@@ -109,6 +111,8 @@ class FamilyChatGroupSerializer(serializers.ModelSerializer):
     created_by_name = serializers.SerializerMethodField()
     my_role = serializers.SerializerMethodField()
     is_group_admin = serializers.SerializerMethodField()
+    is_joined = serializers.SerializerMethodField()
+    can_add_members = serializers.SerializerMethodField()
     member_count = serializers.SerializerMethodField()
     unread_count = serializers.SerializerMethodField()
     last_message = serializers.SerializerMethodField()
@@ -119,11 +123,14 @@ class FamilyChatGroupSerializer(serializers.ModelSerializer):
             'id',
             'name',
             'description',
+            'visibility',
             'is_default',
             'created_by_id',
             'created_by_name',
             'my_role',
             'is_group_admin',
+            'is_joined',
+            'can_add_members',
             'member_count',
             'unread_count',
             'last_message',
@@ -144,7 +151,17 @@ class FamilyChatGroupSerializer(serializers.ModelSerializer):
 
     def get_is_group_admin(self, obj):
         m = self._my_membership(obj)
-        return bool(m and m.role == FamilyChatMember.MemberRole.ADMIN)
+        request = self.context.get('request')
+        uid = getattr(getattr(request, 'user', None), 'id', None) if request else None
+        return bool((m and m.role == FamilyChatMember.MemberRole.ADMIN) or (uid and obj.created_by_id == uid))
+
+    def get_is_joined(self, obj):
+        return bool(self._my_membership(obj))
+
+    def get_can_add_members(self, obj):
+        if obj.visibility == FamilyChatGroup.Visibility.PUBLIC:
+            return True
+        return self.get_is_group_admin(obj)
 
     def get_member_count(self, obj):
         return obj.members.count()

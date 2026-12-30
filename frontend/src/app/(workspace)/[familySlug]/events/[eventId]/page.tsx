@@ -343,7 +343,7 @@ export default function EventDetailsPage() {
             href={`/${slug}/events/${eventData.slug || eventId}/stream`}
             className="inline-flex items-center gap-1.5 py-3.5 text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           >
-            <span>{tr("Memory Stream")} ({eventMemories.length})</span>
+            <span>{tr("Guest Photo Stream")} ({eventMemories.length})</span>
             {(pendingGuestUploads.length > 0 || (eventData.pending_memories_count || 0) > 0) && (
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                 {pendingGuestUploads.length || eventData.pending_memories_count} {tr("pending")}
@@ -438,10 +438,10 @@ export default function EventDetailsPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                    {tr("Event Photos & Guest Uploads")} ({eventMemories.length})
+                    {tr("Event Guest Photos")} ({eventMemories.length})
                   </h2>
                   <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                    {tr("Photos uploaded by family members or scanned via the Event QR Portal")}
+                    {tr("Photos shared for this gathering via the Event QR Portal—separate from your multi-generational Family Memory Vault.")}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

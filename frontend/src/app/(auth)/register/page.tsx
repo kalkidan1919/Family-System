@@ -40,6 +40,10 @@ export default function RegisterPage() {
     if (emailParam) {
       setEmail((prev) => prev || emailParam);
     }
+    const nameParam = params.get("name");
+    if (nameParam) {
+      setFullName((prev) => prev || nameParam);
+    }
     apiRequest("/api/v1/platform-admin/status/").then((res) => {
       if (res.success && res.data && res.data.allow_registrations === false) {
         setRegistrationsDisabled(true);

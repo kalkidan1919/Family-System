@@ -133,6 +133,7 @@ class InviteMemberSerializer(serializers.Serializer):
     }
 
     email = serializers.EmailField(max_length=320)
+    phone_number = serializers.CharField(max_length=32, required=False, allow_blank=True, default='')
     role = serializers.CharField(default=FamilyRole.SystemRole.VIEWER)
     full_name = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
     kinship = serializers.CharField(max_length=120, required=False, allow_blank=True, default='')
@@ -163,7 +164,7 @@ class FamilyInvitationListSerializer(serializers.ModelSerializer):
     class Meta:
         model = FamilyInvitation
         fields = [
-            'id', 'email', 'invitee_name', 'kinship_relation', 'kinship_focal_person',
+            'id', 'email', 'phone_number', 'invitee_name', 'kinship_relation', 'kinship_focal_person',
             'kinship_focal_person_name', 'role_name', 'role_code', 'invited_by_name',
             'status', 'expires_at', 'email_delivered_at', 'created_at', 'is_steward_nomination',
         ]
@@ -176,19 +177,22 @@ class FamilyInvitationListSerializer(serializers.ModelSerializer):
 
 class InvitationDetailSerializer(serializers.ModelSerializer):
     family_name = serializers.CharField(source='family.name', read_only=True)
+    family_slug = serializers.CharField(source='family.slug', read_only=True)
     origin_city = serializers.CharField(source='family.origin_city', read_only=True)
     origin_country = serializers.CharField(source='family.origin_country', read_only=True)
     role_name = serializers.CharField(source='role.name', read_only=True)
     inviter_name = serializers.CharField(source='invited_by.full_name', read_only=True)
     kinship_focal_person_name = serializers.SerializerMethodField()
     has_account = serializers.SerializerMethodField()
+    tree_persons_preview = serializers.SerializerMethodField()
 
     class Meta:
         model = FamilyInvitation
         fields = [
-            'id', 'email', 'invitee_name', 'kinship_relation', 'kinship_focal_person_name',
-            'personal_message', 'family_name', 'origin_city', 'origin_country',
-            'role_name', 'inviter_name', 'status', 'expires_at', 'has_account',
+            'id', 'email', 'phone_number', 'invitee_name', 'kinship_relation',
+            'kinship_focal_person_id', 'kinship_focal_person_name',
+            'personal_message', 'family_name', 'family_slug', 'origin_city', 'origin_country',
+            'role_name', 'inviter_name', 'status', 'expires_at', 'has_account', 'tree_persons_preview',
         ]
 
     def get_kinship_focal_person_name(self, obj):
@@ -200,6 +204,19 @@ class InvitationDetailSerializer(serializers.ModelSerializer):
             deleted_at__isnull=True,
             status=User.AccountStatus.ACTIVE,
         ).exists()
+
+    def get_tree_persons_preview(self, obj):
+        from apps.genealogy.models import Person
+        persons = Person.objects.filter(family=obj.family).order_by('generation_level', 'first_name')[:100]
+        return [
+            {
+                'id': str(p.id),
+                'full_name': p.full_name,
+                'gender': p.gender,
+                'generation_level': p.generation_level,
+            }
+            for p in persons
+        ]
 
 
 class FamilyJoinRequestSerializer(serializers.ModelSerializer):

@@ -9,6 +9,10 @@ class FamilyChatGroup(models.Model):
     Telegram-style common group chat inside a Family Workspace.
     Workspace creators automatically become ADMIN of the default Family Circle group.
     """
+    class Visibility(models.TextChoices):
+        PUBLIC = 'PUBLIC', _('Public')
+        PRIVATE = 'PRIVATE', _('Private')
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     family = models.ForeignKey(
         'families.Family',
@@ -17,6 +21,12 @@ class FamilyChatGroup(models.Model):
     )
     name = models.CharField(max_length=120, default='Family Circle')
     description = models.TextField(blank=True, default='')
+    visibility = models.CharField(
+        max_length=15,
+        choices=Visibility.choices,
+        default=Visibility.PUBLIC,
+        db_index=True,
+    )
     is_default = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True, db_index=True)
     created_by = models.ForeignKey(
@@ -124,6 +134,8 @@ class FamilyChatMessage(models.Model):
         blank=True,
         related_name='replies',
     )
+    is_pinned = models.BooleanField(default=False, db_index=True)
+    reactions = models.JSONField(default=dict, blank=True)
     is_deleted = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     edited_at = models.DateTimeField(null=True, blank=True)

@@ -6,14 +6,20 @@ export const BACKEND_URL =
 export function resolveMediaUrl(rawUrl?: string | null): string {
   const val = (rawUrl || "").trim();
   if (!val) return "";
-  if (/^https?:\/\//i.test(val) || val.startsWith("blob:")) {
+  if (val.startsWith("blob:") || val.startsWith("data:")) {
     return val;
   }
-  if (val.startsWith("/") && !val.startsWith("//") && !val.startsWith("/\\") && BACKEND_URL) {
-    return `${BACKEND_URL.replace(/\/$/, "")}${val}`;
+  const normalizedLocal = val.replace(/^https?:\/\/(127\.0\.0\.1|localhost):8000(\/api\/)/i, "$2");
+  if (/^https?:\/\//i.test(normalizedLocal)) {
+    return normalizedLocal;
   }
-  if (val.startsWith("/") && !val.startsWith("//") && !val.startsWith("/\\")) {
-    return val;
+  const cleanRel = normalizedLocal.startsWith("assets/") ? `/${normalizedLocal}` : normalizedLocal;
+  if (cleanRel.startsWith("/") && !cleanRel.startsWith("//") && !cleanRel.startsWith("/\\") && BACKEND_URL) {
+    if (cleanRel.startsWith("/assets/")) return cleanRel;
+    return `${BACKEND_URL.replace(/\/$/, "")}${cleanRel}`;
+  }
+  if (cleanRel.startsWith("/") && !cleanRel.startsWith("//") && !cleanRel.startsWith("/\\")) {
+    return cleanRel;
   }
   return "";
 }

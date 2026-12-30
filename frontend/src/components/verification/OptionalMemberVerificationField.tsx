@@ -96,38 +96,23 @@ export function OptionalMemberVerificationField({
             {tr("Documents are stored in isolated private storage and reviewed only by compliance admins—never visible to other members or the public.")}
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                {tr("Document Type")}
-              </label>
-              <select
-                value={value.documentType}
-                onChange={(e) => onChange({ ...value, documentType: e.target.value })}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs text-[#2B2B2B] dark:text-[#FAFAFA]"
-              >
-                <option value="BIRTH_CERTIFICATE">{tr("Birth Certificate")}</option>
-                <option value="MARRIAGE_CERTIFICATE">{tr("Marriage Certificate")}</option>
-                <option value="NATIONAL_ID_FAYDA">{tr("National ID / Fayda")}</option>
-                <option value="KEBELE_ID">{tr("Kebele ID")}</option>
-                <option value="PASSPORT">{tr("Passport")}</option>
-                <option value="DEATH_CERTIFICATE">{tr("Death Certificate")}</option>
-                <option value="OTHER_OFFICIAL">{tr("Other Official Document")}</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                {tr("Last 4 Digits (Optional)")}
-              </label>
-              <input
-                type="text"
-                maxLength={8}
-                value={value.documentNumberLast4}
-                onChange={(e) => onChange({ ...value, documentNumberLast4: e.target.value })}
-                placeholder="e.g. 4821"
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs text-[#2B2B2B] dark:text-[#FAFAFA]"
-              />
-            </div>
+          <div>
+            <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
+              {tr("Document Type")}
+            </label>
+            <select
+              value={value.documentType}
+              onChange={(e) => onChange({ ...value, documentType: e.target.value })}
+              className="w-full px-2.5 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs text-[#2B2B2B] dark:text-[#FAFAFA]"
+            >
+              <option value="BIRTH_CERTIFICATE">{tr("Birth Certificate")}</option>
+              <option value="MARRIAGE_CERTIFICATE">{tr("Marriage Certificate")}</option>
+              <option value="NATIONAL_ID_FAYDA">{tr("National ID / Fayda")}</option>
+              <option value="KEBELE_ID">{tr("Kebele ID")}</option>
+              <option value="PASSPORT">{tr("Passport")}</option>
+              <option value="DEATH_CERTIFICATE">{tr("Death Certificate")}</option>
+              <option value="OTHER_OFFICIAL">{tr("Other Official Document")}</option>
+            </select>
           </div>
 
           <div>

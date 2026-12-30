@@ -24,6 +24,7 @@ export default function InviteMemberPage() {
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [kinship, setKinship] = useState("Cousin");
   const [focalPersonId, setFocalPersonId] = useState<string>("");
   const [treePersons, setTreePersons] = useState<{ id: string; full_name: string }[]>([]);
@@ -37,9 +38,12 @@ export default function InviteMemberPage() {
 
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [smsCopied, setSmsCopied] = useState(false);
   const [sentSuccess, setSentSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [generatedInviteLink, setGeneratedInviteLink] = useState("");
+  const [smsPreviewText, setSmsPreviewText] = useState("");
+  const [smsDispatched, setSmsDispatched] = useState(false);
 
   const inviteLink = generatedInviteLink;
 
@@ -76,6 +80,7 @@ export default function InviteMemberPage() {
       method: "POST",
       body: JSON.stringify({
         email,
+        phone_number: phoneNumber.trim(),
         role,
         full_name: fullName,
         kinship,
@@ -102,6 +107,10 @@ export default function InviteMemberPage() {
       }
       if (res.data.invitation_token && typeof window !== "undefined") {
         setGeneratedInviteLink(`${window.location.origin}/invitations/${res.data.invitation_token}`);
+      }
+      if (res.data.sms_status?.sms_text) {
+        setSmsPreviewText(res.data.sms_status.sms_text);
+        setSmsDispatched(Boolean(res.data.sms_status.sent));
       }
       setSentSuccess(true);
     } else {
@@ -158,12 +167,44 @@ export default function InviteMemberPage() {
             </div>
           )}
 
+          {smsPreviewText && (
+            <div className="max-w-md mx-auto p-3.5 bg-[#FAF5EE] dark:bg-[#231D17] rounded-xl border border-[#EAE3D6] dark:border-[#3A2F22] text-left space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#C18B58]">
+                  {smsDispatched ? tr("SMS Notice Sent") : tr("SMS Notice Text (Check Email Reminder)")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(smsPreviewText);
+                    setSmsCopied(true);
+                    setTimeout(() => setSmsCopied(false), 2000);
+                  }}
+                  className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                >
+                  {smsCopied ? tr("Copied!") : tr("Copy SMS")}
+                </button>
+              </div>
+              <p className="text-[11px] text-[#4D4740] dark:text-[#D4D4DC] leading-relaxed">{smsPreviewText}</p>
+              {phoneNumber.trim() && (
+                <a
+                  href={`sms:${encodeURIComponent(phoneNumber.trim())}?body=${encodeURIComponent(smsPreviewText)}`}
+                  className="inline-block text-[11px] font-semibold text-[#C18B58] hover:underline"
+                >
+                  {tr("Send via Phone SMS App")} &rarr;
+                </a>
+              )}
+            </div>
+          )}
+
           <div className="pt-4 flex justify-center space-x-3">
             <button
               onClick={() => {
                 setSentSuccess(false);
                 setEmail("");
                 setFullName("");
+                setPhoneNumber("");
+                setSmsPreviewText("");
                 setGeneratedInviteLink("");
               }}
               className="px-4 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]"
@@ -199,11 +240,11 @@ export default function InviteMemberPage() {
           )}
 
           <form onSubmit={handleSendInvite} className="space-y-5">
-            {/* Full Name & Email */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Full Name, Email & Phone Number */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                  {tr("Full Name")}
+                  {tr("Full Name")} *
                 </label>
                 <input
                   type="text"
@@ -217,7 +258,7 @@ export default function InviteMemberPage() {
 
               <div>
                 <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                  {tr("Email Address")}
+                  {tr("Email Address")} *
                 </label>
                 <input
                   type="email"
@@ -225,6 +266,20 @@ export default function InviteMemberPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={tr("hana@example.com")}
+                  className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
+                  {tr("Phone Number")} *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="+251 911 234 567"
                   className="w-full px-3.5 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-1 focus:ring-[#C18B58]"
                 />
               </div>
@@ -287,13 +342,12 @@ export default function InviteMemberPage() {
               </div>
               {showRoleComparison && (
                 <div className="mb-3 rounded-lg border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] space-y-1">
-                  <p><strong>{tr("Admin:")}</strong> {tr("Invites members, moderates uploads, approves tree proposals, manages events & workspace settings (no billing/steward transfer).")}</p>
-                  <p><strong>{tr("Editor:")}</strong> {tr("Adds/edits people & relationships (subject to tree approval setting), publishes stories, and uploads memories/photos.")}</p>
-                  <p><strong>{tr("Reviewer:")}</strong> {tr("Views archive and reviews/approves proposed tree changes; cannot edit settings or delete archive records.")}</p>
-                  <p><strong>{tr("Viewer:")}</strong> {tr("Read-only access to the family tree, stories, memories, albums, and events.")}</p>
+                  <p><strong>{tr("Admin:")}</strong> {tr("Invites members, moderates uploads, approves tree proposals/merges, manages events, private chat groups & settings.")}</p>
+                  <p><strong>{tr("Editor:")}</strong> {tr("Adds/edits people & relationships, publishes stories, uploads memories, creates events, and chats in Family Groups.")}</p>
+                  <p><strong>{tr("Viewer / Member:")}</strong> {tr("Read-only access to tree/heritage/memories, plus participates and creates groups in Family Group Chat.")}</p>
                 </div>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label
                   onClick={() => setRole("FAMILY_ADMIN")}
                   className={`p-3 rounded-lg border cursor-pointer transition-all ${
@@ -313,7 +367,7 @@ export default function InviteMemberPage() {
                     />
                   </div>
                   <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
-                    {tr("Can invite members, approve tree edits, moderate uploads, and manage events.")}
+                    {tr("Invites members, approves tree edits, manages private groups, and updates settings.")}
                   </p>
                 </label>
 
@@ -336,30 +390,7 @@ export default function InviteMemberPage() {
                     />
                   </div>
                   <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
-                    {tr("Can add persons, propose relationships, write stories, and upload photos.")}
-                  </p>
-                </label>
-
-                <label
-                  onClick={() => setRole("FAMILY_REVIEWER")}
-                  className={`p-3 rounded-lg border cursor-pointer transition-all ${
-                    role === "FAMILY_REVIEWER"
-                      ? "border-[#C18B58] bg-[#F6F1E9]/60 shadow-xs"
-                      : "border-[#D5C9B8] dark:border-[#34343C] hover:bg-[#F6F1E9]/30"
-                  }`}
-                >
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Reviewer")}</span>
-                    <input
-                      type="radio"
-                      name="role"
-                      checked={role === "FAMILY_REVIEWER"}
-                      onChange={() => setRole("FAMILY_REVIEWER")}
-                      className="text-[#C18B58]"
-                    />
-                  </div>
-                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
-                    {tr("Can view the family archive and verify or approve proposed genealogy edits.")}
+                    {tr("Adds/edits persons, writes stories, creates events, uploads photos, and chats.")}
                   </p>
                 </label>
 
@@ -382,7 +413,7 @@ export default function InviteMemberPage() {
                     />
                   </div>
                   <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
-                    {tr("Read-only access to view the family tree and memory albums.")}
+                    {tr("Views tree, heritage, and memories, and participates in Family Group Chat.")}
                   </p>
                 </label>
               </div>

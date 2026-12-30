@@ -1,7 +1,10 @@
+import logging
+import os
 import secrets
 import hashlib
 from datetime import timedelta
 from urllib.parse import quote
+import requests
 from django.conf import settings
 from django.utils import timezone
 from django.utils.html import escape
@@ -9,6 +12,8 @@ from django.db import transaction
 from apps.families.models import Family, FamilyRole, FamilyMembership, FamilyInvitation
 from apps.accounts.models import User
 from apps.accounts.services import _deliver_email
+
+logger = logging.getLogger(__name__)
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode('utf-8')).hexdigest()
@@ -98,6 +103,7 @@ def create_family_invitation(
     inviter: User,
     email: str,
     role_code: str,
+    phone_number: str = '',
     invitee_name: str = '',
     kinship_relation: str = '',
     kinship_focal_person_id=None,
@@ -143,6 +149,7 @@ def create_family_invitation(
     invitation = FamilyInvitation.objects.create(
         family=family,
         email=normalized_email,
+        phone_number=(phone_number or '').strip(),
         invitee_name=(invitee_name or '').strip(),
         kinship_relation=(kinship_relation or '').strip(),
         kinship_focal_person=focal_person,
@@ -199,9 +206,12 @@ def send_family_invitation_email(
     kinship: str = '',
     personal_message: str = '',
 ) -> None:
-    """Sends a real family workspace invitation email with a secure acceptance link."""
+    """Sends a real family workspace invitation email with Accept, Decline, and Visit KinKeep links."""
     frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
-    invitation_link = f"{frontend_url}/invitations/{quote(raw_token)}"
+    encoded_token = quote(raw_token)
+    invitation_link = f"{frontend_url}/invitations/{encoded_token}"
+    accept_link = f"{invitation_link}?action=accept"
+    decline_link = f"{invitation_link}?action=decline"
 
     inviter_name = invitation.invited_by.full_name if invitation.invited_by else "A family member"
     family_name = invitation.family.name
@@ -237,8 +247,13 @@ def send_family_invitation_email(
         f"Hello {greeting_name},\n\n"
         f"{inviter_name} has invited you to join the \"{family_name}\" family space on KinKeep as {role_name}.\n\n"
         f"{extra_text}"
-        f"Open the link below to view and accept your invitation:\n"
-        f"{invitation_link}\n\n"
+        f"Accept Invitation (registers or signs you in, then opens your relative profile form):\n"
+        f"{accept_link}\n\n"
+        f"Decline Invitation:\n"
+        f"{decline_link}\n\n"
+        f"Visit KinKeep Website:\n"
+        f"{frontend_url}\n\n"
+        f"Or review the full invitation link: {invitation_link}\n"
         f"This invitation expires in 7 days.\n"
     )
 
@@ -247,6 +262,9 @@ def send_family_invitation_email(
     safe_family = escape(family_name)
     safe_role = escape(role_name)
     safe_link = escape(invitation_link)
+    safe_accept = escape(accept_link)
+    safe_decline = escape(decline_link)
+    safe_home = escape(frontend_url)
     note_html = ""
     if effective_msg:
         note_html = (
@@ -257,23 +275,77 @@ def send_family_invitation_email(
     kinship_html = f"<p><strong>Kinship Relation:</strong> {escape(kinship_display)}</p>" if kinship_display else ""
 
     html_body = (
-        f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 540px; margin: 0 auto; padding: 24px;\">"
+        f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 560px; margin: 0 auto; padding: 24px;\">"
         f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">You're invited to {safe_family}</h2>"
         f"<p>Hello {safe_greeting},</p>"
         f"<p><strong>{safe_inviter}</strong> has invited you to join the <strong>{safe_family}</strong> "
         f"family workspace on KinKeep with the role <strong>{safe_role}</strong>.</p>"
         f"{kinship_html}"
         f"{note_html}"
-        f"<p style=\"margin: 24px 0;\">"
-        f"<a href=\"{safe_link}\" style=\"display: inline-block; padding: 12px 24px; background: #C18B58; "
-        f"color: #FFFFFF; text-decoration: none; border-radius: 6px; font-weight: 600;\">View & Accept Invitation</a>"
-        f"</p>"
-        f"<p style=\"font-size: 12px; color: #7A7A7A;\">If the button does not open, copy this link: {safe_link}</p>"
+        f"<div style=\"margin: 24px 0;\">"
+        f"<a href=\"{safe_accept}\" style=\"display: inline-block; padding: 12px 22px; background: #C18B58; "
+        f"color: #FFFFFF; text-decoration: none; border-radius: 6px; font-weight: 600; margin-right: 10px;\">Accept Invitation</a>"
+        f"<a href=\"{safe_decline}\" style=\"display: inline-block; padding: 11px 18px; border: 1px solid #D5C9B8; "
+        f"color: #7A3E3E; text-decoration: none; border-radius: 6px; font-weight: 600; margin-right: 10px;\">Decline</a>"
+        f"<a href=\"{safe_home}\" style=\"display: inline-block; padding: 11px 18px; background: #F6F1E9; "
+        f"color: #2B2B2B; text-decoration: none; border-radius: 6px; font-weight: 600;\">Visit KinKeep</a>"
+        f"</div>"
+        f"<p style=\"font-size: 12px; color: #7A7A7A;\">Invitation link: <a href=\"{safe_link}\" style=\"color: #C18B58;\">{safe_link}</a></p>"
         f"<p style=\"font-size: 12px; color: #7A7A7A;\">This invitation expires in 7 days.</p>"
         f"</div>"
     )
 
     _deliver_email(invitation.email, subject, text_body, html_body)
+
+
+def send_invitation_sms(invitation: FamilyInvitation, raw_token: str = '') -> dict:
+    """
+    Formats and optionally dispatches an SMS notice telling the invited relative to check their email.
+    Supports AfroMessage (AFROMESSAGE_TOKEN + AFROMESSAGE_SENDER_ID) or generic webhook (SMS_WEBHOOK_URL).
+    """
+    phone = (invitation.phone_number or '').strip()
+    inviter_name = (invitation.invited_by.full_name or invitation.invited_by.email) if invitation.invited_by else "Your family"
+    invitee_name = (invitation.invitee_name or '').strip() or "there"
+    sms_text = (
+        f"Selam {invitee_name}, {inviter_name} invited you to join the \"{invitation.family.name}\" "
+        f"family workspace on KinKeep. Please check your email ({invitation.email}) to review and accept the invitation."
+    )
+    if not phone:
+        return {"sent": False, "channel": "none", "sms_text": sms_text}
+
+    webhook_url = (os.getenv('SMS_WEBHOOK_URL') or '').strip()
+    afro_token = (os.getenv('AFROMESSAGE_TOKEN') or '').strip()
+    if afro_token:
+        try:
+            resp = requests.post(
+                "https://api.afromessage.com/api/send",
+                headers={"Authorization": f"Bearer {afro_token}", "Content-Type": "application/json"},
+                json={
+                    "to": phone,
+                    "message": sms_text,
+                    "sender": os.getenv('AFROMESSAGE_SENDER_ID', 'KinKeep'),
+                },
+                timeout=6,
+            )
+            if resp.ok:
+                return {"sent": True, "channel": "afromessage", "sms_text": sms_text}
+        except Exception as exc:
+            logger.warning("AfroMessage SMS dispatch failed for %s: %s", phone, exc)
+
+    if webhook_url:
+        try:
+            resp = requests.post(
+                webhook_url,
+                json={"to": phone, "message": sms_text},
+                timeout=6,
+            )
+            if resp.ok:
+                return {"sent": True, "channel": "webhook", "sms_text": sms_text}
+        except Exception as exc:
+            logger.warning("Webhook SMS dispatch failed for %s: %s", phone, exc)
+
+    logger.info("SMS invitation preview prepared for %s (%s): %s", phone, invitation.email, sms_text)
+    return {"sent": False, "channel": "preview", "sms_text": sms_text}
 
 class InvitationEmailMismatchError(ValueError):
     """Raised when the signed-in user's email does not match the invitation's recipient email."""
@@ -322,6 +394,12 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
     invitation.status = FamilyInvitation.InvitationStatus.ACCEPTED
     invitation.save(update_fields=['status'])
 
+    if invitation.phone_number and not (user.phone_number or '').strip():
+        candidate_phone = invitation.phone_number.strip()[:32]
+        if candidate_phone and not User.objects.filter(phone_number=candidate_phone).exclude(id=user.id).exists():
+            user.phone_number = candidate_phone
+            user.save(update_fields=['phone_number'])
+
     from apps.families.legacy_services import attach_invited_user_to_pending_nomination
     attach_invited_user_to_pending_nomination(invitation=invitation, user=user)
 
@@ -342,3 +420,154 @@ def accept_family_invitation(raw_token: str, user: User) -> FamilyMembership:
     )
 
     return membership
+
+
+@transaction.atomic
+def accept_family_invitation_with_profile(
+    raw_token: str,
+    user: User,
+    profile_data: dict | None = None,
+) -> tuple[FamilyMembership, dict]:
+    """
+    Accepts a family invitation and optionally processes the invited member's relative profile:
+    - Runs duplicate matching against existing Family Tree persons.
+    - If a likely match exists (score >= 55), creates a MERGE_SUGGESTION proposal for Family Tree review.
+    - Otherwise, automatically creates the Person in the Family Tree, links their User account,
+      and applies any requested relationship link.
+    """
+    membership = accept_family_invitation(raw_token, user)
+    family = membership.family
+
+    raw_profile = dict(profile_data or {})
+    first_name = (raw_profile.get('first_name') or '').strip()
+    if not first_name:
+        return membership, {"tree_outcome": "NONE"}
+
+    import datetime as _dt
+    from apps.genealogy.models import Person, PersonAccountLink, PendingTreeChange
+    from apps.genealogy.serializers import CreatePersonSerializer
+    from apps.genealogy.services import detect_potential_duplicates, recompute_family_generations
+    from apps.genealogy.views import _apply_bundled_relationships, _json_safe, _validate_bundled_relationships
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_family_members
+
+    # Derive birth_year cleanly from birth_date when omitted
+    birth_year = raw_profile.get('birth_year')
+    birth_date = raw_profile.get('birth_date') or None
+    if isinstance(birth_year, str):
+        birth_year = int(birth_year) if birth_year.strip().isdigit() else None
+    if birth_date and not birth_year:
+        try:
+            birth_year = _dt.date.fromisoformat(str(birth_date)[:10]).year
+        except ValueError:
+            birth_date = None
+
+    person_input = {
+        'first_name': first_name,
+        'father_name': (raw_profile.get('father_name') or '').strip(),
+        'grandfather_name': (raw_profile.get('grandfather_name') or '').strip(),
+        'amharic_name': (raw_profile.get('amharic_name') or '').strip(),
+        'aliases': (raw_profile.get('aliases') or '').strip(),
+        'nickname': (raw_profile.get('nickname') or '').strip(),
+        'maiden_name': (raw_profile.get('maiden_name') or '').strip(),
+        'gender': (raw_profile.get('gender') or 'UNKNOWN').upper(),
+        'is_living': raw_profile.get('is_living', True),
+        'birth_date': birth_date,
+        'birth_year': birth_year,
+        'birth_date_is_approximate': bool(raw_profile.get('birth_date_is_approximate', False)),
+        'birth_place': (raw_profile.get('birth_place') or '').strip(),
+        'cultural_titles': (raw_profile.get('cultural_titles') or '').strip(),
+        'biography': (raw_profile.get('biography') or '').strip(),
+        'avatar_url': (raw_profile.get('avatar_url') or '').strip(),
+    }
+
+    p_ser = CreatePersonSerializer(data=person_input)
+    p_ser.is_valid(raise_exception=True)
+
+    raw_rels = raw_profile.get('relationships') or []
+    if not raw_rels and raw_profile.get('relative_id') and raw_profile.get('relation_kind'):
+        raw_rels = [{
+            'relative_id': raw_profile.get('relative_id'),
+            'relation_kind': str(raw_profile.get('relation_kind')).upper(),
+            'relationship_type': (raw_profile.get('relationship_type') or '').upper(),
+            'lineage_side': (raw_profile.get('lineage_side') or '').upper(),
+            'explanation': (raw_profile.get('explanation') or '').strip(),
+        }]
+
+    normalized_rels = _validate_bundled_relationships(family, raw_rels) if raw_rels else []
+
+    parent_ids = [
+        str(r['relative_id'])
+        for r in normalized_rels
+        if r.get('relation_kind') == 'CHILD_OF' and r.get('relative_id')
+    ]
+    dup_query = dict(p_ser.validated_data)
+    if parent_ids:
+        dup_query['parent_ids'] = parent_ids
+
+    candidates = detect_potential_duplicates(dup_query, family.id)
+    strong_matches = [c for c in candidates if int(c.get('confidence_score') or 0) >= 55]
+
+    if strong_matches:
+        top = strong_matches[0]
+        matched_person = Person.objects.filter(id=top['id'], family=family).first()
+        proposal = PendingTreeChange.objects.create(
+            family=family,
+            proposed_by=user,
+            change_type=PendingTreeChange.ChangeType.MERGE_SUGGESTION,
+            target_person=matched_person,
+            payload=_json_safe({
+                "matched_person_id": str(top['id']),
+                "matched_person_name": top.get('full_name', ''),
+                "confidence_score": top.get('confidence_score', 0),
+                "match_reasons": top.get('match_reasons', []),
+                "submitted_person": p_ser.validated_data,
+                "submitted_relationships": normalized_rels,
+                "submitted_user_id": str(user.id),
+                "submitted_user_name": user.full_name or user.email,
+                "submitted_user_email": user.email,
+            }),
+            status=PendingTreeChange.Status.PENDING,
+        )
+        notify_family_members(
+            family=family,
+            title="Tree Match Suggested for New Member",
+            description=(
+                f"{user.full_name or user.email} joined and closely matches existing relative "
+                f"{top.get('full_name', '')} ({top.get('confidence_score', 0)}% match). Review to merge on the Family Tree."
+            ),
+            category=Notification.Category.TREE,
+            actor=user,
+            action_url=f"/{family.slug}/tree",
+            role_codes=[FamilyRole.SystemRole.OWNER, FamilyRole.SystemRole.ADMIN, FamilyRole.SystemRole.LEGACY_STEWARD],
+            exclude_user_id=user.id,
+        )
+        return membership, {
+            "tree_outcome": "MERGE_SUGGESTED",
+            "merge_proposal_id": str(proposal.id),
+            "matched_person_id": str(top['id']),
+            "matched_person_name": top.get('full_name', ''),
+            "confidence_score": top.get('confidence_score', 0),
+            "match_reasons": top.get('match_reasons', []),
+        }
+
+    created_person = p_ser.save(family=family, created_by=user)
+    if normalized_rels:
+        _apply_bundled_relationships(family, created_person, normalized_rels, actor=user)
+    else:
+        recompute_family_generations(family.id)
+
+    if not PersonAccountLink.objects.filter(family=family, user=user).exists():
+        PersonAccountLink.objects.create(
+            family=family,
+            person=created_person,
+            user=user,
+            is_verified=True,
+            verified_at=timezone.now(),
+        )
+
+    return membership, {
+        "tree_outcome": "AUTO_ADDED",
+        "person_id": str(created_person.id),
+        "person_name": created_person.full_name,
+    }

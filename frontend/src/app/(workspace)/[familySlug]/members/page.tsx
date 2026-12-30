@@ -319,10 +319,8 @@ export default function FamilyMembersPage() {
             >
               <option value="ALL">{tr("All Roles")}</option>
               <option value="OWNER">{tr("Owner")}</option>
-              <option value="STEWARD">{tr("Legacy Steward")}</option>
               <option value="ADMIN">{tr("Admin")}</option>
               <option value="EDITOR">{tr("Editor")}</option>
-              <option value="REVIEWER">{tr("Reviewer")}</option>
               <option value="VIEWER">{tr("Viewer")}</option>
             </select>
           </div>
@@ -560,7 +558,6 @@ export default function FamilyMembersPage() {
                       className="px-2.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#1A1A1F] text-xs text-[#2B2B2B] dark:text-[#FAFAFA]"
                     >
                       <option value="FAMILY_VIEWER">{tr("Member / Viewer")}</option>
-                      <option value="FAMILY_REVIEWER">{tr("Reviewer")}</option>
                       <option value="FAMILY_EDITOR">{tr("Editor")}</option>
                       <option value="FAMILY_ADMIN">{tr("Admin")}</option>
                     </select>

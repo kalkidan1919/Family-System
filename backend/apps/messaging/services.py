@@ -92,12 +92,17 @@ def create_family_chat_group(
     creator,
     name: str,
     description: str = '',
+    visibility: str = FamilyChatGroup.Visibility.PUBLIC,
     initial_user_ids=None,
 ) -> FamilyChatGroup:
+    vis = str(visibility or FamilyChatGroup.Visibility.PUBLIC).upper()
+    if vis not in (FamilyChatGroup.Visibility.PUBLIC, FamilyChatGroup.Visibility.PRIVATE):
+        vis = FamilyChatGroup.Visibility.PUBLIC
     group = FamilyChatGroup.objects.create(
         family=family,
         name=(name or '').strip() or 'Family Circle',
         description=(description or '').strip(),
+        visibility=vis,
         is_default=False,
         created_by=creator,
     )

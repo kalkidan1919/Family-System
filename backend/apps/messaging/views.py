@@ -50,7 +50,11 @@ def _get_group_membership(group: FamilyChatGroup, user):
 
 
 def _can_admin_group(group: FamilyChatGroup, family_membership: FamilyMembership, user) -> bool:
-    return is_group_admin_user(group, user) or is_steward_equivalent(family_membership)
+    return (
+        group.created_by_id == getattr(user, 'id', None)
+        or is_group_admin_user(group, user)
+        or is_steward_equivalent(family_membership)
+    )
 
 
 def _build_family_roster_payload(family: Family) -> list[dict]:
@@ -76,9 +80,8 @@ class ChatGroupListCreateView(APIView):
 
     def get(self, request, id=None, slug=None):
         """
-        Lists common/custom family chat groups the caller belongs to.
-        Auto-initializes the default 'Family Circle' group on first access so the workspace creator
-        is automatically Group Admin.
+        Lists common/custom family chat groups the caller belongs to plus any discoverable PUBLIC groups
+        in the family workspace. Everyone in the family can create groups.
         """
         family = request.family
         ensure_default_family_chat_group(family, actor=request.user)
@@ -91,12 +94,16 @@ class ChatGroupListCreateView(APIView):
 
         my_member_map = {str(m.group_id): m for m in my_memberships}
         groups = [m.group for m in my_memberships]
-        groups.sort(key=lambda g: (not g.is_default, g.created_at))
 
-        can_create_group = (
-            is_family_manager(request.family_membership)
-            or any(m.role == FamilyChatMember.MemberRole.ADMIN for m in my_memberships)
-        )
+        public_unjoined = FamilyChatGroup.objects.filter(
+            family=family,
+            is_active=True,
+            visibility=FamilyChatGroup.Visibility.PUBLIC,
+        ).exclude(id__in=[g.id for g in groups]).select_related('created_by')
+        groups.extend(list(public_unjoined))
+        groups.sort(key=lambda g: (not g.is_default, str(g.id) not in my_member_map, g.created_at))
+
+        can_create_group = True
 
         serializer = FamilyChatGroupSerializer(
             groups,
@@ -112,24 +119,8 @@ class ChatGroupListCreateView(APIView):
         )
 
     def post(self, request, id=None, slug=None):
-        """Creates a new family chat group and assigns the creator as Group Admin."""
+        """Creates a new public or private family chat group and assigns the creator as Group Admin."""
         family = request.family
-        has_any_group_admin = FamilyChatMember.objects.filter(
-            group__family=family,
-            user=request.user,
-            role=FamilyChatMember.MemberRole.ADMIN,
-        ).exists()
-        if not (is_family_manager(request.family_membership) or has_any_group_admin):
-            return Response(
-                {
-                    "success": False,
-                    "error": {
-                        "code": "FORBIDDEN",
-                        "message": "Only the Family Owner, Family Admin, or a Group Admin can create a group chat.",
-                    },
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
 
         name = str(request.data.get('name') or '').strip()
         if not name:
@@ -144,6 +135,10 @@ class ChatGroupListCreateView(APIView):
             )
 
         description = str(request.data.get('description') or '').strip()[:500]
+        visibility = str(request.data.get('visibility') or FamilyChatGroup.Visibility.PUBLIC).strip().upper()
+        if visibility not in (FamilyChatGroup.Visibility.PUBLIC, FamilyChatGroup.Visibility.PRIVATE):
+            visibility = FamilyChatGroup.Visibility.PUBLIC
+
         member_ids = request.data.get('member_ids') or []
         if not isinstance(member_ids, list):
             member_ids = []
@@ -153,6 +148,7 @@ class ChatGroupListCreateView(APIView):
             creator=request.user,
             name=name,
             description=description,
+            visibility=visibility,
             initial_user_ids=member_ids,
         )
         my_m = _get_group_membership(group, request.user)
@@ -233,6 +229,12 @@ class ChatGroupDetailView(APIView):
             group.description = str(request.data.get('description') or '').strip()[:500]
             update_fields.append('description')
 
+        if 'visibility' in request.data and not group.is_default:
+            vis = str(request.data.get('visibility') or '').strip().upper()
+            if vis in (FamilyChatGroup.Visibility.PUBLIC, FamilyChatGroup.Visibility.PRIVATE):
+                group.visibility = vis
+                update_fields.append('visibility')
+
         if update_fields:
             group.save(update_fields=update_fields + ['updated_at'])
 
@@ -298,18 +300,25 @@ class ChatGroupMemberManageView(APIView):
         )
 
     def post(self, request, group_id, id=None, slug=None):
-        """Adds an active relative from this family into the group chat (Group Admin only)."""
+        """
+        Adds an active relative from this family into the group chat.
+        - PUBLIC groups allow any existing member (or active workspace member) to add relatives.
+        - PRIVATE groups allow only the group creator / Group Admin to add members.
+        """
         group = _get_active_family_group(request.family, group_id)
         if not group:
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        is_public = group.visibility == FamilyChatGroup.Visibility.PUBLIC
+        caller_in_group = _get_group_membership(group, request.user) is not None
         if not _can_admin_group(group, request.family_membership, request.user):
-            return Response(
-                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only a Group Admin can add members to this group."}},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            if not (is_public and caller_in_group):
+                return Response(
+                    {"success": False, "error": {"code": "FORBIDDEN", "message": "Only the Group Creator / Admin can add members to a private group."}},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         user_id = request.data.get('user_id')
         if not user_id:
@@ -647,6 +656,132 @@ class ChatMessageDetailView(APIView):
                 delete_media_asset_and_file(asset)
 
         return success_response(message="Message deleted.")
+
+
+class ChatGroupJoinView(APIView):
+    """Allows any active family workspace member to join a PUBLIC group chat."""
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, group_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if group.visibility != FamilyChatGroup.Visibility.PUBLIC:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "This group is private. Ask the group admin to add you."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        FamilyChatMember.objects.get_or_create(
+            group=group,
+            user=request.user,
+            defaults={'role': FamilyChatMember.MemberRole.MEMBER, 'added_by': request.user},
+        )
+        my_m = _get_group_membership(group, request.user)
+        return success_response(
+            data=FamilyChatGroupSerializer(
+                group,
+                context={'request': request, 'my_member_map': {str(group.id): my_m}},
+            ).data,
+            message=f"Joined {group.name}.",
+        )
+
+
+class ChatMessageReactView(APIView):
+    """Toggles an emoji reaction for the authenticated group member on a message."""
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, group_id, message_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not _get_group_membership(group, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only group members can react to messages."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        msg = FamilyChatMessage.objects.filter(
+            id=message_id, group=group, is_deleted=False
+        ).first()
+        if not msg:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Message not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        emoji = str(request.data.get('emoji') or '').strip()[:12]
+        if not emoji:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Emoji is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        uid = str(request.user.id)
+        reactions = dict(msg.reactions or {})
+        users = list(reactions.get(emoji) or [])
+        if uid in users:
+            users = [u for u in users if u != uid]
+        else:
+            users.append(uid)
+        if users:
+            reactions[emoji] = users
+        else:
+            reactions.pop(emoji, None)
+        msg.reactions = reactions
+        msg.save(update_fields=['reactions'])
+
+        chat_role_map = {str(m.user_id): m.role for m in group.members.all()}
+        return success_response(
+            data=FamilyChatMessageSerializer(
+                msg,
+                context={'request': request, 'family': request.family, 'chat_role_map': chat_role_map},
+            ).data,
+        )
+
+
+class ChatMessagePinView(APIView):
+    """Toggles pinned state on a group chat message (Group members in public groups, Group Admin in private)."""
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, group_id, message_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        my_m = _get_group_membership(group, request.user)
+        if not my_m:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only group members can view or pin messages."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if group.visibility == FamilyChatGroup.Visibility.PRIVATE and not _can_admin_group(group, request.family_membership, request.user):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Only a Group Admin can pin messages in a private group."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        msg = FamilyChatMessage.objects.filter(
+            id=message_id, group=group, is_deleted=False
+        ).first()
+        if not msg:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Message not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        msg.is_pinned = not msg.is_pinned
+        msg.save(update_fields=['is_pinned'])
+        chat_role_map = {str(m.user_id): m.role for m in group.members.all()}
+        return success_response(
+            data=FamilyChatMessageSerializer(
+                msg,
+                context={'request': request, 'family': request.family, 'chat_role_map': chat_role_map},
+            ).data,
+            message="Message pinned." if msg.is_pinned else "Message unpinned.",
+        )
 
 
 class ChatMediaServeView(APIView):

@@ -229,6 +229,7 @@ class PendingTreeChange(models.Model):
         ADD_RELATIONSHIP = 'ADD_RELATIONSHIP', _('Add Relationship')
         DELETE_RELATIONSHIP = 'DELETE_RELATIONSHIP', _('Delete Relationship')
         DELETE_PERSON = 'DELETE_PERSON', _('Delete Person')
+        MERGE_SUGGESTION = 'MERGE_SUGGESTION', _('Merge Invitation Profile Suggestion')
 
     class Status(models.TextChoices):
         PENDING = 'PENDING', _('Pending Review')

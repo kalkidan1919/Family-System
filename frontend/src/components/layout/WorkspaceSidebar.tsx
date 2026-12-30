@@ -82,7 +82,6 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
       icon: Scroll,
       visible: true,
     },
-    { name: t("nav.timeline"), href: `/${familySlug}/timeline`, icon: Clock, visible: true },
     { name: t("nav.events"), href: `/${familySlug}/events`, icon: Calendar, visible: true },
     { name: t("nav.memories"), href: `/${familySlug}/memories`, icon: ImageIcon, visible: true },
     { name: t("nav.albums"), href: `/${familySlug}/albums`, icon: FolderArchive, visible: true },

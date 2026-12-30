@@ -31,8 +31,8 @@ export default function EventQrManagementPage() {
 
   const [eventData, setEventData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [cardMode, setCardMode] = useState<"tent" | "slideshow">("tent");
-  const [qrTarget, setQrTarget] = useState<"upload" | "event">("upload");
+  const [cardMode] = useState<"tent" | "slideshow">("tent");
+  const [qrTarget] = useState<"upload" | "event">("upload");
   const [copiedLink, setCopiedLink] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [regenerateSuccess, setRegenerateSuccess] = useState(false);
@@ -267,58 +267,8 @@ export default function EventQrManagementPage() {
       <div className="mx-auto max-w-5xl px-6 py-8 md:px-10">
         {/* Controls Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-6 print:hidden">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-xl bg-[#EFE9DF] p-1">
-              <button
-                type="button"
-                onClick={() => setCardMode("tent")}
-                className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                  cardMode === "tent"
-                    ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
-                    : "text-[#736B5E] hover:text-[#2B2B2B]"
-                }`}
-              >
-                <QrCode className="h-3.5 w-3.5 text-[#C18B58]" />
-                <span>{tr("Printable Card")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCardMode("slideshow")}
-                className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                  cardMode === "slideshow"
-                    ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
-                    : "text-[#736B5E] hover:text-[#2B2B2B]"
-                }`}
-              >
-                <Tv className="h-3.5 w-3.5 text-[#C18B58]" />
-                <span>{tr("Projector Display")}</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1 rounded-xl bg-[#EFE9DF] p-1">
-              <button
-                type="button"
-                onClick={() => setQrTarget("upload")}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                  qrTarget === "upload"
-                    ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
-                    : "text-[#736B5E] hover:text-[#2B2B2B]"
-                }`}
-              >
-                {tr("Guest Upload QR")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setQrTarget("event")}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                  qrTarget === "event"
-                    ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
-                    : "text-[#736B5E] hover:text-[#2B2B2B]"
-                }`}
-              >
-                {tr("Event Details Link QR")}
-              </button>
-            </div>
+          <div className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
+            {tr("Printable Guest Upload QR Card — guests scan to share event photos straight to this gathering's stream.")}
           </div>
 
           <div className="flex items-center gap-2">
@@ -418,7 +368,7 @@ export default function EventQrManagementPage() {
                   href={`/${slug}/events/${eventData?.slug || eventId}/stream`}
                   className="rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
                 >
-                  Open Event Memory Stream
+                  {tr("Open Guest Photo Stream")}
                 </Link>
               </div>
             </div>

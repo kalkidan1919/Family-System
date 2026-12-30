@@ -74,7 +74,7 @@ class FamilyMessagingTests(APITestCase):
         self.client.force_authenticate(user=self.owner)
         create_res = self.client.post(
             f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/',
-            {'name': 'Meskel Reunion Planning', 'description': 'Logistics & photos'},
+            {'name': 'Meskel Reunion Planning', 'description': 'Logistics & photos', 'visibility': 'PRIVATE'},
             format='json',
         )
         self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
@@ -143,3 +143,48 @@ class FamilyMessagingTests(APITestCase):
             f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{group_id}/messages/'
         )
         self.assertEqual(msg_after.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_everyone_can_create_public_and_private_groups_with_pin_and_reactions(self):
+        # Regular Viewer member creates a PUBLIC group
+        self.client.force_authenticate(user=self.relative)
+        pub_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/',
+            {'name': 'Holiday Brunch', 'visibility': 'PUBLIC'},
+            format='json',
+        )
+        self.assertEqual(pub_res.status_code, status.HTTP_201_CREATED)
+        pub_id = pub_res.data['data']['id']
+
+        # Owner can discover & join the PUBLIC group
+        self.client.force_authenticate(user=self.owner)
+        join_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{pub_id}/join/',
+            {},
+            format='json',
+        )
+        self.assertEqual(join_res.status_code, status.HTTP_200_OK)
+
+        # Joined member posts, pins, and reacts
+        m_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{pub_id}/messages/',
+            {'text': 'Coffee at 3pm!'},
+            format='json',
+        )
+        self.assertEqual(m_res.status_code, status.HTTP_201_CREATED)
+        msg_id = m_res.data['data']['id']
+
+        react_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{pub_id}/messages/{msg_id}/react/',
+            {'emoji': '❤️'},
+            format='json',
+        )
+        self.assertEqual(react_res.status_code, status.HTTP_200_OK)
+        self.assertIn('❤️', react_res.data['data']['reactions'])
+
+        pin_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{pub_id}/messages/{msg_id}/pin/',
+            {},
+            format='json',
+        )
+        self.assertEqual(pin_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(pin_res.data['data']['is_pinned'])

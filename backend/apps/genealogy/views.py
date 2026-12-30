@@ -1776,7 +1776,10 @@ class PendingTreeChangeActionView(APIView):
         act = action.lower()
 
         if act == 'approve':
-            if proposal.proposed_by_id == request.user.id:
+            if (
+                proposal.proposed_by_id == request.user.id
+                and proposal.change_type != PendingTreeChange.ChangeType.MERGE_SUGGESTION
+            ):
                 return Response(
                     {"success": False, "error": {"code": "FORBIDDEN", "message": "You cannot approve your own tree change proposal."}},
                     status=status.HTTP_403_FORBIDDEN,
@@ -1912,6 +1915,66 @@ class PendingTreeChangeActionView(APIView):
                         proposal.target_person = None
                         target_to_delete.delete()
                         recompute_family_generations(family.id)
+
+                    elif proposal.change_type == PendingTreeChange.ChangeType.MERGE_SUGGESTION:
+                        payload = proposal.payload or {}
+                        submitted_person = payload.get('submitted_person') or {}
+                        rel_items = payload.get('submitted_relationships') or []
+                        sub_user_id = payload.get('submitted_user_id') or str(proposal.proposed_by_id)
+                        merge_mode = str(request.data.get('mode') or 'MERGE').upper()
+                        target_user = proposal.proposed_by
+                        if sub_user_id and str(sub_user_id) != str(proposal.proposed_by_id):
+                            from apps.accounts.models import User as _AccountUser
+                            target_user = _AccountUser.objects.filter(id=sub_user_id).first() or proposal.proposed_by
+
+                        matched = proposal.target_person or Person.objects.filter(
+                            id=payload.get('matched_person_id'), family=family
+                        ).first()
+
+                        if merge_mode == 'CREATE_SEPARATE' or not matched:
+                            ser = CreatePersonSerializer(data=submitted_person)
+                            ser.is_valid(raise_exception=True)
+                            created_person = ser.save(family=family, created_by=target_user)
+                            if rel_items:
+                                _apply_bundled_relationships(family, created_person, rel_items, actor=target_user)
+                            else:
+                                recompute_family_generations(family.id)
+                            target_for_link = created_person
+                        else:
+                            for field_name in (
+                                'father_name', 'grandfather_name', 'amharic_name', 'aliases',
+                                'nickname', 'maiden_name', 'birth_date', 'birth_year',
+                                'birth_place', 'cultural_titles', 'biography', 'avatar_url',
+                            ):
+                                val = submitted_person.get(field_name)
+                                if val and not getattr(matched, field_name, None):
+                                    setattr(matched, field_name, val)
+                            if matched.gender == Person.Gender.UNKNOWN and submitted_person.get('gender'):
+                                matched.gender = submitted_person.get('gender')
+                            matched.save()
+                            if rel_items:
+                                _apply_bundled_relationships(family, matched, rel_items, actor=target_user)
+                            else:
+                                recompute_family_generations(family.id)
+                            target_for_link = matched
+                            created_person = matched
+
+                        if target_user and target_for_link:
+                            existing_for_user = PersonAccountLink.objects.filter(family=family, user=target_user).first()
+                            if existing_for_user and existing_for_user.person_id != target_for_link.id:
+                                existing_for_user.delete()
+                            existing_on_person = PersonAccountLink.objects.filter(family=family, person=target_for_link).exclude(user=target_user).first()
+                            if not existing_on_person:
+                                PersonAccountLink.objects.update_or_create(
+                                    family=family,
+                                    user=target_user,
+                                    defaults={
+                                        'person': target_for_link,
+                                        'is_verified': True,
+                                        'verified_by': request.user,
+                                        'verified_at': timezone.now(),
+                                    },
+                                )
 
                     elif proposal.change_type == PendingTreeChange.ChangeType.DELETE_RELATIONSHIP:
                         payload = proposal.payload or {}

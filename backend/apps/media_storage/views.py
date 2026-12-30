@@ -1,6 +1,6 @@
 import os
 from django.http import FileResponse, Http404
-from rest_framework import status
+from rest_framework import permissions, status
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -105,19 +105,42 @@ class MediaDirectUploadView(APIView):
 
 class MediaFileServeView(APIView):
     """
-    Tenant-isolated file download/view endpoint verifying the caller is an active member of the family.
+    Tenant-isolated file download/view endpoint verifying active membership or valid HMAC ?sig= token.
     """
-    permission_classes = [IsFamilyMember]
+    permission_classes = [permissions.AllowAny]
 
     def get(self, request, asset_id, id=None, slug=None):
-        from apps.media_storage.object_store import open_storage_response
+        from apps.families.models import Family, FamilyMembership
+        from apps.families.permissions import has_family_permission, is_family_manager
+        from apps.media_storage.object_store import is_authorized_family_media_request, open_storage_response
 
-        asset = MediaAsset.objects.filter(id=asset_id, family=request.family).first()
+        family = (
+            Family.objects.filter(slug=slug).first()
+            if slug
+            else Family.objects.filter(id=id).first()
+        )
+        if not family:
+            raise Http404("Media file not found.")
+        if not is_authorized_family_media_request(request, family):
+            return Response(
+                {"success": False, "error": {"code": "UNAUTHORIZED", "message": "Authentication required to access family media."}},
+                status=status.HTTP_401_UNAUTHORIZED if not request.user.is_authenticated else status.HTTP_403_FORBIDDEN,
+            )
+
+        asset = MediaAsset.objects.filter(id=asset_id, family=family).first()
         if not asset:
             raise Http404("Media file not found.")
-        can_moderate = is_family_manager(request.family_membership) or has_family_permission(
-            request.family_membership, 'memories.moderate'
-        )
+        can_moderate = False
+        if request.user.is_authenticated:
+            membership = FamilyMembership.objects.filter(
+                family=family,
+                user=request.user,
+                status=FamilyMembership.MembershipStatus.ACTIVE,
+            ).select_related('role').first()
+            if membership:
+                can_moderate = is_family_manager(membership) or has_family_permission(
+                    membership, 'memories.moderate'
+                )
         if asset.is_quarantined and not can_moderate:
             return Response(
                 {"success": False, "error": {"code": "FORBIDDEN", "message": "Pending or quarantined media requires moderator approval."}},
