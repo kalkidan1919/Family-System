@@ -85,17 +85,17 @@ export default function FamilyAlbumsPage() {
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-6 py-6 md:px-10 rounded-t-2xl">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-5 py-6 sm:px-7">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/memories`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#B9AA95] transition hover:bg-[#F6F1E9] dark:hover:bg-[#2A221B] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-ink">
                 <Layers className="h-4 w-4" />
                 <span>{t("nav.albums", "Albums")}</span>
               </div>
@@ -108,16 +108,16 @@ export default function FamilyAlbumsPage() {
           <div className="flex items-center gap-3">
             <Link
               href={`/${slug}/albums/new`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
             >
               <Plus className="h-4 w-4" />
-              <span>{t("albums.createNew", "+ New Album")}</span>
+              <span>{t("albums.createNew", "New Album")}</span>
             </Link>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-7xl py-8">
         {error && (
           <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -128,7 +128,7 @@ export default function FamilyAlbumsPage() {
         {/* Search Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE3D6] dark:border-[#242429] pb-6">
           <div className="relative min-w-[260px] sm:min-w-[320px]">
-            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#A89F91]" />
+            <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-faint" />
             <input
               type="text"
               placeholder={tr("Search albums by name or description...")}
@@ -139,14 +139,14 @@ export default function FamilyAlbumsPage() {
           </div>
 
           <span className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">
-            {filteredAlbums.length} Curated Album{filteredAlbums.length === 1 ? "" : "s"}
+            {filteredAlbums.length} {filteredAlbums.length === 1 ? tr("Album") : tr("Albums")}
           </span>
         </div>
 
         {/* Loading / Empty / Albums Grid */}
         {loading ? (
           <div className="mt-8 flex justify-center p-12">
-            <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
           </div>
         ) : filteredAlbums.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/80 p-12 text-center">
@@ -161,7 +161,7 @@ export default function FamilyAlbumsPage() {
             </p>
             <Link
               href={`/${slug}/albums/new`}
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
             >
               <Plus className="h-4 w-4" />
               <span>{tr("Create First Album")}</span>
@@ -193,7 +193,7 @@ export default function FamilyAlbumsPage() {
 
                   <div className="absolute bottom-3 left-4 right-4 text-white">
                     {album.createdAt && (
-                      <p className="text-[11px] font-medium text-[#F6F1E9]/90">
+                      <p className="text-[12px] font-medium text-[#F6F1E9]/90">
                         {tr("Created")} {album.createdAt}
                       </p>
                     )}
@@ -208,9 +208,9 @@ export default function FamilyAlbumsPage() {
                     {album.description || tr("Curated family photo and document collection.")}
                   </p>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-3 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <div className="mt-5 flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-3 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                     <span>{album.itemCount} {tr("preserved memories")}</span>
-                    <div className="flex items-center gap-1 font-semibold text-[#C18B58]">
+                    <div className="flex items-center gap-1 font-semibold text-brand-ink">
                       <span>{tr("Open Album")}</span>
                       <ChevronRight className="h-3.5 w-3.5" />
                     </div>

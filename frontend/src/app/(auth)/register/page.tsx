@@ -148,7 +148,7 @@ export default function RegisterPage() {
         </p>
       </div>
 
-      <p className="text-[11px] text-[#7A7A7A] dark:text-[#B9AA95] mb-4">
+      <p className="text-[12px] text-[#6B6B6B] dark:text-[#B9AA95] mb-4">
         {tr("All fields marked * are required.")}
       </p>
 
@@ -163,7 +163,7 @@ export default function RegisterPage() {
         {/* Full Name */}
         <div>
           <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
-            {t("auth.fullNameLabel", "Full Name")} <span className="text-[#C18B58]">*</span>
+            {t("auth.fullNameLabel", "Full Name")} <span className="text-brand-ink">*</span>
           </label>
           <input
             type="text"
@@ -178,7 +178,7 @@ export default function RegisterPage() {
         {/* Email */}
         <div>
           <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
-            {t("auth.emailLabel", "Email Address")} <span className="text-[#C18B58]">*</span>
+            {t("auth.emailLabel", "Email Address")} <span className="text-brand-ink">*</span>
           </label>
           <input
             type="email"
@@ -193,7 +193,7 @@ export default function RegisterPage() {
         {/* Password */}
         <div>
           <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
-            {t("auth.passwordLabel", "Password")} <span className="text-[#C18B58]">*</span>
+            {t("auth.passwordLabel", "Password")} <span className="text-brand-ink">*</span>
           </label>
           <div className="relative">
             <input
@@ -220,7 +220,7 @@ export default function RegisterPage() {
         {/* Confirm Password */}
         <div>
           <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
-            {t("auth.confirmPasswordLabel", "Confirm Password")} <span className="text-[#C18B58]">*</span>
+            {t("auth.confirmPasswordLabel", "Confirm Password")} <span className="text-brand-ink">*</span>
           </label>
           <div className="relative">
             <input
@@ -250,15 +250,15 @@ export default function RegisterPage() {
             type="checkbox"
             checked={agreeTerms}
             onChange={(e) => setAgreeTerms(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+            className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] text-brand-ink focus:ring-[#C18B58]"
           />
           <label htmlFor="terms" className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] leading-normal font-light">
             {tr("I agree to the")}{" "}
-            <Link href="/terms" className="text-[#2B2B2B] dark:text-[#F4EDE2] underline hover:text-[#C18B58]">
+            <Link href="/terms" className="text-[#2B2B2B] dark:text-[#F4EDE2] underline hover:text-brand-ink">
               {t("pub.terms", "Terms of Service")}
             </Link>{" "}
             {tr("and")}{" "}
-            <Link href="/privacy" className="text-[#2B2B2B] dark:text-[#F4EDE2] underline hover:text-[#C18B58]">
+            <Link href="/privacy" className="text-[#2B2B2B] dark:text-[#F4EDE2] underline hover:text-brand-ink">
               {t("pub.privacy", "Privacy Policy")}
             </Link>.
           </label>
@@ -268,10 +268,10 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={loading || registrationsDisabled}
-          className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-50 mt-2"
+          className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-50 mt-2"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-          <span>{registrationsDisabled ? "Registrations Temporarily Closed" : t("auth.createAccount", "Create Account")}</span>
+          <span>{registrationsDisabled ? tr("Registrations Temporarily Closed") : tr("Create account")}</span>
         </button>
 
         {/* Divider */}
@@ -280,7 +280,7 @@ export default function RegisterPage() {
             <div className="w-full border-t border-[#EAE3D6] dark:border-[#342B22]" />
           </div>
           <div className="relative flex justify-center text-xs">
-            <span className="bg-white dark:bg-[#1D1814] px-3 text-[#7A7A7A] dark:text-[#B9AA95]">
+            <span className="bg-white dark:bg-[#1D1814] px-3 text-[#6B6B6B] dark:text-[#B9AA95]">
               {t("auth.orEmail", "or sign up with")}
             </span>
           </div>
@@ -327,7 +327,7 @@ export default function RegisterPage() {
                     }).toString()}`
                   : "/login"
               }
-              className="font-medium text-[#C18B58] hover:underline"
+              className="font-medium text-brand-ink hover:underline"
             >
               {t("common.signIn", "Sign In")}
             </Link>

@@ -109,13 +109,13 @@ function ResetPasswordContent() {
 
           <Link
             href="/login"
-            className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
+            className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
           >
             {tr("Go to Login")}
           </Link>
 
           <div className="pt-6 border-t border-[#EAE3D6] dark:border-[#242429] text-left">
-            <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] font-light">
+            <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] font-light">
               {tr("Your previous reset link can no longer be used.")}
             </p>
           </div>
@@ -145,14 +145,14 @@ function ResetPasswordContent() {
           <div className="space-y-3 pt-2">
             <Link
               href="/forgot-password"
-              className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
+              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
               {tr("Request a New Reset Link")}
             </Link>
             <div>
               <Link
                 href="/login"
-                className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
+                className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
               >
                 {tr("Back to Login")}
               </Link>
@@ -160,7 +160,7 @@ function ResetPasswordContent() {
           </div>
 
           <div className="pt-6 border-t border-[#EAE3D6] dark:border-[#242429] text-left">
-            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold mb-1">
+            <p className="text-[11px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold mb-1">
               {tr("HELPFUL TIP")}
             </p>
             <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
@@ -171,7 +171,7 @@ function ResetPasswordContent() {
       ) : (
         /* STATE 1: ACTIVE FORM (Figma Page 25) */
         <div className="space-y-6">
-          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#C18B58] flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#242429] shadow-sm">
+          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] text-brand-ink flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#242429] shadow-sm">
             <Lock className="w-6 h-6" />
           </div>
 
@@ -249,7 +249,7 @@ function ResetPasswordContent() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70 mt-2"
+              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70 mt-2"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>{tr("Reset Password")}</span>
@@ -258,7 +258,7 @@ function ResetPasswordContent() {
 
           {/* Bottom Security Note */}
           <div className="pt-6 border-t border-[#EAE3D6] dark:border-[#242429] text-left">
-            <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] font-light">
+            <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] font-light">
               {tr("For your security, each reset link can only be used once.")}
             </p>
           </div>

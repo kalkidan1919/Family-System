@@ -119,10 +119,10 @@ export default function ArchiveTrashPage() {
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
-        <div className="mx-auto flex max-w-5xl items-center justify-between">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/memories`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
@@ -150,7 +150,7 @@ export default function ArchiveTrashPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-5xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-5xl py-8">
         {error && (
           <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -160,7 +160,7 @@ export default function ArchiveTrashPage() {
 
         {/* Retention Policy Banner */}
         <div className="flex items-start gap-3 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
-          <Info className="mt-0.5 h-5 w-5 text-[#C18B58] flex-shrink-0" />
+          <Info className="mt-0.5 h-5 w-5 text-brand-ink flex-shrink-0" />
           <div className="text-xs text-[#736B5E] dark:text-[#A1A1AA] leading-relaxed">
             <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("30-Day Recovery Guarantee")}</p>
             <p className="mt-1">
@@ -172,12 +172,12 @@ export default function ArchiveTrashPage() {
         {/* Loading / Empty / Trash List */}
         {loading ? (
           <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/80 p-12 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-8 w-8 animate-spin text-brand-ink" />
             <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading Archive Trash...")}</p>
           </div>
         ) : trashItems.length === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
-            <Trash2 className="mx-auto h-12 w-12 text-[#A89F91]" />
+            <Trash2 className="mx-auto h-12 w-12 text-faint" />
             <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Trash is Empty")}
             </h3>
@@ -186,7 +186,7 @@ export default function ArchiveTrashPage() {
             </p>
             <Link
               href={`/${slug}/memories`}
-              className="mt-5 inline-block rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="mt-5 inline-block rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               {tr("Return to Memory Vault")}
             </Link>
@@ -207,7 +207,7 @@ export default function ArchiveTrashPage() {
                         className="h-full w-full object-cover opacity-80"
                       />
                     ) : (
-                      <FileText className="h-6 w-6 text-[#C18B58]" />
+                      <FileText className="h-6 w-6 text-brand-ink" />
                     )}
                   </div>
                   <div>
@@ -228,7 +228,7 @@ export default function ArchiveTrashPage() {
                     type="button"
                     disabled={busyId === item.id}
                     onClick={() => handleRestore(item.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] px-4 py-2 text-xs font-semibold text-[#4A7C59] hover:bg-[#DCEDE0] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#4A7C59]/40 bg-[#EAF3EC] px-4 py-2 text-xs font-semibold text-[#3F6B4C] dark:text-[#7BC894] hover:bg-[#DCEDE0] disabled:opacity-50"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>{tr("Restore to Vault")}</span>

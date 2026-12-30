@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
       {/* STATE 2: CHECK YOUR EMAIL (Figma Page 22) */}
       {submitted ? (
         <div className="space-y-6">
-          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#221C17] text-[#C18B58] flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#342B22] shadow-sm">
+          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#221C17] text-brand-ink flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#342B22] shadow-sm">
             <Mail className="w-6 h-6" />
           </div>
 
@@ -58,20 +58,20 @@ export default function ForgotPasswordPage() {
 
           {/* Requested Email Box */}
           <div className="p-3.5 bg-[#F6F1E9]/70 dark:bg-[#221C17] rounded-md border border-[#EAE3D6] dark:border-[#342B22] text-left">
-            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#9A8B7A] font-semibold mb-1">
+            <p className="text-[11px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#9A8B7A] font-semibold mb-1">
               {tr("RESET LINK REQUESTED FOR")}
             </p>
             <p className="text-sm font-medium text-[#2B2B2B] dark:text-[#F4EDE2]">{email}</p>
           </div>
 
-          <p className="text-xs text-[#7A7A7A] dark:text-[#B9AA95] font-light">
+          <p className="text-xs text-[#6B6B6B] dark:text-[#B9AA95] font-light">
             {tr("Check your inbox and spam folder.")}
           </p>
 
           <div className="space-y-3 pt-2">
             <Link
               href="/login"
-              className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
+              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
               {tr("Back to Login")}
             </Link>
@@ -79,7 +79,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="button"
                 onClick={() => setSubmitted(false)}
-                className="text-xs text-[#7A7A7A] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] transition-colors"
+                className="text-xs text-[#6B6B6B] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] transition-colors"
               >
                 {tr("Use a different email")}
               </button>
@@ -88,7 +88,7 @@ export default function ForgotPasswordPage() {
 
           {/* Bottom Security Note */}
           <div className="pt-6 border-t border-[#EAE3D6] dark:border-[#342B22] text-left">
-            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#9A8B7A] font-semibold mb-1">
+            <p className="text-[11px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#9A8B7A] font-semibold mb-1">
               {tr("Your stories are still here.")}
             </p>
             <p className="text-xs text-[#5A5A5A] dark:text-[#B9AA95] font-light">
@@ -99,7 +99,7 @@ export default function ForgotPasswordPage() {
       ) : (
         /* STATE 1: REQUEST FORM (Figma Page 19) */
         <div className="space-y-6">
-          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#221C17] text-[#C18B58] flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#342B22] shadow-sm">
+          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#221C17] text-brand-ink flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#342B22] shadow-sm">
             <KeyRound className="w-6 h-6" />
           </div>
 
@@ -137,7 +137,7 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70 mt-2"
+              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70 mt-2"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>{t("auth.sendResetCode", "Send Reset Link")}</span>
@@ -146,7 +146,7 @@ export default function ForgotPasswordPage() {
             <div className="pt-2 text-center">
               <Link
                 href="/login"
-                className="text-xs text-[#7A7A7A] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] transition-colors"
+                className="text-xs text-[#6B6B6B] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] transition-colors"
               >
                 {t("common.back", "Back")} · {t("common.signIn", "Sign In")}
               </Link>

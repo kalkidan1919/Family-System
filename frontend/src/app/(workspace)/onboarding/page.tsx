@@ -120,7 +120,7 @@ export default function FirstTimeOnboardingPage() {
       <div className="relative min-h-screen overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D] flex items-center justify-center">
         <HeritageBackdrop />
         <div className="relative z-10 rounded-2xl bg-white/90 dark:bg-[#141417]/90 p-6 backdrop-blur-md shadow-lg">
-          <Loader2 className="w-7 h-7 animate-spin text-[#C18B58]" />
+          <Loader2 className="w-7 h-7 animate-spin text-brand-ink" />
         </div>
       </div>
     );
@@ -176,7 +176,7 @@ export default function FirstTimeOnboardingPage() {
           {step === 1 && (
             <div className="space-y-6">
               <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#E4DDD0] dark:border-[#3A2F22] px-3 py-1 text-[11px] font-semibold text-[#C18B58] mb-3">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#E4DDD0] dark:border-[#3A2F22] px-3 py-1 text-[12px] font-semibold text-brand-ink mb-3">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{tr("First-Time Setup")}</span>
                 </div>
@@ -207,8 +207,8 @@ export default function FirstTimeOnboardingPage() {
                       <span
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                           active
-                            ? "bg-[#C18B58] text-white"
-                            : "bg-white dark:bg-[#242429] text-[#C18B58] border border-[#EAE3D6] dark:border-[#2D2D34]"
+                            ? "bg-brand text-white"
+                            : "bg-white dark:bg-[#242429] text-brand-ink border border-[#EAE3D6] dark:border-[#2D2D34]"
                         }`}
                       >
                         <Icon className="w-5 h-5" />
@@ -232,7 +232,7 @@ export default function FirstTimeOnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="cursor-pointer inline-flex items-center gap-2 rounded-full bg-[#C18B58] hover:bg-[#AA7345] px-6 py-2.5 text-sm font-semibold text-white transition-colors"
+                  className="cursor-pointer inline-flex items-center gap-2 rounded-full bg-brand hover:bg-brand-dark px-6 py-2.5 text-sm font-semibold text-white transition-colors"
                 >
                   <span>{tr("Continue")}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -264,7 +264,7 @@ export default function FirstTimeOnboardingPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium mb-1.5">
-                      {tr("Family Name")} <span className="text-[#C18B58]">*</span>
+                      {tr("Family Name")} <span className="text-brand-ink">*</span>
                     </label>
                     <input
                       type="text"
@@ -301,10 +301,10 @@ export default function FirstTimeOnboardingPage() {
                           : "border-[#EAE3D6] dark:border-[#242429]"
                       }`}
                     >
-                      <Lock className="w-4 h-4 text-[#C18B58] mt-0.5 shrink-0" />
+                      <Lock className="w-4 h-4 text-brand-ink mt-0.5 shrink-0" />
                       <div>
                         <p className="text-xs font-semibold">{tr("Private (Invite-Only)")}</p>
-                        <p className="text-[11px] text-[#6B6357] dark:text-[#9898A4]">
+                        <p className="text-[12px] text-[#6B6357] dark:text-[#9898A4]">
                           {tr("Hidden from search; relatives join by invitation link.")}
                         </p>
                       </div>
@@ -318,10 +318,10 @@ export default function FirstTimeOnboardingPage() {
                           : "border-[#EAE3D6] dark:border-[#242429]"
                       }`}
                     >
-                      <ShieldCheck className="w-4 h-4 text-[#C18B58] mt-0.5 shrink-0" />
+                      <ShieldCheck className="w-4 h-4 text-brand-ink mt-0.5 shrink-0" />
                       <div>
                         <p className="text-xs font-semibold">{tr("Discoverable (Admin Approval)")}</p>
-                        <p className="text-[11px] text-[#6B6357] dark:text-[#9898A4]">
+                        <p className="text-[12px] text-[#6B6357] dark:text-[#9898A4]">
                           {tr("Relatives can find your family name and request to join.")}
                         </p>
                       </div>
@@ -341,7 +341,7 @@ export default function FirstTimeOnboardingPage() {
                     <button
                       type="button"
                       onClick={() => markDismissedAndGo("/families/join")}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C18B58] hover:underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink hover:underline"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>{tr("I have an invitation code")}</span>
@@ -351,7 +351,7 @@ export default function FirstTimeOnboardingPage() {
                   <button
                     type="submit"
                     disabled={creating}
-                    className="cursor-pointer inline-flex items-center gap-2 rounded-full bg-[#C18B58] hover:bg-[#AA7345] disabled:opacity-60 px-6 py-2.5 text-sm font-semibold text-white transition-colors"
+                    className="cursor-pointer inline-flex items-center gap-2 rounded-full bg-brand hover:bg-brand-dark disabled:opacity-60 px-6 py-2.5 text-sm font-semibold text-white transition-colors"
                   >
                     {creating && <Loader2 className="w-4 h-4 animate-spin" />}
                     <span>{creating ? tr("Creating...") : tr("Create Sanctuary")}</span>
@@ -382,19 +382,19 @@ export default function FirstTimeOnboardingPage() {
                   href={`/${createdFamily.slug}/chat`}
                   className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF9F6] dark:bg-[#18181D] hover:border-[#C18B58] p-4 flex flex-col items-center gap-2 transition-colors"
                 >
-                  <MessageSquare className="w-5 h-5 text-[#C18B58]" />
+                  <MessageSquare className="w-5 h-5 text-brand-ink" />
                   <span className="text-xs font-semibold">{tr("Open Family Chat")}</span>
                 </Link>
                 <Link
                   href={`/${createdFamily.slug}/tree`}
                   className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF9F6] dark:bg-[#18181D] hover:border-[#C18B58] p-4 flex flex-col items-center gap-2 transition-colors"
                 >
-                  <GitFork className="w-5 h-5 text-[#C18B58]" />
+                  <GitFork className="w-5 h-5 text-brand-ink" />
                   <span className="text-xs font-semibold">{tr("Open Family Tree")}</span>
                 </Link>
                 <Link
                   href={`/${createdFamily.slug}/dashboard`}
-                  className="rounded-2xl bg-[#C18B58] hover:bg-[#AA7345] text-white p-4 flex flex-col items-center gap-2 transition-colors"
+                  className="rounded-2xl bg-brand hover:bg-brand-dark text-white p-4 flex flex-col items-center gap-2 transition-colors"
                 >
                   <Compass className="w-5 h-5" />
                   <span className="text-xs font-semibold">{tr("Go to Dashboard")}</span>

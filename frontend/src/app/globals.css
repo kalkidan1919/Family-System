@@ -21,6 +21,8 @@
   --kk-text-secondary: #4D4740;
   --kk-text-muted: #736B5E;
   --kk-input-bg: #FFFFFF;
+  --kk-brand-ink: #96602F;
+  --kk-faint: #7A7163;
 }
 
 html.dark {
@@ -37,7 +39,45 @@ html.dark {
   --kk-text-secondary: #D4D4DC;
   --kk-text-muted: #9898A4;
   --kk-input-bg: #101013;
+  --kk-brand-ink: #D9A873;
+  --kk-faint: #9898A4;
   color-scheme: dark;
+}
+
+/*
+ * Brand text follows the surface it sits on. Sections that stay dark in light mode get the
+ * lighter gold, and any light card inside them goes back to the darker one.
+ */
+html:not(.dark) :is(
+  [class^="bg-[#0"], [class*=" bg-[#0"], [class^="bg-[#1"], [class*=" bg-[#1"], [class^="bg-[#2"], [class*=" bg-[#2"],
+  [class*=" from-[#0"], [class*=" from-[#1"], [class*=" from-[#2"],
+  [class^="bg-black"], [class*=" bg-black"], .bg-charcoal-900
+) {
+  --kk-brand-ink: #D9A873;
+  --kk-faint: #C0B5A5;
+}
+html:not(.dark) :is(
+  .bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/80, .bg-ivory-50, .bg-ivory-100,
+  [class^="bg-[#F"], [class*=" bg-[#F"], [class^="bg-[#E"], [class*=" bg-[#E"]
+) {
+  --kk-brand-ink: #96602F;
+  --kk-faint: #7A7163;
+}
+
+/* Keyboard focus is always visible, whatever the component styles say. */
+:is(a, button, summary, select, [role="button"], [role="tab"], [role="switch"], [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--kk-brand-ink);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+[role="button"],
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
 }
 
 body {
@@ -343,6 +383,17 @@ html.dark select option {
   }
 }
 
+@keyframes kk-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes kk-kenburns {
   0% {
     transform: scale(1) translate3d(0, 0, 0);
@@ -362,6 +413,9 @@ html.dark select option {
   .animate-kk-fade-up {
     animation: kk-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .animate-kk-pop {
+    animation: kk-pop 0.2s ease-out both;
+  }
   .animate-kk-kenburns {
     animation: kk-kenburns 26s ease-in-out infinite;
   }
@@ -379,3 +433,17 @@ html.dark select option {
   }
 }
 
+
+/* One-line tab rows that slide sideways on phones */
+.kk-tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.kk-tabs::-webkit-scrollbar {
+  display: none;
+}
+.kk-tabs > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

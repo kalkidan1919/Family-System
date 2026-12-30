@@ -436,7 +436,7 @@ export function FamilyTreeCanvas({
                 <span
                   key={c.key}
                   aria-hidden="true"
-                  className="absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#D9C4A6] bg-white text-[#A66F3E] dark:border-[#4A3D30] dark:bg-[#1D1814]"
+                  className="absolute flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#D9C4A6] bg-white text-[#9C6635] dark:border-[#4A3D30] dark:bg-[#1D1814]"
                   style={{ left: c.mark.x, top: c.mark.y }}
                 >
                   <Heart className="h-2.5 w-2.5 fill-current" />
@@ -502,11 +502,11 @@ export function FamilyTreeCanvas({
                   <span className="mt-2 line-clamp-2 font-serif text-[13px] font-bold leading-tight text-[#2B2B2B] dark:text-[#F4EDE2]">
                     {name}
                   </span>
-                  {years && <span className="mt-1 text-[11px] text-[#736B5E] dark:text-[#B9AA95]">{years}</span>}
+                  {years && <span className="mt-1 text-[12px] text-[#736B5E] dark:text-[#B9AA95]">{years}</span>}
                 </button>
 
                 {id === myId && (
-                  <span className="pointer-events-none absolute left-2.5 top-3 rounded-full bg-[#4A7C59] px-2 py-0.5 text-[10px] font-bold text-white">
+                  <span className="pointer-events-none absolute left-2.5 top-3 rounded-full bg-[#4A7C59] px-2 py-0.5 text-[11px] font-bold text-white">
                     {tr("You")}
                   </span>
                 )}
@@ -517,7 +517,7 @@ export function FamilyTreeCanvas({
                     onClick={guard(() => onFocus(id))}
                     title={tr("Focus the tree here")}
                     aria-label={`${tr("Focus the tree here")}: ${p.fullName}`}
-                    className={`absolute right-2 top-2.5 flex h-7 min-w-7 items-center justify-center gap-1 rounded-full border border-[#E3D9C8] bg-white px-1.5 text-[11px] font-bold text-[#8E5C36] shadow-sm transition hover:border-[#C18B58] focus-visible:opacity-100 group-hover:opacity-100 dark:border-[#4A3D30] dark:bg-[#2A221B] dark:text-[#D9A878] ${
+                    className={`absolute right-2 top-2.5 flex h-7 min-w-7 items-center justify-center gap-1 rounded-full border border-[#E3D9C8] bg-white px-1.5 text-[12px] font-bold text-[#8E5C36] shadow-sm transition hover:border-[#C18B58] focus-visible:opacity-100 group-hover:opacity-100 dark:border-[#4A3D30] dark:bg-[#2A221B] dark:text-[#D9A878] ${
                       hidden > 0 ? "" : "opacity-0"
                     }`}
                   >
@@ -532,7 +532,7 @@ export function FamilyTreeCanvas({
                   aria-expanded={menuFor === id}
                   title={tr("Add relative")}
                   aria-label={`${tr("Add relative")}: ${p.fullName}`}
-                  className={`absolute -bottom-3.5 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-[#A66F3E] text-white shadow-md transition hover:bg-[#8E5C36] focus-visible:opacity-100 group-hover:opacity-100 ${
+                  className={`absolute -bottom-3.5 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-[#9C6635] text-white shadow-md transition hover:bg-[#8E5C36] focus-visible:opacity-100 group-hover:opacity-100 ${
                     isFocus || menuFor === id ? "" : "opacity-0"
                   }`}
                 >
@@ -568,7 +568,7 @@ export function FamilyTreeCanvas({
                         }}
                         className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium hover:bg-[#F6F1E9] dark:hover:bg-[#2A221B]"
                       >
-                        <UserPlus className="h-3.5 w-3.5 text-[#A66F3E]" />
+                        <UserPlus className="h-3.5 w-3.5 text-[#9C6635]" />
                         {label}
                       </button>
                     ))}

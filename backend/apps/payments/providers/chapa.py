@@ -136,15 +136,16 @@ class ChapaPaymentProvider(BasePaymentProvider):
             except urllib.error.HTTPError as exc:
                 err_msg = _extract_http_error_message(exc)
                 logger.error("Chapa HTTP error on initialize %s: %s", reference, err_msg)
-                raise ValueError(f"Chapa gateway rejected initialization: {err_msg}") from exc
+                raise ValueError(f"Chapa did not accept this payment: {err_msg}") from exc
             except Exception as exc:
                 logger.error("Chapa transaction initialization failed for %s: %s", reference, exc)
-                raise ValueError(f"Chapa gateway rejected initialization: {exc}") from exc
+                raise ValueError(
+                    "We could not reach Chapa right now. You have not been charged. "
+                    "Please try again in a moment, or pay by bank transfer."
+                ) from exc
 
-        raise ValueError(
-            "Chapa API key (CHAPA_SECRET_KEY) is not configured. Configure a Chapa Test or Live Secret Key "
-            "(CHASECK_TEST-... or CHASECK_LIVE-...) to redirect to checkout.chapa.co, or use Manual Bank Transfer."
-        )
+        logger.error("CHAPA_SECRET_KEY is not configured (CHASECK_TEST-... or CHASECK_LIVE-...); Chapa checkout is unavailable.")
+        raise ValueError("Chapa payment is not available right now. Please pay by bank transfer instead.")
 
     def verify_webhook_signature(
         self, payload_raw: bytes, headers: Dict[str, str]

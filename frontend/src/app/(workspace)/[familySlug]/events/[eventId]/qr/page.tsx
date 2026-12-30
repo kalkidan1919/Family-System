@@ -201,7 +201,7 @@ export default function EventQrManagementPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9] dark:bg-[#0B0B0D]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -214,10 +214,10 @@ export default function EventQrManagementPage() {
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA]">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 print:hidden">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7 print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/events/${eventData?.slug || eventId}`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
@@ -237,7 +237,7 @@ export default function EventQrManagementPage() {
             <button
               type="button"
               onClick={handleDownloadPng}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#2B2118] px-3.5 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9] dark:hover:bg-[#3A2C20]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#2B2118] px-3.5 py-1.5 text-xs font-semibold text-brand-ink hover:bg-[#F3EAD9] dark:hover:bg-[#3A2C20]"
             >
               <Download className="h-4 w-4" />
               <span>{t("events.qrDownload", "Download QR PNG")}</span>
@@ -247,14 +247,14 @@ export default function EventQrManagementPage() {
               onClick={handlePrint}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] px-3.5 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#EAE3D6] dark:hover:bg-[#2D241C]"
             >
-              <Printer className="h-4 w-4 text-[#C18B58]" />
+              <Printer className="h-4 w-4 text-brand-ink" />
               <span>{t("events.qrPrint", "Print QR Flyer")}</span>
             </button>
             {guestToken && (
               <Link
                 href={`/events/upload/${guestToken}`}
                 target="_blank"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-dark"
               >
                 <ExternalLink className="h-4 w-4" />
                 <span>{tr("Open Portal")}</span>
@@ -264,7 +264,7 @@ export default function EventQrManagementPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-5xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-5xl py-8">
         {/* Controls Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-6 print:hidden">
           <div className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
@@ -277,7 +277,7 @@ export default function EventQrManagementPage() {
               onClick={handleCopyLink}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
             >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-[#4A7C59]" /> : <Copy className="h-3.5 w-3.5 text-[#C18B58]" />}
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-[#3F6B4C] dark:text-[#7BC894]" /> : <Copy className="h-3.5 w-3.5 text-brand-ink" />}
               <span>{copiedLink ? tr("Link Copied") : tr("Copy Link")}</span>
             </button>
 
@@ -294,7 +294,7 @@ export default function EventQrManagementPage() {
         </div>
 
         {regenerateSuccess && (
-          <div className="mt-4 rounded-xl bg-[#EAF3EC] p-3 text-center text-xs font-semibold text-[#4A7C59] print:hidden">
+          <div className="mt-4 rounded-xl bg-[#EAF3EC] p-3 text-center text-xs font-semibold text-[#3F6B4C] dark:text-[#7BC894] print:hidden">
             ✓ {tr("New scannable QR token generated!")}
           </div>
         )}
@@ -303,7 +303,7 @@ export default function EventQrManagementPage() {
         <div className="mt-8 flex justify-center">
           {cardMode === "tent" ? (
             <div className="relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-[#C18B58]/40 bg-white dark:bg-[#141417] p-8 text-center shadow-xl print:border print:shadow-none">
-              <div className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-4 py-1 text-xs font-semibold text-[#C18B58]">
+              <div className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-4 py-1 text-xs font-semibold text-brand-ink">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>{tr("Adera Family Archive")}</span>
               </div>
@@ -312,16 +312,16 @@ export default function EventQrManagementPage() {
                 {eventData?.title}
               </h2>
               {eventData?.title_amharic && (
-                <p className="mt-0.5 text-xs font-medium text-[#C18B58]">
+                <p className="mt-0.5 text-xs font-medium text-brand-ink">
                   {eventData.title_amharic}
                 </p>
               )}
-              <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+              <p className="mt-1 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                 {gregLabel} · {ethLabel}
               </p>
               {eventData?.location_name && (
-                <p className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                  <MapPin className="h-3 w-3 text-[#C18B58]" />
+                <p className="mt-1 inline-flex items-center justify-center gap-1 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <MapPin className="h-3 w-3 text-brand-ink" />
                   <span>{eventData.location_name}</span>
                 </p>
               )}
@@ -338,19 +338,19 @@ export default function EventQrManagementPage() {
                     ? "Point Your Phone Camera to Upload Photos"
                     : "Scan to Open Event Details & Directions"}
                 </p>
-                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                  Hosted by {eventData?.host?.full_name || eventData?.host_name || "Family Host"}
+                <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  {tr("Hosted by")} {eventData?.host?.full_name || eventData?.host_name || "Family Host"}
                 </p>
               </div>
 
-              <div className="mt-5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 text-[10px] text-[#736B5E] dark:text-[#A1A1AA] break-all">
+              <div className="mt-5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA] break-all">
                 <span className="font-mono font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{activeQrUrl}</span>
               </div>
             </div>
           ) : (
             <div className="flex w-full flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] bg-[#2B2B2B] p-12 text-center text-white shadow-2xl">
-              <span className="rounded-full bg-[#C18B58] px-4 py-1 text-xs font-semibold text-white">
-                Live Event QR Display
+              <span className="rounded-full bg-brand px-4 py-1 text-xs font-semibold text-white">
+                {tr("Live Event QR Display")}
               </span>
               <h2 className="mt-4 font-serif text-3xl font-bold md:text-4xl">
                 {eventData?.title}
@@ -366,7 +366,7 @@ export default function EventQrManagementPage() {
               <div className="mt-8 flex items-center gap-4 print:hidden">
                 <Link
                   href={`/${slug}/events/${eventData?.slug || eventId}/stream`}
-                  className="rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+                  className="rounded-xl bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
                 >
                   {tr("Open Guest Photo Stream")}
                 </Link>

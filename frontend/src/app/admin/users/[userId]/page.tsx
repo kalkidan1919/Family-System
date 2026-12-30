@@ -84,7 +84,7 @@ export default function AdminUserDetailsPage() {
   if (loading) {
     return (
       <div className="p-10 flex items-center justify-center min-h-[45vh]">
-        <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -110,14 +110,14 @@ export default function AdminUserDetailsPage() {
   return (
     <div className="p-6 md:p-10">
       <div className="flex items-center gap-3">
-        <Link
+        <Link aria-label={tr("Go back")}
           href="/admin/users"
           className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-ink">
             <span>{tr("Platform")}</span>
             <span>/</span>
             <span>{tr("Users")}</span>
@@ -150,12 +150,12 @@ export default function AdminUserDetailsPage() {
             </div>
             <div className="flex items-center gap-2">
               {user.is_superuser ? (
-                <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/40 px-3 py-1 text-xs font-semibold text-[#9C6635]">
-                  Root Superuser
+                <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/40 px-3 py-1 text-xs font-semibold text-[#9C6635] dark:text-[#E4BD88]">
+                  {tr("Root Superuser")}
                 </span>
               ) : user.is_staff ? (
-                <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 text-xs font-semibold text-[#C18B58]">
-                  Platform Staff
+                <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 text-xs font-semibold text-brand-ink">
+                  {tr("Platform Staff")}
                 </span>
               ) : null}
               <span
@@ -163,11 +163,11 @@ export default function AdminUserDetailsPage() {
                   isSuspended
                     ? "bg-[#FDF2F2] text-[#9A3B3B]"
                     : user.status === "ACTIVE"
-                    ? "bg-[#EAF3EC] text-[#4A7C59]"
+                    ? "bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]"
                     : "bg-amber-50 text-amber-800"
                 }`}
               >
-                {user.status}
+                {tr(user.status)}
               </span>
             </div>
           </div>
@@ -187,7 +187,7 @@ export default function AdminUserDetailsPage() {
             </div>
             <div>
               <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("Email Verification:")}</span>
-              <p className={`mt-0.5 font-semibold ${user.is_verified ? "text-[#4A7C59]" : "text-amber-700"}`}>
+              <p className={`mt-0.5 font-semibold ${user.is_verified ? "text-[#3F6B4C] dark:text-[#7BC894]" : "text-amber-700"}`}>
                 {user.is_verified ? `✓ ${tr("Verified")}` : tr("Pending verification")}
               </p>
             </div>
@@ -202,7 +202,7 @@ export default function AdminUserDetailsPage() {
           <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-[#F2ECE1] dark:border-[#242429] pt-6">
             <Link
               href={`/admin/users/${user.id}/notice`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
             >
               <Mail className="h-4 w-4" />
               <span>{tr("Send Official Notice")}</span>
@@ -212,7 +212,7 @@ export default function AdminUserDetailsPage() {
               href={`/admin/users/${user.id}/suspend`}
               className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold transition ${
                 isSuspended
-                  ? "border border-[#4A7C59] bg-[#EAF3EC] text-[#4A7C59] hover:bg-[#D5EAD9]"
+                  ? "border border-[#4A7C59] bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894] hover:bg-[#D5EAD9]"
                   : "border border-[#9A3B3B]/40 bg-[#FDF2F2] text-[#9A3B3B] hover:bg-[#F9E2E2]"
               }`}
             >
@@ -226,7 +226,7 @@ export default function AdminUserDetailsPage() {
                 onClick={() => setRoleModalOpen((v) => !v)}
                 className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-4 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F2ECE1]"
               >
-                <ShieldCheck className="h-4 w-4 text-[#C18B58]" />
+                <ShieldCheck className="h-4 w-4 text-brand-ink" />
                 <span>{user.is_staff ? "Revoke Platform Staff Role" : "Grant Platform Staff Role"}</span>
               </button>
             )}
@@ -260,7 +260,7 @@ export default function AdminUserDetailsPage() {
                 <button
                   type="submit"
                   disabled={roleSubmitting}
-                  className="rounded-xl bg-[#C18B58] px-4 py-1.5 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                  className="rounded-xl bg-brand px-4 py-1.5 font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
                   {roleSubmitting ? tr("Updating...") : tr("Confirm Role Change")}
                 </button>
@@ -272,32 +272,32 @@ export default function AdminUserDetailsPage() {
         {/* Affiliated Family Workspaces (Metadata Only — Strictly No Private Tree/Media) */}
         <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
           <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-            Affiliated Family Workspaces ({workspaces.length})
+            {tr("Affiliated Family Workspaces")} ({workspaces.length})
           </h3>
           <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-            Workspace membership roles only. Private genealogy trees and family memories are never exposed here.
+            {tr("Workspace membership roles only. Private genealogy trees and family memories are never exposed here.")}
           </p>
 
           {workspaces.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-              This user is not currently a member of any Family Workspace.
+              {tr("This user is not currently a member of any Family Workspace.")}
             </div>
           ) : (
             <div className="mt-4 divide-y divide-[#EAE3D6] dark:divide-[#242429]">
               {workspaces.map((ws) => (
                 <div key={ws.family_id} className="py-3.5 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-3">
-                    <Building2 className="h-4 w-4 text-[#C18B58]" />
+                    <Building2 className="h-4 w-4 text-brand-ink" />
                     <div>
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{ws.family_name}</p>
-                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                        slug: {ws.family_slug} · Family Role: <strong>{ws.role_name}</strong> · Membership: {ws.status}
+                      <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                        slug: {ws.family_slug} · Family Role: <strong>{ws.role_name}</strong> · Membership: {tr(ws.status)}
                       </p>
                     </div>
                   </div>
                   <Link
                     href={`/admin/workspaces/${ws.family_id}`}
-                    className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline"
                   >
                     <span>{tr("Workspace Info")}</span>
                     <ExternalLink className="h-3.5 w-3.5" />

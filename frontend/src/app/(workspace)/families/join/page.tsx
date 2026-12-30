@@ -176,7 +176,7 @@ export default function JoinFamilyPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex flex-col">
-      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between">
+      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-4 sm:px-10 flex items-center justify-between">
         <Link href="/" className="flex items-center">
           <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
         </Link>
@@ -187,7 +187,8 @@ export default function JoinFamilyPage() {
             className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] flex items-center"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-            {tr("Back to Family Spaces")}
+            <span className="hidden sm:inline">{tr("Back to Family Spaces")}</span>
+            <span className="sm:hidden">{tr("Back")}</span>
           </Link>
         </div>
       </header>
@@ -219,7 +220,7 @@ export default function JoinFamilyPage() {
         {/* 1. Direct Invitation Link / Token Card */}
         <div className="bg-white dark:bg-[#141417] rounded-2xl p-6 sm:p-8 border border-[#EAE3D6] dark:border-[#242429] shadow-xs space-y-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-            <KeyRound className="w-4 h-4 text-[#C18B58]" />
+            <KeyRound className="w-4 h-4 text-brand-ink" />
             <span>{tr("Have an Invitation Link or Token?")}</span>
           </div>
 
@@ -236,7 +237,7 @@ export default function JoinFamilyPage() {
             <button
               type="submit"
               disabled={joiningToken}
-              className="px-5 py-2.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60 shrink-0"
+              className="px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-60 shrink-0"
             >
               {joiningToken && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{tr("Verify & Open Invitation")}</span>
@@ -250,14 +251,14 @@ export default function JoinFamilyPage() {
             <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Find Discoverable Family Spaces")}
             </h2>
-            <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-0.5">
+            <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] mt-0.5">
               {tr("Only workspaces set to Extended Kinship Discoverable appear here. Private and Strict Private spaces stay completely hidden.")}
             </p>
           </div>
 
           <form onSubmit={handleSearch} className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#7A7A7A] dark:text-[#A1A1AA]" />
+              <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#6B6B6B] dark:text-[#A1A1AA]" />
               <input
                 type="text"
                 value={searchQuery}
@@ -275,12 +276,12 @@ export default function JoinFamilyPage() {
           </form>
 
           {searching ? (
-            <div className="py-8 flex items-center justify-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA] gap-2">
-              <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+            <div className="py-8 flex items-center justify-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA] gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
               <span>{tr("Searching discoverable family spaces...")}</span>
             </div>
           ) : discoverResults.length === 0 ? (
-            <p className="py-6 text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+            <p className="py-6 text-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
               {tr("No discoverable family spaces match your search right now.")}
             </p>
           ) : (
@@ -293,7 +294,7 @@ export default function JoinFamilyPage() {
                     className="p-4 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-12 h-12 rounded-xl overflow-hidden bg-white dark:bg-[#242429] border border-[#EAE3D6] dark:border-[#34343C] flex items-center justify-center font-serif font-bold text-lg text-[#C18B58] shrink-0">
+                      <div className="w-12 h-12 rounded-xl overflow-hidden bg-white dark:bg-[#242429] border border-[#EAE3D6] dark:border-[#34343C] flex items-center justify-center font-serif font-bold text-lg text-brand-ink shrink-0">
                         {imgUrl ? (
                           <img src={imgUrl} alt={fam.name} className="w-full h-full object-cover" />
                         ) : (
@@ -304,13 +305,13 @@ export default function JoinFamilyPage() {
                         <h3 className="font-serif font-bold text-sm text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
                           {fam.name}
                         </h3>
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-0.5">
+                        <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] mt-0.5">
                           <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-[#C18B58]" />
+                            <MapPin className="w-3 h-3 text-brand-ink" />
                             {[fam.origin_city, fam.origin_country].filter(Boolean).join(", ") || tr("Ethiopia")}
                           </span>
                           <span className="inline-flex items-center gap-1">
-                            <Users className="w-3 h-3 text-[#C18B58]" />
+                            <Users className="w-3 h-3 text-brand-ink" />
                             {fam.member_count} {tr("Members")}
                           </span>
                         </div>
@@ -323,7 +324,7 @@ export default function JoinFamilyPage() {
                         onClick={() => setPreviewTarget(fam)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-white dark:hover:bg-[#242429] transition-colors"
                       >
-                        <Eye className="w-3.5 h-3.5 text-[#C18B58]" />
+                        <Eye className="w-3.5 h-3.5 text-brand-ink" />
                         <span>{tr("Preview")}</span>
                       </button>
                       {fam.already_member ? (
@@ -350,7 +351,7 @@ export default function JoinFamilyPage() {
                         <button
                           type="button"
                           onClick={() => setRequestTarget(fam)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold transition-colors"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>{tr("Request to Join")}</span>
@@ -362,7 +363,7 @@ export default function JoinFamilyPage() {
               })}
 
               {hasMore && (
-                <div className="pt-2 flex items-center justify-between text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+                <div className="pt-2 flex items-center justify-between text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
                   <span>
                     {tr("Showing")} {discoverResults.length} {tr("of")} {totalMatches}
                   </span>
@@ -391,7 +392,7 @@ export default function JoinFamilyPage() {
                 <button
                   type="button"
                   onClick={() => setRequestTarget(null)}
-                  className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white"
+                  className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white"
                 >
                   {tr("Cancel")}
                 </button>
@@ -415,7 +416,7 @@ export default function JoinFamilyPage() {
                 <button
                   type="submit"
                   disabled={submittingReq}
-                  className="px-4 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                  className="px-4 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
                 >
                   {submittingReq && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{tr("Send Join Request")}</span>
@@ -440,11 +441,11 @@ export default function JoinFamilyPage() {
                   <div>
                     <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{req.family_name}</span>
                     {req.kinship_note && (
-                      <span className="ml-2 text-[#7A7A7A] dark:text-[#A1A1AA]">· {req.kinship_note}</span>
+                      <span className="ml-2 text-[#6B6B6B] dark:text-[#A1A1AA]">· {req.kinship_note}</span>
                     )}
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
                       req.status === "APPROVED"
                         ? "bg-emerald-100 text-emerald-800"
                         : req.status === "DECLINED"
@@ -460,8 +461,8 @@ export default function JoinFamilyPage() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
-          <ShieldCheck className="w-4 h-4 text-[#C18B58]" />
+        <div className="flex items-center gap-2 text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
+          <ShieldCheck className="w-4 h-4 text-brand-ink" />
           <span>{tr("All memberships require explicit invitation acceptance or family administrator approval.")}</span>
         </div>
       </main>
@@ -478,7 +479,7 @@ export default function JoinFamilyPage() {
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="font-serif text-4xl font-bold text-[#C18B58]">
+                <span className="font-serif text-4xl font-bold text-brand-ink">
                   {previewTarget.name.charAt(0)}
                 </span>
               )}
@@ -495,7 +496,7 @@ export default function JoinFamilyPage() {
             <div className="p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] border border-[#EAE3D6] dark:border-[#3A2F22] mb-1.5">
+                  <span className="inline-block px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink border border-[#EAE3D6] dark:border-[#3A2F22] mb-1.5">
                     {tr("Discoverable Family Space")}
                   </span>
                   <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -503,7 +504,7 @@ export default function JoinFamilyPage() {
                   </h3>
                 </div>
                 {previewTarget.foundation_year && (
-                  <span className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] shrink-0">
+                  <span className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] shrink-0">
                     {tr("Est.")} {previewTarget.foundation_year}
                   </span>
                 )}
@@ -511,11 +512,11 @@ export default function JoinFamilyPage() {
 
               <div className="flex flex-wrap gap-4 text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#C18B58]" />
+                  <MapPin className="w-3.5 h-3.5 text-brand-ink" />
                   {[previewTarget.origin_city, previewTarget.origin_country].filter(Boolean).join(", ") || tr("Ethiopia")}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#C18B58]" />
+                  <Users className="w-3.5 h-3.5 text-brand-ink" />
                   {previewTarget.member_count} {tr("Members")}
                 </span>
               </div>
@@ -526,8 +527,8 @@ export default function JoinFamilyPage() {
                 </p>
               )}
 
-              <div className="flex items-start gap-2 text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] bg-[#FAF5EE]/60 dark:bg-[#1C1914] p-3 rounded-xl border border-[#EAE3D6] dark:border-[#2E271E]">
-                <ShieldCheck className="w-4 h-4 text-[#C18B58] shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] bg-[#FAF5EE]/60 dark:bg-[#1C1914] p-3 rounded-xl border border-[#EAE3D6] dark:border-[#2E271E]">
+                <ShieldCheck className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" />
                 <span>
                   {tr("Privacy Protected: Family stories, photos, oral recordings, and member profiles remain hidden until an administrator approves your request.")}
                 </span>
@@ -556,7 +557,7 @@ export default function JoinFamilyPage() {
                       setPreviewTarget(null);
                       setRequestTarget(target);
                     }}
-                    className="px-4 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                    className="px-4 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold inline-flex items-center gap-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{tr("Request to Join")}</span>

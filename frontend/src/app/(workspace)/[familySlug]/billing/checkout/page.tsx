@@ -54,7 +54,7 @@ const MUTED = "text-[#736B5E] dark:text-[#B9AA95]";
 const INPUT =
   "w-full rounded-xl border border-[#EAE3D6] bg-white p-3 text-sm outline-none focus:border-[#C18B58] focus:ring-2 focus:ring-[#C18B58]/20 dark:border-[#342B22] dark:bg-[#14110E]";
 const PRIMARY_BTN =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-[#A66F3E] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#8E5C36] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl bg-[#9C6635] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#8E5C36] disabled:cursor-not-allowed disabled:opacity-50";
 const SECONDARY_BTN =
   "inline-flex items-center justify-center gap-2 rounded-xl border border-[#EAE3D6] bg-white px-6 py-3 text-sm font-semibold transition hover:border-[#C18B58] disabled:opacity-50 dark:border-[#342B22] dark:bg-[#221C17]";
 
@@ -308,7 +308,7 @@ function BillingCheckoutContent() {
   if (loading) {
     body = (
       <div className="flex justify-center py-20" role="status" aria-label={tr("Loading")}>
-        <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
       </div>
     );
   } else if (bankSubmittedRef) {
@@ -464,7 +464,7 @@ function BillingCheckoutContent() {
                 <p className={`leading-relaxed ${MUTED}`}>
                   {tr("Amount to transfer:")} <strong className="text-[#2B2B2B] dark:text-[#F4EDE2]">{price}</strong>.{" "}
                   {tr("Need our account number?")}{" "}
-                  <Link href={`/support?family=${encodeURIComponent(slug)}`} className="font-semibold text-[#A66F3E] underline dark:text-[#D9A878]">
+                  <Link href={`/support?family=${encodeURIComponent(slug)}`} className="font-semibold text-[#9C6635] underline dark:text-[#D9A878]">
                     {tr("Contact support")}
                   </Link>
                 </p>
@@ -532,7 +532,7 @@ function BillingCheckoutContent() {
             )}
           </button>
 
-          <p className={`mt-4 text-center text-[11px] ${MUTED}`}>
+          <p className={`mt-4 text-center text-[12px] ${MUTED}`}>
             {tr("By completing checkout, you agree to our")}{" "}
             <Link href="/terms" className="font-semibold underline">
               {t("pub.terms", "Terms of Service")}
@@ -553,15 +553,15 @@ function BillingCheckoutContent() {
           <div className="p-6 text-sm">
             <ul className="space-y-2.5">
               <li className="flex items-center gap-2.5">
-                <HardDrive className="h-4 w-4 text-[#C18B58]" />
+                <HardDrive className="h-4 w-4 text-brand-ink" />
                 {plan.storage_limit_gb} GB {tr("Storage")}
               </li>
               <li className="flex items-center gap-2.5">
-                <Users className="h-4 w-4 text-[#C18B58]" />
+                <Users className="h-4 w-4 text-brand-ink" />
                 {plan.member_limit} {tr("Members")}
               </li>
               <li className="flex items-center gap-2.5">
-                <Clock className="h-4 w-4 text-[#C18B58]" />
+                <Clock className="h-4 w-4 text-brand-ink" />
                 {tr("Active until")} {activeUntil}
               </li>
             </ul>
@@ -584,7 +584,7 @@ function BillingCheckoutContent() {
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B] dark:bg-[#14110E] dark:text-[#F4EDE2]">
-      <header className="border-b border-[#EAE3D6] bg-white px-5 py-4 dark:border-[#342B22] dark:bg-[#1D1814] md:px-10">
+      <header className="rounded-2xl border border-[#EAE3D6] bg-white px-5 py-4 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814] sm:px-7">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
@@ -601,11 +601,11 @@ function BillingCheckoutContent() {
               <li key={label} aria-current={i === step ? "step" : undefined} className="flex items-center gap-2">
                 {i > 0 && <span className="h-px w-5 bg-[#D9CDB9] dark:bg-[#4A3D30]" />}
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] ${
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${
                     i < step
                       ? "bg-[#4A7C59] text-white"
                       : i === step
-                      ? "bg-[#A66F3E] text-white"
+                      ? "bg-[#9C6635] text-white"
                       : "border border-[#D9CDB9] dark:border-[#4A3D30]"
                   }`}
                 >
@@ -615,10 +615,10 @@ function BillingCheckoutContent() {
               </li>
             ))}
           </ol>
-          <ShieldCheck className="h-5 w-5 text-[#4A7C59] sm:hidden" aria-hidden />
+          <ShieldCheck className="h-5 w-5 text-[#3F6B4C] dark:text-[#7BC894] sm:hidden" aria-hidden />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 md:px-10">{body}</main>
+      <main className="mx-auto max-w-5xl py-6">{body}</main>
     </div>
   );
 }
@@ -657,7 +657,7 @@ function MethodOption({
           checked={selected}
           disabled={disabled}
           onChange={onSelect}
-          className="h-4 w-4 shrink-0 accent-[#A66F3E]"
+          className="h-4 w-4 shrink-0 accent-[#9C6635]"
         />
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F6EADB] text-[#8E5C36] dark:bg-[#33271C] dark:text-[#D9A878]">
           {icon}
@@ -665,7 +665,7 @@ function MethodOption({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="text-base font-bold">{title}</span>
-            <span className="rounded-full bg-[#EAF3EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#3B6A49] dark:bg-[#1E3324] dark:text-[#8FD0A2]">
+            <span className="rounded-full bg-[#EAF3EC] px-2.5 py-0.5 text-[12px] font-semibold text-[#3B6A49] dark:bg-[#1E3324] dark:text-[#8FD0A2]">
               {badge}
             </span>
           </span>
@@ -719,7 +719,7 @@ export default function BillingCheckoutPage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9] dark:bg-[#14110E]">
-          <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+          <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
         </div>
       }
     >

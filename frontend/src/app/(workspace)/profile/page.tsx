@@ -371,7 +371,7 @@ export default function UserProfilePage() {
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex flex-col">
       {/* Header */}
-      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between gap-4">
+      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-4 sm:px-10 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center">
             <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
@@ -379,7 +379,7 @@ export default function UserProfilePage() {
           {isPlatformAdmin && (
             <Link
               href="/admin/dashboard"
-              className="hidden sm:inline-flex rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[11px] font-bold text-[#8E5C36] hover:border-[#C18B58]"
+              className="hidden sm:inline-flex rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[12px] font-bold text-[#8E5C36] hover:border-[#C18B58]"
             >
               Super Admin Console &rarr;
             </Link>
@@ -397,7 +397,7 @@ export default function UserProfilePage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>{t("common.signOut")}</span>
@@ -407,7 +407,7 @@ export default function UserProfilePage() {
 
       <div className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 space-y-6">
         <div>
-          <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
+          <span className="text-[11px] uppercase tracking-widest text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold">
             {t("profile.accountInfo")}
           </span>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-1">{t("profile.title")}</h1>
@@ -415,8 +415,8 @@ export default function UserProfilePage() {
         </div>
 
         {loading && (
-          <div className="p-8 bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-center gap-2 text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
-            <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+          <div className="p-8 bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-center gap-2 text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
+            <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
             <span>{t("common.loading")}</span>
           </div>
         )}
@@ -457,7 +457,7 @@ export default function UserProfilePage() {
                       className="w-18 h-18 w-[72px] h-[72px] rounded-full object-cover border-2 border-[#C18B58]"
                     />
                   ) : (
-                    <div className="w-[72px] h-[72px] rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border-2 border-[#C18B58] flex items-center justify-center text-[#C18B58] font-serif font-bold text-2xl">
+                    <div className="w-[72px] h-[72px] rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border-2 border-[#C18B58] flex items-center justify-center text-brand-ink font-serif font-bold text-2xl">
                       {initials}
                     </div>
                   )}
@@ -481,7 +481,7 @@ export default function UserProfilePage() {
                         onClick={() => fileInputRef.current?.click()}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
                       >
-                        <Camera className="w-3.5 h-3.5 text-[#C18B58]" />
+                        <Camera className="w-3.5 h-3.5 text-brand-ink" />
                         <span>{avatarBusy ? t("common.saving") : t("profile.uploadPhoto")}</span>
                       </button>
                       {avatarUrl && (
@@ -489,14 +489,14 @@ export default function UserProfilePage() {
                           type="button"
                           disabled={avatarBusy}
                           onClick={handleRemoveAvatar}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>{t("profile.removePhoto")}</span>
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("PNG, JPG, or WEBP up to 5 MB.")}</p>
+                    <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("PNG, JPG, or WEBP up to 5 MB.")}</p>
                   </div>
                 </div>
 
@@ -540,7 +540,7 @@ export default function UserProfilePage() {
                           const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
                           if (tz) setTimezone(tz);
                         }}
-                        className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                        className="text-[12px] font-semibold text-brand-ink hover:underline"
                       >
                         {tr("Detect")}
                       </button>
@@ -566,10 +566,10 @@ export default function UserProfilePage() {
                       <option value="UTC" />
                     </datalist>
                     {detectedTimezone && detectedTimezone !== timezone && !dismissTimezonePrompt && (
-                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA] bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-1.5 rounded border border-[#EAE3D6] dark:border-[#242429]">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA] bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-1.5 rounded border border-[#EAE3D6] dark:border-[#242429]">
                         <span>{tr("Detected:")} <strong>{detectedTimezone}</strong></span>
                         <div className="flex items-center gap-2">
-                          <button type="button" onClick={() => { setTimezone(detectedTimezone); setDismissTimezonePrompt(true); }} className="font-semibold text-[#C18B58] hover:underline">{tr("Use")}</button>
+                          <button type="button" onClick={() => { setTimezone(detectedTimezone); setDismissTimezonePrompt(true); }} className="font-semibold text-brand-ink hover:underline">{tr("Use")}</button>
                           <button type="button" onClick={() => setDismissTimezonePrompt(true)} className="text-[#736B5E] dark:text-[#A1A1AA] hover:underline">{tr("Dismiss")}</button>
                         </div>
                       </div>
@@ -635,7 +635,7 @@ export default function UserProfilePage() {
                 <div className="pt-4 border-t border-[#F6F1E9] dark:border-[#242429] grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div className="space-y-3">
                     <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                      <Globe className="w-4 h-4 text-[#C18B58]" />
+                      <Globe className="w-4 h-4 text-brand-ink" />
                       <span>{t("lang.label")}</span>
                     </div>
                     <div className="text-xs">
@@ -656,7 +656,7 @@ export default function UserProfilePage() {
 
                   <div className="space-y-3">
                     <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                      <Sun className="w-4 h-4 text-[#C18B58]" />
+                      <Sun className="w-4 h-4 text-brand-ink" />
                       <span>{t("theme.label", "Appearance Theme")}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -675,7 +675,7 @@ export default function UserProfilePage() {
                             onClick={() => void setTheme(opt.id as ThemePreference)}
                             className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border font-semibold transition ${
                               active
-                                ? "border-[#C18B58] bg-[#FAF5EE] text-[#C18B58]"
+                                ? "border-[#C18B58] bg-[#FAF5EE] text-brand-ink"
                                 : "border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
                             }`}
                           >
@@ -692,7 +692,7 @@ export default function UserProfilePage() {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-6 py-2.5 rounded-lg bg-[#C18B58] text-white text-xs font-semibold hover:bg-[#AA7345] transition-colors shadow-sm disabled:opacity-50"
+                    className="px-6 py-2.5 rounded-lg bg-brand text-white text-xs font-semibold hover:bg-brand-dark transition-colors shadow-sm disabled:opacity-50"
                   >
                     {saving ? t("common.saving") : t("common.save")}
                   </button>
@@ -705,7 +705,7 @@ export default function UserProfilePage() {
                 className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 sm:p-8 shadow-sm space-y-4 text-xs"
               >
                 <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                  <Lock className="w-4 h-4 text-[#C18B58]" />
+                  <Lock className="w-4 h-4 text-brand-ink" />
                   <span>{t("profile.security")}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -785,14 +785,14 @@ export default function UserProfilePage() {
               <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 sm:p-8 shadow-sm space-y-4 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center space-x-2 font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                    <Shield className="w-4 h-4 text-[#C18B58]" />
+                    <Shield className="w-4 h-4 text-brand-ink" />
                     <span>{tr("Two-Factor Authentication (TOTP)")}</span>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                    className={`px-2 py-0.5 rounded-full text-[12px] font-semibold ${
                       twoFactorEnabled
                         ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                        : "bg-[#FAF8F5] text-[#7A7A7A] dark:bg-[#1A1A1F] dark:text-[#A1A1AA]"
+                        : "bg-[#FAF8F5] text-[#6B6B6B] dark:bg-[#1A1A1F] dark:text-[#A1A1AA]"
                     }`}
                   >
                     {twoFactorEnabled ? tr("Enabled") : tr("Not enabled")}
@@ -827,7 +827,7 @@ export default function UserProfilePage() {
                           </div>
                         )}
                         <div className="space-y-2 min-w-0 flex-1">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA]">
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA]">
                             {tr("Manual Setup Key (Time-Based / TOTP)")}
                           </span>
                           <p className="font-mono text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] break-all select-all">
@@ -837,16 +837,16 @@ export default function UserProfilePage() {
                             <button
                               type="button"
                               onClick={handleCopyTwoFactorSecret}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-[11px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-[12px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
                             >
-                              <Copy className="w-3 h-3 text-[#C18B58]" />
+                              <Copy className="w-3 h-3 text-brand-ink" />
                               <span>{secretCopied ? tr("Copied!") : tr("Copy Key")}</span>
                             </button>
                             <button
                               type="button"
                               disabled={twoFactorBusy}
                               onClick={() => void handleStartTwoFactorSetup(true)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-[11px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-[12px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
                             >
                               <RefreshCw className="w-3 h-3" />
                               <span>{tr("Generate New Key")}</span>
@@ -854,7 +854,7 @@ export default function UserProfilePage() {
                           </div>
                         </div>
                       </div>
-                      <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                      <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                         {tr("Tip: Your phone's Date & Time must be set to Automatic (network time) for 6-digit codes to match.")}
                       </p>
                       <div className="flex flex-wrap items-center gap-2">
@@ -871,7 +871,7 @@ export default function UserProfilePage() {
                         <button
                           type="submit"
                           disabled={twoFactorBusy}
-                          className="px-4 py-2 rounded-lg bg-[#C18B58] text-white font-semibold hover:bg-[#AA7345] disabled:opacity-50"
+                          className="px-4 py-2 rounded-lg bg-brand text-white font-semibold hover:bg-brand-dark disabled:opacity-50"
                         >
                           {twoFactorBusy ? tr("Verifying...") : tr("Confirm & Enable 2FA")}
                         </button>
@@ -943,14 +943,14 @@ export default function UserProfilePage() {
               <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 sm:p-8 shadow-sm space-y-4 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center space-x-2 font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                    <Shield className="w-4 h-4 text-[#C18B58]" />
+                    <Shield className="w-4 h-4 text-brand-ink" />
                     <span>{t("profile.sessions")} ({sessions.length})</span>
                   </div>
                   {sessions.length > 1 && (
                     <button
                       type="button"
                       onClick={handleRevokeOtherSessions}
-                      className="text-[11px] font-semibold text-red-600 hover:underline"
+                      className="text-[12px] font-semibold text-red-600 hover:underline"
                     >
                       {t("profile.revokeOtherSessions")}
                     </button>
@@ -958,16 +958,16 @@ export default function UserProfilePage() {
                 </div>
 
                 {sessions.length === 0 ? (
-                  <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">{t("profile.noSessions")}</p>
+                  <p className="text-[#6B6B6B] dark:text-[#A1A1AA]">{t("profile.noSessions")}</p>
                 ) : (
                   <div className="divide-y divide-[#EAE3D6] dark:divide-[#242429]">
                     {sessions.map((s) => (
                       <div key={s.id} className="py-3 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <Monitor className="w-4 h-4 text-[#C18B58] shrink-0" />
+                          <Monitor className="w-4 h-4 text-brand-ink shrink-0" />
                           <div>
                             <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{s.device_label}</p>
-                            <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                            <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                               IP: {s.ip_address} · Started: {new Date(s.created_at).toLocaleString()}
                             </p>
                           </div>
@@ -975,7 +975,7 @@ export default function UserProfilePage() {
                         <button
                           type="button"
                           onClick={() => handleRevokeSession(s.id)}
-                          className="rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50"
+                          className="rounded-lg border border-red-200 px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                         >
                           {t("profile.revokeSession")}
                         </button>
@@ -992,11 +992,11 @@ export default function UserProfilePage() {
                 <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{t("profile.accountInfo")}</h3>
                 <div className="space-y-2 border-t border-[#EAE3D6] dark:border-[#242429] pt-3">
                   <div className="flex justify-between">
-                    <span className="text-[#7A7A7A] dark:text-[#A1A1AA]">{t("profile.accountStatus")}</span>
-                    <span className="font-semibold text-[#4A7C59]">{userMeta?.status || "ACTIVE"}</span>
+                    <span className="text-[#6B6B6B] dark:text-[#A1A1AA]">{t("profile.accountStatus")}</span>
+                    <span className="font-semibold text-[#3F6B4C] dark:text-[#7BC894]">{userMeta?.status || "ACTIVE"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#7A7A7A] dark:text-[#A1A1AA]">{t("profile.platformRole")}</span>
+                    <span className="text-[#6B6B6B] dark:text-[#A1A1AA]">{t("profile.platformRole")}</span>
                     <span className="font-semibold">
                       {userMeta?.is_superuser
                         ? "Root Superuser"
@@ -1006,7 +1006,7 @@ export default function UserProfilePage() {
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#7A7A7A] dark:text-[#A1A1AA]">{t("profile.joinedDate")}</span>
+                    <span className="text-[#6B6B6B] dark:text-[#A1A1AA]">{t("profile.joinedDate")}</span>
                     <span className="font-semibold">
                       {userMeta?.created_at ? new Date(userMeta.created_at).toLocaleDateString() : "—"}
                     </span>
@@ -1016,11 +1016,11 @@ export default function UserProfilePage() {
 
               <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 shadow-sm space-y-3">
                 <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-[#C18B58]" />
+                  <Building2 className="w-4 h-4 text-brand-ink" />
                   <span>{t("profile.workspaces")}</span>
                 </h3>
                 {memberships.length === 0 ? (
-                  <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("No family workspaces joined yet.")}</p>
+                  <p className="text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("No family workspaces joined yet.")}</p>
                 ) : (
                   <div className="space-y-2">
                     {memberships.map((m) => (
@@ -1030,7 +1030,7 @@ export default function UserProfilePage() {
                         className="block rounded-lg border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 hover:border-[#C18B58] transition"
                       >
                         <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{m.family_name}</p>
-                        <p className="text-[11px] text-[#C18B58] font-medium">{m.role_name}</p>
+                        <p className="text-[12px] text-brand-ink font-medium">{m.role_name}</p>
                       </Link>
                     ))}
                   </div>

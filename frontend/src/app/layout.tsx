@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { PlatformStatusGate } from "@/components/platform/PlatformStatusGate";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { ConfirmProvider } from "@/contexts/ConfirmContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { VisitorChatbotWidget } from "@/components/common/VisitorChatbotWidget";
 import { AutoScrollOnError } from "@/components/common/AutoScrollOnError";
@@ -50,11 +51,13 @@ export default function RootLayout({
       <body className="min-h-screen bg-ivory-100 text-charcoal-900 antialiased selection:bg-gold-500 selection:text-white transition-colors duration-150">
         <ThemeProvider>
           <LanguageProvider>
+            <ConfirmProvider>
             <PlatformStatusGate>
               <AutoScrollOnError />
               {children}
               <VisitorChatbotWidget />
             </PlatformStatusGate>
+            </ConfirmProvider>
           </LanguageProvider>
         </ThemeProvider>
       </body>

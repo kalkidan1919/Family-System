@@ -23,7 +23,7 @@ export function LegalDocumentView({ document }: LegalDocumentViewProps) {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-brand-ink transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{content.backHomeLabel}</span>
@@ -31,7 +31,7 @@ export function LegalDocumentView({ document }: LegalDocumentViewProps) {
 
           <Link
             href={content.crossLinkHref}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C18B58] hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink hover:underline"
           >
             <span>{content.crossLinkLabel}</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -45,7 +45,7 @@ export function LegalDocumentView({ document }: LegalDocumentViewProps) {
               aria-label={content.tocTitle}
               className="rounded-2xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-5 shadow-sm space-y-4"
             >
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C18B58]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-ink">
                 <ShieldCheck className="h-4 w-4" />
                 <span>{content.tocTitle}</span>
               </div>
@@ -65,13 +65,13 @@ export function LegalDocumentView({ document }: LegalDocumentViewProps) {
               <div className="pt-3 border-t border-[#EAE3D6] dark:border-[#2D2D34] flex flex-col gap-2 text-xs">
                 <Link
                   href={content.crossLinkHref}
-                  className="font-semibold text-[#C18B58] hover:underline"
+                  className="font-semibold text-brand-ink hover:underline"
                 >
                   {content.crossLinkLabel} &rarr;
                 </Link>
                 <Link
                   href="/support"
-                  className="text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] hover:underline"
+                  className="text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-brand-ink hover:underline"
                 >
                   {content.supportLinkLabel} &rarr;
                 </Link>
@@ -82,7 +82,7 @@ export function LegalDocumentView({ document }: LegalDocumentViewProps) {
           {/* Main Document Article */}
           <article className="lg:col-span-8 rounded-2xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-6 sm:p-10 shadow-[0_4px_24px_rgba(0,0,0,0.04)] space-y-8">
             <header className="border-b border-[#EAE3D6] dark:border-[#2D2D34] pb-6 space-y-3">
-              <p className="text-[11px] uppercase tracking-[0.2em] text-[#C18B58] font-bold">
+              <p className="text-[12px] uppercase tracking-[0.2em] text-brand-ink font-bold">
                 {content.badge}
               </p>
               <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -91,7 +91,7 @@ export function LegalDocumentView({ document }: LegalDocumentViewProps) {
               <p className="text-sm text-[#5A5A5A] dark:text-[#A1A1AA] leading-relaxed">
                 {content.subtitle}
               </p>
-              <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] pt-1">
+              <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] pt-1">
                 <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {content.effectiveDateLabel}
                 </span>{" "}
@@ -162,7 +162,7 @@ export function LegalDocumentView({ document }: LegalDocumentViewProps) {
                       {section.callout.type === "review" ? (
                         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
                       ) : (
-                        <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#C18B58]" />
+                        <Info className="h-4 w-4 shrink-0 mt-0.5 text-brand-ink" />
                       )}
                       <div className="space-y-0.5">
                         <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -179,7 +179,7 @@ export function LegalDocumentView({ document }: LegalDocumentViewProps) {
             <footer className="pt-6 border-t border-[#EAE3D6] dark:border-[#2D2D34] flex flex-wrap items-center justify-between gap-4 text-xs">
               <Link
                 href={content.crossLinkHref}
-                className="text-[#C18B58] font-semibold hover:underline"
+                className="text-brand-ink font-semibold hover:underline"
               >
                 {content.crossLinkLabel} &rarr;
               </Link>

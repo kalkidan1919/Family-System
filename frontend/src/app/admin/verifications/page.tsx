@@ -131,7 +131,7 @@ export default function AdminVerificationsPage() {
             }}
             className={`rounded-xl border px-4 py-2 text-xs font-semibold transition ${
               filter === value
-                ? "border-[#A66F3E] bg-[#A66F3E] text-white"
+                ? "border-[#9C6635] bg-[#9C6635] text-white"
                 : `border-[#EAE3D6] bg-white dark:border-[#242429] dark:bg-[#141417] ${MUTED}`
             }`}
           >
@@ -152,7 +152,7 @@ export default function AdminVerificationsPage() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+          <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
         </div>
       ) : items.length === 0 ? (
         !error && (
@@ -177,7 +177,7 @@ export default function AdminVerificationsPage() {
                   </p>
                 </div>
                 <span
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
+                  className={`rounded-full px-3 py-1 text-[12px] font-semibold ${
                     s.status === "VERIFIED"
                       ? "bg-[#EAF3EC] text-[#3B6A49] dark:bg-[#1E3325] dark:text-[#7BE0A3]"
                       : s.status === "REJECTED"
@@ -224,7 +224,7 @@ export default function AdminVerificationsPage() {
                     onClick={() => openFile(f.download_url)}
                     className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-[#EAE3D6] px-3 py-2 font-semibold hover:border-[#C18B58] dark:border-[#2D2D34]"
                   >
-                    <FileText className="h-4 w-4 shrink-0 text-[#C18B58]" />
+                    <FileText className="h-4 w-4 shrink-0 text-brand-ink" />
                     <span className="truncate">{f.original_filename}</span>
                   </button>
                 ))}

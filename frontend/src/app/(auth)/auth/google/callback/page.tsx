@@ -100,14 +100,14 @@ function GoogleCallbackContent() {
           <div className="space-y-3">
             <Link
               href="/login"
-              className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
+              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
               {tr("Return to Login")}
             </Link>
             <div>
               <Link
                 href="/register"
-                className="text-xs font-medium text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
+                className="text-xs font-medium text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
               >
                 {tr("Create Account")}
               </Link>
@@ -116,7 +116,7 @@ function GoogleCallbackContent() {
         </div>
       ) : (
         <div className="space-y-4 py-6">
-          <Loader2 className="w-8 h-8 animate-spin text-[#C18B58] mx-auto" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand-ink mx-auto" />
           <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Completing Google Sign-In")}
           </h2>

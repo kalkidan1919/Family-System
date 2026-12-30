@@ -97,17 +97,17 @@ export default function EventMemoryStreamPage() {
 
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/events/${eventId}`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-ink">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>{tr("Event Memory Stream")}</span>
               </div>
@@ -115,8 +115,8 @@ export default function EventMemoryStreamPage() {
                 {eventData?.title || tr("Event Memory Stream")}
               </h1>
               {eventData && (
-                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] flex items-center gap-1.5 mt-0.5">
-                  <Calendar className="h-3 w-3 text-[#C18B58]" />
+                <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] flex items-center gap-1.5 mt-0.5">
+                  <Calendar className="h-3 w-3 text-brand-ink" />
                   <span>
                     {new Date(eventData.start_datetime).toLocaleDateString()}
                     {ethDate ? ` · ${ethDate}` : ""}
@@ -134,13 +134,13 @@ export default function EventMemoryStreamPage() {
               disabled={refreshing}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
             >
-              <RefreshCw className={`h-3.5 w-3.5 text-[#C18B58] ${refreshing ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 text-brand-ink ${refreshing ? "animate-spin" : ""}`} />
               <span>{tr("Refresh")}</span>
             </button>
             {eventData?.id && (
               <Link
                 href={`/${slug}/memories/upload?event=${encodeURIComponent(eventData.id)}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-2 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-2 text-xs font-semibold text-brand-ink hover:bg-[#F3EAD9]"
               >
                 <Plus className="h-4 w-4" />
                 <span>{tr("Upload Memory")}</span>
@@ -148,7 +148,7 @@ export default function EventMemoryStreamPage() {
             )}
             <Link
               href={`/${slug}/events/${eventId}/qr`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
             >
               <QrCode className="h-4 w-4" />
               <span>{tr("Open Guest Upload QR")}</span>
@@ -157,7 +157,7 @@ export default function EventMemoryStreamPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8 md:px-10 space-y-6">
+      <div className="mx-auto max-w-7xl py-8 space-y-6">
         {/* Pending QR Guest Uploads Waiting Approval */}
         {!loading && pendingUploads.length > 0 && (
           <div className="rounded-3xl border border-amber-200 bg-amber-50/80 p-6 shadow-sm space-y-4">
@@ -188,7 +188,7 @@ export default function EventMemoryStreamPage() {
                     {m.thumbnail_url || m.media_url ? (
                       <img src={resolveMediaUrl(m.thumbnail_url || m.media_url)} alt={m.title} className="h-full w-full object-cover" />
                     ) : (
-                      <Camera className="h-8 w-8 text-[#C18B58]" />
+                      <Camera className="h-8 w-8 text-brand-ink" />
                     )}
                   </div>
                   <div className="p-4 text-xs space-y-2">
@@ -223,7 +223,7 @@ export default function EventMemoryStreamPage() {
 
         {loading ? (
           <div className="flex justify-center p-12">
-            <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
           </div>
         ) : memories.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white dark:bg-[#141417] p-12 text-center">
@@ -237,7 +237,7 @@ export default function EventMemoryStreamPage() {
               <div className="mt-5 flex justify-center gap-3">
                 <Link
                   href={`/${slug}/memories/upload?event=${encodeURIComponent(eventData.id)}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
                 >
                   <Plus className="h-4 w-4" />
                   <span>{tr("Add Memory to Event")}</span>
@@ -266,23 +266,23 @@ export default function EventMemoryStreamPage() {
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
                     ) : type === "VIDEO" && m.media_url ? (
-                      <Film className="h-10 w-10 text-[#C18B58]" />
+                      <Film className="h-10 w-10 text-brand-ink" />
                     ) : type === "AUDIO" ? (
-                      <Volume2 className="h-10 w-10 text-[#C18B58]" />
+                      <Volume2 className="h-10 w-10 text-brand-ink" />
                     ) : (
-                      <FileText className="h-10 w-10 text-[#C18B58]" />
+                      <FileText className="h-10 w-10 text-brand-ink" />
                     )}
                   </div>
                   <div className="p-4">
-                    <p className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-[#C18B58]">
+                    <p className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-brand-ink">
                       {m.title || "Shared Memory"}
                     </p>
                     {m.description && (
                       <p className="mt-1 line-clamp-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{m.description}</p>
                     )}
-                    <div className="mt-3 flex items-center justify-between text-[11px] text-[#A89F91]">
+                    <div className="mt-3 flex items-center justify-between text-[12px] text-faint">
                       <span>{tr("By")} {m.uploader_name || tr("Family Member")}</span>
-                      <span className="font-semibold text-[#C18B58]">{tr("Open")} &rarr;</span>
+                      <span className="font-semibold text-brand-ink">{tr("Open")} &rarr;</span>
                     </div>
                   </div>
                 </Link>

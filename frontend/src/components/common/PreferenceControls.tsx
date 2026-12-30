@@ -24,13 +24,13 @@ export function PreferenceControls({ compact = false }: { compact?: boolean }) {
           title={t("theme.light", "Light Mode")}
           aria-label={t("theme.light", "Light Mode")}
           aria-pressed={!isDark}
-          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all ${
+          className={`${compact && !isDark ? "max-sm:hidden " : ""}inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold transition-all ${
             !isDark
               ? "bg-white dark:bg-[#141417] text-[#181716] shadow-xs border border-[#E4DDD0]"
               : "text-[#9898A4] hover:text-white border border-transparent"
           }`}
         >
-          <Sun className={`h-3.5 w-3.5 ${!isDark ? "text-[#C18B58]" : ""}`} />
+          <Sun className={`h-3.5 w-3.5 ${!isDark ? "text-brand-ink" : ""}`} />
           {!compact && <span>{t("theme.light", "Light")}</span>}
         </button>
         <button
@@ -39,7 +39,7 @@ export function PreferenceControls({ compact = false }: { compact?: boolean }) {
           title={t("theme.dark", "Dark Mode")}
           aria-label={t("theme.dark", "Dark Mode")}
           aria-pressed={isDark}
-          className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all ${
+          className={`${compact && isDark ? "max-sm:hidden " : ""}inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-semibold transition-all ${
             isDark
               ? "bg-[#242429] text-white shadow-xs border border-[#3A3A44]"
               : "text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#181716] border border-transparent"
@@ -56,9 +56,9 @@ export function PreferenceControls({ compact = false }: { compact?: boolean }) {
         onClick={() => setLanguage(language === "en" ? "am" : "en")}
         title={t("lang.label", "Interface Language")}
         aria-label={t("lang.label", "Interface Language")}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-2.5 py-1.5 text-[11px] font-semibold text-[#181716] hover:border-[#C18B58] transition-colors dark:border-[#2D2D34] dark:bg-[#141417] dark:text-[#FAFAFA]"
+        className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-2.5 py-1.5 text-[12px] font-semibold text-[#181716] hover:border-[#C18B58] transition-colors dark:border-[#2D2D34] dark:bg-[#141417] dark:text-[#FAFAFA]"
       >
-        <Globe className="h-3.5 w-3.5 text-[#C18B58]" />
+        <Globe className="h-3.5 w-3.5 text-brand-ink" />
         <span>
           {compact
             ? language === "am"

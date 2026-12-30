@@ -252,7 +252,7 @@ def _create_and_send_invitation(request):
         )
     except EmailDeliveryError as exc:
         return Response(
-            {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}},
+            {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": exc.public_message}},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
@@ -344,7 +344,7 @@ class FamilyInvitationActionView(APIView):
             )
         except EmailDeliveryError as exc:
             return Response(
-                {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}},
+                {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": exc.public_message}},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -1272,8 +1272,11 @@ class FamilyAnalyticsAiInsightsView(APIView):
                 history=history,
             )
         except AIInsightsError as exc:
+            message = str(exc)
+            if exc.code == "AI_PROVIDER_NOT_CONFIGURED":
+                message = "The AI assistant is not available right now."
             return Response(
-                {"success": False, "error": {"code": exc.code, "message": str(exc)}},
+                {"success": False, "error": {"code": exc.code, "message": message}},
                 status=exc.status_code,
             )
 

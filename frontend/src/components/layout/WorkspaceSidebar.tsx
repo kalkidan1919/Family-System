@@ -128,8 +128,8 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
         <Icon
           className={`w-4 h-4 shrink-0 transition-transform duration-150 group-hover/nav:scale-105 ${
             isActive
-              ? "text-[#C18B58] dark:text-[#E4BD88]"
-              : "text-[#8A8174] dark:text-[#71717A] group-hover/nav:text-[#C18B58]"
+              ? "text-brand-ink dark:text-[#E4BD88]"
+              : "text-[#8A8174] dark:text-[#9898A4] group-hover/nav:text-[#C18B58]"
           }`}
         />
         {!collapsed && <span className="truncate">{item.name}</span>}
@@ -150,7 +150,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
       {collapsed && tooltip && (
         <div
           style={{ top: `${tooltip.top}px` }}
-          className="pointer-events-none fixed left-[84px] z-[60] hidden md:inline-flex -translate-y-1/2 whitespace-nowrap rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#181716] dark:bg-[#242429] px-2.5 py-1.5 text-[11px] font-medium text-white shadow-xl"
+          className="pointer-events-none fixed left-[84px] z-[60] hidden md:inline-flex -translate-y-1/2 whitespace-nowrap rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#181716] dark:bg-[#242429] px-2.5 py-1.5 text-[12px] font-medium text-white shadow-xl"
         >
           {tooltip.label}
         </div>
@@ -177,7 +177,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
               title={tr("Expand sidebar")}
               aria-label={tr("Expand sidebar")}
               aria-expanded={false}
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#242429] hover:text-[#C18B58] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#242429] hover:text-brand-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
             >
               <PanelLeftOpen className="w-4 h-4" />
             </button>
@@ -193,7 +193,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
                   <span className="font-serif font-bold text-lg text-[#2B2B2B] dark:text-[#FAFAFA] tracking-tight leading-none truncate">
                     {tr("Adera")}
                   </span>
-                  <span className="text-[10px] tracking-wider uppercase text-[#C18B58] dark:text-[#E4BD88] font-medium mt-0.5 truncate">
+                  <span className="text-[11px] tracking-wider uppercase text-brand-ink dark:text-[#E4BD88] font-medium mt-0.5 truncate">
                     {t("nav.familyWorkspace", "Family Workspace")}
                   </span>
                 </div>
@@ -205,7 +205,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
                 title={tr("Collapse sidebar")}
                 aria-label={tr("Collapse sidebar")}
                 aria-expanded={true}
-                className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#242429] hover:text-[#C18B58] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
+                className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#242429] hover:text-brand-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
               >
                 <PanelLeftClose className="w-4 h-4" />
               </button>
@@ -247,7 +247,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
           ) : (
             <div className="mx-3 p-3.5 rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2A2A32] space-y-2">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#3A2F22] flex items-center justify-center font-serif font-bold text-sm text-[#C18B58] shrink-0">
+                <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#3A2F22] flex items-center justify-center font-serif font-bold text-sm text-brand-ink shrink-0">
                   {coverUrl ? (
                     <img src={coverUrl} alt={displayFamilyName} className="w-full h-full object-cover" />
                   ) : (
@@ -255,7 +255,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[9px] uppercase font-bold tracking-widest text-[#C18B58] dark:text-[#E4BD88]">
+                  <div className="text-[12px] uppercase font-bold tracking-widest text-brand-ink dark:text-[#E4BD88]">
                     {t("nav.activeWorkspace")}
                   </div>
                   <div className="font-serif font-bold text-sm text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
@@ -264,7 +264,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
                 </div>
               </div>
               {access.subscriptionStatus && (
-                <div className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA] truncate">
+                <div className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate">
                   {tr(access.subscriptionStatus.plan_name)} &middot;{" "}
                   {access.subscriptionStatus.is_active_subscription
                     ? t("common.active", "Active")
@@ -273,7 +273,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
               )}
               <Link
                 href="/families"
-                className="text-[11px] text-[#C18B58] hover:underline font-semibold inline-flex items-center"
+                className="text-[12px] text-brand-ink hover:underline font-semibold inline-flex items-center"
               >
                 {t("nav.switchFamily")} <ChevronRight className="w-3 h-3 ml-0.5" />
               </Link>
@@ -301,8 +301,8 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
           }`}
           title={t("nav.tenantIsolated")}
         >
-          <div className="flex items-center space-x-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-            <ShieldCheck className="w-4 h-4 text-[#C18B58] shrink-0" />
+          <div className="flex items-center space-x-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+            <ShieldCheck className="w-4 h-4 text-brand-ink shrink-0" />
             {!collapsed && <span className="truncate">{t("nav.tenantIsolated")}</span>}
           </div>
         </div>

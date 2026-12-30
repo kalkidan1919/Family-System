@@ -258,10 +258,10 @@ export default function FamilyMemoriesVaultPage() {
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-6 py-6 md:px-10 rounded-t-2xl">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-5 py-6 sm:px-7">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-ink">
               <Sparkles className="h-4 w-4" />
               <span>{t("nav.memories", "Memories")}</span>
             </div>
@@ -273,33 +273,33 @@ export default function FamilyMemoriesVaultPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             <Link
               href={`/${slug}/albums`}
               className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] px-4 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#EAE3D6] dark:hover:bg-[#2D241C]"
             >
-              <Layers className="h-4 w-4 text-[#C18B58]" />
+              <Layers className="h-4 w-4 text-brand-ink" />
               <span>{t("nav.albums", "Albums")} ({albums.length})</span>
             </Link>
             <Link
               href={`/${slug}/memories/moderation`}
               className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] px-4 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#F4EDE2] hover:bg-[#EAE3D6] dark:hover:bg-[#2D241C]"
             >
-              <ShieldAlert className="h-4 w-4 text-[#C18B58]" />
+              <ShieldAlert className="h-4 w-4 text-brand-ink" />
               <span>{t("memories.moderationQueue", "Review Inbox")} ({moderationCount})</span>
             </Link>
             <Link
               href={`/${slug}/memories/upload`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
             >
               <Plus className="h-4 w-4" />
-              <span>{t("memories.uploadNew", "+ Upload Memory")}</span>
+              <span>{t("memories.uploadNew", "Upload Memory")}</span>
             </Link>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-7xl py-8">
         <StorageQuotaBanner slug={slug} className="mb-6" />
 
         {error && (
@@ -316,9 +316,9 @@ export default function FamilyMemoriesVaultPage() {
         )}
 
         {/* Controls Bar: Type Tabs, Eras, People, Search */}
-        <div className="flex flex-col gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-6 xl:flex-row xl:items-center xl:justify-between">
           {/* Media Type Tabs */}
-          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#EFE9DF] p-1">
+          <div className="flex w-full items-center gap-1 kk-tabs rounded-xl bg-[#EFE9DF] p-1 dark:bg-[#1C1C22] sm:w-fit">
             {[
               { id: "all", label: `${tr("All Media")} (${typeCounts.all})` },
               { id: "photo", label: `${tr("Photos")} (${typeCounts.photo})` },
@@ -329,10 +329,10 @@ export default function FamilyMemoriesVaultPage() {
               <button
                 key={item.id}
                 onClick={() => setActiveType(item.id)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                   activeType === item.id
                     ? "bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-sm"
-                    : "text-[#736B5E] hover:text-[#2B2B2B]"
+                    : "text-[#665E52] hover:text-[#2B2B2B] dark:text-[#A1A1AA] dark:hover:text-white"
                 }`}
               >
                 {item.label}
@@ -342,8 +342,8 @@ export default function FamilyMemoriesVaultPage() {
 
           {/* Search & Person Selector */}
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-[220px]">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#A89F91]" />
+            <div className="relative min-w-[220px] flex-1 xl:flex-none">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-faint" />
               <input
                 type="text"
                 placeholder={tr("Search captions, places, or people...")}
@@ -373,7 +373,7 @@ export default function FamilyMemoriesVaultPage() {
               }}
               className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                 isSelectMode
-                  ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]"
+                  ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink"
                   : "border-[#EAE3D6] dark:border-[#242429] bg-white text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               }`}
             >
@@ -397,7 +397,7 @@ export default function FamilyMemoriesVaultPage() {
               onClick={() => setSelectedEra(era.id)}
               className={`rounded-full px-3 py-1 text-xs font-medium transition ${
                 selectedEra === era.id
-                  ? "bg-[#C18B58] text-white"
+                  ? "bg-brand text-white"
                   : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA] hover:border-[#C18B58]"
               }`}
             >
@@ -419,7 +419,7 @@ export default function FamilyMemoriesVaultPage() {
         {/* Batch Selection Action Bar */}
         {isSelectMode && selectedIds.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C18B58]/30 bg-[#FAF5EE] dark:bg-[#241E17] p-4 text-xs">
-            <span className="font-semibold text-[#C18B58]">
+            <span className="font-semibold text-brand-ink">
               {selectedIds.length} item{selectedIds.length === 1 ? "" : "s"} selected
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -442,7 +442,7 @@ export default function FamilyMemoriesVaultPage() {
                     onClick={handleBatchAddToAlbum}
                     className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] disabled:opacity-50"
                   >
-                    <FolderPlus className="h-3.5 w-3.5 text-[#C18B58]" />
+                    <FolderPlus className="h-3.5 w-3.5 text-brand-ink" />
                     <span>{tr("Add to Album")}</span>
                   </button>
                 </>
@@ -452,7 +452,7 @@ export default function FamilyMemoriesVaultPage() {
                 onClick={handleBatchDownload}
                 className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
               >
-                <Download className="h-3.5 w-3.5 text-[#C18B58]" />
+                <Download className="h-3.5 w-3.5 text-brand-ink" />
                 <span>{tr("Download Selected")}</span>
               </button>
               <button
@@ -470,7 +470,7 @@ export default function FamilyMemoriesVaultPage() {
         {/* Loading / Empty / Memories Gallery Grid */}
         {loading ? (
           <div className="mt-10 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/80 p-14 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-8 w-8 animate-spin text-brand-ink" />
             <p className="mt-3 text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("Loading your family Memory Vault...")}
             </p>
@@ -505,7 +505,7 @@ export default function FamilyMemoriesVaultPage() {
               )}
               <Link
                 href={`/${slug}/memories/upload`}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
               >
                 <Plus className="h-4 w-4" />
                 <span>{tr("Upload First Memory")}</span>
@@ -542,7 +542,7 @@ export default function FamilyMemoriesVaultPage() {
                         {mem.type === "document" && <FileText className="h-12 w-12" />}
                         {mem.type === "audio" && <Volume2 className="h-12 w-12" />}
                         {mem.type === "video" && <Film className="h-12 w-12" />}
-                        <span className="mt-2 text-[11px] font-semibold uppercase tracking-wider">
+                        <span className="mt-2 text-[12px] font-semibold uppercase tracking-wider">
                           {mem.type}
                         </span>
                       </div>
@@ -550,7 +550,7 @@ export default function FamilyMemoriesVaultPage() {
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
 
                     {/* Badge top left */}
-                    <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] backdrop-blur-sm">
+                    <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] backdrop-blur-sm">
                       {mem.type === "photo" && <span>{tr("Photo")}</span>}
                       {mem.type === "document" && <span>{tr("Document")}</span>}
                       {mem.type === "audio" && <span>{tr("Audio Memo")}</span>}
@@ -563,7 +563,7 @@ export default function FamilyMemoriesVaultPage() {
                         <div
                           className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${
                             isSelected
-                              ? "border-[#C18B58] bg-[#C18B58] text-white"
+                              ? "border-[#C18B58] bg-brand text-white"
                               : "border-white bg-black/40 text-transparent"
                           }`}
                         >
@@ -575,7 +575,7 @@ export default function FamilyMemoriesVaultPage() {
                     {/* Date badge bottom */}
                     <div className="absolute bottom-3 left-3 text-white">
                       {mem.dateEthiopian && (
-                        <p className="text-[11px] font-medium text-[#F6F1E9]/95">
+                        <p className="text-[12px] font-medium text-[#F6F1E9]/95">
                           {mem.dateEthiopian}
                         </p>
                       )}
@@ -587,7 +587,7 @@ export default function FamilyMemoriesVaultPage() {
                   <div className="flex flex-1 flex-col p-5">
                     <Link
                       href={`/${slug}/memories/${mem.id}`}
-                      className="block font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-[#C18B58] transition"
+                      className="block font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-brand-ink transition"
                     >
                       {mem.title}
                     </Link>
@@ -599,7 +599,7 @@ export default function FamilyMemoriesVaultPage() {
 
                     {mem.location && (
                       <div className="mt-3 flex items-center gap-1.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                        <MapPin className="h-3.5 w-3.5 text-[#C18B58] flex-shrink-0" />
+                        <MapPin className="h-3.5 w-3.5 text-brand-ink flex-shrink-0" />
                         <span className="truncate">{mem.location}</span>
                       </div>
                     )}
@@ -608,9 +608,9 @@ export default function FamilyMemoriesVaultPage() {
                       <Link
                         href={`/${slug}/events/${mem.eventId}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="mt-2 inline-flex w-fit items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58] hover:underline"
+                        className="mt-2 inline-flex w-fit items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/30 px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink hover:underline"
                       >
-                        Event: {mem.eventTitle}
+                        {tr("Event:")} {mem.eventTitle}
                       </Link>
                     )}
 
@@ -620,7 +620,7 @@ export default function FamilyMemoriesVaultPage() {
                         {mem.taggedPeople.map((person, idx) => (
                           <span
                             key={idx}
-                            className="rounded-full bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[10px] font-medium text-[#736B5E] dark:text-[#A1A1AA]"
+                            className="rounded-full bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA]"
                           >
                             {person}
                           </span>
@@ -630,13 +630,13 @@ export default function FamilyMemoriesVaultPage() {
 
                     {/* Footer Meta */}
                     <div className="mt-auto pt-5">
-                      <div className="flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-3 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      <div className="flex items-center justify-between border-t border-[#F2ECE1] dark:border-[#242429] pt-3 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                         <span className="truncate max-w-[60%]">
                           {mem.albumNames.length > 0 ? mem.albumNames.join(", ") : `By ${mem.uploader}`}
                         </span>
                         <Link
                           href={`/${slug}/memories/${mem.id}`}
-                          className="font-semibold text-[#C18B58] hover:text-[#A97544]"
+                          className="font-semibold text-brand-ink hover:text-[#A97544]"
                         >
                           View Details &rarr;
                         </Link>

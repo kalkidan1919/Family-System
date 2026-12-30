@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Search, Bell, User as UserIcon, LogOut, Settings, LifeBuoy, Menu } from "lucide-react";
+import { Search, Bell, User as UserIcon, LogOut, Settings, LifeBuoy, Menu, X } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
@@ -29,6 +29,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
     memories: any[];
     events: any[];
   } | null>(null);
+  const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
@@ -156,21 +157,51 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
         </button>
 
         {/* Search Input */}
-        <div ref={searchContainerRef} className="w-44 sm:w-80 lg:w-96 relative">
-          <Search className="w-4 h-4 text-charcoal-400 dark:text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2" />
+        <button
+          type="button"
+          onClick={() => {
+            setPhoneSearchOpen(true);
+            setTimeout(() => searchContainerRef.current?.querySelector("input")?.focus(), 0);
+          }}
+          aria-label={tr("Search")}
+          aria-expanded={phoneSearchOpen}
+          className="sm:hidden p-2 rounded-lg text-charcoal-600 dark:text-[#A1A1AA] hover:bg-ivory-100 dark:hover:bg-[#1C1C22]"
+        >
+          <Search className="w-5 h-5" />
+        </button>
+        <div
+          ref={searchContainerRef}
+          className={`sm:relative sm:w-80 lg:w-96 ${phoneSearchOpen ? "max-sm:absolute max-sm:inset-x-3 max-sm:z-50" : "max-sm:hidden"}`}
+        >
+          {phoneSearchOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setPhoneSearchOpen(false);
+                setSearchQuery("");
+                setSearchResults(null);
+              }}
+              aria-label={tr("Close")}
+              className="sm:hidden absolute right-1.5 top-1/2 z-10 -translate-y-1/2 rounded-lg p-2 text-[#736B5E] dark:text-[#A1A1AA]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          <Search className="w-4 h-4 text-charcoal-400 dark:text-[#9898A4] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
+                setPhoneSearchOpen(false);
                 setSearchQuery("");
                 setSearchResults(null);
                 setSearchError(null);
               }
             }}
             placeholder={t("nav.searchPlaceholder")}
-            className="w-full pl-9 pr-4 py-2 rounded-lg border border-border dark:border-[#2D2D34] text-xs text-charcoal-900 dark:text-[#FAFAFA] bg-ivory-50/50 dark:bg-[#1C1C22] placeholder:text-[#7A7A7A] dark:placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-gold-500"
+            className="w-full pl-9 pr-4 py-2 max-sm:py-3 max-sm:bg-white dark:max-sm:bg-[#1C1C22] rounded-lg border border-border dark:border-[#2D2D34] text-xs text-charcoal-900 dark:text-[#FAFAFA] bg-ivory-50/50 dark:bg-[#1C1C22] placeholder:text-[#7A7A7A] dark:placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-gold-500"
           />
           {searchQuery.trim().length >= 2 && (searching || searchError || searchResults !== null) && (
             <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto p-2 text-xs">
@@ -188,12 +219,13 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                 <div className="space-y-2">
                   {searchResults.persons.length > 0 && (
                     <div>
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">{tr("Family Members")}</p>
+                      <p className="px-2 py-1 text-[11px] font-bold uppercase text-brand-ink">{tr("Family Members")}</p>
                       {searchResults.persons.map((p) => (
                         <Link
                           key={p.id}
                           href={p.url}
                           onClick={() => {
+                            setPhoneSearchOpen(false);
                             setSearchQuery("");
                             setSearchResults(null);
                           }}
@@ -207,13 +239,13 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                               )}
                             </div>
                             {p.has_duplicate_name && (
-                              <span className="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-[#FAF5EE] dark:bg-[#2A2218] text-[#9C6635] border border-[#EAE3D6] dark:border-[#3D3122] font-semibold">
+                              <span className="shrink-0 text-[12px] px-1.5 py-0.5 rounded bg-[#FAF5EE] dark:bg-[#2A2218] text-[#9C6635] dark:text-[#E4BD88] border border-[#EAE3D6] dark:border-[#3D3122] font-semibold">
                                 {tr("Same Name")}
                               </span>
                             )}
                           </div>
                           {p.disambiguation_label && (
-                            <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA] truncate mt-0.5">
+                            <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate mt-0.5">
                               {p.disambiguation_label}
                             </p>
                           )}
@@ -223,12 +255,13 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                   )}
                   {searchResults.stories.length > 0 && (
                     <div>
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">{tr("Stories")}</p>
+                      <p className="px-2 py-1 text-[11px] font-bold uppercase text-brand-ink">{tr("Stories")}</p>
                       {searchResults.stories.map((s) => (
                         <Link
                           key={s.id}
                           href={s.url}
                           onClick={() => {
+                            setPhoneSearchOpen(false);
                             setSearchQuery("");
                             setSearchResults(null);
                           }}
@@ -241,12 +274,13 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                   )}
                   {searchResults.memories.length > 0 && (
                     <div>
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">{tr("Memories")}</p>
+                      <p className="px-2 py-1 text-[11px] font-bold uppercase text-brand-ink">{tr("Memories")}</p>
                       {searchResults.memories.map((m) => (
                         <Link
                           key={m.id}
                           href={m.url}
                           onClick={() => {
+                            setPhoneSearchOpen(false);
                             setSearchQuery("");
                             setSearchResults(null);
                           }}
@@ -259,12 +293,13 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                   )}
                   {searchResults.events.length > 0 && (
                     <div>
-                      <p className="px-2 py-1 text-[10px] font-bold uppercase text-[#C18B58]">{tr("Events")}</p>
+                      <p className="px-2 py-1 text-[11px] font-bold uppercase text-brand-ink">{tr("Events")}</p>
                       {searchResults.events.map((ev) => (
                         <Link
                           key={ev.id}
                           href={ev.url}
                           onClick={() => {
+                            setPhoneSearchOpen(false);
                             setSearchQuery("");
                             setSearchResults(null);
                           }}
@@ -295,7 +330,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
         >
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-gold-600 text-[9px] font-bold text-white flex items-center justify-center ring-2 ring-white dark:ring-[#141417]">
+            <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-gold-600 text-[12px] font-bold text-white flex items-center justify-center ring-2 ring-white dark:ring-[#141417]">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -330,7 +365,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                 onClick={() => setUserDropdownOpen(false)}
                 className="flex items-center px-4 py-2 text-xs text-charcoal-700 dark:text-[#D4D4D8] hover:bg-ivory-50 dark:hover:bg-[#1C1C22] hover:text-charcoal-900 dark:hover:text-[#FAFAFA]"
               >
-                <UserIcon className="w-4 h-4 mr-2 text-charcoal-400 dark:text-[#71717A]" />
+                <UserIcon className="w-4 h-4 mr-2 text-charcoal-400 dark:text-[#9898A4]" />
                 <span>{t("nav.personalProfile")}</span>
               </Link>
               <Link
@@ -338,7 +373,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                 onClick={() => setUserDropdownOpen(false)}
                 className="flex items-center px-4 py-2 text-xs text-charcoal-700 dark:text-[#D4D4D8] hover:bg-ivory-50 dark:hover:bg-[#1C1C22] hover:text-charcoal-900 dark:hover:text-[#FAFAFA]"
               >
-                <LifeBuoy className="w-4 h-4 mr-2 text-charcoal-400 dark:text-[#71717A]" />
+                <LifeBuoy className="w-4 h-4 mr-2 text-charcoal-400 dark:text-[#9898A4]" />
                 <span>{t("nav.support")}</span>
               </Link>
               {!access.loading && access.canManageSettings && (
@@ -347,11 +382,11 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                   onClick={() => setUserDropdownOpen(false)}
                   className="flex items-start px-4 py-2 text-xs text-charcoal-700 dark:text-[#D4D4D8] hover:bg-ivory-50 dark:hover:bg-[#1C1C22] hover:text-charcoal-900 dark:hover:text-[#FAFAFA]"
                 >
-                  <Settings className="w-4 h-4 mr-2 mt-0.5 text-charcoal-400 dark:text-[#71717A] shrink-0" />
+                  <Settings className="w-4 h-4 mr-2 mt-0.5 text-charcoal-400 dark:text-[#9898A4] shrink-0" />
                   <div className="min-w-0">
                     <span className="block">{t("nav.familySettings")}</span>
                     {access.familyName && (
-                      <span className="block text-[10px] text-charcoal-500 dark:text-[#A1A1AA] truncate max-w-[140px]">
+                      <span className="block text-[11px] text-charcoal-500 dark:text-[#A1A1AA] truncate max-w-[140px]">
                         {access.familyName}
                       </span>
                     )}

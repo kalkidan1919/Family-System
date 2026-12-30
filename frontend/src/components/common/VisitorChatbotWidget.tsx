@@ -206,7 +206,7 @@ export function VisitorChatbotWidget() {
                 </span>
                 <div>
                   <p className="text-xs font-bold leading-tight">{tr("Ask AI")}</p>
-                  <p className="text-[10px] text-[#EADBC8] flex items-center gap-1">
+                  <p className="text-[11px] text-[#EADBC8] flex items-center gap-1">
                     <Sparkles className="w-2.5 h-2.5" />
                     <span>{aiLive ? tr("AI Powered Guide") : tr("Ask before signing up")}</span>
                   </p>
@@ -246,7 +246,7 @@ export function VisitorChatbotWidget() {
                   <div
                     className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
                       m.sender === "visitor"
-                        ? "bg-[#C18B58] text-white rounded-br-sm"
+                        ? "bg-brand text-white rounded-br-sm"
                         : "bg-white dark:bg-[#18181D] border border-[#EAE3D6] dark:border-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-bl-sm shadow-xs"
                     }`}
                   >
@@ -260,7 +260,7 @@ export function VisitorChatbotWidget() {
                           key={act.href + act.label}
                           type="button"
                           onClick={() => navigateQuickAction(act.href)}
-                          className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/50 px-2.5 py-1 text-[11px] font-semibold text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#C18B58] hover:text-white transition-colors"
+                          className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/50 px-2.5 py-1 text-[12px] font-semibold text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#C18B58] hover:text-white transition-colors"
                         >
                           <span>{act.label}</span>
                           <ArrowUpRight className="w-3 h-3" />
@@ -273,7 +273,7 @@ export function VisitorChatbotWidget() {
 
               {loading && (
                 <div className="flex items-center gap-2 text-xs text-[#8A8174]">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C18B58]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-ink" />
                   <span>{tr("Thinking...")}</span>
                 </div>
               )}
@@ -286,7 +286,7 @@ export function VisitorChatbotWidget() {
                     type="button"
                     disabled={loading}
                     onClick={() => sendQuestion(prompt)}
-                    className="cursor-pointer text-left rounded-xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#18181D] hover:border-[#C18B58] disabled:opacity-50 px-2.5 py-1.5 text-[11px] text-[#4D4740] dark:text-[#D4D4DC] transition-colors"
+                    className="cursor-pointer text-left rounded-xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#18181D] hover:border-[#C18B58] disabled:opacity-50 px-2.5 py-1.5 text-[12px] text-[#4D4740] dark:text-[#D4D4DC] transition-colors"
                   >
                     {prompt}
                   </button>
@@ -313,7 +313,7 @@ export function VisitorChatbotWidget() {
                 type="submit"
                 disabled={loading || !input.trim()}
                 aria-label={tr("Send question")}
-                className="cursor-pointer p-2 rounded-xl bg-[#C18B58] hover:bg-[#AA7345] disabled:opacity-50 text-white transition-colors"
+                className="cursor-pointer p-2 rounded-xl bg-brand hover:bg-brand-dark disabled:opacity-50 text-white transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>
@@ -328,14 +328,14 @@ export function VisitorChatbotWidget() {
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? tr("Close") : tr("Ask AI")}
         aria-expanded={open}
-        className="cursor-pointer group inline-flex items-center gap-2.5 rounded-full bg-[#241B12] dark:bg-[#C18B58] hover:bg-[#C18B58] dark:hover:bg-[#AA7345] text-white px-4 py-3 shadow-[0_12px_32px_rgba(24,23,22,0.28)] border border-[#C18B58]/40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88]"
+        className="cursor-pointer group inline-flex items-center gap-2.5 rounded-full bg-[#241B12] dark:bg-brand hover:bg-[#C18B58] dark:hover:bg-brand-dark text-white p-3 sm:px-4 shadow-[0_12px_32px_rgba(24,23,22,0.28)] border border-[#C18B58]/40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88]"
       >
         {open ? (
           <X className="w-5 h-5" />
         ) : (
           <MessageCircle className="w-5 h-5 text-[#E4BD88] dark:text-white group-hover:text-white" />
         )}
-        <span className="text-xs font-semibold">{open ? tr("Close") : tr("Ask AI")}</span>
+        <span className="hidden sm:inline text-xs font-semibold">{open ? tr("Close") : tr("Ask AI")}</span>
       </button>
     </div>
   );

@@ -226,7 +226,7 @@ export default function RolesPermissionsPage() {
 
           <a
             href="#manage-roles"
-            className="inline-flex items-center px-5 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5 shrink-0"
+            className="inline-flex items-center px-5 py-2.5 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5 shrink-0"
           >
             <Shield className="w-3.5 h-3.5" />
             <span>{tr("Manage Member Roles")}</span>
@@ -237,7 +237,7 @@ export default function RolesPermissionsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#F6F1E9]/60 dark:bg-[#1C1C20] text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA]">
+                <tr className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#F6F1E9]/60 dark:bg-[#1C1C20] text-[12px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA]">
                   <th className="py-4 px-6 font-semibold w-2/5">{tr("Capability")}</th>
                   <th className="py-4 px-4 font-semibold text-center">{tr("Owner")}</th>
                   <th className="py-4 px-4 font-semibold text-center">{tr("Admin")}</th>
@@ -250,7 +250,7 @@ export default function RolesPermissionsPage() {
                   <tr key={p.key} className="hover:bg-[#F6F1E9]/30 dark:hover:bg-[#1C1C20]/60 transition-colors">
                     <td className="py-3.5 px-6">
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr(p.label)}</p>
-                      <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] font-light mt-0.5">{tr(p.description)}</p>
+                      <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] font-light mt-0.5">{tr(p.description)}</p>
                     </td>
                     <td className="py-3.5 px-4 text-center">{renderBadge(p.owner, "bg-purple-100 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300")}</td>
                     <td className="py-3.5 px-4 text-center">{renderBadge(p.admin, "bg-blue-100 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300")}</td>
@@ -273,7 +273,7 @@ export default function RolesPermissionsPage() {
               <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Assign Member Roles")}
               </h2>
-              <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] mt-0.5">
+              <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] mt-0.5">
                 {tr("Update workspace roles directly or open detailed permissions for any member.")}
               </p>
             </div>
@@ -293,8 +293,8 @@ export default function RolesPermissionsPage() {
           )}
 
           {loadingMembers ? (
-            <div className="py-8 flex items-center justify-center gap-2 text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
-              <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+            <div className="py-8 flex items-center justify-center gap-2 text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
+              <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
               <span>{tr("Loading workspace members...")}</span>
             </div>
           ) : (
@@ -312,14 +312,14 @@ export default function RolesPermissionsPage() {
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {m.user?.full_name || m.user?.email}
                       </p>
-                      <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                      <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                         {m.user?.email} {m.nickname ? `· ${m.nickname}` : ""}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2.5 shrink-0">
                       {locked ? (
-                        <span className="px-2.5 py-1 rounded-md bg-purple-100 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 font-semibold text-[11px]">
+                        <span className="px-2.5 py-1 rounded-md bg-purple-100 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 font-semibold text-[12px]">
                           {code === "FAMILY_LEGACY_STEWARD" ? tr("Legacy Steward") : tr("Owner")}
                         </span>
                       ) : canChangeThisAdmin ? (
@@ -337,13 +337,13 @@ export default function RolesPermissionsPage() {
                           </select>
                           <Link
                             href={`/${slug}/members/${m.id}/permissions`}
-                            className="px-3 py-1.5 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] text-[#C18B58] hover:bg-[#FAF5EE] dark:hover:bg-[#231D17] font-semibold"
+                            className="px-3 py-1.5 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] text-brand-ink hover:bg-[#FAF5EE] dark:hover:bg-[#231D17] font-semibold"
                           >
                             {tr("Details")}
                           </Link>
                         </>
                       ) : (
-                        <span className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Admin")}</span>
+                        <span className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Admin")}</span>
                       )}
                     </div>
                   </div>

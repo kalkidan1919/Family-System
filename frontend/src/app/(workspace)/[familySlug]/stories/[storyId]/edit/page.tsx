@@ -42,8 +42,8 @@ export default function EditStoryPage() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto py-16 flex items-center justify-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA] gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+      <div className="max-w-3xl mx-auto py-16 flex items-center justify-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA] gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
         <span>{tr("Loading story...")}</span>
       </div>
     );
@@ -60,7 +60,7 @@ export default function EditStoryPage() {
           {tr("Back to Family Stories")}
         </Link>
         <div className="bg-white dark:bg-[#1D1814] rounded-2xl p-10 border border-[#EAE3D6] dark:border-[#342B22] text-center space-y-2">
-          <AlertCircle className="w-6 h-6 text-[#C18B58] mx-auto" />
+          <AlertCircle className="w-6 h-6 text-brand-ink mx-auto" />
           <p className="text-sm font-semibold text-[#2B2B2B] dark:text-[#F4EDE2]">
             {errorMsg || tr("Story not found.")}
           </p>

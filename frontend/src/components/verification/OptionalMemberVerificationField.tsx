@@ -71,12 +71,12 @@ export function OptionalMemberVerificationField({
         className="w-full flex items-center justify-between gap-2 text-left"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <ShieldCheck className="w-4 h-4 text-[#C18B58] shrink-0" />
+          <ShieldCheck className="w-4 h-4 text-brand-ink shrink-0" />
           <div className="min-w-0">
             <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] block">
               {tr("Optional: Supporting Document Verification")}
             </span>
-            <span className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] block truncate">
+            <span className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] block truncate">
               {value.file
                 ? `${value.file.name} (${tr("ready to attach")})`
                 : tr("Attach a birth/marriage certificate or ID now, or skip and verify later.")}
@@ -84,15 +84,15 @@ export function OptionalMemberVerificationField({
           </div>
         </div>
         {expanded ? (
-          <ChevronUp className="w-4 h-4 text-[#7A7A7A] shrink-0" />
+          <ChevronUp className="w-4 h-4 text-[#6B6B6B] dark:text-[#A1A1AA] shrink-0" />
         ) : (
-          <ChevronDown className="w-4 h-4 text-[#7A7A7A] shrink-0" />
+          <ChevronDown className="w-4 h-4 text-[#6B6B6B] dark:text-[#A1A1AA] shrink-0" />
         )}
       </button>
 
       {expanded && (
         <div className="mt-3 pt-3 border-t border-[#EAE3D6] dark:border-[#242429] space-y-2.5">
-          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] leading-relaxed">
+          <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] leading-relaxed">
             {tr("Documents are stored in isolated private storage and reviewed only by compliance admins—never visible to other members or the public.")}
           </p>
 
@@ -130,7 +130,7 @@ export function OptionalMemberVerificationField({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] cursor-pointer">
-              <Upload className="w-3.5 h-3.5 text-[#C18B58]" />
+              <Upload className="w-3.5 h-3.5 text-brand-ink" />
               <span>{value.file ? tr("Change Document") : tr("Select Document (PDF, JPG, PNG)")}</span>
               <input
                 type="file"
@@ -144,8 +144,8 @@ export function OptionalMemberVerificationField({
             </label>
 
             {value.file && (
-              <div className="flex items-center gap-2 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
-                <FileText className="w-3.5 h-3.5 text-[#C18B58]" />
+              <div className="flex items-center gap-2 text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">
+                <FileText className="w-3.5 h-3.5 text-brand-ink" />
                 <span className="truncate max-w-[180px]">{value.file.name}</span>
                 <button
                   type="button"

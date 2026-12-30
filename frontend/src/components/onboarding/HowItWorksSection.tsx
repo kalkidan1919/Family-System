@@ -91,8 +91,8 @@ export function HowItWorksSection() {
                     <span
                       className={`mt-0.5 w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                         active
-                          ? "bg-[#C18B58] text-white"
-                          : "bg-white dark:bg-[#1E1E24] text-[#C18B58] border border-[#EAE3D6] dark:border-[#2D2D34]"
+                          ? "bg-brand text-white"
+                          : "bg-white dark:bg-[#1E1E24] text-brand-ink border border-[#EAE3D6] dark:border-[#2D2D34]"
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -146,14 +146,14 @@ export function HowItWorksSection() {
                     className="rounded-2xl bg-black/70 backdrop-blur-md border border-white/15 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-white"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="w-8 h-8 rounded-xl bg-[#C18B58] text-white flex items-center justify-center shrink-0">
+                      <span className="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center shrink-0">
                         <CurrentIcon className="w-4 h-4" />
                       </span>
                       <div>
                         <p className="font-serif text-xs sm:text-sm font-semibold">
                           {tr(currentStep.title)}
                         </p>
-                        <p className="text-[11px] text-[#EADBC8]">
+                        <p className="text-[12px] text-[#EADBC8]">
                           {tr(currentStep.highlight)}
                         </p>
                       </div>

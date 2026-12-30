@@ -92,7 +92,7 @@ const FALLBACK_PLANS: LivePlan[] = [
     billing_interval: "MONTHLY",
     storage_limit_gb: 100,
     member_limit: 100,
-    badge: "Clan Archive",
+    badge: "Extended family",
     features: {
       genealogy_tree: true,
       audio_recording: true,
@@ -240,13 +240,13 @@ export default function OnboardingLandingPage() {
                     }`}
                   >
                     <div>
-                      <p className="text-[10px] uppercase tracking-[0.18em] text-[#C18B58] font-semibold mb-1.5">
+                      <p className="text-[11px] uppercase tracking-[0.18em] text-brand-ink font-semibold mb-1.5">
                         {plan.badge ? tr(plan.badge) : tr("HERITAGE PLAN")}
                       </p>
                       <h3 className="font-serif text-lg font-bold text-[#181716] dark:text-[#FAFAFA]">
                         {tr(plan.name)}
                       </h3>
-                      <p className="text-[11px] text-[#6B6357] dark:text-[#9898A4] mt-0.5 mb-3.5 min-h-[28px] leading-snug">
+                      <p className="text-[12px] text-[#6B6357] dark:text-[#9898A4] mt-0.5 mb-3.5 min-h-[28px] leading-snug">
                         {plan.tagline ? tr(plan.tagline) : ""}
                       </p>
 
@@ -255,13 +255,13 @@ export default function OnboardingLandingPage() {
                           {priceLabel}
                         </span>
                         {!isFree && (
-                          <span className="text-[11px] text-[#6B6357] dark:text-[#9898A4]">
+                          <span className="text-[12px] text-[#6B6357] dark:text-[#9898A4]">
                             / {plan.billing_interval === "ANNUAL" ? tr("year") : tr("month")}
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-3.5 space-y-2 text-[11px]">
+                      <div className="mt-3.5 space-y-2 text-[12px]">
                         <div className="flex justify-between">
                           <span className="text-[#6B6357] dark:text-[#9898A4]">{tr("Storage")}</span>
                           <span className="font-semibold tabular-nums text-[#181716] dark:text-[#FAFAFA]">
@@ -280,15 +280,15 @@ export default function OnboardingLandingPage() {
                               className={`truncate ${
                                 enabled
                                   ? "text-[#4D4740] dark:text-[#D4D4DC]"
-                                  : "text-[#A89F91] dark:text-[#52525B]"
+                                  : "text-faint dark:text-[#9898A4]"
                               }`}
                             >
                               {tr(FEATURE_LABELS[k] || k.replace(/_/g, " "))}
                             </span>
                             {enabled ? (
-                              <Check className="w-3 h-3 text-[#4A7C59] shrink-0" />
+                              <Check className="w-3 h-3 text-[#3F6B4C] dark:text-[#7BC894] shrink-0" />
                             ) : (
-                              <X className="w-3 h-3 text-[#A89F91] shrink-0" />
+                              <X className="w-3 h-3 text-faint shrink-0" />
                             )}
                           </div>
                         ))}
@@ -336,7 +336,7 @@ export default function OnboardingLandingPage() {
                 <MagneticButton>
                   <Link
                     href="/register"
-                    className="group inline-flex items-center gap-2 rounded-full bg-[#C18B58] hover:bg-[#AA7345] px-8 py-3.5 text-sm font-semibold text-white shadow-lg transition-all"
+                    className="group inline-flex items-center gap-2 rounded-full bg-brand hover:bg-brand-dark px-8 py-3.5 text-sm font-semibold text-white shadow-lg transition-all"
                   >
                     <span>{tr("Create Family Space")}</span>
                     <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />

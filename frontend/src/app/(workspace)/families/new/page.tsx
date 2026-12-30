@@ -284,7 +284,7 @@ export default function CreateFamilyPage() {
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex flex-col">
       {/* Top Header */}
-      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between">
+      <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-4 sm:px-10 flex items-center justify-between">
         <Link href="/" className="flex items-center">
           <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
         </Link>
@@ -295,7 +295,8 @@ export default function CreateFamilyPage() {
             className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA] flex items-center"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-            {tr("Back to Family Spaces")}
+            <span className="hidden sm:inline">{tr("Back to Family Spaces")}</span>
+            <span className="sm:hidden">{tr("Back")}</span>
           </Link>
         </div>
       </header>
@@ -309,12 +310,12 @@ export default function CreateFamilyPage() {
             <div className="flex items-center space-x-2">
               <div
                 className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
-                  step === 1 ? "bg-[#C18B58] text-white" : "bg-emerald-600 text-white"
+                  step === 1 ? "bg-brand text-white" : "bg-emerald-600 text-white"
                 }`}
               >
                 {step > 1 ? <Check className="w-4 h-4" /> : "1"}
               </div>
-              <span className={`font-medium ${step === 1 ? "text-[#2B2B2B] dark:text-[#FAFAFA]" : "text-[#7A7A7A] dark:text-[#A1A1AA]"}`}>
+              <span className={`font-medium ${step === 1 ? "text-[#2B2B2B] dark:text-[#FAFAFA]" : "text-[#6B6B6B] dark:text-[#A1A1AA]"}`}>
                 {tr("Create your family space")}
               </span>
             </div>
@@ -326,12 +327,12 @@ export default function CreateFamilyPage() {
             <div className="flex items-center space-x-2">
               <div
                 className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
-                  step === 2 ? "bg-[#C18B58] text-white" : "bg-[#EAE3D6] dark:bg-[#242429] text-[#7A7A7A] dark:text-[#A1A1AA]"
+                  step === 2 ? "bg-brand text-white" : "bg-[#EAE3D6] dark:bg-[#242429] text-[#6B6B6B] dark:text-[#A1A1AA]"
                 }`}
               >
                 2
               </div>
-              <span className={`font-medium ${step === 2 ? "text-[#2B2B2B] dark:text-[#FAFAFA]" : "text-[#7A7A7A] dark:text-[#A1A1AA]"}`}>
+              <span className={`font-medium ${step === 2 ? "text-[#2B2B2B] dark:text-[#FAFAFA]" : "text-[#6B6B6B] dark:text-[#A1A1AA]"}`}>
                 {tr("Invite relatives")}
               </span>
             </div>
@@ -367,12 +368,12 @@ export default function CreateFamilyPage() {
                     {coverPreview ? (
                       <img src={coverPreview} alt={tr("Family workspace preview")} className="w-full h-full object-cover" />
                     ) : (
-                      <Camera className="w-6 h-6 text-[#C18B58]" />
+                      <Camera className="w-6 h-6 text-brand-ink" />
                     )}
                   </div>
                   <div className="flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors">
+                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold transition-colors">
                         <Camera className="w-3.5 h-3.5" />
                         <span>{coverPreview ? tr("Change Image") : tr("Upload Family Image")}</span>
                         <input
@@ -393,7 +394,7 @@ export default function CreateFamilyPage() {
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                    <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                       {tr("Optional family portrait or heritage banner (PNG, JPG, WebP up to 5 MB). Shown in dashboard and sidebar.")}
                     </p>
                   </div>
@@ -403,7 +404,7 @@ export default function CreateFamilyPage() {
               {/* Family Name */}
               <div>
                 <label className="block text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                  {tr("Family name")} <span className="text-[#C18B58]">*</span>
+                  {tr("Family name")} <span className="text-brand-ink">*</span>
                 </label>
                 <input
                   type="text"
@@ -437,7 +438,7 @@ export default function CreateFamilyPage() {
                         className="w-full px-3.5 py-2.5 pr-9 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#2B2B2B] dark:text-[#FAFAFA] placeholder:text-[#9A9A9A] focus:outline-none focus:ring-2 focus:ring-[#C18B58] bg-white dark:bg-[#1A1A1F] transition-all"
                       />
                       {searchingOrigin && (
-                        <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-[#C18B58]" />
+                        <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-brand-ink" />
                       )}
                     </div>
                     {showOriginDropdown && originSuggestions.length > 0 && (
@@ -459,10 +460,10 @@ export default function CreateFamilyPage() {
                             }}
                             className="flex w-full items-start gap-2 border-b border-[#F2ECE1] dark:border-[#242429] px-3 py-2 text-left text-xs hover:bg-[#FAF5EE] dark:hover:bg-[#242429]"
                           >
-                            <MapPin className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-[#C18B58]" />
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-brand-ink" />
                             <div>
                               <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{loc.name}</p>
-                              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] line-clamp-1">{loc.display_name}</p>
+                              <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] line-clamp-1">{loc.display_name}</p>
                             </div>
                           </button>
                         ))}
@@ -472,7 +473,7 @@ export default function CreateFamilyPage() {
                   <div>
                     <label className="flex items-center justify-between text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
                       <span>{tr("Country of Origin")}</span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C18B58]">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink">
                         <Lock className="w-3 h-3" />
                         {tr("Fixed")}
                       </span>
@@ -485,7 +486,7 @@ export default function CreateFamilyPage() {
                       value={tr(country)}
                       className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#5A5A5A] dark:text-[#D4D4D8] bg-[#FAF8F5] dark:bg-[#1A1A1F] cursor-not-allowed"
                     />
-                    <p className="mt-1 text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                    <p className="mt-1 text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                       {tr("Adera is currently built specifically for Ethiopia. Country of origin is fixed to Ethiopia.")}
                     </p>
                   </div>
@@ -494,7 +495,7 @@ export default function CreateFamilyPage() {
                 {/* Quick Ethiopian City Pills + Live Ethiopia Map */}
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mr-1">
+                    <span className="text-[12px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mr-1">
                       {tr("Quick Ethiopia city map:")}
                     </span>
                     {ETHIOPIAN_CITIES.map((c) => (
@@ -507,9 +508,9 @@ export default function CreateFamilyPage() {
                           setOriginSuggestions([]);
                           setShowOriginDropdown(false);
                         }}
-                        className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                        className={`rounded-full border px-2.5 py-0.5 text-[12px] transition ${
                           ancestralCity.trim().toLowerCase() === c.name.toLowerCase()
-                            ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] font-semibold text-[#C18B58]"
+                            ? "border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] font-semibold text-brand-ink"
                             : "border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
                         }`}
                       >
@@ -524,7 +525,7 @@ export default function CreateFamilyPage() {
                       src={ethiopiaMapUrl}
                       className="h-44 w-full border-0"
                     />
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2 text-[12px]">
                       <span className="text-[#736B5E] dark:text-[#A1A1AA]">
                         {hasSelectedOriginCoords
                           ? `${ancestralCity.trim() || fallbackOriginCenter.name}, Ethiopia (${activeMapLat.toFixed(4)}, ${activeMapLng.toFixed(4)})`
@@ -535,7 +536,7 @@ export default function CreateFamilyPage() {
                           href={ethiopiaNavUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:underline"
+                          className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline"
                         >
                           <Navigation className="h-3 w-3" />
                           <span>{tr("Open in Maps")}</span>
@@ -572,13 +573,13 @@ export default function CreateFamilyPage() {
                       name="privacy"
                       checked={privacyLevel === "PRIVATE"}
                       onChange={() => setPrivacyLevel("PRIVATE")}
-                      className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
+                      className="mt-0.5 text-brand-ink focus:ring-[#C18B58]"
                     />
                     <div className="ml-3">
                       <span className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {tr("Private Family Circle (Recommended)")}
                       </span>
-                      <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
+                      <span className="block text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
                         {tr("Invite-only and hidden from discovery searches. Admin review for tree edits and minor protection are enabled automatically.")}
                       </span>
                     </div>
@@ -590,13 +591,13 @@ export default function CreateFamilyPage() {
                       name="privacy"
                       checked={privacyLevel === "RESTRICTED"}
                       onChange={() => setPrivacyLevel("RESTRICTED")}
-                      className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
+                      className="mt-0.5 text-brand-ink focus:ring-[#C18B58]"
                     />
                     <div className="ml-3">
                       <span className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {tr("Extended Kinship Discoverable")}
                       </span>
-                      <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
+                      <span className="block text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
                         {tr("Relatives can find this family name in Join Family and submit a request to join. Your tree, members, stories, and photos stay hidden until an Admin approves them.")}
                       </span>
                     </div>
@@ -608,13 +609,13 @@ export default function CreateFamilyPage() {
               <div className="pt-4 flex items-center justify-between">
                 <Link
                   href="/families"
-                  className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
+                  className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
                 >
                   {tr("Cancel")}
                 </Link>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-2"
+                  className="px-6 py-2.5 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-2"
                 >
                   <span>{tr("Continue to Invite Relatives")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -650,7 +651,7 @@ export default function CreateFamilyPage() {
                       {tr("Relative")} #{idx + 1}
                     </span>
                     {invites.length > 1 && (
-                      <button
+                      <button aria-label={tr("Remove")}
                         type="button"
                         onClick={() => removeInviteRow(idx)}
                         className="text-red-500 hover:text-red-700 p-1"
@@ -662,7 +663,7 @@ export default function CreateFamilyPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
+                      <label className="block text-[12px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
                         {tr("Full Name")}
                       </label>
                       <input
@@ -674,7 +675,7 @@ export default function CreateFamilyPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
+                      <label className="block text-[12px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
                         {tr("Email Address")}
                       </label>
                       <input
@@ -689,7 +690,7 @@ export default function CreateFamilyPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
+                      <label className="block text-[12px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
                         {tr("Kinship Relation")}
                       </label>
                       <select
@@ -708,7 +709,7 @@ export default function CreateFamilyPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
+                      <label className="block text-[12px] font-medium text-[#5A5A5A] dark:text-[#A1A1AA] mb-1">
                         {tr("Workspace Role")}
                       </label>
                       <select
@@ -731,7 +732,7 @@ export default function CreateFamilyPage() {
                 onClick={addInviteRow}
                 className="w-full py-2.5 rounded-lg border border-dashed border-[#D5C9B8] dark:border-[#34343C] text-xs font-semibold text-[#5A5A5A] dark:text-[#A1A1AA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] transition-colors flex items-center justify-center space-x-1.5"
               >
-                <Plus className="w-3.5 h-3.5 text-[#C18B58]" />
+                <Plus className="w-3.5 h-3.5 text-brand-ink" />
                 <span>{tr("Add Another Relative")}</span>
               </button>
             </div>
@@ -741,7 +742,7 @@ export default function CreateFamilyPage() {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
+                className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
               >
                 &larr; {tr("Back to Details")}
               </button>
@@ -749,7 +750,7 @@ export default function CreateFamilyPage() {
                 <button
                   type="button"
                   onClick={() => handleFinalSubmit(true)}
-                  className="px-4 py-2.5 text-xs text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
+                  className="px-4 py-2.5 text-xs text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
                 >
                   {tr("Skip for Now")}
                 </button>
@@ -757,7 +758,7 @@ export default function CreateFamilyPage() {
                   type="button"
                   disabled={loading}
                   onClick={() => handleFinalSubmit(false)}
-                  className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-2"
+                  className="px-6 py-2.5 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-2"
                 >
                   {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{tr("Finish & Open Workspace")}</span>

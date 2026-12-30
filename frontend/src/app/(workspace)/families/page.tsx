@@ -348,7 +348,7 @@ export default function FamilySelectionPage() {
       <header className="sticky top-0 z-30 h-16 sm:h-[72px] bg-white/95 dark:bg-[#13100D]/95 backdrop-blur-md border-b border-[#EAE3D6] dark:border-[#26201A] px-5 sm:px-10 flex items-center justify-between">
         <Link href="/" className="group flex items-center gap-2.5 shrink-0">
           <KinKeepLogoMark className="w-7 h-7" />
-          <span className="font-serif font-bold text-xl tracking-tight text-[#1F1A16] dark:text-[#FAF5EE] group-hover:text-[#C18B58] transition-colors">
+          <span className="font-serif font-bold text-xl tracking-tight text-[#1F1A16] dark:text-[#FAF5EE] group-hover:text-brand-ink transition-colors">
             {tr("Adera")}
           </span>
         </Link>
@@ -358,7 +358,7 @@ export default function FamilySelectionPage() {
 
           <Link
             href="/support"
-            className="hidden sm:inline-block text-xs font-medium text-[#5A5248] dark:text-[#B9AA95] hover:text-[#C18B58] transition-colors"
+            className="hidden sm:inline-block text-xs font-medium text-[#5A5248] dark:text-[#B9AA95] hover:text-brand-ink transition-colors"
           >
             {t("nav.support")}
           </Link>
@@ -371,7 +371,7 @@ export default function FamilySelectionPage() {
           >
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C18B58] text-[9px] font-bold text-white flex items-center justify-center">
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-brand text-[12px] font-bold text-white flex items-center justify-center">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
@@ -381,12 +381,12 @@ export default function FamilySelectionPage() {
             href="/profile"
             className="flex items-center gap-2.5 py-1 px-2 sm:px-2.5 rounded-full hover:bg-[#F5EFE6] dark:hover:bg-[#1E1915] transition-colors border border-transparent hover:border-[#EAE3D6] dark:hover:border-[#2C241D]"
           >
-            <div className="w-8 h-8 rounded-full bg-[#C18B58] text-white font-serif font-bold text-xs flex items-center justify-center shadow-xs">
+            <div className="w-8 h-8 rounded-full bg-brand text-white font-serif font-bold text-xs flex items-center justify-center shadow-xs">
               {initialLetter}
             </div>
             <div className="hidden md:flex flex-col text-left leading-tight">
               <span className="text-xs font-semibold text-[#1F1A16] dark:text-[#FAF5EE]">{displayName}</span>
-              <span className="text-[10px] text-[#7A7065] dark:text-[#A19587]">
+              <span className="text-[11px] text-[#7A7065] dark:text-[#A19587]">
                 {t("nav.personalProfile")} ⌄
               </span>
             </div>
@@ -425,14 +425,14 @@ export default function FamilySelectionPage() {
               />
             </div>
           </div>
-          <span className="text-[9px] uppercase tracking-[0.22em] text-[#E6D5BE]/80 font-semibold ml-1 mb-1">
+          <span className="text-[12px] uppercase tracking-[0.22em] text-[#E6D5BE]/80 font-semibold ml-1 mb-1">
             {tr("THE FAMILY ALBUM")}
           </span>
         </div>
 
         <div className="relative z-10 max-w-6xl mx-auto px-6 sm:px-10 py-14 sm:py-20">
           <div className="max-w-xl">
-            <p className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] uppercase tracking-[0.24em] text-[#D7AC79] font-semibold mb-3">
+            <p className="inline-flex items-center gap-2 text-[11px] sm:text-[12px] uppercase tracking-[0.24em] text-[#D7AC79] font-semibold mb-3">
               <span className="w-4 h-px bg-[#D7AC79]" />
               {tr("WELCOME BACK,")} {firstName.toUpperCase()}
             </p>
@@ -471,7 +471,7 @@ export default function FamilySelectionPage() {
       <main className="flex-1">
         {/* SECTION 01: YOUR FAMILY ARCHIVE */}
         <section className="max-w-6xl mx-auto px-6 sm:px-10 py-10 sm:py-12">
-          <p className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-[#9C7B56] dark:text-[#C89F72] font-semibold mb-3">
+          <p className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.24em] text-[#85633F] dark:text-[#C89F72] font-semibold mb-3">
             <span className="w-4 h-px bg-[#9C7B56] dark:bg-[#C89F72]" />
             {tr("01 / YOUR FAMILY ARCHIVE")}
           </p>
@@ -487,7 +487,7 @@ export default function FamilySelectionPage() {
             </div>
 
             {viewState === "active" && (
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-white dark:bg-[#191613] border border-[#EAE3D6] dark:border-[#2C241D] text-[11px] font-semibold text-[#6C6358] dark:text-[#C8B9A6]">
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-white dark:bg-[#191613] border border-[#EAE3D6] dark:border-[#2C241D] text-[12px] font-semibold text-[#6C6358] dark:text-[#C8B9A6]">
                 {familySpaces.length} {familySpaces.length === 1 ? tr("space") : tr("spaces")}
               </span>
             )}
@@ -500,7 +500,7 @@ export default function FamilySelectionPage() {
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
                 <div>
                   <p className="font-semibold">{tr("Family spaces didn't load")}</p>
-                  <p className="text-[11px] opacity-90">
+                  <p className="text-[12px] opacity-90">
                     {tr("Check your connection, then reload your workspaces.")}
                   </p>
                 </div>
@@ -548,7 +548,7 @@ export default function FamilySelectionPage() {
           {/* EMPTY STATE */}
           {viewState === "empty" && (
             <div className="bg-white dark:bg-[#171411] rounded-2xl p-10 sm:p-14 border border-[#EAE3D6] dark:border-[#2B241E] shadow-xs text-center max-w-2xl mx-auto">
-              <div className="w-14 h-14 rounded-2xl bg-[#FAF5EE] dark:bg-[#241D16] text-[#C18B58] flex items-center justify-center mx-auto mb-5 border border-[#EAE3D6] dark:border-[#352B21]">
+              <div className="w-14 h-14 rounded-2xl bg-[#FAF5EE] dark:bg-[#241D16] text-brand-ink flex items-center justify-center mx-auto mb-5 border border-[#EAE3D6] dark:border-[#352B21]">
                 <Sparkles className="w-7 h-7" />
               </div>
               <h3 className="font-serif text-2xl font-normal text-[#1F1A16] dark:text-[#FAF5EE] mb-2">
@@ -563,7 +563,7 @@ export default function FamilySelectionPage() {
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 <Link
                   href="/families/new"
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#C18B58] hover:bg-[#AA7747] text-white text-xs font-semibold shadow-xs transition-colors"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-brand hover:bg-[#AA7747] text-white text-xs font-semibold shadow-xs transition-colors"
                 >
                   {t("families.createNew", "Create Family Space")}
                 </Link>
@@ -601,7 +601,7 @@ export default function FamilySelectionPage() {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15" />
 
-                        <span className="absolute top-3 left-3 text-[10px] tracking-wide px-2.5 py-0.5 rounded-md bg-white/95 dark:bg-[#14110E]/90 text-[#1F1A16] dark:text-[#FAF5EE] font-semibold border border-[#EAE3D6]/80 dark:border-[#342B22] shadow-xs">
+                        <span className="absolute top-3 left-3 text-[11px] tracking-wide px-2.5 py-0.5 rounded-md bg-white/95 dark:bg-[#14110E]/90 text-[#1F1A16] dark:text-[#FAF5EE] font-semibold border border-[#EAE3D6]/80 dark:border-[#342B22] shadow-xs">
                           {fam.privacy === "RESTRICTED"
                             ? tr("Discoverable")
                             : fam.privacy === "STRICT_PRIVATE"
@@ -621,23 +621,23 @@ export default function FamilySelectionPage() {
                         </div>
 
                         <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-serif text-xl font-bold text-[#1F1A16] dark:text-[#FAF5EE] group-hover:text-[#C18B58] transition-colors leading-snug">
+                          <h3 className="font-serif text-xl font-bold text-[#1F1A16] dark:text-[#FAF5EE] group-hover:text-brand-ink transition-colors leading-snug">
                             {fam.name}
                           </h3>
-                          <span className="shrink-0 mt-1 text-[10px] px-2 py-0.5 rounded-md bg-[#FAF5EE] dark:bg-[#241D16] text-[#9C6635] dark:text-[#E2B986] font-semibold border border-[#EADBC8] dark:border-[#3A2E23]">
+                          <span className="shrink-0 mt-1 text-[11px] px-2 py-0.5 rounded-md bg-[#FAF5EE] dark:bg-[#241D16] text-[#9C6635] dark:text-[#E2B986] font-semibold border border-[#EADBC8] dark:border-[#3A2E23]">
                             {tr(compactRole)}
                           </span>
                         </div>
 
                         <p className="text-xs text-[#736B5E] dark:text-[#A19587] mt-1.5 flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-[#C18B58] shrink-0" />
+                          <MapPin className="w-3.5 h-3.5 text-brand-ink shrink-0" />
                           <span className="truncate">{fam.origin}</span>
                         </p>
 
                         {/* Soft Metadata Strip */}
-                        <div className="mt-4 rounded-lg bg-[#FAF6F0] dark:bg-[#201C18] border border-[#EFE7DB] dark:border-[#2C251F] px-3 py-2 flex items-center justify-between text-[11px]">
+                        <div className="mt-4 rounded-lg bg-[#FAF6F0] dark:bg-[#201C18] border border-[#EFE7DB] dark:border-[#2C251F] px-3 py-2 flex items-center justify-between text-[12px]">
                           <span className="font-semibold text-[#1F1A16] dark:text-[#E8DFD3] flex items-center gap-1.5">
-                            <Users className="w-3 h-3 text-[#C18B58]" />
+                            <Users className="w-3 h-3 text-brand-ink" />
                             {fam.memberCount} {tr("members")}
                           </span>
                           <span className="text-[#7A7065] dark:text-[#A19587] truncate max-w-[140px]">
@@ -683,7 +683,7 @@ export default function FamilySelectionPage() {
 
           <div className="max-w-6xl mx-auto px-6 sm:px-10 space-y-7 relative z-10">
             <div>
-              <p className="inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-[#9C7B56] dark:text-[#C89F72] font-semibold mb-2">
+              <p className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.24em] text-[#85633F] dark:text-[#C89F72] font-semibold mb-2">
                 <span className="w-4 h-px bg-[#9C7B56] dark:bg-[#C89F72]" />
                 {tr("02 / KINSHIP DISCOVERY")}
               </p>
@@ -699,10 +699,10 @@ export default function FamilySelectionPage() {
             {joinSuccessMsg && (
               <div className="rounded-xl border border-[#DFC7A7] dark:border-[#4B3A28] bg-[#FAF2E6] dark:bg-[#231B13] px-4 py-3 flex items-start justify-between gap-3 text-xs">
                 <div className="flex items-start gap-2.5 text-[#5D4325] dark:text-[#F0D5B2]">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#C18B58]" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-brand-ink" />
                   <div>
                     <p className="font-bold">{tr("Join request sent")}</p>
-                    <p className="text-[11px] opacity-90">{joinSuccessMsg}</p>
+                    <p className="text-[12px] opacity-90">{joinSuccessMsg}</p>
                   </div>
                 </div>
                 <button
@@ -722,7 +722,7 @@ export default function FamilySelectionPage() {
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
                   <div>
                     <p className="font-bold">{joinErrorTitle || tr("Action could not be completed")}</p>
-                    <p className="text-[11px] opacity-90">{joinErrorMsg}</p>
+                    <p className="text-[12px] opacity-90">{joinErrorMsg}</p>
                   </div>
                 </div>
                 <button
@@ -745,7 +745,7 @@ export default function FamilySelectionPage() {
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
                   <div>
                     <p className="font-bold">{tr("Search didn't load")}</p>
-                    <p className="text-[11px] opacity-90">
+                    <p className="text-[12px] opacity-90">
                       {tr("Your search is still here. Try again in a moment.")}
                     </p>
                   </div>
@@ -782,7 +782,7 @@ export default function FamilySelectionPage() {
                   </div>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-[#C18B58] hover:bg-[#AA7747] text-white text-xs font-semibold transition-colors shrink-0"
+                    className="px-5 py-2.5 rounded-xl bg-brand hover:bg-[#AA7747] text-white text-xs font-semibold transition-colors shrink-0"
                   >
                     {tr("Search")}
                   </button>
@@ -790,7 +790,7 @@ export default function FamilySelectionPage() {
 
                 {searching ? (
                   <div className="py-10 flex items-center justify-center text-xs text-[#736B5E] dark:text-[#A19587] gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+                    <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
                     <span>{tr("Searching discoverable family spaces...")}</span>
                   </div>
                 ) : discoverResults.length === 0 ? (
@@ -823,7 +823,7 @@ export default function FamilySelectionPage() {
                               <h4 className="font-serif font-bold text-sm text-[#1F1A16] dark:text-[#FAF5EE] truncate">
                                 {fam.name}
                               </h4>
-                              <p className="text-[11px] text-[#736B5E] dark:text-[#A19587] truncate">
+                              <p className="text-[12px] text-[#736B5E] dark:text-[#A19587] truncate">
                                 {originText} · {fam.member_count} {tr("members")}
                               </p>
                             </div>
@@ -833,32 +833,32 @@ export default function FamilySelectionPage() {
                             <button
                               type="button"
                               onClick={() => setPreviewTarget(fam)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#6C6358] dark:text-[#C8B9A6] hover:text-[#1F1A16] dark:hover:text-white transition-colors"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold text-[#6C6358] dark:text-[#C8B9A6] hover:text-[#1F1A16] dark:hover:text-white transition-colors"
                             >
-                              <Eye className="w-3.5 h-3.5 text-[#C18B58]" />
+                              <Eye className="w-3.5 h-3.5 text-brand-ink" />
                               <span>{tr("Preview")}</span>
                             </button>
 
                             {fam.already_member ? (
                               <Link
                                 href={`/${fam.slug}/dashboard`}
-                                className="inline-flex items-center px-3 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#382F26] bg-white dark:bg-[#14110E] text-[#1F1A16] dark:text-[#FAF5EE] text-[11px] font-semibold hover:border-[#C18B58]"
+                                className="inline-flex items-center px-3 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#382F26] bg-white dark:bg-[#14110E] text-[#1F1A16] dark:text-[#FAF5EE] text-[12px] font-semibold hover:border-[#C18B58]"
                               >
                                 {tr("Open Workspace")}
                               </Link>
                             ) : fam.has_pending_request ? (
-                              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F5E6D1] dark:bg-[#2F2317] text-[#8F5D2B] dark:text-[#E2B986] border border-[#E5CFAF] dark:border-[#493724] text-[11px] font-semibold">
+                              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F5E6D1] dark:bg-[#2F2317] text-[#8F5D2B] dark:text-[#E2B986] border border-[#E5CFAF] dark:border-[#493724] text-[12px] font-semibold">
                                 {tr("Request Pending")}
                               </span>
                             ) : fam.cooldown_until ? (
-                              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#EFE7DB] dark:bg-[#26201A] text-[#736B5E] dark:text-[#A19587] border border-[#DFD4C4] dark:border-[#352C24] text-[11px] font-semibold">
+                              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#EFE7DB] dark:bg-[#26201A] text-[#736B5E] dark:text-[#A19587] border border-[#DFD4C4] dark:border-[#352C24] text-[12px] font-semibold">
                                 {tr("24-Hour Cooldown")}
                               </span>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => setRequestTarget(fam)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#3A3027] bg-white dark:bg-[#14110E] hover:bg-[#C18B58] hover:border-[#C18B58] hover:text-white text-[#1F1A16] dark:text-[#FAF5EE] text-[11px] font-semibold transition-colors"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#D5C9B8] dark:border-[#3A3027] bg-white dark:bg-[#14110E] hover:bg-[#C18B58] hover:border-[#C18B58] hover:text-white text-[#1F1A16] dark:text-[#FAF5EE] text-[12px] font-semibold transition-colors"
                               >
                                 <span>{tr("Request to Join")}</span>
                               </button>
@@ -922,7 +922,7 @@ export default function FamilySelectionPage() {
                       <button
                         type="submit"
                         disabled={submittingReq}
-                        className="px-4 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#AA7747] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
+                        className="px-4 py-1.5 rounded-lg bg-brand hover:bg-[#AA7747] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-60"
                       >
                         {submittingReq && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                         <span>{tr("Send Join Request")}</span>
@@ -946,7 +946,7 @@ export default function FamilySelectionPage() {
                     </h3>
                   </div>
 
-                  <p className="text-[11px] text-[#CEBFAD] leading-relaxed">
+                  <p className="text-[12px] text-[#CEBFAD] leading-relaxed">
                     {tr("Open a private invite link from a family member.")}
                   </p>
 
@@ -972,7 +972,7 @@ export default function FamilySelectionPage() {
 
                   {inviteStatus !== "idle" && inviteStatusText && (
                     <div
-                      className={`rounded-lg px-3 py-2 text-[11px] flex items-center gap-2 border ${
+                      className={`rounded-lg px-3 py-2 text-[12px] flex items-center gap-2 border ${
                         inviteStatus === "valid"
                           ? "bg-[#3A2B1D] border-[#C18B58]/60 text-[#F4D9B4]"
                           : "bg-rose-950/50 border-rose-500/40 text-rose-200"
@@ -1019,13 +1019,13 @@ export default function FamilySelectionPage() {
                               {req.family_name}
                             </span>
                             {req.kinship_note && (
-                              <span className="text-[11px] text-[#736B5E] dark:text-[#A19587] block truncate">
+                              <span className="text-[12px] text-[#736B5E] dark:text-[#A19587] block truncate">
                                 {req.kinship_note}
                               </span>
                             )}
                           </div>
                           <span
-                            className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
+                            className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold shrink-0 ${
                               req.status === "APPROVED"
                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
                                 : req.status === "DECLINED"
@@ -1069,7 +1069,7 @@ export default function FamilySelectionPage() {
             <div className="p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] border border-[#EAE3D6] dark:border-[#3A2F22] mb-1.5">
+                  <span className="inline-block px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink border border-[#EAE3D6] dark:border-[#3A2F22] mb-1.5">
                     {tr("Discoverable Family Space")}
                   </span>
                   <h3 className="font-serif text-xl font-bold text-[#1F1A16] dark:text-[#FAF5EE]">
@@ -1085,11 +1085,11 @@ export default function FamilySelectionPage() {
 
               <div className="flex flex-wrap gap-4 text-xs text-[#5A5248] dark:text-[#B9AA95]">
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#C18B58]" />
+                  <MapPin className="w-3.5 h-3.5 text-brand-ink" />
                   {[previewTarget.origin_city, previewTarget.origin_country].filter(Boolean).join(", ") || tr("Ethiopia")}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#C18B58]" />
+                  <Users className="w-3.5 h-3.5 text-brand-ink" />
                   {previewTarget.member_count} {tr("Members")}
                 </span>
               </div>
@@ -1100,8 +1100,8 @@ export default function FamilySelectionPage() {
                 </p>
               )}
 
-              <div className="flex items-start gap-2 text-[11px] text-[#736B5E] dark:text-[#A19587] bg-[#FAF5EE]/70 dark:bg-[#1C1813] p-3 rounded-xl border border-[#EAE3D6] dark:border-[#2E271E]">
-                <ShieldCheck className="w-4 h-4 text-[#C18B58] shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 text-[12px] text-[#736B5E] dark:text-[#A19587] bg-[#FAF5EE]/70 dark:bg-[#1C1813] p-3 rounded-xl border border-[#EAE3D6] dark:border-[#2E271E]">
+                <ShieldCheck className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" />
                 <span>
                   {tr("Privacy Protected: Family stories, photos, oral recordings, and member profiles remain hidden until an administrator approves your request.")}
                 </span>
@@ -1130,7 +1130,7 @@ export default function FamilySelectionPage() {
                       setPreviewTarget(null);
                       setRequestTarget(target);
                     }}
-                    className="px-4 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#AA7747] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                    className="px-4 py-1.5 rounded-lg bg-brand hover:bg-[#AA7747] text-white text-xs font-semibold inline-flex items-center gap-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{tr("Request to Join")}</span>
@@ -1154,13 +1154,13 @@ export default function FamilySelectionPage() {
           </div>
 
           <div className="flex items-center gap-5 font-medium">
-            <Link href="/support" className="hover:text-[#C18B58] transition-colors">
+            <Link href="/support" className="hover:text-brand-ink transition-colors">
               {tr("Help Center")}
             </Link>
-            <Link href="/privacy" className="hover:text-[#C18B58] transition-colors">
+            <Link href="/privacy" className="hover:text-brand-ink transition-colors">
               {t("pub.privacy", "Privacy")}
             </Link>
-            <Link href="/terms" className="hover:text-[#C18B58] transition-colors">
+            <Link href="/terms" className="hover:text-brand-ink transition-colors">
               {t("pub.terms", "Terms")}
             </Link>
           </div>

@@ -171,8 +171,8 @@ export default function MemberPermissionsPage() {
 
         <div className="bg-white dark:bg-[#141417] p-8 rounded-2xl border border-border shadow-card space-y-6">
           <div>
-            <span className="text-[11px] uppercase font-bold tracking-widest text-gold-600">
-              {tr("Access Control (RBAC)")}
+            <span className="text-[12px] uppercase font-bold tracking-widest text-gold-600">
+              {tr("Role and access")}
             </span>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-charcoal-900 mt-1">
               {member?.user?.full_name || member?.user?.email || tr("Manage Member Role")}
@@ -246,7 +246,7 @@ export default function MemberPermissionsPage() {
                         <span className="text-xs font-bold text-charcoal-900">{tr(r.name)}</span>
                         {selectedRole === r.code && <Check className="w-4 h-4 text-gold-600" />}
                       </div>
-                      <p className="text-[11px] text-charcoal-600 mt-1 leading-snug">{tr(r.desc)}</p>
+                      <p className="text-[12px] text-charcoal-600 mt-1 leading-snug">{tr(r.desc)}</p>
                     </button>
                   ))}
                 </div>
@@ -261,7 +261,7 @@ export default function MemberPermissionsPage() {
                     <div key={item.id} className="py-2 px-3 flex items-center justify-between text-xs">
                       <span className="font-medium text-charcoal-800">{tr(item.label)}</span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                           item.enabled ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-500"
                         }`}
                       >
@@ -283,7 +283,7 @@ export default function MemberPermissionsPage() {
                   type="button"
                   onClick={handleSave}
                   disabled={loading}
-                  className="px-6 py-2.5 rounded-lg bg-gold-500 hover:bg-gold-600 text-white text-xs font-semibold shadow-xs flex items-center space-x-2 disabled:opacity-70"
+                  className="px-6 py-2.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-xs flex items-center space-x-2 disabled:opacity-70"
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>{tr("Save Role Changes")}</span>

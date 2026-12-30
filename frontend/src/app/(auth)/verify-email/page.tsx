@@ -183,14 +183,14 @@ function VerifyEmailContent() {
           <div className="space-y-3 pt-2">
             <Link
               href={safeNext || "/workspaces"}
-              className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
+              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
               {safeNext ? tr("Continue to Your Invitation") : tr("Continue to Adera")}
             </Link>
             <div>
               <Link
                 href="/login"
-                className="text-xs font-medium text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white transition-colors"
+                className="text-xs font-medium text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white transition-colors"
               >
                 {tr("Return to Login")}
               </Link>
@@ -199,7 +199,7 @@ function VerifyEmailContent() {
 
           {/* Security Note */}
           <div className="pt-6 border-t border-[#EAE3D6] dark:border-[#242429] text-left">
-            <p className="text-[10px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold mb-1">
+            <p className="text-[11px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold mb-1">
               {tr("A LITTLE SECURITY FOR WHAT MATTERS MOST")}
             </p>
             <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
@@ -211,7 +211,7 @@ function VerifyEmailContent() {
         /* STATE 1: ACTIVE OTP VERIFICATION (Figma Page 13) */
         <div className="space-y-6">
           {/* Envelope Icon */}
-          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#221C17] text-[#C18B58] flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#342B22] shadow-sm">
+          <div className="w-14 h-14 rounded-full bg-[#F6F1E9] dark:bg-[#221C17] text-brand-ink flex items-center justify-center mx-auto mb-4 border border-[#EAE3D6] dark:border-[#342B22] shadow-sm">
             <Mail className="w-6 h-6" />
           </div>
 
@@ -272,7 +272,7 @@ function VerifyEmailContent() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70"
+              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center space-x-2 disabled:opacity-70"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>{t("auth.verifyBtn", "Verify & Continue")}</span>
@@ -283,7 +283,7 @@ function VerifyEmailContent() {
           <div className="pt-2 text-xs text-[#5A5A5A] dark:text-[#B9AA95] space-y-2">
             <p>
               {countdown > 0 ? (
-                <span className="text-[#7A7A7A] dark:text-[#B9AA95] font-mono">
+                <span className="text-[#6B6B6B] dark:text-[#B9AA95] font-mono">
                   {t("auth.resendCode", "Resend Code")} · 00:{countdown < 10 ? `0${countdown}` : countdown}
                 </span>
               ) : (
@@ -291,7 +291,7 @@ function VerifyEmailContent() {
                   type="button"
                   disabled={resendLoading}
                   onClick={handleResendCode}
-                  className="text-[#C18B58] hover:underline font-medium disabled:opacity-60"
+                  className="text-brand-ink hover:underline font-medium disabled:opacity-60"
                 >
                   {resendLoading ? t("common.loading", "Sending...") : t("auth.resendCode", "Resend Code")}
                 </button>

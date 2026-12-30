@@ -6,9 +6,11 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Send, Loader2, AlertTriangle, CheckCircle2, UserCheck } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/contexts/ConfirmContext";
 
 export default function AdminTicketDetailPage() {
   const { t, tr } = useLanguage();
+  const confirm = useConfirm();
   const params = useParams();
   const ticketId = params?.ticketId as string;
 
@@ -60,7 +62,7 @@ export default function AdminTicketDetailPage() {
     if (
       (selectedStatus === "RESOLVED" || selectedStatus === "CLOSED") &&
       ticket.status !== selectedStatus &&
-      !window.confirm(`${tr("Mark ticket")} ${ticket.ticket_number} ${tr("as")} ${tr(selectedStatus)}?`)
+      !(await confirm(`${tr("Mark ticket")} ${ticket.ticket_number} ${tr("as")} ${tr(selectedStatus)}?`))
     ) {
       return;
     }
@@ -92,7 +94,7 @@ export default function AdminTicketDetailPage() {
   if (loading) {
     return (
       <div className="p-10 flex justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -115,14 +117,14 @@ export default function AdminTicketDetailPage() {
     <div className="p-6 md:p-10">
       <div className="flex items-center justify-between gap-3 max-w-4xl">
         <div className="flex items-center gap-3">
-          <Link
+          <Link aria-label={tr("Go back")}
             href="/admin/support"
             className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink">
               Support / {ticket.ticket_number}
             </p>
             <h1 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{ticket.subject}</h1>
@@ -134,7 +136,7 @@ export default function AdminTicketDetailPage() {
           onClick={handleAssignToMe}
           className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
         >
-          <UserCheck className="h-3.5 w-3.5 text-[#C18B58]" />
+          <UserCheck className="h-3.5 w-3.5 text-brand-ink" />
           <span>{ticket.assigned_to_email ? `Assigned: ${ticket.assigned_to_email}` : "Assign to Me"}</span>
         </button>
       </div>
@@ -157,14 +159,14 @@ export default function AdminTicketDetailPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[#F2ECE1] dark:border-[#242429] pb-4 text-xs">
             <div>
               <p className="font-semibold text-sm text-[#2B2B2B] dark:text-[#FAFAFA]">
-                Submitter: {ticket.user_name || ticket.user_email || "Customer"}
+                {tr("Submitter:")} {ticket.user_name || ticket.user_email || "Customer"}
               </p>
               <p className="text-[#736B5E] dark:text-[#A1A1AA]">
-                {ticket.user_email} · Workspace: {ticket.family_name || "General"} · Category: {ticket.category}
+                {ticket.user_email} · Workspace: {ticket.family_name || "General"} · Category: {tr(ticket.category)}
               </p>
             </div>
-            <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 font-semibold text-[#C18B58]">
-              {ticket.status} ({ticket.priority})
+            <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 font-semibold text-brand-ink">
+              {tr(ticket.status)} · {tr(ticket.priority)}
             </span>
           </div>
 
@@ -190,12 +192,12 @@ export default function AdminTicketDetailPage() {
                     <span>
                       {m.sender_name}{" "}
                       {m.is_internal_note && (
-                        <span className="ml-1 rounded bg-amber-200/70 px-1.5 py-0.5 text-[10px] text-amber-900">
+                        <span className="ml-1 rounded bg-amber-200/70 px-1.5 py-0.5 text-[11px] text-amber-900">
                           {tr("Internal Staff Note (Hidden from User)")}
                         </span>
                       )}
                     </span>
-                    <span className="text-[11px] font-normal text-[#A89F91]">
+                    <span className="text-[12px] font-normal text-faint">
                       {new Date(m.created_at).toLocaleString()}
                     </span>
                   </div>
@@ -262,7 +264,7 @@ export default function AdminTicketDetailPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{submitting ? tr("Saving...") : tr("Submit Update")}</span>

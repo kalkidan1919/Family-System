@@ -25,7 +25,7 @@ const config: Config = {
           300: "#D4B384",
           400: "#C99B65",
           500: "#C18B58", // Primary brand gold
-          600: "#AA7345",
+          600: "#9C6635",
           700: "#8E5C36",
           800: "#734A2F",
         },
@@ -39,10 +39,22 @@ const config: Config = {
           600: "#753C28",
         },
         border: "#E5DEC9",
+        // Readable brand tones (at least 4.5:1). `brand` is for filled buttons with white
+        // text; `brand-ink` and `faint` are text colours that follow the surface they sit on
+        // (see globals.css).
+        brand: {
+          DEFAULT: "#9C6635",
+          dark: "#7F5028",
+          ink: "var(--kk-brand-ink)",
+        },
+        faint: "var(--kk-faint)",
       },
       fontFamily: {
         serif: ["var(--font-playfair)", "Georgia", "serif"],
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+      },
+      fontSize: {
+        xs: ["0.8125rem", { lineHeight: "1.2rem" }],
       },
       boxShadow: {
         heirloom: "0 4px 20px -2px rgba(52, 52, 52, 0.06), 0 2px 6px -1px rgba(52, 52, 52, 0.04)",

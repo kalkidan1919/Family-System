@@ -59,10 +59,10 @@ export function InteractiveDashboardStage() {
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E4DDD0] dark:bg-[#34343C]" />
                 <span className="w-2.5 h-2.5 rounded-full bg-[#C18B58]" />
               </div>
-              <span className="text-[11px] font-medium text-[#736B5E] dark:text-[#9898A4]">
+              <span className="text-[12px] font-medium text-[#736B5E] dark:text-[#9898A4]">
                 {tr("Adera · Workspace Dashboard")}
               </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#C18B58]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-brand-ink">
                 {tr("Live Preview")}
               </span>
             </div>

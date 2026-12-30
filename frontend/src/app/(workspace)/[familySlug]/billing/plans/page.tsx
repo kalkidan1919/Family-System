@@ -15,8 +15,6 @@ import {
   Users,
   ShieldCheck,
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
@@ -42,14 +40,6 @@ export default function PlansPricingPage() {
   const [subSummary, setSubSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const plansScrollerRef = useRef<HTMLDivElement | null>(null);
-
-  const scrollPlans = (dir: "left" | "right") => {
-    plansScrollerRef.current?.scrollBy({
-      left: dir === "left" ? -370 : 370,
-      behavior: "smooth",
-    });
-  };
 
   useEffect(() => {
     if (!slug) return;
@@ -85,17 +75,17 @@ export default function PlansPricingPage() {
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-3xl">
       {/* Header Bar */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-5 md:px-10 rounded-t-3xl">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-5 sm:px-7">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/billing`}
               className="rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] p-2 text-[#736B5E] transition hover:bg-[#F6F1E9] hover:text-[#2B2B2B] dark:text-[#A1A1AA] dark:hover:bg-[#1C1C22] dark:hover:text-[#FAFAFA]"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-brand-ink">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{t("nav.billing", "Subscription")}</span>
               </div>
@@ -107,7 +97,7 @@ export default function PlansPricingPage() {
 
           <div className="flex items-center gap-3">
             {subSummary?.plan?.name && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-3 py-1 text-[11px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-3 py-1 text-[12px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
                 ✓ {tr("Active:")} {tr(subSummary.plan.name)}
               </span>
             )}
@@ -121,10 +111,10 @@ export default function PlansPricingPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-10 md:px-10 space-y-12">
+      <div className="mx-auto max-w-7xl py-10 space-y-12">
         {/* Intro */}
         <div className="text-center max-w-2xl mx-auto">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C18B58]">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-ink">
             {tr("Live Subscription Tiers")}
           </p>
           <h2 className="mt-2 font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] md:text-4xl">
@@ -145,7 +135,7 @@ export default function PlansPricingPage() {
 
         {loading ? (
           <div className="py-16 flex justify-center">
-            <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
           </div>
         ) : plans.length === 0 ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
@@ -153,40 +143,8 @@ export default function PlansPricingPage() {
           </div>
         ) : (
           <>
-            {/* Redesigned Plan Cards (horizontal scroll when > 3 plans so cards stay uncompressed) */}
-            {plans.length > 3 && (
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">
-                  {tr("Scroll plans horizontally")}
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => scrollPlans("left")}
-                    aria-label={tr("Scroll plans left")}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] transition-colors"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollPlans("right")}
-                    aria-label={tr("Scroll plans right")}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] transition-colors"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            )}
-
             <div
-              ref={plansScrollerRef}
-              className={
-                plans.length > 3
-                  ? "flex gap-6 overflow-x-auto pb-4 pt-1 snap-x snap-mandatory scroll-smooth items-stretch"
-                  : "grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 items-stretch"
-              }
+              className={`grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 ${plans.length > 3 ? "xl:grid-cols-4" : "lg:grid-cols-3"}`}
             >
               {plans.map((plan) => {
                 const isCurrent = plan.slug === activePlanSlug;
@@ -197,9 +155,7 @@ export default function PlansPricingPage() {
                 return (
                   <div
                     key={plan.id || plan.slug}
-                    className={`group relative flex flex-col justify-between rounded-3xl border p-7 transition-all duration-300 hover:-translate-y-1.5 ${
-                      plans.length > 3 ? "w-[310px] sm:w-[350px] shrink-0 snap-start" : ""
-                    } ${
+                    className={`group relative flex flex-col justify-between rounded-3xl border p-6 transition-all duration-300 hover:-translate-y-1.5 ${
                       isPopular
                         ? "bg-white dark:bg-[#181512] border-2 border-[#C18B58] shadow-[0_14px_34px_rgba(193,139,88,0.16)]"
                         : isCurrent
@@ -211,10 +167,10 @@ export default function PlansPricingPage() {
                       <div className="flex items-center justify-between gap-2 min-h-[26px] mb-3">
                         {plan.badge ? (
                           <span
-                            className={`inline-flex items-center rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            className={`inline-flex items-center rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                               isPopular
-                                ? "bg-[#C18B58] text-white"
-                                : "bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#3A2F22] text-[#C18B58]"
+                                ? "bg-brand text-white"
+                                : "bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#3A2F22] text-brand-ink"
                             }`}
                           >
                             {tr(plan.badge)}
@@ -223,7 +179,7 @@ export default function PlansPricingPage() {
                           <span />
                         )}
                         {isCurrent && (
-                          <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[10px] font-bold text-[#4A7C59] dark:text-[#7BE0A3]">
+                          <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[11px] font-bold text-[#3F6B4C] dark:text-[#7BE0A3]">
                             {tr("Current")}
                           </span>
                         )}
@@ -237,8 +193,8 @@ export default function PlansPricingPage() {
                       </p>
 
                       {/* Price Display */}
-                      <div className="mt-5 pb-5 border-b border-[#F2ECE1] dark:border-[#242429] flex items-baseline gap-1.5 flex-wrap">
-                        <span className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] whitespace-nowrap">
+                      <div className="mt-5 pb-5 border-b border-[#F2ECE1] dark:border-[#242429] flex items-baseline gap-1 flex-wrap">
+                        <span className="font-serif text-[26px] leading-9 font-bold text-[#2B2B2B] dark:text-[#FAFAFA] whitespace-nowrap">
                           {isFree
                             ? tr("Free")
                             : `${Number(plan.price_etb).toLocaleString()} ETB`}
@@ -251,16 +207,16 @@ export default function PlansPricingPage() {
                       </div>
 
                       {/* Capacity Highlight Pills */}
-                      <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="mt-4 grid grid-cols-2 gap-2 text-[12px]">
                         <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] p-2.5">
-                          <HardDrive className="w-3.5 h-3.5 text-[#C18B58] mb-1" />
+                          <HardDrive className="w-3.5 h-3.5 text-brand-ink mb-1" />
                           <p className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{plan.storage_limit_gb} GB</p>
-                          <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Storage")}</p>
+                          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Storage")}</p>
                         </div>
                         <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] p-2.5">
-                          <Users className="w-3.5 h-3.5 text-[#C18B58] mb-1" />
+                          <Users className="w-3.5 h-3.5 text-brand-ink mb-1" />
                           <p className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{plan.member_limit}</p>
-                          <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Members")}</p>
+                          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Members")}</p>
                         </div>
                       </div>
 
@@ -269,15 +225,15 @@ export default function PlansPricingPage() {
                         {featureEntries.map(([key, enabled]) => (
                           <div key={key} className="flex items-center gap-2">
                             {enabled ? (
-                              <Check className="h-3.5 w-3.5 text-[#4A7C59] shrink-0" />
+                              <Check className="h-3.5 w-3.5 text-[#3F6B4C] dark:text-[#7BC894] shrink-0" />
                             ) : (
-                              <X className="h-3.5 w-3.5 text-[#A89F91] dark:text-[#52525B] shrink-0" />
+                              <X className="h-3.5 w-3.5 text-faint dark:text-[#9898A4] shrink-0" />
                             )}
                             <span
                               className={
                                 enabled
                                   ? "text-[#2B2B2B] dark:text-[#E4E4E7]"
-                                  : "text-[#A89F91] dark:text-[#52525B] line-through"
+                                  : "text-faint dark:text-[#9898A4] line-through"
                               }
                             >
                               {tr(FEATURE_LABELS[key] || key.replace(/_/g, " "))}
@@ -296,7 +252,7 @@ export default function PlansPricingPage() {
                           {tr("Renew plan")}
                         </Link>
                       ) : isCurrent ? (
-                        <div className="rounded-xl border border-[#4A7C59]/30 bg-[#EAF3EC] dark:bg-[#1E3325] py-2.5 text-center text-xs font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+                        <div className="rounded-xl border border-[#4A7C59]/30 bg-[#EAF3EC] dark:bg-[#1E3325] py-2.5 text-center text-xs font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
                           ✓ {tr("Current Active Plan")}
                         </div>
                       ) : isFree ? (
@@ -306,7 +262,7 @@ export default function PlansPricingPage() {
                       ) : (
                         <Link
                           href={`/${slug}/billing/checkout?plan=${encodeURIComponent(plan.slug)}`}
-                          className="group/btn flex items-center justify-center gap-1.5 w-full rounded-xl bg-[#C18B58] py-2.5 text-center text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] transition-all"
+                          className="group/btn flex items-center justify-center gap-1.5 w-full rounded-xl bg-brand py-2.5 text-center text-xs font-semibold text-white shadow-sm hover:bg-brand-dark transition-all"
                         >
                           <span>
                             {tr("Pay with Chapa")}
@@ -331,7 +287,7 @@ export default function PlansPricingPage() {
                     {tr("Side-by-side comparison pulled directly from active Adera subscription tiers.")}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#4A7C59] dark:text-[#7BE0A3]">
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#3F6B4C] dark:text-[#7BE0A3]">
                   <ShieldCheck className="w-4 h-4" />
                   <span>{tr("No automatic charges")}</span>
                 </span>
@@ -357,7 +313,7 @@ export default function PlansPricingPage() {
                         {tr("Vault Storage Quota")}
                       </td>
                       {plans.map((p) => (
-                        <td key={p.slug} className="px-4 py-3.5 text-center font-semibold text-[#C18B58]">
+                        <td key={p.slug} className="px-4 py-3.5 text-center font-semibold text-brand-ink">
                           {p.storage_limit_gb} GB
                         </td>
                       ))}
@@ -382,9 +338,9 @@ export default function PlansPricingPage() {
                           return (
                             <td key={p.slug} className="px-4 py-3.5 text-center">
                               {on ? (
-                                <Check className="w-4 h-4 text-[#4A7C59] mx-auto" />
+                                <Check className="w-4 h-4 text-[#3F6B4C] dark:text-[#7BC894] mx-auto" />
                               ) : (
-                                <X className="w-4 h-4 text-[#D5C9B8] dark:text-[#52525B] mx-auto" />
+                                <X className="w-4 h-4 text-[#D5C9B8] dark:text-[#9898A4] mx-auto" />
                               )}
                             </td>
                           );
@@ -401,19 +357,19 @@ export default function PlansPricingPage() {
         {/* Payment Gateway Strip */}
         <div className="flex flex-col items-center justify-between gap-4 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs sm:flex-row">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink shrink-0">
               <CreditCard className="h-5 w-5" />
             </div>
             <div>
               <h4 className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Pay securely with Chapa")}
               </h4>
-              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+              <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Telebirr, CBE Birr, Awash, Amole and bank cards. Manual bank transfer is also accepted.")}
               </p>
             </div>
           </div>
-          <Link href={`/support?family=${encodeURIComponent(slug)}`} className="text-xs font-semibold text-[#C18B58] hover:underline shrink-0">
+          <Link href={`/support?family=${encodeURIComponent(slug)}`} className="text-xs font-semibold text-brand-ink hover:underline shrink-0">
             {tr("Need billing support?")} &rarr;
           </Link>
         </div>

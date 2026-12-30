@@ -109,7 +109,7 @@ export default function AdminDashboardPage() {
   if (loading && !dashboardData) {
     return (
       <div className="p-10 flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -250,7 +250,7 @@ export default function AdminDashboardPage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-3 py-2 shadow-xs">
-            <Calendar className="h-3.5 w-3.5 text-[#C18B58] shrink-0" />
+            <Calendar className="h-3.5 w-3.5 text-brand-ink shrink-0" />
             <select
               aria-label={tr("Analytics time range")}
               value={range}
@@ -312,7 +312,7 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setQuickOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] hover:bg-[#A97544] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-dark px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{tr("Quick actions")}</span>
@@ -364,18 +364,18 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-xs hover:border-[#C18B58]/50 transition-colors">
           <div className="flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             <span>{tr("Total users")}</span>
-            <Users className="h-4 w-4 text-[#C18B58]" />
+            <Users className="h-4 w-4 text-brand-ink" />
           </div>
           <p className="mt-2.5 font-sans text-3xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
             {(metrics.total_users ?? 0).toLocaleString()}
           </p>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-            <span className="font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+            <span className="font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
               ↗ +{metrics.new_users_period ?? 0}
             </span>{" "}
             {tr("in period")} · {metrics.active_users ?? 0} {tr("active")} · {metrics.inactive_users ?? 0} {tr("inactive")}
             {typeof metrics.users_growth_pct === "number" && (
-              <span className="ml-1 text-[#C18B58] font-semibold">
+              <span className="ml-1 text-brand-ink font-semibold">
                 ({metrics.users_growth_pct >= 0 ? "+" : ""}
                 {metrics.users_growth_pct}%)
               </span>
@@ -386,13 +386,13 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-xs hover:border-[#C18B58]/50 transition-colors">
           <div className="flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             <span>{tr("Family workspaces")}</span>
-            <Building2 className="h-4 w-4 text-[#C18B58]" />
+            <Building2 className="h-4 w-4 text-brand-ink" />
           </div>
           <p className="mt-2.5 font-sans text-3xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
             {(metrics.total_families ?? 0).toLocaleString()}
           </p>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-            <span className="font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+            <span className="font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
               ↗ +{metrics.new_families_period ?? 0}
             </span>{" "}
             {tr("in period")} · {metrics.active_families ?? 0} {tr("active")} · {metrics.inactive_families ?? 0} {tr("inactive")}
@@ -402,12 +402,12 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-xs hover:border-[#C18B58]/50 transition-colors">
           <div className="flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             <span>{tr("Active subscriptions")}</span>
-            <Repeat className="h-4 w-4 text-[#C18B58]" />
+            <Repeat className="h-4 w-4 text-brand-ink" />
           </div>
           <p className="mt-2.5 font-sans text-3xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
             {(metrics.active_subscriptions ?? 0).toLocaleString()}
           </p>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
             {metrics.trialing_subscriptions ?? 0} {tr("trialing")} · {metrics.past_due_subscriptions ?? 0} {tr("past due")}
           </p>
         </div>
@@ -415,13 +415,13 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-xs hover:border-[#C18B58]/50 transition-colors">
           <div className="flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             <span>{tr("Verified revenue")}</span>
-            <CreditCard className="h-4 w-4 text-[#C18B58]" />
+            <CreditCard className="h-4 w-4 text-brand-ink" />
           </div>
           <p className="mt-2.5 font-sans text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
             {Number(metrics.revenue_etb || 0).toLocaleString()} ETB
           </p>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-            <span className="font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+            <span className="font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
               +${Number(metrics.revenue_usd || 0).toLocaleString()} USD
             </span>{" "}
             · {tr("Period")}: {Number(metrics.revenue_period_etb || 0).toLocaleString()} ETB
@@ -431,12 +431,12 @@ export default function AdminDashboardPage() {
         <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-xs hover:border-[#C18B58]/50 transition-colors">
           <div className="flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
             <span>{tr("Total storage")}</span>
-            <HardDrive className="h-4 w-4 text-[#C18B58]" />
+            <HardDrive className="h-4 w-4 text-brand-ink" />
           </div>
           <p className="mt-2.5 font-sans text-3xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
             {Number(metrics.total_storage_gb ?? 0).toFixed(2)} GB
           </p>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
             {Number(metrics.total_storage_mb ?? 0).toFixed(1)} MB · {metrics.total_files ?? 0} {tr("files")}
           </p>
         </div>
@@ -459,13 +459,13 @@ export default function AdminDashboardPage() {
                   {Number(metrics.revenue_period_etb || 0).toLocaleString()} ETB
                 </span>
                 {Number(metrics.revenue_period_usd || 0) > 0 && (
-                  <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+                  <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[12px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
                     +${Number(metrics.revenue_period_usd || 0).toLocaleString()} USD
                   </span>
                 )}
               </div>
             </div>
-            <Link href="/admin/billing?tab=payments" className="text-xs font-semibold text-[#C18B58] hover:underline inline-flex items-center gap-1">
+            <Link href="/admin/billing?tab=payments" className="text-xs font-semibold text-brand-ink hover:underline inline-flex items-center gap-1">
               <span>{tr("View Payments")}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
@@ -530,7 +530,7 @@ export default function AdminDashboardPage() {
                         x={pt.x}
                         y={revH - 6}
                         textAnchor="middle"
-                        className="fill-[#736B5E] dark:fill-[#A1A1AA] text-[10px]"
+                        className="fill-[#736B5E] dark:fill-[#A1A1AA] text-[11px]"
                       >
                         {pt.raw.month}
                       </text>
@@ -539,7 +539,7 @@ export default function AdminDashboardPage() {
                 })}
               </svg>
               {revPoints[activeRevIdx] && (
-                <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#181716] dark:bg-[#242429] text-white px-3 py-1 text-[11px] font-medium">
+                <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#181716] dark:bg-[#242429] text-white px-3 py-1 text-[12px] font-medium">
                   <span>{revPoints[activeRevIdx].raw.month}:</span>
                   <strong>{Number(revPoints[activeRevIdx].raw.etb || 0).toLocaleString()} ETB</strong>
                   {Number(revPoints[activeRevIdx].raw.usd || 0) > 0 && (
@@ -564,7 +564,7 @@ export default function AdminDashboardPage() {
                   {tr("Total users & workspaces · last 6 months")}
                 </p>
               </div>
-              <div className="flex items-center gap-3 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+              <div className="flex items-center gap-3 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                 <span className="inline-flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-[#C18B58]" />
                   {tr("Users")}
@@ -580,7 +580,7 @@ export default function AdminDashboardPage() {
               <span className="text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {(metrics.total_users ?? 0).toLocaleString()}
               </span>
-              <span className="text-xs text-[#4A7C59] dark:text-[#7BE0A3] font-semibold">
+              <span className="text-xs text-[#3F6B4C] dark:text-[#7BE0A3] font-semibold">
                 +{metrics.new_users_30d ?? 0} {tr("last 30 days")}
               </span>
             </div>
@@ -639,7 +639,7 @@ export default function AdminDashboardPage() {
                       x={pt.x}
                       y={growH - 6}
                       textAnchor="middle"
-                      className={`text-[10px] ${
+                      className={`text-[11px] ${
                         isActivePt
                           ? "fill-[#C18B58] font-bold"
                           : "fill-[#736B5E] dark:fill-[#A1A1AA]"
@@ -661,7 +661,7 @@ export default function AdminDashboardPage() {
               ))}
             </svg>
             {userGrowPts[activeGrowIdx] && wsGrowPts[activeGrowIdx] && (
-              <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#181716] dark:bg-[#242429] text-white px-3 py-1 text-[11px] font-medium">
+              <div className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#181716] dark:bg-[#242429] text-white px-3 py-1 text-[12px] font-medium">
                 <span>{userGrowPts[activeGrowIdx].label}:</span>
                 <strong className="text-[#E4BD88]">{userGrowPts[activeGrowIdx].val} {tr("Users")}</strong>
                 <span>·</span>
@@ -684,7 +684,7 @@ export default function AdminDashboardPage() {
                 {tr("Operational events only. No private family content.")}
               </p>
             </div>
-            <Link href="/admin/audit-logs" className="text-xs font-semibold text-[#C18B58] hover:underline">
+            <Link href="/admin/audit-logs" className="text-xs font-semibold text-brand-ink hover:underline">
               {tr("View audit logs")} →
             </Link>
           </div>
@@ -710,15 +710,15 @@ export default function AdminDashboardPage() {
                       <td className="py-3 pl-6 pr-3 font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {String(log.action || "").replace(/_/g, " ")}
                       </td>
-                      <td className="px-3 py-3 font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate max-w-[160px]">
+                      <td className="px-3 py-3 font-mono text-[12px] text-[#736B5E] dark:text-[#A1A1AA] truncate max-w-[160px]">
                         {log.target_label || String(log.target_id || log.id).slice(0, 12)}
                       </td>
                       <td className="px-3 py-3">
-                        <span className="inline-flex items-center rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[10px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+                        <span className="inline-flex items-center rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[11px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
                           {tr("Recorded")}
                         </span>
                       </td>
-                      <td className="py-3 pl-3 pr-6 text-right text-[11px] text-[#A89F91] dark:text-[#71717A] whitespace-nowrap">
+                      <td className="py-3 pl-3 pr-6 text-right text-[12px] text-faint dark:text-[#9898A4] whitespace-nowrap">
                         {new Date(log.created_at).toLocaleString("en-US", {
                           month: "short",
                           day: "numeric",
@@ -745,7 +745,7 @@ export default function AdminDashboardPage() {
                 {tr("Paid & trial subscription records")}
               </p>
             </div>
-            <Link href="/admin/billing?tab=subscriptions" className="text-xs font-semibold text-[#C18B58] hover:underline">
+            <Link href="/admin/billing?tab=subscriptions" className="text-xs font-semibold text-brand-ink hover:underline">
               {tr("View all")} →
             </Link>
           </div>
@@ -791,7 +791,7 @@ export default function AdminDashboardPage() {
                 <span className="font-sans text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {subTotal}
                 </span>
-                <span className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("subscriptions")}
                 </span>
               </div>
@@ -817,7 +817,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] border-t border-[#F2ECE1] dark:border-[#242429] pt-3">
+          <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] border-t border-[#F2ECE1] dark:border-[#242429] pt-3">
             <span className="inline-block w-2 h-2 rounded-full bg-[#4A7C59] mr-1.5" />
             {standingPct}% {tr("of recorded subscriptions are in good standing")}
           </p>
@@ -829,24 +829,24 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-7 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-xs overflow-hidden">
           <div className="px-6 py-4 border-b border-[#F2ECE1] dark:border-[#242429] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-[#C45B4D]" />
+              <AlertTriangle className="w-4 h-4 text-[#AF4839] dark:text-[#E58A7D]" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Failed payment alerts")}
               </h2>
               {(metrics.failed_payments_count ?? 0) > 0 && (
-                <span className="rounded-full bg-[#FDF2F2] dark:bg-red-950/40 px-2.5 py-0.5 text-[10px] font-semibold text-[#9A3B3B] dark:text-red-300">
+                <span className="rounded-full bg-[#FDF2F2] dark:bg-red-950/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#9A3B3B] dark:text-red-300">
                   {metrics.failed_payments_count} {tr("require attention")}
                 </span>
               )}
             </div>
-            <Link href="/admin/billing?tab=payments&status=FAILED" className="text-xs font-semibold text-[#C18B58] hover:underline">
+            <Link href="/admin/billing?tab=payments&status=FAILED" className="text-xs font-semibold text-brand-ink hover:underline">
               {tr("Review payments")} →
             </Link>
           </div>
 
           {failedPayments.length === 0 ? (
             <div className="p-8 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA] flex flex-col items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-[#4A7C59]" />
+              <CheckCircle2 className="w-5 h-5 text-[#3F6B4C] dark:text-[#7BC894]" />
               <span>{tr("No failed payments right now. Pending transactions:")} {metrics.pending_payments_count ?? 0}</span>
             </div>
           ) : (
@@ -865,7 +865,7 @@ export default function AdminDashboardPage() {
                     <tr key={tx.id} className="hover:bg-[#FAF8F5]/70 dark:hover:bg-[#1A1A1F]/70">
                       <td className="py-3 pl-6 pr-3">
                         <p className="font-mono font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tx.reference}</p>
-                        <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tx.family_name || "Workspace"}</p>
+                        <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">{tx.family_name || "Workspace"}</p>
                       </td>
                       <td className="px-3 py-3 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {tx.amount} {tx.currency}
@@ -873,7 +873,7 @@ export default function AdminDashboardPage() {
                       <td className="px-3 py-3 text-[#9A3B3B] dark:text-red-300 truncate max-w-[180px]">
                         {tx.failure_reason}
                       </td>
-                      <td className="py-3 pl-3 pr-6 text-right font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      <td className="py-3 pl-3 pr-6 text-right font-mono text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                         {tx.provider}
                       </td>
                     </tr>
@@ -891,7 +891,7 @@ export default function AdminDashboardPage() {
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Storage monitoring")}
               </h2>
-              <Link href="/admin/billing?tab=storage" className="text-xs font-semibold text-[#C18B58] hover:underline">
+              <Link href="/admin/billing?tab=storage" className="text-xs font-semibold text-brand-ink hover:underline">
                 {tr("Manage storage")} →
               </Link>
             </div>
@@ -905,7 +905,7 @@ export default function AdminDashboardPage() {
                   / {capGb} GB {tr("allocated")}
                 </span>
               </div>
-              <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+              <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[12px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
                 {capUsedPct}% {tr("used")}
               </span>
             </div>
@@ -918,7 +918,7 @@ export default function AdminDashboardPage() {
               <div style={{ width: `${(docMb / totalStorageMb) * 100}%` }} className="bg-[#D99B26] h-full" />
             </div>
 
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px]">
               <div>
                 <p className="text-[#736B5E] dark:text-[#A1A1AA] flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-[#C18B58]" />
@@ -950,17 +950,17 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 flex items-center justify-between text-[11px]">
+          <div className="rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 flex items-center justify-between text-[12px]">
             <div className="flex items-center gap-2 text-[#5A5A5A] dark:text-[#D4D4DC]">
-              <AlertCircle className="w-3.5 h-3.5 text-[#D99B26] shrink-0" />
+              <AlertCircle className="w-3.5 h-3.5 text-[#8F6410] dark:text-[#E0B050] shrink-0" />
               <span>
                 <strong>{metrics.near_limit_workspaces ?? 0}</strong> {tr("workspaces above 90% quota")} · DB:{" "}
-                <strong className={health.database_connected ? "text-[#4A7C59]" : "text-red-600"}>
+                <strong className={health.database_connected ? "text-[#3F6B4C] dark:text-[#7BC894]" : "text-red-600"}>
                   {health.database_connected ? tr("OK") : tr("ERR")}
                 </strong>
               </span>
             </div>
-            <Link href="/admin/workspaces" className="font-semibold text-[#C18B58] hover:underline">
+            <Link href="/admin/workspaces" className="font-semibold text-brand-ink hover:underline">
               {tr("Review")}
             </Link>
           </div>
@@ -973,12 +973,12 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#C18B58]" />
+              <Layers className="w-4 h-4 text-brand-ink" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Subscription plans")}
               </h2>
             </div>
-            <Link href="/admin/billing?tab=plans" className="text-xs font-semibold text-[#C18B58] hover:underline">
+            <Link href="/admin/billing?tab=plans" className="text-xs font-semibold text-brand-ink hover:underline">
               {tr("Manage")} →
             </Link>
           </div>
@@ -995,11 +995,11 @@ export default function AdminDashboardPage() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
                           {p.name}{" "}
-                          <span className="text-[10px] font-normal text-[#736B5E]">
+                          <span className="text-[11px] font-normal text-[#736B5E]">
                             ({Number(p.price_etb || 0).toLocaleString()} ETB)
                           </span>
                         </span>
-                        <span className="font-mono text-[11px] text-[#5A5A5A] dark:text-[#D4D4DC] shrink-0">
+                        <span className="font-mono text-[12px] text-[#5A5A5A] dark:text-[#D4D4DC] shrink-0">
                           {p.active_subscriptions} {tr("active")} / {p.total_subscriptions}
                         </span>
                       </div>
@@ -1018,33 +1018,33 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[#4A7C59]" />
+              <TrendingUp className="w-4 h-4 text-[#3F6B4C] dark:text-[#7BC894]" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Payment health (period)")}
               </h2>
             </div>
-            <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+            <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[12px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
               {metrics.payment_success_rate_pct ?? 100}% {tr("success")}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center text-xs">
             <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
-              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Completed")}</p>
-              <p className="text-lg font-bold text-[#4A7C59]">{metrics.successful_payments_period ?? 0}</p>
+              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Completed")}</p>
+              <p className="text-lg font-bold text-[#3F6B4C] dark:text-[#7BC894]">{metrics.successful_payments_period ?? 0}</p>
             </div>
             <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
-              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Failed")}</p>
-              <p className="text-lg font-bold text-[#C45B4D]">{metrics.failed_payments_period ?? 0}</p>
+              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Failed")}</p>
+              <p className="text-lg font-bold text-[#AF4839] dark:text-[#E58A7D]">{metrics.failed_payments_period ?? 0}</p>
             </div>
             <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 border border-[#EAE3D6] dark:border-[#242429]">
-              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Pending")}</p>
-              <p className="text-lg font-bold text-[#D99B26]">{metrics.pending_payments_period ?? 0}</p>
+              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("Pending")}</p>
+              <p className="text-lg font-bold text-[#8F6410] dark:text-[#E0B050]">{metrics.pending_payments_period ?? 0}</p>
             </div>
           </div>
           {providerBreakdown.length > 0 && (
             <div className="space-y-1.5 pt-2 border-t border-[#F2ECE1] dark:border-[#242429] text-xs">
               {providerBreakdown.map((pr) => (
-                <div key={pr.provider} className="flex items-center justify-between text-[11px]">
+                <div key={pr.provider} className="flex items-center justify-between text-[12px]">
                   <span className="font-mono font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{pr.provider}</span>
                   <span className="text-[#736B5E] dark:text-[#A1A1AA]">
                     {pr.completed_count} OK / {pr.failed_count} {tr("failed")} · {Number(pr.etb_total || 0).toLocaleString()} ETB
@@ -1059,12 +1059,12 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#C18B58]" />
+              <Activity className="w-4 h-4 text-brand-ink" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Activity & anomalies")}
               </h2>
             </div>
-            <span className="font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+            <span className="font-mono text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
               {metrics.audit_events_period ?? 0} {tr("events")}
             </span>
           </div>
@@ -1088,7 +1088,7 @@ export default function AdminDashboardPage() {
 
           <div className="space-y-2 text-xs">
             {alerts.length === 0 ? (
-              <div className="rounded-xl bg-[#EAF3EC]/60 dark:bg-[#1E3325]/40 p-3 text-[11px] text-[#2B5338] dark:text-[#7BE0A3] flex items-center gap-2">
+              <div className="rounded-xl bg-[#EAF3EC]/60 dark:bg-[#1E3325]/40 p-3 text-[12px] text-[#2B5338] dark:text-[#7BE0A3] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{tr("No unusual security or operational spikes detected.")}</span>
               </div>
@@ -1096,13 +1096,13 @@ export default function AdminDashboardPage() {
               alerts.slice(0, 3).map((al, i) => (
                 <div
                   key={`${al.code}-${i}`}
-                  className={`rounded-xl p-2.5 text-[11px] flex items-start gap-2 border ${
+                  className={`rounded-xl p-2.5 text-[12px] flex items-start gap-2 border ${
                     al.severity === "warning"
                       ? "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200"
                       : "bg-[#FAF8F5] dark:bg-[#1A1A1F] border-[#EAE3D6] dark:border-[#242429] text-[#5A5A5A] dark:text-[#D4D4DC]"
                   }`}
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#C18B58]" />
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-brand-ink" />
                   <span>{tr(al.message)}</span>
                 </div>
               ))
@@ -1112,9 +1112,9 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Figma Footer Trust Line */}
-      <div className="pt-2 border-t border-[#EAE3D6] dark:border-[#242429] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+      <div className="pt-2 border-t border-[#EAE3D6] dark:border-[#242429] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
         <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#4A7C59]" />
+          <ShieldCheck className="w-3.5 h-3.5 text-[#3F6B4C] dark:text-[#7BC894]" />
           <span>{tr("Platform-level data only. Private family trees and memories are never shown.")}</span>
         </span>
         <span className="inline-flex items-center gap-1.5">

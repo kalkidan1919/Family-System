@@ -216,7 +216,7 @@ export default function FamilyMembersPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-[#EAE3D6] dark:border-[#242429] gap-4">
         <div>
-          <p className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold mb-1">
+          <p className="text-[11px] uppercase tracking-widest text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold mb-1">
             {tr("YOUR FAMILY CIRCLE")}
           </p>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -238,7 +238,7 @@ export default function FamilyMembersPage() {
             </Link>
             <Link
               href={`/${slug}/members/invite`}
-              className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
+              className="inline-flex items-center px-4 py-2 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>{tr("Invite Member")}</span>
@@ -248,13 +248,13 @@ export default function FamilyMembersPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-[#EAE3D6] dark:border-[#242429] space-x-8 text-xs font-medium">
+      <div className="flex kk-tabs border-b border-[#EAE3D6] dark:border-[#242429] gap-6 sm:gap-8 text-xs font-medium">
         <button
           onClick={() => setActiveTab("all")}
           className={`pb-3 transition-colors relative ${
             activeTab === "all"
               ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+              : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           }`}
         >
           {tr("All Members")} ({members.length})
@@ -265,7 +265,7 @@ export default function FamilyMembersPage() {
             className={`pb-3 transition-colors relative ${
               activeTab === "invitations"
                 ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-                : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+                : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
             }`}
           >
             {tr("Pending Invitations")} ({pendingInvitations.length})
@@ -277,7 +277,7 @@ export default function FamilyMembersPage() {
             className={`pb-3 transition-colors relative ${
               activeTab === "requests"
                 ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-                : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+                : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
             }`}
           >
             {tr("Join Requests")} ({joinRequests.length})
@@ -301,7 +301,7 @@ export default function FamilyMembersPage() {
       {activeTab === "all" && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#7A7A7A] dark:text-[#A1A1AA]" />
+            <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#6B6B6B] dark:text-[#A1A1AA]" />
             <input
               type="text"
               value={searchQuery}
@@ -333,7 +333,7 @@ export default function FamilyMembersPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA]">
+                <tr className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#F6F1E9]/60 text-[12px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA]">
                   <th className="py-3 px-6 font-semibold">{tr("Relative")}</th>
                   <th className="py-3 px-4 font-semibold">{tr("Kinship Relation")}</th>
                   <th className="py-3 px-4 font-semibold">{tr("Role")}</th>
@@ -347,34 +347,34 @@ export default function FamilyMembersPage() {
                     {/* Relative info */}
                     <td className="py-3.5 px-6">
                       <div className="flex items-center space-x-3">
-                        <div className="w-9 h-9 rounded-full bg-[#C18B58] text-white flex items-center justify-center font-serif font-bold text-sm">
+                        <div className="w-9 h-9 rounded-full bg-brand text-white flex items-center justify-center font-serif font-bold text-sm">
                           {member.name.charAt(0)}
                         </div>
                         <div>
                           <div className="flex items-center space-x-2">
                             <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{member.name}</span>
                             {member.isCurrentUser && (
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-medium">
-                                You
+                              <span className="text-[11px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-medium">
+                                {tr("You")}
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">{member.email}</span>
+                          <span className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">{member.email}</span>
                         </div>
                       </div>
                     </td>
 
                     {/* Kinship */}
                     <td className="py-3.5 px-4">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-[11px] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
-                        {member.kinship}
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-[12px] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
+                        {tr(member.kinship)}
                       </span>
                     </td>
 
                     {/* Role */}
                     <td className="py-3.5 px-4">
                       <span
-                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
+                        className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
                           member.role === "OWNER" || member.role === "STEWARD"
                             ? "bg-purple-100 text-purple-800"
                             : member.role === "ADMIN"
@@ -384,15 +384,15 @@ export default function FamilyMembersPage() {
                             : "bg-gray-100 text-gray-800"
                         }`}
                       >
-                        {member.role === "STEWARD" ? "Legacy Steward" : member.role}
+                        {member.role === "STEWARD" ? tr("Legacy Steward") : tr(member.role)}
                       </span>
                     </td>
 
                     {/* Status */}
                     <td className="py-3.5 px-4">
-                      <span className="flex items-center text-emerald-600 font-medium">
+                      <span className="flex items-center text-emerald-700 dark:text-emerald-400 font-medium">
                         <CheckCircle className="w-3.5 h-3.5 mr-1" />
-                        Active
+                        {tr("Active")}
                       </span>
                     </td>
 
@@ -403,7 +403,7 @@ export default function FamilyMembersPage() {
                           {(member.role !== "ADMIN" || access.isOwner || access.isSteward || member.isCurrentUser) && (
                             <Link
                               href={`/${slug}/members/${member.id}/permissions`}
-                              className="text-xs text-[#C18B58] hover:underline font-medium"
+                              className="text-xs text-brand-ink hover:underline font-medium"
                             >
                               {tr("Change role")}
                             </Link>
@@ -422,7 +422,7 @@ export default function FamilyMembersPage() {
                             )}
                         </div>
                       ) : (
-                        <span className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                        <span className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                           {member.role === "OWNER" || member.role === "STEWARD" ? tr("Steward") : tr("View only")}
                         </span>
                       )}
@@ -440,13 +440,13 @@ export default function FamilyMembersPage() {
         <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[#F6F1E9] dark:border-[#242429]">
             <span className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-              Active Invitation Links & Codes
+              {tr("Active Invitation Links & Codes")}
             </span>
             <Link
               href={`/${slug}/members/invite`}
-              className="text-xs font-semibold text-[#C18B58] hover:underline"
+              className="text-xs font-semibold text-brand-ink hover:underline"
             >
-              Send New Invite +
+              {tr("Send New Invite +")}
             </Link>
           </div>
 
@@ -464,39 +464,39 @@ export default function FamilyMembersPage() {
 
           <div className="divide-y divide-[#F6F1E9] dark:divide-[#242429]">
             {pendingInvitations.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
-                No pending invitations for this family space.
+              <p className="py-6 text-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
+                {tr("No pending invitations for this family space.")}
               </p>
             ) : (
               pendingInvitations.map((inv) => (
                 <div key={inv.id} className="py-3.5 flex items-center justify-between">
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-full bg-[#EAE3D6] text-[#7A7A7A] dark:text-[#A1A1AA] flex items-center justify-center font-bold text-xs uppercase">
+                    <div className="w-8 h-8 rounded-full bg-[#EAE3D6] text-[#6B6B6B] dark:text-[#A1A1AA] flex items-center justify-center font-bold text-xs uppercase">
                       {inv.name.charAt(0)}
                     </div>
                     <div>
                       <h5 className="font-semibold text-xs text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
                         <span>{inv.name}</span>
                         {inv.isStewardNomination && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#C18B58]/15 text-[#9C6635] text-[10px] font-semibold">
-                            Steward Nominee
+                          <span className="px-2 py-0.5 rounded-full bg-[#C18B58]/15 text-[#9C6635] dark:text-[#E4BD88] text-[11px] font-semibold">
+                            {tr("Steward Nominee")}
                           </span>
                         )}
                       </h5>
-                      <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">{inv.email} · Role: {inv.role}</p>
+                      <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">{inv.email} · Role: {inv.role}</p>
                     </div>
                   </div>
 
                   <div className="flex items-center space-x-3 text-xs">
-                    <span className="text-[#7A7A7A] dark:text-[#A1A1AA] text-[11px] flex items-center">
-                      <Clock className="w-3.5 h-3.5 mr-1 text-[#C18B58]" />
+                    <span className="text-[#6B6B6B] dark:text-[#A1A1AA] text-[12px] flex items-center">
+                      <Clock className="w-3.5 h-3.5 mr-1 text-brand-ink" />
                       {inv.joinedDate}
                     </span>
                     <button
                       type="button"
                       disabled={actionBusyId === inv.id}
                       onClick={() => handleResendInvite(inv)}
-                      className="px-2.5 py-1 rounded border border-[#D5C9B8] dark:border-[#34343C] text-[11px] text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] disabled:opacity-60"
+                      className="px-2.5 py-1 rounded border border-[#D5C9B8] dark:border-[#34343C] text-[12px] text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] disabled:opacity-60"
                     >
                       {actionBusyId === inv.id ? "Sending..." : "Resend"}
                     </button>
@@ -504,9 +504,9 @@ export default function FamilyMembersPage() {
                       type="button"
                       disabled={actionBusyId === inv.id}
                       onClick={() => handleRevokeInvite(inv)}
-                      className="text-red-500 hover:text-red-700 text-[11px] disabled:opacity-60"
+                      className="text-red-500 hover:text-red-700 text-[12px] disabled:opacity-60"
                     >
-                      Revoke
+                      {tr("Revoke")}
                     </button>
                   </div>
                 </div>
@@ -531,7 +531,7 @@ export default function FamilyMembersPage() {
           )}
 
           {joinRequests.length === 0 ? (
-            <p className="py-8 text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+            <p className="py-8 text-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
               {tr("No pending membership requests for this family space.")}
             </p>
           ) : (
@@ -543,12 +543,12 @@ export default function FamilyMembersPage() {
                       {req.requester_name} ({req.requester_email})
                     </h5>
                     {req.kinship_note && (
-                      <p className="text-[11px] text-[#C18B58] font-medium mt-0.5">
+                      <p className="text-[12px] text-brand-ink font-medium mt-0.5">
                         {tr("Claimed relation:")} {req.kinship_note}
                       </p>
                     )}
                     {req.message && (
-                      <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">{req.message}</p>
+                      <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">{req.message}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0 text-xs">

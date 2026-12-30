@@ -145,25 +145,25 @@ export function OptionalVerificationCard({
     <div className="bg-white dark:bg-[#1D1814] rounded-xl border border-[#EAE3D6] dark:border-[#342B22] p-6 sm:p-8 shadow-sm space-y-5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-2 font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
-          <ShieldCheck className="w-4 h-4 text-[#C18B58]" />
+          <ShieldCheck className="w-4 h-4 text-brand-ink" />
           <span>{tr("Optional Identity & Official Record Verification")}</span>
         </div>
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-bold ${
             currentStatus === "VERIFIED"
               ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
               : currentStatus === "PENDING"
               ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
               : currentStatus === "REJECTED"
               ? "bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300"
-              : "bg-[#F6F1E9] text-[#7A7A7A] dark:bg-[#2A231B] dark:text-[#B9AA95]"
+              : "bg-[#F6F1E9] text-[#6B6B6B] dark:bg-[#2A231B] dark:text-[#B9AA95]"
           }`}
         >
           {tr(currentStatus)}
         </span>
       </div>
 
-      <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95] leading-relaxed">
+      <p className="text-[12px] text-[#736B5E] dark:text-[#B9AA95] leading-relaxed">
         {tr(
           "Submitting official documents (National ID, Passport, Birth or Marriage Certificate) is completely optional. Uploaded documents are encrypted in isolated private storage and visible only to you and authorized compliance reviewers—never to other family members or the public."
         )}
@@ -229,7 +229,7 @@ export function OptionalVerificationCard({
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="inline-flex items-center gap-2 rounded-lg border border-[#D5C9B8] dark:border-[#3D3328] px-3.5 py-2 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-[#14110E] font-medium">
-            <Upload className="w-3.5 h-3.5 text-[#C18B58]" />
+            <Upload className="w-3.5 h-3.5 text-brand-ink" />
             <span>
               {selectedFiles.length > 0
                 ? `${selectedFiles.length} ${tr("file(s) ready")}`
@@ -247,7 +247,7 @@ export function OptionalVerificationCard({
           <button
             type="submit"
             disabled={submitting}
-            className="px-4 py-2 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+            className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-dark text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
           >
             {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>{tr("Submit for Review")}</span>
@@ -275,7 +275,7 @@ export function OptionalVerificationCard({
                     <Clock className="w-4 h-4 text-amber-600" />
                   )}
                   <span>{sub.document_type.replaceAll("_", " ")}</span>
-                  <span className="text-[10px] rounded-full px-2 py-0.5 bg-white dark:bg-[#1D1814] border border-[#EAE3D6] dark:border-[#342B22]">
+                  <span className="text-[11px] rounded-full px-2 py-0.5 bg-white dark:bg-[#1D1814] border border-[#EAE3D6] dark:border-[#342B22]">
                     {tr(sub.status)}
                   </span>
                 </div>
@@ -283,7 +283,7 @@ export function OptionalVerificationCard({
                   <button
                     type="button"
                     onClick={() => handleWithdraw(sub.id)}
-                    className="text-[11px] text-red-600 hover:underline inline-flex items-center gap-1"
+                    className="text-[12px] text-red-600 hover:underline inline-flex items-center gap-1"
                   >
                     <Trash2 className="w-3 h-3" />
                     <span>{tr("Withdraw")}</span>
@@ -292,7 +292,7 @@ export function OptionalVerificationCard({
               </div>
 
               {sub.rejection_reason && (
-                <p className="text-[11px] text-red-600 dark:text-red-300">
+                <p className="text-[12px] text-red-600 dark:text-red-300">
                   {tr("Rejection reason")}: {sub.rejection_reason}
                 </p>
               )}
@@ -303,9 +303,9 @@ export function OptionalVerificationCard({
                     key={f.id}
                     type="button"
                     onClick={() => openProtectedFile(f.download_url, f.original_filename)}
-                    className="inline-flex items-center gap-1 rounded border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-2.5 py-1 text-[11px] hover:border-[#C18B58]"
+                    className="inline-flex items-center gap-1 rounded border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-2.5 py-1 text-[12px] hover:border-[#C18B58]"
                   >
-                    <FileText className="w-3 h-3 text-[#C18B58]" />
+                    <FileText className="w-3 h-3 text-brand-ink" />
                     <span>{f.original_filename}</span>
                   </button>
                 ))}

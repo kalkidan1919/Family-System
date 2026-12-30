@@ -151,7 +151,7 @@ export function Navbar() {
             >
               <KinKeepLogoMark className="w-8 h-8" />
             </motion.span>
-            <span className="font-serif font-bold text-2xl tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] transition-colors group-hover:text-[#C18B58]">
+            <span className="font-serif font-bold text-2xl tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] transition-colors group-hover:text-brand-ink">
               {tr("Adera")}
             </span>
           </Link>
@@ -192,13 +192,13 @@ export function Navbar() {
                       className={`relative inline-flex items-center gap-1 whitespace-nowrap px-3 py-1.5 text-sm font-medium transition-colors rounded-lg cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
                         isCurrent || featuresOpen
                           ? "text-[#2B2B2B] dark:text-[#FAFAFA]"
-                          : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] dark:hover:text-[#E4BD88]"
+                          : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-brand-ink dark:hover:text-[#E4BD88]"
                       }`}
                     >
                       <span className="relative z-10">{item.label}</span>
                       <ChevronDown
                         className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          featuresOpen ? "rotate-180 text-[#C18B58]" : ""
+                          featuresOpen ? "rotate-180 text-brand-ink" : ""
                         }`}
                       />
                       {isHighlighted && (
@@ -239,7 +239,7 @@ export function Navbar() {
                                   className={`block rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
                                     subActive
                                       ? "bg-[#FAF5EE] dark:bg-[#231D16] text-[#9A6838] dark:text-[#E4BD88]"
-                                      : "text-[#3F3A34] dark:text-[#D4D4DC] hover:bg-[#FAF7F2] dark:hover:bg-[#1E1E24] hover:text-[#C18B58]"
+                                      : "text-[#3F3A34] dark:text-[#D4D4DC] hover:bg-[#FAF7F2] dark:hover:bg-[#1E1E24] hover:text-brand-ink"
                                   }`}
                                 >
                                   {tr(sub.label)}
@@ -271,7 +271,7 @@ export function Navbar() {
                   className={`relative whitespace-nowrap px-3 py-1.5 text-sm font-medium transition-colors rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
                     isCurrent
                       ? "text-[#2B2B2B] dark:text-[#FAFAFA]"
-                      : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-[#C18B58] dark:hover:text-[#E4BD88]"
+                      : "text-[#5A5A5A] dark:text-[#A1A1AA] hover:text-brand-ink dark:hover:text-[#E4BD88]"
                   }`}
                 >
                   <span className="relative z-10">{item.label}</span>
@@ -295,14 +295,14 @@ export function Navbar() {
           <div className="hidden md:flex items-center gap-2.5 lg:gap-3 shrink-0">
             <Link
               href="/login"
-              className="whitespace-nowrap text-sm font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:text-[#C18B58] transition-colors px-2 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
+              className="whitespace-nowrap text-sm font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:text-brand-ink transition-colors px-2 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
             >
               {t("common.signIn", "Sign In")}
             </Link>
             <MagneticButton strength={6}>
               <Link
                 href="/register"
-                className="group whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-4 lg:px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#C18B58] hover:bg-[#b07d4b] shadow-sm hover:shadow-md transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B0B0D]"
+                className="group whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-4 lg:px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand hover:bg-brand-dark shadow-sm hover:shadow-md transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B0B0D]"
               >
                 <span>{t("pub.getStarted", "Get Started")}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -319,7 +319,7 @@ export function Navbar() {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-label={mobileMenuOpen ? tr("Close navigation menu") : tr("Open navigation menu")}
-              className="p-2 rounded-lg text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
+              className="p-2 rounded-lg text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-brand-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
@@ -341,7 +341,7 @@ export function Navbar() {
               <Link
                 href="/#hero"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
+                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-brand-ink transition-colors"
               >
                 {t("pub.home", "Home")}
               </Link>
@@ -351,12 +351,12 @@ export function Navbar() {
                   type="button"
                   onClick={() => setMobileFeaturesOpen((v) => !v)}
                   aria-expanded={mobileFeaturesOpen}
-                  className="w-full flex items-center justify-between py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
+                  className="w-full flex items-center justify-between py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-brand-ink transition-colors"
                 >
                   <span>{t("pub.features", "Features")}</span>
                   <ChevronDown
                     className={`w-4 h-4 transition-transform ${
-                      mobileFeaturesOpen ? "rotate-180 text-[#C18B58]" : ""
+                      mobileFeaturesOpen ? "rotate-180 text-brand-ink" : ""
                     }`}
                   />
                 </button>
@@ -367,7 +367,7 @@ export function Navbar() {
                         key={sub.href}
                         href={sub.href}
                         onClick={() => setMobileMenuOpen(false)}
-                        className="block py-1.5 text-sm text-[#5A5A5A] dark:text-[#B9AA95] hover:text-[#C18B58] transition-colors"
+                        className="block py-1.5 text-sm text-[#5A5A5A] dark:text-[#B9AA95] hover:text-brand-ink transition-colors"
                       >
                         {tr(sub.label)}
                       </Link>
@@ -379,21 +379,21 @@ export function Navbar() {
               <Link
                 href="/#how-it-works"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
+                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-brand-ink transition-colors"
               >
                 {t("pub.howItWorks", "How It Works")}
               </Link>
               <Link
                 href="/#pricing"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
+                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-brand-ink transition-colors"
               >
                 {t("pub.pricing", "Pricing")}
               </Link>
               <Link
                 href="/support"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-[#C18B58] transition-colors"
+                className="block py-2 text-base font-medium text-[#2B2B2B] dark:text-[#F4EDE2] hover:text-brand-ink transition-colors"
               >
                 {t("nav.support", "Support")}
               </Link>
@@ -409,7 +409,7 @@ export function Navbar() {
                 <Link
                   href="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="block text-center py-2.5 rounded-xl text-base font-medium text-white bg-[#C18B58] hover:bg-[#AA7345]"
+                  className="block text-center py-2.5 rounded-xl text-base font-medium text-white bg-brand hover:bg-brand-dark"
                 >
                   {t("pub.getStarted", "Get Started")}
                 </Link>

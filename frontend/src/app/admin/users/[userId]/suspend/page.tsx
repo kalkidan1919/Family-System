@@ -67,7 +67,7 @@ export default function AccountSuspensionPage() {
   if (loading) {
     return (
       <div className="p-10 flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -75,14 +75,14 @@ export default function AccountSuspensionPage() {
   return (
     <div className="p-6 md:p-10">
       <div className="flex items-center gap-3">
-        <Link
+        <Link aria-label={tr("Go back")}
           href={`/admin/users/${userId}`}
           className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink">
             {tr("Security & Access Controls")}
           </p>
           <h1 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -101,7 +101,7 @@ export default function AccountSuspensionPage() {
 
         {successMsg ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <h2 className="mt-3 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{successMsg}</h2>
@@ -109,7 +109,7 @@ export default function AccountSuspensionPage() {
           </div>
         ) : user ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink">
               <ShieldAlert className="h-6 w-6" />
             </div>
 

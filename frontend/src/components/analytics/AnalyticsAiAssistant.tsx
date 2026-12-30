@@ -128,7 +128,7 @@ export function AnalyticsAiAssistant({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#F2ECE1] dark:border-[#242429] pb-4">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EADBC8] dark:border-[#3A2F22] text-[#C18B58] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EADBC8] dark:border-[#3A2F22] text-brand-ink flex items-center justify-center shrink-0">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
@@ -136,16 +136,16 @@ export function AnalyticsAiAssistant({
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr(title)}
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EADBC8] dark:border-[#3A2F22] px-2.5 py-0.5 text-[10px] font-semibold text-[#9C6635] dark:text-[#E4BD88]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EADBC8] dark:border-[#3A2F22] px-2.5 py-0.5 text-[11px] font-semibold text-[#9C6635] dark:text-[#E4BD88]">
                 <Calendar className="w-3 h-3" />
                 <span>{rangeLabel}</span>
               </span>
               {aiConfigured === false ? (
-                <span className="rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                <span className="rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                   {tr("Provider Key Needed")}
                 </span>
               ) : activeProvider ? (
-                <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2 py-0.5 text-[10px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+                <span className="rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2 py-0.5 text-[11px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
                   {activeProvider.toUpperCase()} {tr("Connected")}
                 </span>
               ) : null}
@@ -160,7 +160,7 @@ export function AnalyticsAiAssistant({
             onClick={handleNewConversation}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-1.5 text-xs font-semibold text-[#5A5A5A] dark:text-[#D4D4DC] hover:border-[#C18B58] transition-colors self-start sm:self-auto"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-[#C18B58]" />
+            <RotateCcw className="w-3.5 h-3.5 text-brand-ink" />
             <span>{tr("New Conversation")}</span>
           </button>
         )}
@@ -168,7 +168,7 @@ export function AnalyticsAiAssistant({
 
       {/* Suggested Starter Prompts */}
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8A8174] dark:text-[#9898A4] mb-2">
+        <p className="text-[12px] font-semibold uppercase tracking-wider text-[#8A8174] dark:text-[#9898A4] mb-2">
           {tr("Suggested questions")}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -195,20 +195,20 @@ export function AnalyticsAiAssistant({
               className={`flex items-start gap-2.5 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
               {msg.role === "assistant" && (
-                <div className="w-7 h-7 rounded-lg bg-[#C18B58] text-white flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-7 h-7 rounded-lg bg-brand text-white flex items-center justify-center shrink-0 mt-0.5">
                   <Bot className="w-4 h-4" />
                 </div>
               )}
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
                   msg.role === "user"
-                    ? "bg-[#2B2B2B] dark:bg-[#C18B58] text-white"
+                    ? "bg-[#2B2B2B] dark:bg-brand text-white"
                     : "bg-white dark:bg-[#18181D] border border-[#EAE3D6] dark:border-[#2D2D34] text-[#2B2B2B] dark:text-[#F4F4F5]"
                 }`}
               >
                 <p>{msg.content}</p>
                 {msg.meta && (
-                  <p className="mt-1.5 text-[10px] text-[#8A8174] dark:text-[#9898A4] font-mono">
+                  <p className="mt-1.5 text-[11px] text-[#8A8174] dark:text-[#9898A4] font-mono">
                     {msg.meta}
                   </p>
                 )}
@@ -222,7 +222,7 @@ export function AnalyticsAiAssistant({
           ))}
           {loading && (
             <div className="flex items-center gap-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-              <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+              <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
               <span>{tr("Analyzing live dashboard metrics...")}</span>
             </div>
           )}
@@ -249,7 +249,7 @@ export function AnalyticsAiAssistant({
         <button
           type="submit"
           disabled={loading || !question.trim()}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C18B58] hover:bg-[#A97544] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand hover:bg-brand-dark px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50"
         >
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
           <span>{loading ? tr("Analyzing...") : tr("Ask AI")}</span>

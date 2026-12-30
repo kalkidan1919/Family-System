@@ -121,7 +121,7 @@ export function FramerHeroCanvas() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="cursor-pointer inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-[11px] text-white/95 mb-5 hover:border-[#E4BD88]/70 transition-colors"
+          className="cursor-pointer inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-[12px] text-white/95 mb-5 hover:border-[#E4BD88]/70 transition-colors"
         >
           <Globe2 className="w-3.5 h-3.5 text-[#E4BD88]" />
           <span className="font-semibold text-[#E4BD88]">EN ⇄ አማ</span>
@@ -168,7 +168,7 @@ export function FramerHeroCanvas() {
           <MagneticButton>
             <Link
               href="/register"
-              className="group cursor-pointer inline-flex items-center gap-2 rounded-full bg-[#C18B58] hover:bg-[#AA7345] px-7 py-3.5 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-[#C18B58]/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88]"
+              className="group cursor-pointer inline-flex items-center gap-2 rounded-full bg-brand hover:bg-brand-dark px-7 py-3.5 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-[#C18B58]/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88]"
             >
               <span>{tr("Start Your Family Story")}</span>
               <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />

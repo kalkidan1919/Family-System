@@ -112,7 +112,7 @@ export function BubblyMomentsSection() {
                 className={`object-cover ${item.objectPos} transition-transform duration-500 ease-out group-hover:scale-105`}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-              <figcaption className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-semibold text-white">
+              <figcaption className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 px-3 py-1 text-[12px] font-semibold text-white">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#E4BD88]" />
                 <span>{tr(item.tag)}</span>
               </figcaption>
