@@ -54,7 +54,7 @@ const config: Config = {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
       },
       fontSize: {
-        xs: ["0.8125rem", { lineHeight: "1.2rem" }],
+        xs: ["0.85rem", { lineHeight: "1.25rem" }],
       },
       boxShadow: {
         heirloom: "0 4px 20px -2px rgba(52, 52, 52, 0.06), 0 2px 6px -1px rgba(52, 52, 52, 0.04)",

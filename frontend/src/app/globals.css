@@ -1,12 +1,20 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Compact scale: text, spacing, buttons, icons and the sidebar all follow this one size */
+html {
+  font-size: 93.75%;
+}
+@media (min-width: 768px) {
+  html {
+    font-size: 87.5%;
+  }
+}
+
 :root {
-  --font-playfair: 'Fraunces', 'Noto Sans Ethiopic', Georgia, serif;
-  --font-inter: 'Plus Jakarta Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
+  --font-playfair: var(--font-fraunces), var(--font-ethiopic), Georgia, serif;
+  --font-inter: var(--font-jakarta), var(--font-ethiopic), system-ui, -apple-system, sans-serif;
   --bg-ivory: #F8F6F2;
   --gold-primary: #C18B58;
   --charcoal: #181716;
@@ -447,3 +455,63 @@ html.dark select option {
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+/* Onboarding: self-drawing tree lines, a moving voice wave and a borderless answer line */
+@keyframes kk-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes kk-wave {
+  0%, 100% { transform: scaleY(0.4); }
+  50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kk-draw {
+    stroke-dasharray: 1;
+    animation: kk-draw 0.9s ease-out both;
+  }
+  .kk-wave {
+    animation: kk-wave 1.3s ease-in-out infinite;
+  }
+}
+input.kk-line-input,
+html.dark input.kk-line-input {
+  background-color: transparent !important;
+  color: #F3C98B !important;
+}
+input.kk-line-input::placeholder,
+html.dark input.kk-line-input::placeholder {
+  color: #B9A892 !important;
+}
+
+/* Living tree and landing page motion */
+@keyframes kk-orbit { to { transform: rotate(360deg); } }
+@keyframes kk-breathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.8; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+@keyframes kk-ribbon { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .kk-orbit { animation: kk-orbit 160s linear infinite; }
+  .kk-orbit-back { animation: kk-orbit 220s linear infinite reverse; }
+  .kk-breathe { animation: kk-breathe 6s ease-in-out infinite; }
+  .kk-ribbon-track { animation: kk-ribbon 42s linear infinite; }
+  .kk-ribbon:hover .kk-ribbon-track { animation-play-state: paused; }
+}
+/* A soft light that follows the pointer across a card */
+.kk-spot { position: relative; }
+.kk-spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(224, 168, 104, 0.28), transparent 70%);
+}
+.kk-spot:hover::before { opacity: 1; }
+
+/* Keeps names readable where a branch passes behind them */
+.kk-halo { text-shadow: 0 0 3px #FBF8F2, 0 0 3px #FBF8F2, 0 0 5px #FBF8F2; }
+.dark .kk-halo { text-shadow: 0 0 3px #14110E, 0 0 3px #14110E, 0 0 5px #14110E; }

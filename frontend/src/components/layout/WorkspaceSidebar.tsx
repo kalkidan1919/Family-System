@@ -120,7 +120,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
         }}
         onMouseLeave={() => setTooltip(null)}
         className={`group/nav relative flex items-center ${
-          collapsed ? "justify-center w-11 h-10 mx-auto" : "gap-3 px-3 py-2.5"
+          collapsed ? "justify-center w-11 h-10 mx-auto" : "gap-2.5 px-3 py-2"
         } rounded-xl text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] ${
           isActive
             ? "bg-[#FAF5EE] dark:bg-[#241E17] text-[#9C6635] dark:text-[#E4BD88] font-semibold border border-[#EADBC8] dark:border-[#3A2F22] shadow-xs"
@@ -198,7 +198,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
                   <span className="font-serif font-bold text-lg text-[#2B2B2B] dark:text-[#FAFAFA] tracking-tight leading-none truncate">
                     {tr("Adera")}
                   </span>
-                  <span className="text-[11px] tracking-wider uppercase text-brand-ink dark:text-[#E4BD88] font-medium mt-0.5 truncate">
+                  <span className="text-[10.5px] tracking-wide uppercase text-brand-ink dark:text-[#E4BD88] font-medium mt-0.5 truncate">
                     {t("nav.familyWorkspace", "Family Workspace")}
                   </span>
                 </div>
@@ -260,7 +260,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[12px] uppercase font-bold tracking-widest text-brand-ink dark:text-[#E4BD88]">
+                  <div className="text-[10.5px] uppercase font-bold tracking-wide text-brand-ink dark:text-[#E4BD88]">
                     {t("nav.activeWorkspace")}
                   </div>
                   <div className="font-serif font-bold text-sm text-[#2B2B2B] dark:text-[#FAFAFA] truncate">

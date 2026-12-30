@@ -73,6 +73,20 @@ export default function UserProfilePage() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+
+  // Keep the header, sidebar and other tabs in step with what was just saved
+  const shareUser = (user: any) => {
+    localStorage.setItem("kinkeep_user", JSON.stringify(user));
+    window.dispatchEvent(new Event("kinkeep-auth-changed"));
+  };
+
+  useEffect(() => {
+    if (!savedMsg) return;
+    const timer = window.setTimeout(() => setSavedMsg(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [savedMsg]);
 
   const hydrateUser = (u: any) => {
     setUserMeta(u);
@@ -96,9 +110,10 @@ export default function UserProfilePage() {
     setTwoFactorEnabled(Boolean(u.two_factor_enabled));
   };
 
-  useEffect(() => {
-    async function loadProfileAndSessions() {
+  const loadProfileAndSessions = async () => {
       setLoading(true);
+      setLoadFailed(false);
+      setErrorMsg(null);
       const [meRes, sessRes] = await Promise.all([
         apiRequest("/api/v1/auth/me"),
         apiRequest("/api/v1/auth/sessions"),
@@ -108,14 +123,28 @@ export default function UserProfilePage() {
       if (meRes.success && meRes.data?.user) {
         hydrateUser(meRes.data.user);
       } else {
-        setErrorMsg(tr(meRes.error?.message || "Please sign in to view your profile."));
+        if (!localStorage.getItem("kinkeep_access_token")) {
+          router.replace("/login?next=/profile");
+          return;
+        }
+        // Never show an empty form here: saving it would erase the real profile
+        setLoadFailed(true);
+        setErrorMsg(tr(meRes.error?.message || "Could not load your profile. Please try again."));
+      }
+      try {
+        const body = (localStorage.getItem("kinkeep_access_token") || "").split(".")[1];
+        setCurrentSessionId(JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))).sid || null);
+      } catch {
+        setCurrentSessionId(null);
       }
 
       if (sessRes.success && Array.isArray(sessRes.data)) {
         setSessions(sessRes.data);
       }
-    }
-    loadProfileAndSessions();
+  };
+
+  useEffect(() => {
+    void loadProfileAndSessions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -142,17 +171,30 @@ export default function UserProfilePage() {
     if (res.success && res.data?.user) {
       hydrateUser(res.data.user);
       await setLanguage(selectedLang);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
-      }
+      shareUser(res.data.user);
       setSavedMsg(tr(res.message || "Profile saved."));
-      setTimeout(() => setSavedMsg(null), 4000);
     } else {
-      setErrorMsg(tr(res.error?.message || "Failed to update profile."));
+      const detail = Object.values(res.error?.details || {}).flat()[0];
+      setErrorMsg(tr((typeof detail === "string" && detail) || res.error?.message || "Failed to update profile."));
     }
   };
 
+  // Only the photo changes here, so anything typed but not yet saved stays in the form
+  const applyAvatar = (user: any) => {
+    setUserMeta(user);
+    setAvatarUrl(user.profile?.avatar_url || null);
+    shareUser(user);
+  };
+
   const handleAvatarUpload = async (file: File) => {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setErrorMsg(tr("Please choose a PNG, JPG, or WEBP image."));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMsg(tr("Profile photo must be 5 MB or smaller."));
+      return;
+    }
     setAvatarBusy(true);
     setErrorMsg(null);
     setSavedMsg(null);
@@ -164,11 +206,7 @@ export default function UserProfilePage() {
     });
     setAvatarBusy(false);
     if (res.success && res.data?.user) {
-      hydrateUser(res.data.user);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
-        window.dispatchEvent(new Event("kinkeep-auth-changed"));
-      }
+      applyAvatar(res.data.user);
       setSavedMsg(tr(res.message || "Profile photo uploaded."));
     } else {
       setErrorMsg(tr(res.error?.message || "Failed to upload photo."));
@@ -181,11 +219,7 @@ export default function UserProfilePage() {
     const res = await apiRequest("/api/v1/auth/me/avatar", { method: "DELETE" });
     setAvatarBusy(false);
     if (res.success && res.data?.user) {
-      hydrateUser(res.data.user);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
-        window.dispatchEvent(new Event("kinkeep-auth-changed"));
-      }
+      applyAvatar(res.data.user);
       setSavedMsg(tr("Profile photo removed."));
     } else {
       setErrorMsg(tr(res.error?.message || "Failed to remove photo."));
@@ -327,6 +361,8 @@ export default function UserProfilePage() {
     if (res.success) {
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
       setSavedMsg(tr("Session revoked."));
+    } else {
+      setErrorMsg(tr(res.error?.message || "Could not end that session. Please try again."));
     }
   };
 
@@ -340,7 +376,9 @@ export default function UserProfilePage() {
     if (res.success) {
       const sessRes = await apiRequest("/api/v1/auth/sessions");
       if (sessRes.success && Array.isArray(sessRes.data)) setSessions(sessRes.data);
-      setSavedMsg(res.message || "Other sessions revoked.");
+      setSavedMsg(tr("Other sessions revoked."));
+    } else {
+      setErrorMsg(tr(res.error?.message || "Could not end the other sessions. Please try again."));
     }
   };
 
@@ -355,6 +393,7 @@ export default function UserProfilePage() {
       localStorage.removeItem("kinkeep_access_token");
       localStorage.removeItem("kinkeep_refresh_token");
       localStorage.removeItem("kinkeep_user");
+      window.dispatchEvent(new Event("kinkeep-auth-changed"));
     }
     router.push("/login");
   };
@@ -438,13 +477,19 @@ export default function UserProfilePage() {
         )}
 
         {savedMsg && (
-          <div className="p-4 bg-[#EAF3EC] border border-[#4A7C59]/40 rounded-xl text-xs text-[#2B5338] flex items-center gap-2">
+          <div role="status" className="animate-kk-pop fixed bottom-6 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 px-4 py-3 bg-[#EAF3EC] border border-[#4A7C59]/40 rounded-xl text-xs font-semibold text-[#2B5338] shadow-lg flex items-center gap-2">
             <Check className="w-4 h-4 shrink-0" />
             <span>{savedMsg}</span>
           </div>
         )}
 
-        {!loading && (
+        {!loading && loadFailed && (
+          <button type="button" onClick={() => void loadProfileAndSessions()} className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark">
+            <RefreshCw className="h-3.5 w-3.5" /> {tr("Try again")}
+          </button>
+        )}
+
+        {!loading && !loadFailed && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left Main Form Column */}
             <div className="lg:col-span-8 space-y-6">
@@ -471,7 +516,7 @@ export default function UserProfilePage() {
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/png,image/jpeg,image/webp"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -976,6 +1021,9 @@ export default function UserProfilePage() {
                             </p>
                           </div>
                         </div>
+                        {s.id === currentSessionId ? (
+                          <span className="shrink-0 rounded-full bg-[#EAF3EC] px-2.5 py-1 text-[12px] font-semibold text-[#2B5338]">{tr("This device")}</span>
+                        ) : (
                         <button
                           type="button"
                           onClick={() => handleRevokeSession(s.id)}
@@ -983,6 +1031,7 @@ export default function UserProfilePage() {
                         >
                           {t("profile.revokeSession")}
                         </button>
+                        )}
                       </div>
                     ))}
                   </div>

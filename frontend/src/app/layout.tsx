@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fraunces, Noto_Sans_Ethiopic, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { PlatformStatusGate } from "@/components/platform/PlatformStatusGate";
 import { LanguageProvider } from "@/contexts/LanguageContext";
@@ -6,6 +7,12 @@ import { ConfirmProvider } from "@/contexts/ConfirmContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { VisitorChatbotWidget } from "@/components/common/VisitorChatbotWidget";
 import { AutoScrollOnError } from "@/components/common/AutoScrollOnError";
+
+// Fonts are downloaded at build time and served by this site, so a slow connection to
+// Google never holds up a page.
+const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], variable: "--font-fraunces", display: "swap", adjustFontFallback: false });
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap", adjustFontFallback: false });
+const ethiopic = Noto_Sans_Ethiopic({ subsets: ["ethiopic"], variable: "--font-ethiopic", display: "swap", preload: false, adjustFontFallback: false });
 
 export const metadata: Metadata = {
   title: "Adera — Digital Family Heritage & Memory Preservation Platform",
@@ -44,7 +51,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${fraunces.variable} ${jakarta.variable} ${ethiopic.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

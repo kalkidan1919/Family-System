@@ -9,6 +9,7 @@ import { ArrowRight, Check, X } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { FramerHeroCanvas } from "@/components/onboarding/FramerHeroCanvas";
+import { WordRibbon } from "@/components/onboarding/WordRibbon";
 import { EraTimelineSection } from "@/components/onboarding/EraTimelineSection";
 import { HowItWorksSection } from "@/components/onboarding/HowItWorksSection";
 import { KinshipShowcaseSection } from "@/components/onboarding/KinshipShowcaseSection";
@@ -175,6 +176,7 @@ export default function OnboardingLandingPage() {
 
         {/* 1. AUTO-PLAYING REEL COSMIC HERO (#hero -> Home) */}
         <FramerHeroCanvas />
+        <WordRibbon />
 
         {/* 2. ETHIOPIAN HERITAGE GALAXY & EXPANDABLE FEATURE PLANETS (#features -> Features) */}
         <UniverseGalaxy3D />
@@ -233,7 +235,13 @@ export default function OnboardingLandingPage() {
                     whileInView={{ opacity: 1, y: 0, scale: 1 }}
                     viewport={{ once: false, amount: 0.15 }}
                     transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1], delay: idx * 0.05 }}
-                    className={`rounded-2xl p-5 flex flex-col justify-between transition-colors ${
+                    whileHover={shouldReduceMotion ? undefined : { y: -6 }}
+                    onMouseMove={(e) => {
+                      const area = e.currentTarget.getBoundingClientRect();
+                      e.currentTarget.style.setProperty("--mx", `${e.clientX - area.left}px`);
+                      e.currentTarget.style.setProperty("--my", `${e.clientY - area.top}px`);
+                    }}
+                    className={`kk-spot rounded-2xl p-5 flex flex-col justify-between transition-colors ${
                       isPopular
                         ? "bg-[#FAF5EE] dark:bg-[#1E1914] border-2 border-[#C18B58] shadow-md"
                         : "bg-[#FAF9F6] dark:bg-[#16161B] border border-[#E4DDD0] dark:border-[#242429] hover:border-[#C18B58]/50"
@@ -294,6 +302,16 @@ export default function OnboardingLandingPage() {
                         ))}
                       </div>
                     </div>
+                    <Link
+                      href="/register"
+                      className={`relative mt-5 block rounded-lg px-4 py-2 text-center text-xs font-semibold transition-colors ${
+                        isPopular
+                          ? "bg-brand text-white hover:bg-brand-dark"
+                          : "border border-[#D5C9B8] hover:border-[#C18B58] dark:border-[#34343C]"
+                      }`}
+                    >
+                      {isFree ? tr("Start free") : tr("Get started")}
+                    </Link>
                   </motion.div>
                 );
               })}

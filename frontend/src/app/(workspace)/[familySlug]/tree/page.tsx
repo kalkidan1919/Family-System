@@ -30,6 +30,7 @@ import {
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { AddRelativeModal, type RelativeOptionKey } from "@/components/genealogy/AddRelativeModal";
+import { LivingTree } from "@/components/genealogy/LivingTree";
 import { FamilyTreeCanvas } from "@/components/genealogy/FamilyTreeCanvas";
 import {
   EMPTY_MEMBER_DOC_DRAFT,
@@ -136,7 +137,7 @@ export default function FamilyTreePage() {
   const { t, tr } = useLanguage();
 
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<"TREE" | "DUAL_SIDE" | "NETWORK">("TREE");
+  const [viewMode, setViewMode] = useState<"LIVING" | "TREE" | "DUAL_SIDE" | "NETWORK">("LIVING");
   const hasInitializedViewRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGeneration, setSelectedGeneration] = useState<number | "ALL">("ALL");
@@ -377,7 +378,7 @@ export default function FamilyTreePage() {
 
         if (!hasInitializedViewRef.current) {
           hasInitializedViewRef.current = true;
-          setViewMode("TREE");
+          setViewMode("LIVING");
         }
 
         if (!focalParam) {
@@ -418,7 +419,7 @@ export default function FamilyTreePage() {
   }, [focusedPersonId, callerPersonId, personById, persons]);
 
   // Keep the canvas mounted while data reloads instead of flashing a spinner after each edit
-  const showCanvas = viewMode === "TREE" && persons.length > 0;
+  const showCanvas = (viewMode === "TREE" || viewMode === "LIVING") && persons.length > 0;
 
   const searchMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1243,7 +1244,8 @@ export default function FamilyTreePage() {
         {/* Clean 3-Mode Perspective Switcher */}
         <div className="flex flex-wrap items-center rounded-lg border border-[#D5C9B8] dark:border-[#34343C] p-0.5 bg-[#F6F1E9]/60 dark:bg-[#14110E] text-xs gap-0.5">
           {[
-            { id: "TREE", label: tr("Family tree"), icon: GitFork },
+            { id: "LIVING", label: tr("Living tree"), icon: Sparkles },
+            { id: "TREE", label: tr("Family chart"), icon: GitFork },
             { id: "DUAL_SIDE", label: tr("Ancestors"), icon: ChevronUp },
             { id: "NETWORK", label: tr("By generation"), icon: Users },
           ].map((tab) => {
@@ -1254,7 +1256,7 @@ export default function FamilyTreePage() {
                 key={tab.id}
                 type="button"
                 onClick={() => {
-                  setViewMode(tab.id as "TREE" | "DUAL_SIDE" | "NETWORK");
+                  setViewMode(tab.id as "LIVING" | "TREE" | "DUAL_SIDE" | "NETWORK");
                   if (tab.id === "DUAL_SIDE" && ancestorDepth === 0) setAncestorDepth(2);
                 }}
                 className={`cursor-pointer px-3 py-1.5 rounded-md font-semibold flex items-center space-x-1.5 transition-colors ${
@@ -1320,7 +1322,7 @@ export default function FamilyTreePage() {
                     type="button"
                     onClick={() => {
                       focusAndCenterPerson(match.id);
-                      setViewMode("TREE");
+                      setViewMode("LIVING");
                       setSearchQuery("");
                     }}
                     className="cursor-pointer w-full text-left px-3 py-2 text-xs hover:bg-[#FAF5EE] dark:hover:bg-[#231D17] flex items-center justify-between gap-2"
@@ -1391,7 +1393,20 @@ export default function FamilyTreePage() {
       </div>
 
       {/* 3. VISUAL FAMILY TREE */}
-      {showCanvas && focusedPerson ? (
+      {showCanvas && focusedPerson && viewMode === "LIVING" ? (
+        <LivingTree
+          persons={persons}
+          focusId={focusedPerson.id}
+          myId={callerPersonId}
+          highlightIds={searchQuery.trim() ? new Set(searchMatches.map((p) => p.id)) : null}
+          onOpen={(id) => {
+            setSelectedPerson(personById[id]);
+            setShowConnectForm(false);
+          }}
+          onFocus={setFocusedPersonId}
+          onAdd={(id, option) => setExpandedRelModal({ person: personById[id], option })}
+        />
+      ) : showCanvas && focusedPerson ? (
         <FamilyTreeCanvas
           persons={persons}
           edges={edges}
@@ -1436,7 +1451,7 @@ export default function FamilyTreePage() {
               className="inline-flex items-center px-5 py-2.5 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5"
             >
               <Plus className="w-4 h-4" />
-              <span>+ {tr("Add Your First Family Member")}</span>
+              <span>{tr("Add Your First Family Member")}</span>
             </button>
           </div>
         ) : viewMode === "DUAL_SIDE" && focusedPerson ? (
@@ -1456,7 +1471,7 @@ export default function FamilyTreePage() {
               onSelectPerson={selectPersonIfNotDragged}
               onFocusPerson={(pid) => {
                 focusAndCenterPerson(pid);
-                setViewMode("TREE");
+                setViewMode("LIVING");
               }}
               onQuickAddParent={(childId, gender) => openAddModal(childId, "PARENT_OF", gender)}
             />
@@ -1538,7 +1553,7 @@ export default function FamilyTreePage() {
                             }}
                             onFocus={() => {
                               focusAndCenterPerson(person.id);
-                              setViewMode("TREE");
+                              setViewMode("LIVING");
                             }}
                           />
                         </div>
@@ -1639,7 +1654,7 @@ export default function FamilyTreePage() {
                     onClick={() => {
                       const pid = selectedPerson.id;
                       focusAndCenterPerson(pid);
-                      setViewMode("TREE");
+                      setViewMode("LIVING");
                       setSelectedPerson(null);
                     }}
                     className="cursor-pointer py-2 px-3 rounded-md bg-brand text-white hover:bg-brand-dark font-semibold flex items-center justify-center space-x-1.5"
