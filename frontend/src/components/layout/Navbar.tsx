@@ -137,7 +137,7 @@ export function Navbar() {
                 window.location.assign("/");
               }
             }}
-            aria-label={tr("KinKeep Home — refresh or return to home page")}
+            aria-label={tr("Adera Home — refresh or return to home page")}
             className="group flex items-center gap-2.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58] rounded-lg"
           >
             <motion.span
@@ -152,7 +152,7 @@ export function Navbar() {
               <KinKeepLogoMark className="w-8 h-8" />
             </motion.span>
             <span className="font-serif font-bold text-2xl tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] transition-colors group-hover:text-[#C18B58]">
-              KinKeep
+              Adera <span className="text-base font-medium text-[#C18B58]">(አደራ)</span>
             </span>
           </Link>
 

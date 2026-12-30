@@ -22,7 +22,7 @@ const QR_EVENTS = [
     title: "Abebe & Hanna Wedding",
     ethiopianDate: "Meskerem 17, 2018 E.C.",
     table: "Table 04 · Grand Hall",
-    qrUrl: "https://kinkeep.app/events/upload/wedding-demo",
+    qrUrl: "https://adera.app/events/upload/wedding-demo",
   },
   {
     id: "enkutatash",
@@ -30,7 +30,7 @@ const QR_EVENTS = [
     title: "Tadesse New Year Gathering",
     ethiopianDate: "Meskerem 1, 2018 E.C.",
     table: "Garden Terrace · Table 01",
-    qrUrl: "https://kinkeep.app/events/upload/enkutatash-demo",
+    qrUrl: "https://adera.app/events/upload/enkutatash-demo",
   },
   {
     id: "feast",
@@ -38,7 +38,7 @@ const QR_EVENTS = [
     title: "Sunday Family Reunion",
     ethiopianDate: "Tikimt 12, 2018 E.C.",
     table: "Courtyard · Welcome Stand",
-    qrUrl: "https://kinkeep.app/events/upload/reunion-demo",
+    qrUrl: "https://adera.app/events/upload/reunion-demo",
   },
 ];
 
@@ -236,7 +236,7 @@ export function EventQrVaultSection() {
                 </div>
 
                 <p className="mt-3 text-center text-[10px] uppercase tracking-[0.18em] text-[#9A6838] font-semibold">
-                  {tr("KinKeep Guest QR")}
+                  {tr("Adera Guest QR")}
                 </p>
               </div>
 

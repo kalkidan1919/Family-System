@@ -10,7 +10,7 @@ import { PreferenceControls } from "@/components/common/PreferenceControls";
 export default function MaintenancePage() {
   const { tr } = useLanguage();
   const [message, setMessage] = useState(
-    "KinKeep is currently undergoing scheduled platform maintenance. Your family archive is safe and access will resume shortly."
+    "Adera is currently undergoing scheduled platform maintenance. Your family archive is safe and access will resume shortly."
   );
   const [maintenanceActive, setMaintenanceActive] = useState(true);
   const [notices, setNotices] = useState<any[]>([]);
@@ -42,7 +42,7 @@ export default function MaintenancePage() {
         </div>
 
         <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#C18B58]">
-          {tr("KinKeep Platform Notice")}
+          {tr("Adera (አደራ) Platform Notice")}
         </p>
         <h1 className="mt-2 font-serif text-2xl md:text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
           {maintenanceActive ? tr("Scheduled Maintenance in Progress") : tr("Platform Operational")}
@@ -70,7 +70,7 @@ export default function MaintenancePage() {
               href="/workspaces"
               className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
             >
-              <span>{tr("Return to KinKeep")}</span>
+              <span>{tr("Return to Adera (አደራ)")}</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
           )}

@@ -7,7 +7,7 @@ import { VisitorChatbotWidget } from "@/components/common/VisitorChatbotWidget";
 import { AutoScrollOnError } from "@/components/common/AutoScrollOnError";
 
 export const metadata: Metadata = {
-  title: "KinKeep — Digital Family Heritage & Memory Preservation Platform",
+  title: "Adera (አደራ) — Digital Family Heritage & Memory Preservation Platform",
   description: "Preserve multi-generational family trees, biographical stories, historical timelines, and precious family memories.",
   icons: {
     icon: [

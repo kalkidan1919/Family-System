@@ -1,5 +1,5 @@
 /**
- * Non-intrusive Amharic (Ge'ez / Fidel) phonetic input engine for KinKeep.
+ * Non-intrusive Amharic (Ge'ez / Fidel) phonetic input engine for Adera.
  * Transforms single ASCII keystrokes into Unicode Ge'ez syllables without blocking
  * normal typing, mobile virtual keyboards, native OS IME composition, or paste events.
  */
