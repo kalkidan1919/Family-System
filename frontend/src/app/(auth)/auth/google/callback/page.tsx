@@ -87,7 +87,7 @@ function GoogleCallbackContent() {
   return (
     <div className="bg-white dark:bg-[#141417] py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] dark:border-[#242429] text-center">
       <Link href="/" className="inline-block mb-4">
-        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">Adera (አደራ)</span>
+        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
       </Link>
 
       {errorMsg ? (

@@ -419,7 +419,7 @@ export default function SuperAdminLayout({
                 <KinKeepLogoMark className="w-8 h-8 shrink-0" />
                 <div className="min-w-0">
                   <span className="block font-serif text-lg font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] leading-none">
-                    Adera <span className="text-xs font-medium text-[#C18B58]">(አደራ)</span>
+                    {tr("Adera")}
                   </span>
                   <span className="block mt-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[#C18B58]">
                     {tr("ADMIN CONSOLE")}
@@ -565,7 +565,7 @@ export default function SuperAdminLayout({
                   </p>
                 </div>
                 <p className="px-1 text-[10px] text-[#A89F91] dark:text-[#71717A] font-medium">
-                  Adera (አደራ) Admin · v2.8
+                  {tr("Adera Admin")} · v2.8
                 </p>
               </>
             )}

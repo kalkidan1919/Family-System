@@ -17,7 +17,7 @@ export function Footer() {
             <Link href="/" className="group inline-flex items-center gap-2.5">
               <KinKeepLogoMark className="w-9 h-9" />
               <span className="font-serif font-bold text-3xl text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-[#C18B58] transition-colors">
-                Adera <span className="text-xl font-medium text-[#C18B58]">(አደራ)</span>
+                {tr("Adera")}
               </span>
             </Link>
             <p className="text-sm text-[#5A5A5A] dark:text-[#B9AA95] leading-relaxed">
@@ -72,7 +72,7 @@ export function Footer() {
           {/* Access & Support */}
           <div className="md:col-span-2 space-y-4">
             <h4 className="text-xs font-semibold uppercase tracking-widest text-[#2B2B2B] dark:text-[#F4EDE2]">
-              ADERA · አደራ
+              {tr("ADERA")}
             </h4>
             <ul className="space-y-3 text-sm text-[#5A5A5A] dark:text-[#B9AA95]">
               <li>
@@ -123,7 +123,7 @@ export function Footer() {
 
         <div className="pt-8 border-t border-[#EAE3D6] dark:border-[#342B22] flex flex-col sm:flex-row items-center justify-between text-xs text-[#7A7A7A] dark:text-[#B9AA95] space-y-3 sm:space-y-0">
           <p>
-            © {currentYear} Adera (አደራ). {t("pub.rights", "All rights reserved.")}
+            © {currentYear} {tr("Adera")}. {t("pub.rights", "All rights reserved.")}
           </p>
           <div className="flex items-center space-x-6">
             <Link href="/support" className="hover:text-[#C18B58] transition-colors">

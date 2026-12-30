@@ -112,7 +112,7 @@ export default function LoginPage() {
             <KinKeepLogoMark className="w-11 h-11" />
           </motion.span>
           <span className="lg:hidden font-serif font-bold text-xl text-[#2B2B2B] dark:text-[#FAFAFA]">
-            Adera (አደራ)
+            {tr("Adera")}
           </span>
         </Link>
         <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -297,7 +297,7 @@ export default function LoginPage() {
         {/* Footer Link */}
         <div className="pt-4 text-center space-y-2.5">
           <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
-            {t("auth.noAccount", "New to Adera (አደራ)?")}{" "}
+            {t("auth.noAccount", "New to Adera?")}{" "}
             <Link
               href={
                 nextPath || email

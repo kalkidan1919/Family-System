@@ -157,7 +157,7 @@ function VerifyEmailContent() {
     <div className="bg-white dark:bg-[#1D1814] py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] text-center">
       {/* Brand Header */}
       <Link href="/" className="inline-block mb-4">
-        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#F4EDE2]">Adera (አደራ)</span>
+        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#F4EDE2]">{tr("Adera")}</span>
       </Link>
 
       {/* STATE 2: SUCCESS STATE (Figma Page 17) */}
@@ -185,7 +185,7 @@ function VerifyEmailContent() {
               href={safeNext || "/workspaces"}
               className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
-              {safeNext ? tr("Continue to Your Invitation") : tr("Continue to Adera (አደራ)")}
+              {safeNext ? tr("Continue to Your Invitation") : tr("Continue to Adera")}
             </Link>
             <div>
               <Link

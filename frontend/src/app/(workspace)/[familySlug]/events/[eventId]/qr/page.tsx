@@ -156,7 +156,7 @@ export default function EventQrManagementPage() {
     ctx.fillStyle = "#C18B58";
     ctx.font = "bold 24px Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText("ADERA (አደራ) FAMILY ARCHIVE", 450, 115);
+    ctx.fillText("ADERA FAMILY ARCHIVE", 450, 115);
 
     ctx.fillStyle = "#2B2B2B";
     ctx.font = "bold 36px Georgia, serif";

@@ -333,7 +333,7 @@ function InvitationAcceptanceContent() {
             href="/"
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
           >
-            {tr("Visit Adera (አደራ)")}
+            {tr("Visit Adera")}
           </Link>
         </div>
       </div>
@@ -355,7 +355,7 @@ function InvitationAcceptanceContent() {
             href="/"
             className="mt-6 inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1D1D22]"
           >
-            {tr("Visit Adera (አደራ)")}
+            {tr("Visit Adera")}
           </Link>
         </div>
       </div>

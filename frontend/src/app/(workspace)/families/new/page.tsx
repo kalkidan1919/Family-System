@@ -286,7 +286,7 @@ export default function CreateFamilyPage() {
       {/* Top Header */}
       <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between">
         <Link href="/" className="flex items-center">
-          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">Adera (አደራ)</span>
+          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
         </Link>
         <div className="flex items-center gap-3">
           <PreferenceControls compact />

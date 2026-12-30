@@ -152,7 +152,7 @@ export function Navbar() {
               <KinKeepLogoMark className="w-8 h-8" />
             </motion.span>
             <span className="font-serif font-bold text-2xl tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] transition-colors group-hover:text-[#C18B58]">
-              Adera <span className="text-base font-medium text-[#C18B58]">(አደራ)</span>
+              {tr("Adera")}
             </span>
           </Link>
 

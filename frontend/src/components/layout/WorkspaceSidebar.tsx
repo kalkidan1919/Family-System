@@ -191,7 +191,7 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
                 <KinKeepLogoMark className="w-9 h-9 shrink-0" />
                 <div className="flex flex-col min-w-0">
                   <span className="font-serif font-bold text-lg text-[#2B2B2B] dark:text-[#FAFAFA] tracking-tight leading-none truncate">
-                    Adera <span className="text-xs font-medium text-[#C18B58]">(አደራ)</span>
+                    {tr("Adera")}
                   </span>
                   <span className="text-[10px] tracking-wider uppercase text-[#C18B58] dark:text-[#E4BD88] font-medium mt-0.5 truncate">
                     {t("nav.familyWorkspace", "Family Workspace")}

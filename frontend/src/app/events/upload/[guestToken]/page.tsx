@@ -350,7 +350,7 @@ export default function PublicGuestUploadPage() {
           <div className="flex items-center gap-2">
             <KinKeepLogoMark className="h-7 w-7" />
             <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
-              Adera <span className="text-xs font-medium text-[#C18B58]">(አደራ)</span>
+              {tr("Adera")}
             </span>
             <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
               {t("qr.guestPortal", "Guest Portal")}

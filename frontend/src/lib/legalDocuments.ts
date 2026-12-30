@@ -34,7 +34,7 @@ export type LocalizedLegalDocument = Record<SupportedLanguage, LegalDocumentCont
 
 export const TERMS_DOCUMENT: LocalizedLegalDocument = {
   en: {
-    badge: "ADERA (አደራ) LEGAL",
+    badge: "ADERA LEGAL",
     title: "Terms of Service",
     subtitle:
       "Clear rules governing accounts, private family workspaces, genealogy records, events, QR guest uploads, subscriptions, and payments on Adera.",
@@ -173,7 +173,7 @@ export const TERMS_DOCUMENT: LocalizedLegalDocument = {
         heading: "10. Updates & How to Reach Us",
         paragraphs: [
           "We may update these Terms of Service when platform capabilities or legal requirements change, updating the effective date above.",
-          "Questions about these Terms, workspace disputes, or compliance requests can be submitted anytime through the Adera (አደራ) Support Center (/support).",
+          "Questions about these Terms, workspace disputes, or compliance requests can be submitted anytime through the Adera Support Center (/support).",
         ],
         callout: {
           type: "review",
@@ -335,7 +335,7 @@ export const TERMS_DOCUMENT: LocalizedLegalDocument = {
 
 export const PRIVACY_DOCUMENT: LocalizedLegalDocument = {
   en: {
-    badge: "ADERA (አደራ) PRIVACY",
+    badge: "ADERA PRIVACY",
     title: "Privacy Policy",
     subtitle:
       "How Adera collects, hashes, stores, protects, and limits access to your account details, family trees, event uploads, and subscription records.",
