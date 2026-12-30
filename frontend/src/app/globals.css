@@ -1,12 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --font-playfair: 'Playfair Display', 'Noto Sans Ethiopic', Georgia, serif;
-  --font-inter: 'Inter', 'Noto Sans Ethiopic', system-ui, sans-serif;
+  --font-playfair: 'Fraunces', 'Noto Sans Ethiopic', Georgia, serif;
+  --font-inter: 'Plus Jakarta Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
   --bg-ivory: #F8F6F2;
   --gold-primary: #C18B58;
   --charcoal: #181716;

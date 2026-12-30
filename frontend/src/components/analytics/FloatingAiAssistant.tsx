@@ -264,7 +264,7 @@ export function FloatingAiAssistant({
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-bold leading-tight truncate">
-                      {mode === "admin" ? tr("KinKeep Admin AI") : tr("KinKeep Family AI")}
+                      {tr("Ask AI")}
                     </p>
                     <p className="text-[10px] text-[#EADBC8] flex items-center gap-1 truncate">
                       <Sparkles className="w-2.5 h-2.5 shrink-0" />
@@ -457,11 +457,11 @@ export function FloatingAiAssistant({
         )}
       </AnimatePresence>
 
-      {/* Floating Toggle Pill Button matching Ask KinKeep design */}
+      {/* Floating Toggle Pill Button */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={open ? tr("Close KinKeep Assistant") : tr("Ask KinKeep AI")}
+        aria-label={open ? tr("Close") : tr("Ask AI")}
         aria-expanded={open}
         className="cursor-pointer group inline-flex items-center gap-2.5 rounded-full bg-[#241B12] dark:bg-[#C18B58] hover:bg-[#C18B58] dark:hover:bg-[#AA7345] text-white px-4 py-3 shadow-[0_12px_32px_rgba(24,23,22,0.28)] border border-[#C18B58]/50 transition-all hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88]"
       >
@@ -474,7 +474,7 @@ export function FloatingAiAssistant({
           </span>
         )}
         <span className="text-xs font-semibold tracking-wide">
-          {open ? tr("Close") : tr("Ask KinKeep AI")}
+          {open ? tr("Close") : tr("Ask AI")}
         </span>
       </button>
     </div>
