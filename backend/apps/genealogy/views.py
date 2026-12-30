@@ -261,7 +261,19 @@ def _validate_bundled_relationships(family, raw_relationships):
     return normalized
 
 
-def _ensure_partner_link(family, person_a: Person, person_b: Person, pt_type: str, marriage_date=None, marriage_place: str = ''):
+def _ensure_partner_link(
+    family,
+    person_a: Person,
+    person_b: Person,
+    pt_type: str,
+    marriage_date=None,
+    marriage_place: str = '',
+    skip_existing: bool = False,
+):
+    if skip_existing and PartnerRelationship.objects.filter(family=family).filter(
+        Q(person1=person_a, person2=person_b) | Q(person1=person_b, person2=person_a)
+    ).exists():
+        return None
     ser = CreatePartnerSerializer(
         data={
             'person1_id': str(person_a.id),
@@ -292,6 +304,7 @@ def _create_unique_claim(
     explanation: str,
     actor,
     metadata: dict = None,
+    skip_existing: bool = False,
 ):
     existing = RelationshipClaim.objects.filter(
         family=family,
@@ -301,6 +314,8 @@ def _create_unique_claim(
         Q(person_a=person_a, person_b=person_b) | Q(person_a=person_b, person_b=person_a)
     ).first()
     if existing:
+        if skip_existing:
+            return existing
         raise ValueError(f"A {claim_kind.replace('_', ' ').lower()} between {person_a.full_name} and {person_b.full_name} already exists.")
     return RelationshipClaim.objects.create(
         family=family,
@@ -315,8 +330,19 @@ def _create_unique_claim(
     )
 
 
-def _ensure_parent_child_link(family, parent: Person, child: Person, pc_type: str, actor, conflicts_created, explanation: str):
+def _ensure_parent_child_link(
+    family,
+    parent: Person,
+    child: Person,
+    pc_type: str,
+    actor,
+    conflicts_created,
+    explanation: str,
+    skip_existing: bool = False,
+):
     if ParentChildRelationship.objects.filter(family=family, parent=parent, child=child).exists():
+        if skip_existing:
+            return
         raise ValueError(f"{parent.full_name} is already recorded as a parent of {child.full_name}.")
     ser = CreateParentChildSerializer(
         data={'parent_id': str(parent.id), 'child_id': str(child.id), 'relationship_type': pc_type},
@@ -375,13 +401,13 @@ def _precheck_seven_generations_for_rels(family, subject_person_id, normalized_r
     )
 
 
-def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=None):
+def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=None, skip_existing: bool = False):
     pre_max = max(compute_family_generation_map(family.id).values(), default=0) if normalized_rels else 0
     conflicts_created = []
     claims_created = []
     for item in normalized_rels:
         relative = Person.objects.filter(id=item['relative_id'], family=family).first()
-        if not relative:
+        if not relative or (skip_existing and relative.id == person.id):
             continue
         kind = item['relation_kind']
         rel_type = item.get('relationship_type') or ''
@@ -391,11 +417,15 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
 
         if kind == 'CHILD_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
-            _ensure_parent_child_link(family, relative, person, pc_type, actor, conflicts_created, explanation)
+            _ensure_parent_child_link(family, relative, person, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
         elif kind == 'PARENT_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
-            _ensure_parent_child_link(family, person, relative, pc_type, actor, conflicts_created, explanation)
+            _ensure_parent_child_link(family, person, relative, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
         elif kind in ('PARTNER', 'WIFE', 'HUSBAND'):
+            if skip_existing and PartnerRelationship.objects.filter(family=family).filter(
+                Q(person1=person, person2=relative) | Q(person1=relative, person2=person)
+            ).exists():
+                continue
             if kind == 'WIFE':
                 if person.gender == Person.Gender.MALE:
                     raise ValueError("A person marked as Male cannot be linked as Wife. Choose Husband or Partner.")
@@ -413,6 +443,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                 family, person, relative, pt_type,
                 marriage_date=item.get('marriage_date'),
                 marriage_place=item.get('marriage_place', ''),
+                skip_existing=skip_existing,
             )
         elif kind == 'SIBLING_OF':
             pc_type = rel_type if rel_type in ParentChildRelationship.RelationshipType.values else ParentChildRelationship.RelationshipType.BIOLOGICAL
@@ -457,6 +488,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                             "while shared parents are not yet recorded."
                         ),
                         actor=actor,
+                        skip_existing=skip_existing,
                     )
                 )
         elif kind == 'GRANDPARENT':
@@ -479,7 +511,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                 chosen_parent = anchor_parents[0].parent
 
             if chosen_parent:
-                _ensure_parent_child_link(family, person, chosen_parent, pc_type, actor, conflicts_created, explanation)
+                _ensure_parent_child_link(family, person, chosen_parent, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
             elif actor:
                 claims_created.append(
                     _create_unique_claim(
@@ -494,6 +526,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                         ),
                         actor=actor,
                         metadata={'side': lineage_side or 'UNDETERMINED', 'inverse_label': 'GRANDCHILD'},
+                        skip_existing=skip_existing,
                     )
                 )
         elif kind == 'GRANDCHILD':
@@ -511,7 +544,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                 chosen_child = anchor_children[0].child
 
             if chosen_child:
-                _ensure_parent_child_link(family, chosen_child, person, pc_type, actor, conflicts_created, explanation)
+                _ensure_parent_child_link(family, chosen_child, person, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
             elif actor:
                 claims_created.append(
                     _create_unique_claim(
@@ -526,6 +559,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                         ),
                         actor=actor,
                         metadata={'inverse_label': 'GRANDPARENT'},
+                        skip_existing=skip_existing,
                     )
                 )
         elif kind in ('UNCLE', 'AUNT'):
@@ -556,13 +590,13 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                 gp_match = next((g.parent for g in grandparent_edges if str(g.parent_id) == inter_id), None)
                 parent_match = next((e.parent for e in anchor_parents if str(e.parent_id) == inter_id), None)
                 if gp_match:
-                    _ensure_parent_child_link(family, gp_match, person, pc_type, actor, conflicts_created, explanation)
+                    _ensure_parent_child_link(family, gp_match, person, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
                     linked_via_tree = True
                 elif parent_match:
                     p_gps = [g.parent for g in grandparent_edges if g.child_id == parent_match.id]
                     if p_gps:
                         for gp in p_gps:
-                            _ensure_parent_child_link(family, gp, person, pc_type, actor, conflicts_created, explanation)
+                            _ensure_parent_child_link(family, gp, person, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
                     elif actor:
                         claims_created.append(
                             _create_unique_claim(
@@ -573,6 +607,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                                 relationship_label='SIBLING',
                                 explanation=explanation or f"{person.full_name} recorded as sibling of {parent_match.full_name} (Uncle/Aunt of {relative.full_name}).",
                                 actor=actor,
+                                skip_existing=skip_existing,
                             )
                         )
                     linked_via_tree = True
@@ -584,7 +619,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                     p_gps = [g.parent for g in grandparent_edges if g.child_id == chosen_p.id]
                     if p_gps:
                         for gp in p_gps:
-                            _ensure_parent_child_link(family, gp, person, pc_type, actor, conflicts_created, explanation)
+                            _ensure_parent_child_link(family, gp, person, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
                     elif actor:
                         claims_created.append(
                             _create_unique_claim(
@@ -595,6 +630,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                                 relationship_label='SIBLING',
                                 explanation=explanation or f"{person.full_name} recorded as sibling of {chosen_p.full_name} (Uncle/Aunt of {relative.full_name}).",
                                 actor=actor,
+                                skip_existing=skip_existing,
                             )
                         )
                     linked_via_tree = True
@@ -610,6 +646,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                         explanation=explanation or f"{person.full_name} recorded as {kind.lower()} of {relative.full_name} while intermediate parent/grandparent links are still incomplete.",
                         actor=actor,
                         metadata={'side': lineage_side or 'UNDETERMINED', 'inverse_label': 'NIECE_NEPHEW'},
+                        skip_existing=skip_existing,
                     )
                 )
         elif kind in ('NIECE', 'NEPHEW'):
@@ -631,7 +668,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                 sib = Person.objects.filter(id=inter_id, family=family).first()
                 if not sib:
                     raise ValueError("Selected sibling does not belong to this family workspace.")
-                _ensure_parent_child_link(family, sib, person, pc_type, actor, conflicts_created, explanation)
+                _ensure_parent_child_link(family, sib, person, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
             elif actor:
                 claims_created.append(
                     _create_unique_claim(
@@ -643,6 +680,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                         explanation=explanation or f"{person.full_name} recorded as {kind.lower()} of {relative.full_name} while intermediate sibling link is incomplete.",
                         actor=actor,
                         metadata={'inverse_label': 'UNCLE_AUNT'},
+                        skip_existing=skip_existing,
                     )
                 )
         elif kind == 'COUSIN':
@@ -651,7 +689,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                 uncle_aunt = Person.objects.filter(id=inter_id, family=family).first()
                 if not uncle_aunt:
                     raise ValueError("Selected parent of cousin does not belong to this family workspace.")
-                _ensure_parent_child_link(family, uncle_aunt, person, pc_type, actor, conflicts_created, explanation)
+                _ensure_parent_child_link(family, uncle_aunt, person, pc_type, actor, conflicts_created, explanation, skip_existing=skip_existing)
             elif actor:
                 claims_created.append(
                     _create_unique_claim(
@@ -663,6 +701,7 @@ def _apply_bundled_relationships(family, person: Person, normalized_rels, actor=
                         explanation=explanation or f"{person.full_name} recorded as cousin of {relative.full_name}.",
                         actor=actor,
                         metadata={'side': lineage_side or 'UNDETERMINED', 'inverse_label': 'COUSIN'},
+                        skip_existing=skip_existing,
                     )
                 )
 
@@ -1949,11 +1988,11 @@ class PendingTreeChangeActionView(APIView):
                                 val = submitted_person.get(field_name)
                                 if val and not getattr(matched, field_name, None):
                                     setattr(matched, field_name, val)
-                            if matched.gender == Person.Gender.UNKNOWN and submitted_person.get('gender'):
+                            if matched.gender == Person.Gender.UNKNOWN and submitted_person.get('gender') and submitted_person.get('gender') != Person.Gender.UNKNOWN:
                                 matched.gender = submitted_person.get('gender')
                             matched.save()
                             if rel_items:
-                                _apply_bundled_relationships(family, matched, rel_items, actor=target_user)
+                                _apply_bundled_relationships(family, matched, rel_items, actor=target_user, skip_existing=True)
                             else:
                                 recompute_family_generations(family.id)
                             target_for_link = matched

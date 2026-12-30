@@ -5,7 +5,7 @@ from rest_framework import status
 
 from apps.families.models import Family, FamilyRole, FamilyMembership
 from apps.genealogy.models import (
-    Person, ParentChildRelationship, PartnerRelationship, PendingTreeChange
+    Person, ParentChildRelationship, PartnerRelationship, PendingTreeChange, PersonAccountLink
 )
 from apps.genealogy.services import calculate_kinship, would_create_parent_child_cycle
 
@@ -1492,5 +1492,67 @@ class AuditGenealogyExtensionsTests(TestCase):
         self.assertEqual(gen0_parent.status_code, status.HTTP_201_CREATED)
         tree_after = self.client.get(f'{base}/tree/')
         self.assertEqual(tree_after.data['data']['max_generation'], 9)
+
+    def test_merge_suggestion_succeeds_when_parent_link_already_exists(self):
+        """
+        Approving a MERGE_SUGGESTION in MERGE mode must succeed idempotently when the matched
+        person already has the submitted parent/partner relationships, linking the invited user account.
+        """
+        base = f'/api/v1/families/by-slug/{self.family.slug}'
+        self.client.force_authenticate(user=self.owner)
+
+        parent = Person.objects.create(
+            family=self.family, first_name='Kidanemariam', father_name='Mikre', gender='MALE', is_living=True
+        )
+        existing_child = Person.objects.create(
+            family=self.family, first_name='Kalkidan', father_name='Kidanemariam', grandfather_name='Mikre',
+            gender='FEMALE', is_living=True,
+        )
+        ParentChildRelationship.objects.create(
+            family=self.family, parent=parent, child=existing_child,
+            relationship_type=ParentChildRelationship.RelationshipType.BIOLOGICAL,
+        )
+
+        invited_user = User.objects.create_user(
+            email='kalkidan.merge@example.com', password='Password123!', full_name='Kalkidan Kidanemariam Mikre',
+            status=User.AccountStatus.ACTIVE, is_verified=True,
+        )
+        proposal = PendingTreeChange.objects.create(
+            family=self.family,
+            proposed_by=invited_user,
+            change_type=PendingTreeChange.ChangeType.MERGE_SUGGESTION,
+            target_person=existing_child,
+            payload={
+                'matched_person_id': str(existing_child.id),
+                'submitted_user_id': str(invited_user.id),
+                'submitted_person': {
+                    'first_name': 'Kalkidan',
+                    'father_name': 'Kidanemariam',
+                    'grandfather_name': 'Mikre',
+                    'birth_place': 'Addis Ababa',
+                },
+                'submitted_relationships': [
+                    {
+                        'relative_id': str(parent.id),
+                        'relation_kind': 'CHILD_OF',
+                        'relationship_type': 'BIOLOGICAL',
+                    }
+                ],
+            },
+        )
+
+        res = self.client.post(f'{base}/tree/proposals/{proposal.id}/approve/', {'mode': 'MERGE'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK, msg=res.data)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PendingTreeChange.Status.APPROVED)
+        existing_child.refresh_from_db()
+        self.assertEqual(existing_child.birth_place, 'Addis Ababa')
+        self.assertEqual(
+            ParentChildRelationship.objects.filter(family=self.family, parent=parent, child=existing_child).count(),
+            1,
+        )
+        self.assertTrue(
+            PersonAccountLink.objects.filter(family=self.family, person=existing_child, user=invited_user).exists()
+        )
 
 
