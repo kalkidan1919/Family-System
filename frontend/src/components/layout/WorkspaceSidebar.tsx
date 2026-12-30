@@ -185,13 +185,13 @@ export function WorkspaceSidebar({ familySlug, familyName = "Family Workspace" }
             <>
               <Link
                 href={`/${familySlug}/dashboard`}
-                title={t("app.name", "KinKeep")}
+                title={t("app.name", "Adera")}
                 className="group flex items-center gap-2.5 min-w-0"
               >
                 <KinKeepLogoMark className="w-9 h-9 shrink-0" />
                 <div className="flex flex-col min-w-0">
                   <span className="font-serif font-bold text-lg text-[#2B2B2B] dark:text-[#FAFAFA] tracking-tight leading-none truncate">
-                    KinKeep
+                    {tr("Adera")}
                   </span>
                   <span className="text-[10px] tracking-wider uppercase text-[#C18B58] dark:text-[#E4BD88] font-medium mt-0.5 truncate">
                     {t("nav.familyWorkspace", "Family Workspace")}

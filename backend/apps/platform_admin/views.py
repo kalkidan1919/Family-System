@@ -334,7 +334,7 @@ class AdminUserListView(APIView):
 
         if request.query_params.get('export') == 'csv':
             response = HttpResponse(content_type='text/csv')
-            response['Content-Disposition'] = 'attachment; filename="kinkeep-users.csv"'
+            response['Content-Disposition'] = 'attachment; filename="adera-users.csv"'
             writer = csv.writer(response)
             writer.writerow(['ID', 'Full Name', 'Email', 'Status', 'Verified', 'Platform Staff', 'Superuser', 'Workspaces', 'Last Login', 'Registered'])
             for u in queryset[:1000]:
@@ -833,7 +833,7 @@ class AdminPaymentListView(APIView):
 
         if request.query_params.get('export') == 'csv':
             response = HttpResponse(content_type='text/csv')
-            response['Content-Disposition'] = 'attachment; filename="kinkeep-payments.csv"'
+            response['Content-Disposition'] = 'attachment; filename="adera-payments.csv"'
             writer = csv.writer(response)
             writer.writerow(['Reference', 'Provider Ref', 'Provider', 'Workspace', 'User Email', 'Amount', 'Currency', 'Status', 'Created At', 'Completed At'])
             for tx in queryset[:1000]:
@@ -1095,7 +1095,7 @@ class AdminAuditLogListView(APIView):
 
         if request.query_params.get('export') == 'csv':
             response = HttpResponse(content_type='text/csv')
-            response['Content-Disposition'] = 'attachment; filename="kinkeep-audit-logs.csv"'
+            response['Content-Disposition'] = 'attachment; filename="adera-audit-logs.csv"'
             writer = csv.writer(response)
             writer.writerow(['Timestamp', 'Actor Email', 'Action', 'Target Type', 'Target Label', 'Target ID', 'IP Address'])
             for log in queryset[:1000]:
@@ -1241,9 +1241,9 @@ class AdminSupportTicketDetailView(APIView):
                     else f"Ticket status updated from {old_status} to {ticket.status}."
                 )
                 email_body = (
-                    f"A KinKeep Support Administrator replied to ticket {ticket.ticket_number}:\n\n{message_text}\n\nView full conversation in KinKeep Support."
+                    f"A Adera Support Administrator replied to ticket {ticket.ticket_number}:\n\n{message_text}\n\nView full conversation in Adera Support."
                     if is_public_reply
-                    else f"Your KinKeep Support ticket {ticket.ticket_number} ({ticket.subject}) status changed to {ticket.status}."
+                    else f"Your Adera Support ticket {ticket.ticket_number} ({ticket.subject}) status changed to {ticket.status}."
                 )
 
                 for recipient in recipients:
@@ -1258,7 +1258,7 @@ class AdminSupportTicketDetailView(APIView):
                     )
                     dispatch_notice_email(
                         recipient.email,
-                        f"[KinKeep Support] Update on {ticket.ticket_number}: {ticket.subject}",
+                        f"[Adera Support] Update on {ticket.ticket_number}: {ticket.subject}",
                         email_body,
                     )
 
@@ -1314,7 +1314,7 @@ class AdminPlatformSettingsView(APIView):
             value = {
                 'maintenance_mode': maint_mode,
                 'maintenance_message': str(value.get('maintenance_message') or '').strip() or (
-                    'KinKeep is currently undergoing scheduled platform maintenance. '
+                    'Adera is currently undergoing scheduled platform maintenance. '
                     'Family archives are safe and access will resume shortly.'
                 ),
                 'allow_registrations': allow_reg,

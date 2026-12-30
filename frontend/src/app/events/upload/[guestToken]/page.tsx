@@ -23,6 +23,7 @@ import {
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
+import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface StagedGuestFile {
@@ -347,11 +348,9 @@ export default function PublicGuestUploadPage() {
       <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4">
         <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#C18B58] text-xs font-serif font-bold text-white">
-              K
-            </div>
+            <KinKeepLogoMark className="h-7 w-7" />
             <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
-              KinKeep
+              {tr("Adera")}
             </span>
             <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
               {t("qr.guestPortal", "Guest Portal")}
@@ -366,7 +365,7 @@ export default function PublicGuestUploadPage() {
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-12 text-center shadow-sm">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
             <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-              {t("qr.loadingEvent", "Loading event details from KinKeep...")}
+              {t("qr.loadingEvent", "Loading event details from Adera...")}
             </p>
           </div>
         ) : inspectError || !eventInfo ? (

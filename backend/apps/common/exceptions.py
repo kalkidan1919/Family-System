@@ -4,7 +4,7 @@ from rest_framework import status
 
 def custom_exception_handler(exc, context):
     """
-    Standardized API Exception Handler for KinKeep.
+    Standardized API Exception Handler for Adera.
     Ensures all errors return a predictable envelope:
     {
         "success": false,

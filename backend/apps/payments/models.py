@@ -9,7 +9,7 @@ from apps.subscriptions.models import Plan, FamilySubscription, Invoice
 
 class PaymentTransaction(models.Model):
     """
-    Immutable ledger record for every financial transaction on KinKeep.
+    Immutable ledger record for every financial transaction on Adera.
     Tracks state machine from initiation to verified completion via server-side verification.
     """
     class PaymentProvider(models.TextChoices):
@@ -47,7 +47,7 @@ class PaymentTransaction(models.Model):
     )
     reference = models.CharField(
         max_length=100, unique=True, db_index=True,
-        help_text=_("Unique KinKeep internal merchant transaction reference (KK-TX-...).")
+        help_text=_("Unique Adera internal merchant transaction reference (KK-TX-...).")
     )
     provider_tx_id = models.CharField(
         max_length=200, blank=True, default='', db_index=True,

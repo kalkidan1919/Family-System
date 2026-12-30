@@ -165,8 +165,8 @@ REST_FRAMEWORK = {
 
 # drf-spectacular OpenAPI Settings
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'KinKeep Family Heritage API',
-    'DESCRIPTION': 'RESTful API documentation for KinKeep multi-tenant digital heritage platform.',
+    'TITLE': 'Adera Family Heritage API',
+    'DESCRIPTION': 'RESTful API documentation for Adera multi-tenant digital heritage platform.',
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.AllowAny'] if DEBUG else ['apps.platform_admin.permissions.IsPlatformSuperAdmin'],
@@ -232,7 +232,7 @@ EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 't'
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 EMAIL_TIMEOUT = int(os.getenv('EMAIL_TIMEOUT', 30))
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'KinKeep <no-reply@kinkeep.com>')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Adera <no-reply@adera.family>')
 EMAIL_VERIFICATION_EXPIRY_MINUTES = int(os.getenv('EMAIL_VERIFICATION_EXPIRY_MINUTES', 10))
 RESEND_API_KEY = os.getenv('RESEND_API_KEY', '').strip()
 BREVO_API_KEY = os.getenv('BREVO_API_KEY', '').strip()

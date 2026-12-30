@@ -75,7 +75,7 @@ class VisitorChatbotTests(APITestCase):
                 'language': 'en',
                 'history': [
                     {'role': 'user', 'content': 'Tell me about weddings'},
-                    {'role': 'assistant', 'content': 'KinKeep creates event QR codes.'},
+                    {'role': 'assistant', 'content': 'Adera creates event QR codes.'},
                 ],
             },
             format='json',

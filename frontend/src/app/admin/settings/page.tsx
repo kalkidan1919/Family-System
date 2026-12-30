@@ -17,7 +17,7 @@ export default function AdminSettingsPage() {
   const { t, tr } = useLanguage();
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState(
-    "KinKeep is currently undergoing scheduled platform maintenance. Family archives are safe and access will resume shortly."
+    "Adera is currently undergoing scheduled platform maintenance. Family archives are safe and access will resume shortly."
   );
   const [allowRegistrations, setAllowRegistrations] = useState(true);
   const [defaultStorageQuota, setDefaultStorageQuota] = useState(5);

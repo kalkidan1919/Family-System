@@ -87,7 +87,7 @@ export function FloatingAiAssistant({
   const suggestedQuestions =
     mode === "admin"
       ? [
-          "What is the current growth rate of KinKeep?",
+          "What is the current growth rate of Adera?",
           "How has our subscription revenue changed?",
           "Which subscription plan is most popular?",
           "Are there unusual changes in platform activity?",
@@ -120,10 +120,10 @@ export function FloatingAiAssistant({
     content:
       mode === "admin"
         ? tr(
-            "Selam! I'm your KinKeep Admin AI Assistant. Ask me about user growth, verified ETB/USD revenue, subscriptions, failed payments, or unusual activity based on live PostgreSQL metrics."
+            "Selam! I'm your Adera Admin AI Assistant. Ask me about user growth, verified ETB/USD revenue, subscriptions, failed payments, or unusual activity based on live PostgreSQL metrics."
           )
         : tr(
-            `Selam! I'm your KinKeep AI Assistant for ${familyName || "your family space"}. Ask me about family members, documented generations, pending relationship reviews, stories, or vault activity.`
+            `Selam! I'm your Adera AI Assistant for ${familyName || "your family space"}. Ask me about family members, documented generations, pending relationship reviews, stories, or vault activity.`
           ),
     actions: defaultActions.slice(0, 2),
   };
@@ -252,7 +252,7 @@ export function FloatingAiAssistant({
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             role="dialog"
-            aria-label={mode === "admin" ? tr("KinKeep Admin AI Assistant") : tr("KinKeep Family AI Assistant")}
+            aria-label={mode === "admin" ? tr("Adera Admin AI Assistant") : tr("Adera Family AI Assistant")}
             className="w-[calc(100vw-2rem)] sm:w-[410px] h-[520px] max-h-[80vh] rounded-3xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] shadow-[0_24px_70px_rgba(24,23,22,0.26)] dark:shadow-[0_24px_70px_rgba(0,0,0,0.7)] flex flex-col overflow-hidden"
           >
             {/* Header */}

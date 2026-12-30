@@ -59,7 +59,7 @@ def issue_and_send_event_guest_invite(
     subject = f"You're invited: {event.title} ({family.name})"
     text_body = (
         f"Hello {greeting_name},\n\n"
-        f"{host_name} has invited you to \"{event.title}\" hosted by {family.name} on KinKeep.\n\n"
+        f"{host_name} has invited you to \"{event.title}\" hosted by {family.name} on Adera.\n\n"
         f"Date: {date_display}" + (f" ({et_date})" if et_date else "") + "\n"
         f"Location: {venue_display}\n"
         f"{note_text}\n"

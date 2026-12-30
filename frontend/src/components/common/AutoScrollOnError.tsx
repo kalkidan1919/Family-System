@@ -27,7 +27,7 @@ function findErrorTarget(node: Node): HTMLElement | null {
 }
 
 /**
- * Globally watches for newly displayed error banners across the KinKeep app and smoothly
+ * Globally watches for newly displayed error banners across the Adera app and smoothly
  * scrolls them into the viewport whenever an error appears off-screen.
  */
 export function AutoScrollOnError() {

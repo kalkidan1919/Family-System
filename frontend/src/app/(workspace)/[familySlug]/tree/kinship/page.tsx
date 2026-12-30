@@ -244,7 +244,7 @@ export default function FindMyRelationshipPage() {
                   <p className="text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
                     {myPendingLink
                       ? "Your account link request is awaiting verification by the Family Owner or Steward. You can still compare any two relatives below."
-                      : "Request to link your KinKeep account to your Person record so KinKeep always calculates relationships from your perspective automatically."}
+                      : "Request to link your Adera account to your Person record so Adera always calculates relationships from your perspective automatically."}
                   </p>
                 </div>
               </div>

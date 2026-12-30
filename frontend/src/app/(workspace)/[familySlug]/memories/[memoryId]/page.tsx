@@ -258,7 +258,7 @@ export default function MemoryDetailPage() {
               {memory.media_url ? (
                 <a
                   href={memory.media_url}
-                  download={memory.title || "kinkeep-memory"}
+                  download={memory.title || "adera-memory"}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"

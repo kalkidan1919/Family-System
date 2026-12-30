@@ -1,1 +1,1 @@
-# KinKeep Django Settings Package
+# Adera Django Settings Package

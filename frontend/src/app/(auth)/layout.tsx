@@ -101,7 +101,7 @@ export default function AuthLayout({
             <Link href="/" className="group inline-flex items-center space-x-3">
               <KinKeepLogoMark className="w-10 h-10 transition-transform duration-300 group-hover:rotate-6" />
               <span className="font-serif font-bold text-3xl tracking-tight text-white group-hover:text-[#E4BD88] transition-colors">
-                KinKeep
+                {tr("Adera")}
               </span>
             </Link>
 

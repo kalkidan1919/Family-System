@@ -47,7 +47,7 @@ def _enforce_cookie_origin_safety(request) -> None:
 
 class JWTAuthentication(authentication.BaseAuthentication):
     """
-    Custom JWT Authentication for KinKeep.
+    Custom JWT Authentication for Adera.
     Extracts Bearer token from 'Authorization: Bearer <token>' or HTTP-only cookie.
     """
     def authenticate(self, request):

@@ -84,7 +84,7 @@ function ResetPasswordContent() {
     <div className="bg-white dark:bg-[#141417] py-10 px-6 sm:px-9 shadow-[0_4px_24px_rgba(0,0,0,0.06)] rounded-2xl border border-[#EAE3D6] dark:border-[#242429] text-center">
       {/* Brand Header */}
       <Link href="/" className="inline-block mb-4">
-        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">KinKeep</span>
+        <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
       </Link>
 
       {/* STATE 3: SUCCESS STATE (Figma Page 30) */}
@@ -99,7 +99,7 @@ function ResetPasswordContent() {
               {tr("Password Reset")}
             </h2>
             <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#A1A1AA] mt-2 max-w-sm mx-auto font-light leading-relaxed">
-              {tr("Your KinKeep password has been reset successfully. Sign in with your new password to return to your family’s story.")}
+              {tr("Your Adera password has been reset successfully. Sign in with your new password to return to your family’s story.")}
             </p>
           </div>
 
@@ -164,7 +164,7 @@ function ResetPasswordContent() {
               {tr("HELPFUL TIP")}
             </p>
             <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
-              {tr("Use the reset link in your most recent KinKeep email.")}
+              {tr("Use the reset link in your most recent Adera email.")}
             </p>
           </div>
         </div>
@@ -180,7 +180,7 @@ function ResetPasswordContent() {
               {tr("Create a New Password")}
             </h2>
             <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#A1A1AA] mt-2 max-w-sm mx-auto font-light leading-relaxed">
-              {tr("Choose a strong password you haven’t used before. This will replace your current KinKeep password.")}
+              {tr("Choose a strong password you haven’t used before. This will replace your current Adera password.")}
             </p>
           </div>
 

@@ -63,7 +63,7 @@ def search_nominatim_places(
 
     fetcher = http_get or requests.get
     headers = {
-        "User-Agent": "KinKeep-Family-Platform/1.0 (https://github.com/kalkidan1919/Family-System)",
+        "User-Agent": "Adera-Family-Platform/1.0 (https://github.com/kalkidan1919/Family-System)",
         "Accept-Language": "en",
     }
     et_params = {

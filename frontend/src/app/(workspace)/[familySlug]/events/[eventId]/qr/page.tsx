@@ -156,7 +156,7 @@ export default function EventQrManagementPage() {
     ctx.fillStyle = "#C18B58";
     ctx.font = "bold 24px Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText("KINKEEP FAMILY ARCHIVE", 450, 115);
+    ctx.fillText("ADERA FAMILY ARCHIVE", 450, 115);
 
     ctx.fillStyle = "#2B2B2B";
     ctx.font = "bold 36px Georgia, serif";
@@ -189,7 +189,7 @@ export default function EventQrManagementPage() {
     ctx.fillText(activeQrUrl.slice(0, 72), 450, 1015);
 
     const link = document.createElement("a");
-    link.download = `${(eventData?.slug || "kinkeep-event").slice(0, 40)}-qr.png`;
+    link.download = `${(eventData?.slug || "adera-event").slice(0, 40)}-qr.png`;
     link.href = card.toDataURL("image/png");
     link.click();
   };
@@ -305,7 +305,7 @@ export default function EventQrManagementPage() {
             <div className="relative w-full max-w-md overflow-hidden rounded-3xl border-2 border-[#C18B58]/40 bg-white dark:bg-[#141417] p-8 text-center shadow-xl print:border print:shadow-none">
               <div className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-4 py-1 text-xs font-semibold text-[#C18B58]">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>{tr("KinKeep Family Archive")}</span>
+                <span>{tr("Adera Family Archive")}</span>
               </div>
 
               <h2 className="mt-4 font-serif text-2xl font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">

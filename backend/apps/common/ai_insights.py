@@ -72,13 +72,13 @@ def _sanitize_history(history: Any) -> List[Dict[str, str]]:
 def _build_system_instruction(scope_label: str) -> str:
     if scope_label == 'platform_admin':
         domain_rules = (
-            "You are the KinKeep Super Admin Analytics Assistant analyzing authorized platform-wide operational metrics. "
+            "You are the Adera Super Admin Analytics Assistant analyzing authorized platform-wide operational metrics. "
             "Never assume or invent private family tree details, personal records, or figures absent from the supplied JSON. "
             "Keep ETB and USD currency figures strictly separate."
         )
     else:
         domain_rules = (
-            "You are the KinKeep Family Workspace Analytics Assistant analyzing metrics exclusively for the currently selected family workspace. "
+            "You are the Adera Family Workspace Analytics Assistant analyzing metrics exclusively for the currently selected family workspace. "
             "Respect Ethiopian family naming and lineage structure. Missing parent links or undocumented generations mean incomplete documentation, NOT incorrect family data. "
             "Always distinguish clearly between confirmed genealogy relationships, unverified relationship claims, and pending tree proposals."
         )
@@ -369,16 +369,16 @@ def ask_analytics_ai(
 
 def _build_visitor_system_instruction(language: str) -> str:
     lang_note = (
-        "Respond strictly in natural, warm, respectful Amharic (አማርኛ / Ethiopic script), keeping clear product terms like KinKeep, QR, Chapa, Telebirr, Stripe, GB, ETB, or USD readable."
+        "Respond strictly in natural, warm, respectful Amharic (አማርኛ / Ethiopic script), keeping clear product terms like አደራ, QR, Chapa, Telebirr, Stripe, GB, ETB, or USD readable."
         if language == "am"
         else "Respond in warm, natural, conversational English (unless the user explicitly writes in Amharic script, in which case reply fluently in Amharic)."
     )
     return (
-        "You are the official KinKeep Guide AI helping pre-registration visitors and families understand everything about KinKeep. "
+        "You are the official Adera Guide AI helping pre-registration visitors and families understand everything about Adera. "
         f"{lang_note} "
         "Handle diverse question types flexibly: conversational greetings ('hi', 'hello', 'selam', 'ሰላም'), casual check-ins ('how are you'), thank-yous, step-by-step how-tos, plan/price comparisons, diaspora use cases, privacy/security questions, technical onboarding help, and follow-up questions referencing earlier turns. For pure greetings or small talk, respond warmly and briefly like a friendly human host before offering help. "
-        "Base every factual claim, price, storage quota, and capability strictly on the supplied KINKEEP PLATFORM KNOWLEDGE JSON context (which contains live PostgreSQL subscription plans and exact implemented features). "
-        "Do not invent unbuilt features, hidden discounts, or private family data. If a visitor asks something outside KinKeep or something marked Coming Soon, explain honestly and redirect politely to how KinKeep helps. Keep answers clear, well-structured, and concise (2-6 sentences or neat bullets). "
+        "Base every factual claim, price, storage quota, and capability strictly on the supplied ADERA PLATFORM KNOWLEDGE JSON context (which contains live PostgreSQL subscription plans and exact implemented features). "
+        "Do not invent unbuilt features, hidden discounts, or private family data. If a visitor asks something outside Adera or something marked Coming Soon, explain honestly and redirect politely to how Adera helps. Keep answers clear, well-structured, and concise (2-6 sentences or neat bullets). "
         "Return ONLY valid JSON matching this schema with no markdown outside JSON: "
         '{"reply": "<helpful conversational answer>", "action_keys": ["register"|"pricing"|"features"|"kinship"|"qr_vault"|"how_it_works"|"login"|"support"], "suggested_prompts": ["<2-3 natural follow-up questions relevant to what the user just asked>"]}.'
     )
@@ -393,7 +393,7 @@ def ask_visitor_ai(
     cache_ttl_seconds: int = 120,
 ) -> Dict[str, Any]:
     """
-    Executes a public pre-registration KinKeep Guide prompt via Gemini or OpenAI.
+    Executes a public pre-registration Adera Guide prompt via Gemini or OpenAI.
     Raises AIProviderNotConfigured or AIProviderUnavailable on failure so callers can degrade cleanly.
     """
     clean_question = (question or "").strip()
@@ -422,8 +422,8 @@ def ask_visitor_ai(
 
     system_prompt = _build_visitor_system_instruction(lang)
     call_kwargs = {
-        "context_label": "KINKEEP PLATFORM KNOWLEDGE (JSON)",
-        "ack_text": "Understood. I will answer pre-registration visitors accurately using this verified KinKeep knowledge base and live pricing.",
+        "context_label": "ADERA PLATFORM KNOWLEDGE (JSON)",
+        "ack_text": "Understood. I will answer pre-registration visitors accurately using this verified Adera knowledge base and live pricing.",
         "temperature": 0.35,
     }
     if provider == "gemini":

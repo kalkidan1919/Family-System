@@ -148,7 +148,7 @@ export default function PublicEventRsvpPage() {
         <div className="mx-auto flex max-w-3xl items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
             <KinKeepLogoMark className="h-7 w-7" />
-            <span className="font-serif text-lg font-bold">KinKeep</span>
+            <span className="font-serif text-lg font-bold">{tr("Adera")}</span>
           </Link>
           <PreferenceControls compact />
         </div>

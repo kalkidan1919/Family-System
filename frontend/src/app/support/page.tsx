@@ -29,7 +29,7 @@ const HELP_FAQS = [
   },
   {
     q: "How do Event QR codes work for wedding and holiday guests?",
-    a: "When you create a family event, KinKeep syncs Gregorian and Ethiopian dates automatically and generates a printable/downloadable QR code. Guests simply scan it with any phone camera to upload photos without installing an app or creating an account.",
+    a: "When you create a family event, Adera syncs Gregorian and Ethiopian dates automatically and generates a printable/downloadable QR code. Guests simply scan it with any phone camera to upload photos without installing an app or creating an account.",
   },
   {
     q: "How does storage quota and Chapa billing work?",
@@ -262,7 +262,7 @@ export default function UserSupportCenterPage() {
                     {tr("Account & Billing Support Tickets")}
                   </h3>
                   <p className="mt-1.5 text-xs text-[#6B6357] dark:text-[#A1A1AA] leading-relaxed">
-                    {tr("Support tickets are tied to your KinKeep account so our team can assist securely with Chapa payments, storage upgrades, genealogy claims, or workspace access.")}
+                    {tr("Support tickets are tied to your Adera account so our team can assist securely with Chapa payments, storage upgrades, genealogy claims, or workspace access.")}
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
@@ -287,7 +287,7 @@ export default function UserSupportCenterPage() {
                   <span>{tr("Need quick answers before signing up?")}</span>
                 </p>
                 <p className="text-xs text-[#5F574D] dark:text-[#D4C7B4] leading-relaxed">
-                  {tr("Click the 'Ask KinKeep' assistant button in the bottom-right corner anytime for instant answers in English or Amharic.")}
+                  {tr("Click the 'Ask Adera' assistant button in the bottom-right corner anytime for instant answers in English or Amharic.")}
                 </p>
               </div>
             </div>
@@ -512,7 +512,7 @@ export default function UserSupportCenterPage() {
                           <span>
                             {m.sender_name}{" "}
                             <span className="text-[10px] font-bold text-[#C18B58]">
-                              {m.is_staff_reply ? `(${tr("KinKeep Support")})` : `(${tr("Family Member")})`}
+                              {m.is_staff_reply ? `(${tr("Adera Support")})` : `(${tr("Family Member")})`}
                             </span>
                           </span>
                           <span className="text-[10px] font-normal text-[#A89F91]">

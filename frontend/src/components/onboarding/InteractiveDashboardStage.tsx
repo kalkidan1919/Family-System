@@ -60,7 +60,7 @@ export function InteractiveDashboardStage() {
                 <span className="w-2.5 h-2.5 rounded-full bg-[#C18B58]" />
               </div>
               <span className="text-[11px] font-medium text-[#736B5E] dark:text-[#9898A4]">
-                {tr("KinKeep · Workspace Dashboard")}
+                {tr("Adera · Workspace Dashboard")}
               </span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#C18B58]">
                 {tr("Live Preview")}
@@ -70,7 +70,7 @@ export function InteractiveDashboardStage() {
             <div className="relative aspect-[16/9] max-h-[430px] w-full bg-[#FAF7F2]">
               <Image
                 src="/assets/onboarding/real-dashboard-screen.png"
-                alt="Actual screenshot of the KinKeep Family Workspace Dashboard showing generational counts, stories, and celebrations"
+                alt="Actual screenshot of the Adera Family Workspace Dashboard showing generational counts, stories, and celebrations"
                 fill
                 sizes="(max-width: 1280px) 100vw, 1200px"
                 className="object-cover object-top"

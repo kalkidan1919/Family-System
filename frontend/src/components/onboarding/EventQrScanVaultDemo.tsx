@@ -67,11 +67,11 @@ export function EventQrScanVaultDemo({
           compact ? "min-h-[118px]" : "min-h-[146px]"
         }`}
       >
-        {/* Left: KinKeep Table QR Card + Animated Sweeping Phone Camera Silhouette */}
+        {/* Left: Adera Table QR Card + Animated Sweeping Phone Camera Silhouette */}
         <div className="col-span-5 relative flex items-center justify-center py-2">
           <div className="relative rounded-xl bg-white p-1.5 shadow-md border border-[#E4DDD0]">
             <RealQRCode
-              value="https://kinkeep.app/events/rsvp/demo"
+              value="https://adera.app/events/rsvp/demo"
               size={compact ? 52 : 64}
             />
 

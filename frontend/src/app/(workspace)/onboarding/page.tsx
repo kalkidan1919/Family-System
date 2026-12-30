@@ -131,7 +131,7 @@ export default function FirstTimeOnboardingPage() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <KinKeepLogoMark className="w-9 h-9" />
-            <span className="font-serif text-lg font-bold tracking-tight">KinKeep</span>
+            <span className="font-serif text-lg font-bold tracking-tight">{tr("Adera")}</span>
           </div>
 
           <div className="flex items-center gap-3">
@@ -176,7 +176,7 @@ export default function FirstTimeOnboardingPage() {
                   <span>{tr("First-Time Setup")}</span>
                 </div>
                 <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#181716] dark:text-[#FAFAFA]">
-                  {tr("Welcome to KinKeep,")} {firstName}.
+                  {tr("Welcome to Adera,")} {firstName}.
                 </h1>
                 <p className="mt-2 text-sm text-[#5F574D] dark:text-[#A1A1AA] max-w-xl">
                   {tr("Let us tailor your first family workspace. What matters most to you today?")}

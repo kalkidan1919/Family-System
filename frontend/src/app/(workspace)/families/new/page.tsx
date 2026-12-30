@@ -286,7 +286,7 @@ export default function CreateFamilyPage() {
       {/* Top Header */}
       <header className="h-20 bg-white dark:bg-[#141417] border-b border-[#EAE3D6] dark:border-[#242429] px-6 sm:px-10 flex items-center justify-between">
         <Link href="/" className="flex items-center">
-          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">KinKeep</span>
+          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Adera")}</span>
         </Link>
         <div className="flex items-center gap-3">
           <PreferenceControls compact />
@@ -486,7 +486,7 @@ export default function CreateFamilyPage() {
                       className="w-full px-3.5 py-2.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-sm text-[#5A5A5A] dark:text-[#D4D4D8] bg-[#FAF8F5] dark:bg-[#1A1A1F] cursor-not-allowed"
                     />
                     <p className="mt-1 text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
-                      {tr("KinKeep is currently built specifically for Ethiopia. Country of origin is fixed to Ethiopia.")}
+                      {tr("Adera is currently built specifically for Ethiopia. Country of origin is fixed to Ethiopia.")}
                     </p>
                   </div>
                 </div>

@@ -62,7 +62,7 @@ export default function AdminAuditLogsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "kinkeep-audit-logs.csv";
+      a.download = "adera-audit-logs.csv";
       a.click();
       URL.revokeObjectURL(url);
     } catch {

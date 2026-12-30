@@ -40,13 +40,13 @@ class StripePaymentProvider(BasePaymentProvider):
                 form_data = urllib.parse.urlencode({
                     "mode": "payment",
                     "client_reference_id": reference,
-                    "customer_email": customer_email or "billing@kinkeep.family",
+                    "customer_email": customer_email or "billing@adera.family",
                     "success_url": return_url,
                     "cancel_url": callback_url or return_url,
                     "line_items[0][quantity]": "1",
                     "line_items[0][price_data][currency]": (currency or "usd").lower(),
                     "line_items[0][price_data][unit_amount]": str(unit_amount),
-                    "line_items[0][price_data][product_data][name]": f"KinKeep Subscription ({reference})",
+                    "line_items[0][price_data][product_data][name]": f"Adera Subscription ({reference})",
                 }).encode('utf-8')
                 req = urllib.request.Request(
                     "https://api.stripe.com/v1/checkout/sessions",

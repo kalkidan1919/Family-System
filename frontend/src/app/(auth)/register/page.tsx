@@ -138,7 +138,7 @@ export default function RegisterPage() {
       {/* Header */}
       <div className="text-center mb-6">
         <Link href="/" className="inline-block lg:hidden mb-3">
-          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#F4EDE2]">KinKeep</span>
+          <span className="font-serif font-bold text-2xl text-[#2B2B2B] dark:text-[#F4EDE2]">{tr("Adera")}</span>
         </Link>
         <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
           {t("auth.createTitle", "Create Your Account")}

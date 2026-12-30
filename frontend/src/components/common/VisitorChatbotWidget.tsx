@@ -76,8 +76,8 @@ export function VisitorChatbotWidget() {
         sender: "bot",
         text:
           langCode === "am"
-            ? "ሰላም! እኔ የKinKeep መመሪያ ነኝ። ከመመዝገብዎ በፊት ስለ እቅዶች፣ የቤተሰብ ዛፍ፣ የቡድን ውይይት እና ዝግጅቶች ማንኛውንም ጥያቄ ይጠይቁኝ።"
-            : "Selam! I'm the KinKeep Guide. Ask me anything about plans, pricing, Family Group Chat, Family Tree, or how to get started before signing up.",
+            ? "ሰላም! እኔ የአደራ መመሪያ ነኝ። ከመመዝገብዎ በፊት ስለ እቅዶች፣ የቤተሰብ ዛፍ፣ የቡድን ውይይት እና ዝግጅቶች ማንኛውንም ጥያቄ ይጠይቁኝ።"
+            : "Selam! I'm the Adera Guide. Ask me anything about plans, pricing, Family Group Chat, Family Tree, or how to get started before signing up.",
         quickActions: [
           { label: langCode === "am" ? "በነጻ ይጀምሩ" : "Start Free Space", href: "/register" },
           { label: langCode === "am" ? "እቅዶችን ይመልከቱ" : "View Plans", href: "/#pricing" },
@@ -195,7 +195,7 @@ export function VisitorChatbotWidget() {
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
             role="dialog"
-            aria-label={tr("KinKeep Visitor Assistant")}
+            aria-label={tr("Adera Visitor Assistant")}
             className="w-[calc(100vw-2.5rem)] sm:w-[390px] h-[500px] max-h-[80vh] rounded-3xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] shadow-[0_24px_70px_rgba(24,23,22,0.22)] dark:shadow-[0_24px_70px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden"
           >
             {/* Chatbot Header */}

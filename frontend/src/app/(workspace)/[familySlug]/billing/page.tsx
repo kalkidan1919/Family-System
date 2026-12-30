@@ -117,7 +117,7 @@ export default function SubscriptionBillingPage() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = `KinKeep-${inv.invoiceNumber}.pdf`;
+      a.download = `Adera-${inv.invoiceNumber}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

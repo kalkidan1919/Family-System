@@ -12,7 +12,7 @@ def _serialize_notification(n: Notification) -> dict:
         "category": n.category,
         "title": n.title,
         "description": n.description,
-        "actor_name": n.actor.full_name if n.actor else "KinKeep Platform",
+        "actor_name": n.actor.full_name if n.actor else "Adera Platform",
         "family_slug": n.family.slug if n.family else None,
         "action_url": n.action_url,
         "is_read": n.is_read,
