@@ -343,10 +343,68 @@ def _send_via_brevo(api_key: str, to_email: str, subject: str, text_body: str, h
         raise EmailDeliveryError(f"Unable to deliver email via Brevo: {exc}") from exc
 
 
+def _send_via_webhook(
+    webhook_url: str,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+) -> None:
+    """
+    Delivers an email over HTTPS (port 443) via a configured email webhook such as a
+    Google Apps Script Web App (`EMAIL_WEBHOOK_URL`), avoiding Render Free Tier SMTP port blocks.
+    """
+    parsed = urlparse((webhook_url or '').strip())
+    if parsed.scheme.lower() != 'https' or not parsed.netloc:
+        raise EmailDeliveryError(
+            "EMAIL_WEBHOOK_URL must be a valid HTTPS URL (for example, your Google Apps Script /exec URL)."
+        )
+
+    payload = {
+        'to': to_email,
+        'subject': subject,
+        'body': text_body,
+        'htmlBody': html_body,
+        'senderName': 'KinKeep',
+    }
+    webhook_secret = (getattr(settings, 'EMAIL_WEBHOOK_SECRET', '') or '').strip()
+    if webhook_secret:
+        payload['secret'] = webhook_secret
+
+    try:
+        resp = http_requests.post(
+            webhook_url.strip(),
+            json=payload,
+            timeout=20,
+            allow_redirects=True,
+        )
+        final_url = str(getattr(resp, 'url', '') or '')
+        if 'accounts.google.com' in final_url:
+            raise EmailDeliveryError(
+                "Email webhook redirected to Google login. Redeploy the Apps Script Web App with 'Who has access: Anyone'."
+            )
+        if resp.status_code >= 400:
+            raise EmailDeliveryError(
+                f"Unable to deliver email via webhook (HTTP {resp.status_code})."
+            )
+        try:
+            body_json = resp.json()
+        except Exception:
+            body_json = None
+        if isinstance(body_json, dict) and (body_json.get('ok') is False or body_json.get('success') is False):
+            err_msg = body_json.get('error') or body_json.get('message') or 'Webhook rejected request'
+            raise EmailDeliveryError(f"Unable to deliver email via webhook: {err_msg}")
+    except EmailDeliveryError:
+        raise
+    except Exception as exc:
+        logger.error("Webhook email delivery failed for %s: %s", to_email, exc)
+        raise EmailDeliveryError(f"Unable to deliver email via webhook: {exc}") from exc
+
+
 def _deliver_email(to_email: str, subject: str, text_body: str, html_body: str) -> None:
     """
-    Validates email configuration and delivers a multipart email via Brevo/Resend HTTPS API
-    or Django's configured SMTP backend, retrying once on transient network timeouts.
+    Validates email configuration and delivers a multipart email via configured HTTPS email
+    webhook (e.g. Google Apps Script), Brevo/Resend HTTPS API, or Django's SMTP backend.
     Raises EmailDeliveryError on failure.
     """
     backend = getattr(settings, 'EMAIL_BACKEND', '')
@@ -356,11 +414,15 @@ def _deliver_email(to_email: str, subject: str, text_body: str, html_body: str) 
     ):
         raise EmailDeliveryError(
             "Email delivery is not configured for real inbox delivery. "
-            "Configure SMTP settings (EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend, "
-            "EMAIL_HOST, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD) in your environment."
+            "Configure EMAIL_WEBHOOK_URL, BREVO_API_KEY, or SMTP settings in your environment."
         )
 
     if backend == 'django.core.mail.backends.smtp.EmailBackend':
+        webhook_url = (getattr(settings, 'EMAIL_WEBHOOK_URL', '') or '').strip()
+        if webhook_url:
+            _send_via_webhook(webhook_url, to_email, subject, text_body, html_body)
+            return
+
         brevo_api_key = getattr(settings, 'BREVO_API_KEY', '').strip()
         if brevo_api_key:
             _send_via_brevo(brevo_api_key, to_email, subject, text_body, html_body)

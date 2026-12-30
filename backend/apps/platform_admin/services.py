@@ -3,12 +3,13 @@ import uuid
 from datetime import timedelta
 from typing import Any, Dict, Tuple
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import OperationalError, ProgrammingError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.accounts.models import User
+from apps.accounts.services import _deliver_email
 from apps.audit.models import AuditLog
 from apps.audit.services import log_audit_event
 from apps.families.models import Family, FamilyMembership, FamilyRole
@@ -59,16 +60,10 @@ def is_registration_allowed() -> bool:
 
 
 def dispatch_notice_email(recipient_email: str, subject: str, message: str) -> Tuple[bool, str]:
-    """Best-effort official notice email dispatch via configured Django email backend."""
+    """Best-effort official notice email dispatch via configured KinKeep HTTPS/SMTP email delivery."""
     try:
-        from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@kinkeep.family')
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=from_email,
-            recipient_list=[recipient_email],
-            fail_silently=False,
-        )
+        html_body = f"<p style='font-family:sans-serif;line-height:1.6'>{escape(message).replace(chr(10), '<br/>')}</p>"
+        _deliver_email(recipient_email, subject, message, html_body)
         return True, "Email delivered via configured backend."
     except Exception as exc:
         logger.warning("Official notice email delivery skipped/failed for %s: %s", recipient_email, exc)

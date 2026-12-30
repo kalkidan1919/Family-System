@@ -125,6 +125,42 @@ class AuthenticationTests(TestCase):
         self.assertEqual(response.data['error']['code'], 'EMAIL_DELIVERY_FAILED')
         self.assertFalse(User.objects.filter(email="solomon.bekele@example.com").exists())
 
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        EMAIL_WEBHOOK_URL='https://script.google.com/macros/s/test-deploy/exec',
+        EMAIL_WEBHOOK_SECRET='kk-secret-123',
+        BREVO_API_KEY='xkeysib-test-key',
+    )
+    @patch('apps.accounts.services.http_requests.post')
+    def test_registration_uses_email_webhook_over_https_when_configured(self, mock_post):
+        mock_post.return_value.status_code = 200
+        mock_post.return_value.url = 'https://script.googleusercontent.com/macros/echo'
+        mock_post.return_value.json.return_value = {'ok': True}
+        response = self.client.post(self.register_url, self.user_data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.data['success'])
+        mock_post.assert_called_once()
+        args, kwargs = mock_post.call_args
+        self.assertEqual(args[0], 'https://script.google.com/macros/s/test-deploy/exec')
+        self.assertTrue(kwargs['allow_redirects'])
+        self.assertEqual(kwargs['json']['to'], 'solomon.bekele@example.com')
+        self.assertEqual(kwargs['json']['secret'], 'kk-secret-123')
+        self.assertIn('htmlBody', kwargs['json'])
+
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        EMAIL_WEBHOOK_URL='https://script.google.com/macros/s/test-deploy/exec',
+    )
+    @patch('apps.accounts.services.http_requests.post')
+    def test_registration_rolls_back_when_email_webhook_fails(self, mock_post):
+        mock_post.return_value.status_code = 200
+        mock_post.return_value.url = 'https://script.googleusercontent.com/macros/echo'
+        mock_post.return_value.json.return_value = {'ok': False, 'error': 'Unauthorized'}
+        response = self.client.post(self.register_url, self.user_data, format='json')
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(response.data['error']['code'], 'EMAIL_DELIVERY_FAILED')
+        self.assertFalse(User.objects.filter(email="solomon.bekele@example.com").exists())
+
     def test_duplicate_email_registration_fails(self):
         self.client.post(self.register_url, self.user_data, format='json')
         response = self.client.post(self.register_url, self.user_data, format='json')
