@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Camera,
   Upload,
   CheckCircle2,
@@ -23,6 +25,7 @@ import {
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
+import { HeritageBackdrop } from "@/components/common/HeritageBackdrop";
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -74,6 +77,7 @@ function inferKind(file: File): StagedGuestFile["kind"] {
 
 export default function PublicGuestUploadPage() {
   const params = useParams();
+  const router = useRouter();
   const guestToken = decodeURIComponent((params?.guestToken as string) || "");
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -342,34 +346,55 @@ export default function PublicGuestUploadPage() {
   const localEth = eventInfo?.start_datetime ? gregorianToEthiopian(eventInfo.start_datetime) : null;
   const ethLabel = eventInfo?.ethiopian_date || localEth?.formattedAmharic || "";
 
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA]">
+    <div className="relative min-h-screen overflow-hidden bg-[#1D150F] text-[#2B2B2B] dark:bg-[#0B0B0D] dark:text-[#FAFAFA]">
+      <HeritageBackdrop />
       {/* Mobile-First Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4">
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <KinKeepLogoMark className="h-7 w-7" />
-            <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
-              {tr("Adera")}
-            </span>
-            <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
+      <header className="relative z-10 border-b border-[#EAE3D6]/90 dark:border-[#242429] bg-white/85 dark:bg-[#141417]/85 backdrop-blur-md px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label={tr("Go back")}
+              className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#5A5A5A] transition-colors hover:border-[#C18B58] hover:text-[#2B2B2B] dark:border-[#2D2D34] dark:bg-[#1A1A1F] dark:text-[#D4D4DC] dark:hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#C18B58]" />
+              <span>{tr("Back")}</span>
+            </button>
+
+            <Link href="/" className="flex items-center gap-2">
+              <KinKeepLogoMark className="h-7 w-7" />
+              <span className="font-serif text-base font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA]">
+                {tr("Adera")}
+              </span>
+            </Link>
+            <span className="hidden sm:inline-flex rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
               {t("qr.guestPortal", "Guest Portal")}
             </span>
           </div>
           <PreferenceControls compact />
         </div>
-      </div>
+      </header>
 
-      <div className="mx-auto max-w-lg px-5 py-6">
+      <div className="relative z-10 mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-10">
         {inspectLoading ? (
-          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-12 text-center shadow-sm">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-12 text-center shadow-lg">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
             <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {t("qr.loadingEvent", "Loading event details from Adera...")}
             </p>
           </div>
         ) : inspectError || !eventInfo ? (
-          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 sm:p-10 text-center shadow-lg">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FDF2F2] text-[#9A3B3B]">
               <AlertTriangle className="h-7 w-7" />
             </div>
@@ -381,7 +406,7 @@ export default function PublicGuestUploadPage() {
             </p>
           </div>
         ) : isSubmitted ? (
-          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-lg">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 sm:p-10 text-center shadow-xl">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
@@ -429,7 +454,7 @@ export default function PublicGuestUploadPage() {
         ) : (
           <div className="space-y-6">
             {/* Real Event Hero Header Card */}
-            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] overflow-hidden shadow-sm">
+            <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md overflow-hidden shadow-lg">
               {eventInfo.cover_image_url && (
                 <div className="h-44 w-full bg-[#EAE3D6]">
                   <img
@@ -491,7 +516,7 @@ export default function PublicGuestUploadPage() {
             {/* Main Upload Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Step 1: Two Clear Options — Camera Directly OR Upload from Gallery */}
-              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-6 sm:p-7 shadow-lg">
                 <h2 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   1. Capture or Choose Photos ({files.length})
                 </h2>
@@ -608,7 +633,7 @@ export default function PublicGuestUploadPage() {
               </div>
 
               {/* Step 2: Guest Identity & Blessing */}
-              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm space-y-4">
+              <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-6 sm:p-7 shadow-lg space-y-4">
                 <h2 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   2. {tr("Sign Your Contribution")}
                 </h2>

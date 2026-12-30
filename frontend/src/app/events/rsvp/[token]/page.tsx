@@ -19,6 +19,7 @@ import {
 import { apiRequest } from "@/services/api";
 import { buildVenueNavigationUrl } from "@/lib/ethiopianCalendar";
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
+import { HeritageBackdrop } from "@/components/common/HeritageBackdrop";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -154,16 +155,7 @@ export default function PublicEventRsvpPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#1D150F] text-[#2B2B2B] dark:bg-[#0B0B0D] dark:text-[#F4EDE2]">
-      {/* Crisp Warm Ethiopian Gathering Backdrop with Dark Vignette (non-distracting behind elevated card) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center"
-        style={{ backgroundImage: "url('/assets/images/heritage-coffee.jpeg')" }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#1B140E]/60 via-[#1B140E]/45 to-[#1B140E]/75 dark:from-[#0B0B0D]/70 dark:via-[#0B0B0D]/55 dark:to-[#0B0B0D]/80"
-      />
+      <HeritageBackdrop />
 
       <header className="relative z-10 border-b border-[#EAE3D6]/90 bg-white/85 px-4 py-3.5 backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/85 sm:px-6">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
@@ -188,7 +180,7 @@ export default function PublicEventRsvpPage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-2xl px-4 py-8 sm:py-12">
+      <main className="relative z-10 mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
         {loading ? (
           <div className="rounded-3xl border border-[#EAE3D6] bg-white/95 p-12 text-center shadow-lg backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/95">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />

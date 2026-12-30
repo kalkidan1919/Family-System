@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
+import { HeritageBackdrop } from "@/components/common/HeritageBackdrop";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiRequest } from "@/services/api";
@@ -116,8 +117,11 @@ export default function FirstTimeOnboardingPage() {
 
   if (checkingAuth) {
     return (
-      <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex items-center justify-center">
-        <Loader2 className="w-7 h-7 animate-spin text-[#C18B58]" />
+      <div className="relative min-h-screen overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D] flex items-center justify-center">
+        <HeritageBackdrop />
+        <div className="relative z-10 rounded-2xl bg-white/90 dark:bg-[#141417]/90 p-6 backdrop-blur-md shadow-lg">
+          <Loader2 className="w-7 h-7 animate-spin text-[#C18B58]" />
+        </div>
       </div>
     );
   }
@@ -125,9 +129,10 @@ export default function FirstTimeOnboardingPage() {
   const firstName = (user?.full_name || user?.email || "").split(" ")[0] || tr("Friend");
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#181716] dark:text-[#FAFAFA] flex flex-col">
+    <div className="relative min-h-screen overflow-hidden bg-[#1D150F] text-[#181716] dark:bg-[#0B0B0D] dark:text-[#FAFAFA] flex flex-col">
+      <HeritageBackdrop />
       {/* Top Bar */}
-      <header className="h-16 border-b border-[#EAE3D6] dark:border-[#242429] bg-white/80 dark:bg-[#141417]/80 backdrop-blur-md">
+      <header className="relative z-10 h-16 border-b border-[#EAE3D6]/90 dark:border-[#242429] bg-white/85 dark:bg-[#141417]/85 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <KinKeepLogoMark className="w-9 h-9" />
@@ -148,8 +153,8 @@ export default function FirstTimeOnboardingPage() {
       </header>
 
       {/* Main Centered Onboarding Stage */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-3xl bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#242429] rounded-3xl shadow-[0_24px_64px_rgba(24,23,22,0.08)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)] p-6 sm:p-10">
+      <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
+        <div className="w-full max-w-4xl bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md border border-[#EAE3D6] dark:border-[#242429] rounded-3xl shadow-[0_24px_64px_rgba(24,23,22,0.14)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.6)] p-6 sm:p-10 md:p-11">
           {/* Step Progress Pills */}
           <div className="flex items-center justify-between gap-2 mb-8">
             <div className="flex items-center gap-2">

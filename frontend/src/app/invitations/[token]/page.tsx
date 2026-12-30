@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   Sparkles,
   CheckCircle2,
   AlertCircle,
   Loader2,
+  ArrowLeft,
   ArrowRight,
   GitFork,
   UserPlus,
@@ -21,6 +22,9 @@ import {
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
+import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
+import { HeritageBackdrop } from "@/components/common/HeritageBackdrop";
+import { PreferenceControls } from "@/components/common/PreferenceControls";
 import {
   EMPTY_MEMBER_DOC_DRAFT,
   OptionalMemberDocDraft,
@@ -103,8 +107,44 @@ function splitFullName(fullName: string): { first: string; father: string; grand
 
 function InvitationAcceptanceContent() {
   const { token } = useParams() as { token: string };
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { tr } = useLanguage();
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  };
+
+  const topBar = (
+    <header className="relative z-10 border-b border-[#EAE3D6]/90 bg-white/85 px-4 py-3.5 backdrop-blur-md dark:border-[#242429] dark:bg-[#141417]/85 sm:px-6">
+      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label={tr("Go back")}
+            className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#5A5A5A] transition-colors hover:border-[#C18B58] hover:text-[#2B2B2B] dark:border-[#2D2D34] dark:bg-[#1A1A1F] dark:text-[#D4D4DC] dark:hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 text-[#C18B58]" />
+            <span>{tr("Back")}</span>
+          </button>
+
+          <Link href="/" className="flex items-center gap-2">
+            <KinKeepLogoMark className="h-7 w-7" />
+            <span className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
+              {tr("Adera")}
+            </span>
+          </Link>
+        </div>
+
+        <PreferenceControls compact />
+      </div>
+    </header>
+  );
 
   const urlAction = searchParams.get("action");
 
@@ -317,17 +357,26 @@ function InvitationAcceptanceContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F6F1E9] dark:bg-[#111114] px-4">
-        <Loader2 className="w-8 h-8 animate-spin text-[#C18B58]" />
-        <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading family invitation...")}</p>
+      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+        <HeritageBackdrop />
+        {topBar}
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-10 text-center shadow-lg">
+            <Loader2 className="w-8 h-8 animate-spin text-[#C18B58] mx-auto" />
+            <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading family invitation...")}</p>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!invite) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F6F1E9] dark:bg-[#111114] px-4">
-        <div className="max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
+      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+        <HeritageBackdrop />
+        {topBar}
+        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
+          <div className="max-w-2xl w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 sm:p-10 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <AlertCircle className="w-10 h-10 text-red-500 mx-auto" />
           <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Invitation Unavailable")}
@@ -341,6 +390,7 @@ function InvitationAcceptanceContent() {
           >
             {tr("Visit Adera")}
           </Link>
+          </div>
         </div>
       </div>
     );
@@ -348,8 +398,11 @@ function InvitationAcceptanceContent() {
 
   if (declinedDone || invite.status === "REVOKED") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F6F1E9] dark:bg-[#111114] px-4">
-        <div className="max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
+      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+        <HeritageBackdrop />
+        {topBar}
+        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
+          <div className="max-w-2xl w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 sm:p-10 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <XCircle className="w-10 h-10 text-[#736B5E] mx-auto" />
           <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Invitation Declined")}
@@ -363,6 +416,7 @@ function InvitationAcceptanceContent() {
           >
             {tr("Visit Adera")}
           </Link>
+          </div>
         </div>
       </div>
     );
@@ -370,8 +424,11 @@ function InvitationAcceptanceContent() {
 
   if (invite.status === "ACCEPTED" && !acceptedOutcome) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F6F1E9] dark:bg-[#111114] px-4">
-        <div className="max-w-md w-full rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
+      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+        <HeritageBackdrop />
+        {topBar}
+        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
+          <div className="max-w-2xl w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 sm:p-10 text-center shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
           <h1 className="mt-4 font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Already Accepted")}
@@ -388,6 +445,7 @@ function InvitationAcceptanceContent() {
               {tr("Open Family Tree")}
             </Link>
           </div>
+          </div>
         </div>
       </div>
     );
@@ -396,8 +454,11 @@ function InvitationAcceptanceContent() {
   if (acceptedOutcome) {
     const isMergeSuggested = acceptedOutcome.tree_outcome === "MERGE_SUGGESTED";
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F6F1E9] dark:bg-[#111114] px-4 py-12">
-        <div className="max-w-xl w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 shadow-sm">
+      <div className="relative min-h-screen overflow-hidden flex flex-col bg-[#1D150F] dark:bg-[#0B0B0D]">
+        <HeritageBackdrop />
+        {topBar}
+        <div className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
+          <div className="max-w-2xl w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 sm:p-10 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600">
             <CheckCircle2 className="w-6 h-6" />
           </div>
@@ -452,6 +513,7 @@ function InvitationAcceptanceContent() {
               {tr("Open Workspace Dashboard")}
             </Link>
           </div>
+          </div>
         </div>
       </div>
     );
@@ -462,10 +524,12 @@ function InvitationAcceptanceContent() {
     (user?.email || "").trim().toLowerCase() !== (invite.email || "").trim().toLowerCase();
 
   return (
-    <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#111114] px-4 py-10 md:py-14">
-      <div className="mx-auto max-w-3xl space-y-6">
+    <div className="relative min-h-screen overflow-hidden bg-[#1D150F] dark:bg-[#0B0B0D]">
+      <HeritageBackdrop />
+      {topBar}
+      <div className="relative z-10 mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 md:py-12">
         {/* Header Invitation Summary Card */}
-        <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 md:p-8 shadow-sm">
+        <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-7 md:p-9 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C18B58]/15 px-3 py-1 text-[11px] font-semibold text-[#C18B58]">
@@ -533,7 +597,7 @@ function InvitationAcceptanceContent() {
 
         {/* Step 1: Authentication Gate */}
         {!user ? (
-          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 md:p-8 shadow-sm space-y-5">
+          <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-7 md:p-9 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)] space-y-5">
             <div>
               <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Step 1: Verify Your Account to Continue")}
@@ -592,7 +656,7 @@ function InvitationAcceptanceContent() {
             </div>
           </div>
         ) : emailMismatch ? (
-          <div className="rounded-3xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-[#141417] p-6 md:p-8 shadow-sm space-y-4">
+          <div className="rounded-3xl border border-amber-300 dark:border-amber-800 bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-7 md:p-9 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)] space-y-4">
             <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Switch to the Invited Email Address")}
             </h2>
@@ -616,7 +680,7 @@ function InvitationAcceptanceContent() {
               e.preventDefault();
               submitAcceptance(false);
             }}
-            className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 md:p-8 shadow-sm space-y-6"
+            className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-7 md:p-9 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)] space-y-6"
           >
             <div className="border-b border-[#EAE3D6] dark:border-[#242429] pb-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#C18B58]">
@@ -945,8 +1009,11 @@ export default function InvitationAcceptancePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#F6F1E9] dark:bg-[#111114]">
-          <Loader2 className="w-8 h-8 animate-spin text-[#C18B58]" />
+        <div className="relative min-h-screen overflow-hidden flex items-center justify-center bg-[#1D150F] dark:bg-[#0B0B0D]">
+          <HeritageBackdrop />
+          <div className="relative z-10 rounded-2xl bg-white/90 dark:bg-[#141417]/90 p-6 backdrop-blur-md shadow-lg">
+            <Loader2 className="w-8 h-8 animate-spin text-[#C18B58]" />
+          </div>
         </div>
       }
     >
