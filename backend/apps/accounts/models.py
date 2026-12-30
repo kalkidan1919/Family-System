@@ -5,7 +5,7 @@ from django.utils import timezone
 from apps.common.models import UUIDModel, TimestampedModel
 
 class CustomUserManager(BaseUserManager):
-    """Custom manager for KinKeep users where email is the unique identifier for auth."""
+    """Custom manager for Adera users where email is the unique identifier for auth."""
     def create_user(self, email, password=None, **extra_fields):
         if not email:
             raise ValueError('The Email field must be set')

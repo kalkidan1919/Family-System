@@ -67,7 +67,7 @@ def _build_visitor_knowledge_context() -> Dict[str, Any]:
     ]
 
     return {
-        'platform_name': 'KinKeep',
+        'platform_name': 'Adera (አደራ)',
         'mission': 'Private digital family heritage, multi-generation lineage, oral voice preservation, event QR vaults, and family group chat built for Ethiopian and global diaspora families.',
         'origin_country': 'Ethiopia (Ethiopia is fixed as the family origin country; Ethiopian & Gregorian calendars are synchronized across the platform)',
         'languages_and_themes': 'Full bilingual English and Amharic (አማርኛ) switching everywhere, plus persistent Light and Dark themes.',
@@ -91,7 +91,7 @@ def _build_visitor_knowledge_context() -> Dict[str, Any]:
             'events_and_qr_vault': 'Prevents selecting past event dates, automatically calculates synchronized Ethiopian and Gregorian dates, auto-fills host from creator account, supports real venue location search & navigation, and creates downloadable/printable real QR codes so wedding or reunion guests scan with any phone camera and upload photos directly (/events/upload/<token>) without installing an app.',
             'family_group_chat': 'Telegram-style private Family Circle group chat inside every workspace; the family creator automatically becomes Group Admin and can create/manage groups, add or remove relatives, and share text, photos, voice notes, and documents.',
             'security_and_auth': 'Email OTP registration verification, Google OAuth Sign-In, optional Two-Factor Authentication (TOTP scannable QR + manual key), password reset, strict tenant isolation across workspaces.',
-            'legal_documents': 'Complete bilingual Privacy Policy (/privacy) and Terms of Service (/terms) written to reflect KinKeep real architecture.',
+            'legal_documents': 'Complete bilingual Privacy Policy (/privacy) and Terms of Service (/terms) written to reflect Adera real architecture.',
         },
         'planned_roadmap_preview': {
             'in_workspace_ai_search_helper': 'Planned AI heritage search helper inside member workspaces is marked Coming Soon on the landing roadmap (whereas this Visitor Assistant answers questions live whenever AI keys are enabled).',
@@ -135,11 +135,11 @@ def _format_live_plans_summary(lang: str) -> str:
     if not plans:
         if lang == 'am':
             return (
-                "KinKeep ነጻ እና የሚከፈልባቸው እቅዶችን ያቀርባል፦ Free Heritage (ነጻ), Family Roots, "
+                "አደራ ነጻ እና የሚከፈልባቸው እቅዶችን ያቀርባል፦ Free Heritage (ነጻ), Family Roots, "
                 "Dynasty Legacy, እና Ancestral Archive።"
             )
         return (
-            "KinKeep offers Free Heritage (0 ETB), Family Roots, Dynasty Legacy, and Ancestral Archive "
+            "Adera offers Free Heritage (0 ETB), Family Roots, Dynasty Legacy, and Ancestral Archive "
             "plans scaled by storage and family members."
         )
 
@@ -155,12 +155,12 @@ def _format_live_plans_summary(lang: str) -> str:
 
     if lang == 'am':
         return (
-            "በKinKeep ላይ ያሉ ወቅታዊ የደንበኝነት ምዝገባ እቅዶች እነዚህ ናቸው፦\n"
+            "በአደራ ላይ ያሉ ወቅታዊ የደንበኝነት ምዝገባ እቅዶች እነዚህ ናቸው፦\n"
             + "\n".join(lines)
             + "\n\nበኢትዮጵያ በChapa (Telebirr፣ CBE፣ ካርድ) በቀላሉ መክፈል ይችላሉ።"
         )
     return (
-        "Here are KinKeep's live subscription plans:\n"
+        "Here are Adera's live subscription plans:\n"
         + "\n".join(lines)
         + "\n\nYou can upgrade anytime inside your workspace Billing page using Chapa (Telebirr, CBE, bank cards)."
     )
@@ -189,7 +189,7 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
 
     if not has_feature_intent and (_matches_word(q, greeting_en) or any(w in q for w in greeting_am)):
         reply = (
-            "ሰላም! እንኳን በደህና መጡ! 👋 ዛሬ እንዴት ነዎት? ስለ KinKeep—የቤተሰብ ዛፍ፣ የአዛውንቶች የድምፅ ታሪኮች፣ የQR ዝግጅቶች፣ የቡድን ውይይት ወይም እቅዶች ማንኛውንም ጥያቄ ይጠይቁኝ!"
+            "ሰላም! እንኳን በደህና መጡ! 👋 ዛሬ እንዴት ነዎት? ስለ አደራ—የቤተሰብ ዛፍ፣ የአዛውንቶች የድምፅ ታሪኮች፣ የQR ዝግጅቶች፣ የቡድን ውይይት ወይም እቅዶች ማንኛውንም ጥያቄ ይጠይቁኝ!"
             if lang == 'am'
             else "Selam! Hello! 👋 Great to see you here. How can I help you today? Feel free to ask about our Family Tree, Ethiopian calendar & QR events, Family Group Chat, or pricing—or ask how to get started!"
         )
@@ -202,9 +202,9 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
 
     if not has_feature_intent and (_matches_word(q, ('how are you', 'how r u', 'whats up', "what's up")) or any(w in q for w in ('እንደምን ነህ', 'ደህና ነህ', 'ደህና ነሽ'))):
         reply = (
-            "እግዚአብሔር ይመስገን፣ ደህና ነኝ! 😊 ስለ KinKeep ወይም ስለ ቤተሰብ ቅርስ ስፍራ አጀማመር ምን ልርዳዎ?"
+            "እግዚአብሔር ይመስገን፣ ደህና ነኝ! 😊 ስለ አደራ ወይም ስለ ቤተሰብ ቅርስ ስፍራ አጀማመር ምን ልርዳዎ?"
             if lang == 'am'
-            else "Doing wonderfully, thank you for asking! 😊 What would you like to explore about KinKeep today?"
+            else "Doing wonderfully, thank you for asking! 😊 What would you like to explore about Adera today?"
         )
         return {
             'reply': reply,
@@ -228,9 +228,9 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
 
     if not has_feature_intent and (_matches_word(q, ('bye', 'goodbye', 'see you', 'later')) or any(w in q for w in ('ቻው', 'ደህና ሁን', 'ደህና ሁኚ'))):
         reply = (
-            "መልካም ጊዜ! KinKeepን ለመሞከር ሲዘጋጁ በደስታ እንጠብቅዎታለን። 👋"
+            "መልካም ጊዜ! አደራን ለመሞከር ሲዘጋጁ በደስታ እንጠብቅዎታለን። 👋"
             if lang == 'am'
-            else "Take care! Whenever you're ready to start preserving your family heritage, KinKeep is right here. 👋"
+            else "Take care! Whenever you're ready to start preserving your family heritage, Adera is right here. 👋"
         )
         return {
             'reply': reply,
@@ -241,9 +241,9 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
 
     if not has_feature_intent and (_matches_word(q, ('who are you', 'what are you', 'what can you do', 'help')) or any(w in q for w in ('ማን ነህ', 'ምን ትሠራለህ', 'እገዛ'))):
         reply = (
-            "እኔ የKinKeep መመሪያ ነኝ! ስለ የቤተሰብ ዛፍ፣ የድምፅ ታሪኮች፣ የቡድን ውይይት፣ የQR ዝግጅቶች እና የደንበኝነት እቅዶች ጥያቄዎችዎን እመልሳለሁ።"
+            "እኔ የአደራ መመሪያ ነኝ! ስለ የቤተሰብ ዛፍ፣ የድምፅ ታሪኮች፣ የቡድን ውይይት፣ የQR ዝግጅቶች እና የደንበኝነት እቅዶች ጥያቄዎችዎን እመልሳለሁ።"
             if lang == 'am'
-            else "I'm the KinKeep Guide! I can answer questions about our interactive Family Tree, elder Voice Stories, Family Circle chat, Event QR uploads, privacy, and plans before you sign up."
+            else "I'm the Adera Guide! I can answer questions about our interactive Family Tree, elder Voice Stories, Family Circle chat, Event QR uploads, privacy, and plans before you sign up."
         )
         return {
             'reply': reply,
@@ -265,7 +265,7 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
             "እያንዳንዱ የቤተሰብ ስፍራ እንደ Telegram ያለ የጋራ የቤተሰብ የቡድን ውይይት ('Family Circle') አለው። "
             "ስፍራውን የፈጠረው ሰው በራስ-ሰር የቡድኑ አስተዳዳሪ (Group Admin) ይሆናል፤ አዳዲስ ቡድኖችን መፍጠር፣ ዘመዶችን ማከል ወይም ማስወገድ እና መልዕክቶችን፣ ፎቶዎችን፣ ድምፅ እና ሰነዶችን ማጋራት ይችላል።"
             if lang == 'am'
-            else "Every KinKeep workspace includes a Telegram-style Family Circle group chat! The person who creates the family automatically becomes the Group Admin—able to create/manage groups, add or remove relatives, and share messages, photos, voice notes, and documents in one private group."
+            else "Every Adera workspace includes a Telegram-style Family Circle group chat! The person who creates the family automatically becomes the Group Admin—able to create/manage groups, add or remove relatives, and share messages, photos, voice notes, and documents in one private group."
         )
         return {
             'reply': reply,
@@ -276,9 +276,9 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
 
     if any(k in q for k in ('tree', 'genealogy', 'relative', 'uncle', 'aunt', 'generation', 'kinship', 'document', 'certificate', 'ዛፍ', 'ትውልድ', 'ዘመድ', 'ዝምድና', 'አጎት', 'አክስት')):
         reply = (
-            "የKinKeep የቤተሰብ ዛፍ ያልተገደቡ ትውልዶችን ይደግፋል! ወላጆችን፣ ልጆችን፣ የትዳር አጋሮችን፣ ወንድሞች/እህቶችን፣ አጎቶችን፣ አክስቶችን እና አያቶችን በሁለቱም አቅጣጫ ማገናኘትና ዛፉን ከማንኛውም ሰው አንጻር መመልከት ይችላሉ።"
+            "የአደራ የቤተሰብ ዛፍ ያልተገደቡ ትውልዶችን ይደግፋል! ወላጆችን፣ ልጆችን፣ የትዳር አጋሮችን፣ ወንድሞች/እህቶችን፣ አጎቶችን፣ አክስቶችን እና አያቶችን በሁለቱም አቅጣጫ ማገናኘትና ዛፉን ከማንኛውም ሰው አንጻር መመልከት ይችላሉ።"
             if lang == 'am'
-            else "KinKeep's interactive Family Tree supports unlimited generations with parents, children, spouses, siblings, uncles, aunts, and grandparents. You can shift focus onto any relative to inspect ancestors, descendants, or the full lineage—and optionally attach birth or marriage verification documents."
+            else "Adera's interactive Family Tree supports unlimited generations with parents, children, spouses, siblings, uncles, aunts, and grandparents. You can shift focus onto any relative to inspect ancestors, descendants, or the full lineage—and optionally attach birth or marriage verification documents."
         )
         return {
             'reply': reply,
@@ -289,10 +289,10 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
 
     if any(k in q for k in ('event', 'qr', 'calendar', 'ethiopian', 'wedding', 'rsvp', 'ዝግጅት', 'ቀን መቁጠሪያ', 'ሠርግ', 'ሰርግ')):
         reply = (
-            "በKinKeep ዝግጅቶችን (ሠርግ፣ የመስቀል ስብሰባ፣ ልደት) ሲፈጥሩ የግሪጎሪያን ቀን ሲመርጡ የኢትዮጵያ ቀን በራስ-ሰር ይሰላል። "
+            "በአደራ ዝግጅቶችን (ሠርግ፣ የመስቀል ስብሰባ፣ ልደት) ሲፈጥሩ የግሪጎሪያን ቀን ሲመርጡ የኢትዮጵያ ቀን በራስ-ሰር ይሰላል። "
             "እንግዶች በስልካቸው ካሜራ በመቃኘት ፎቶዎችን በቀጥታ እንዲሰቅሉ የሚታተም እና የሚወርድ እውነተኛ QR ኮድ ያገኛሉ።"
             if lang == 'am'
-            else "KinKeep syncs Gregorian dates automatically with the Ethiopian calendar when creating family events. Each event generates a real, printable and downloadable QR code so relatives and wedding guests can scan and upload photos straight into your family vault without installing an app."
+            else "Adera syncs Gregorian dates automatically with the Ethiopian calendar when creating family events. Each event generates a real, printable and downloadable QR code so relatives and wedding guests can scan and upload photos straight into your family vault without installing an app."
         )
         return {
             'reply': reply,
@@ -303,10 +303,10 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
 
     if any(k in q for k in ('voice', 'audio', 'record', 'story', 'stories', 'heritage', 'memory', 'memories', 'photo', 'ታሪክ', 'ድምፅ', 'ትዝታ', 'ፎቶ')):
         reply = (
-            "የአዛውንቶችን የድምፅ ታሪኮች በቀጥታ በKinKeep ውስጥ መቅረጽ እና በማንኛውም ጊዜ መልሰው ማዳመጥ ይችላሉ። "
+            "የአዛውንቶችን የድምፅ ታሪኮች በቀጥታ በአደራ ውስጥ መቅረጽ እና በማንኛውም ጊዜ መልሰው ማዳመጥ ይችላሉ። "
             "የቅርስ ታሪኮችን ማርትዕ የሚችለው የቤተሰቡ መሥራች ብቻ ሲሆን፣ ፎቶዎችና አልበሞች በግል የቤተሰብ ካዝና ውስጥ በጥንቃቄ ይቀመጣሉ።"
             if lang == 'am'
-            else "You can record elder voice memoirs directly inside KinKeep and play them back anytime across devices. Story editing is restricted to the family creator, while photos and albums stay safely stored inside your family's private vault."
+            else "You can record elder voice memoirs directly inside Adera and play them back anytime across devices. Story editing is restricted to the family creator, while photos and albums stay safely stored inside your family's private vault."
         )
         return {
             'reply': reply,
@@ -317,10 +317,10 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
 
     if any(k in q for k in ('private', 'privacy', 'security', 'safe', 'amharic', 'language', 'dark', 'light', 'start', 'register', 'signup', 'join', 'google', 'otp', '2fa', 'ግላዊ', 'ደህንነት', 'አማርኛ', 'መመዝገብ', 'ጀምር')):
         reply = (
-            "KinKeep ሙሉ በሙሉ አማርኛ እና እንግሊዝኛ፣ እንዲሁም የብርሃን እና የጨለማ ገጽታን ይደግፋል። "
+            "አደራ ሙሉ በሙሉ አማርኛ እና እንግሊዝኛ፣ እንዲሁም የብርሃን እና የጨለማ ገጽታን ይደግፋል። "
             "በኢሜይል OTP ወይም በGoogle መመዝገብ ይችላሉ። ስፍራዎን ሲፈጥሩ በግብዣ ብቻ (Private) ወይም በፍለጋ ተገኝቶ በባለቤት ፍቃድ (Discoverable) እንዲሆን መምረጥ ይችላሉ!"
             if lang == 'am'
-            else "KinKeep supports full English & Amharic switching, Dark & Light modes, Email OTP & Google Sign-In, and Two-Factor Authentication. Workspaces can be Private (invite-only) or Discoverable (where relatives send join requests and private records remain hidden until approved)."
+            else "Adera supports full English & Amharic switching, Dark & Light modes, Email OTP & Google Sign-In, and Two-Factor Authentication. Workspaces can be Private (invite-only) or Discoverable (where relatives send join requests and private records remain hidden until approved)."
         )
         return {
             'reply': reply,
@@ -330,9 +330,9 @@ def _deterministic_visitor_reply(q: str, lang: str) -> Dict[str, Any]:
         }
 
     reply = (
-        "KinKeep ለኢትዮጵያውያን እና ለዲያስፖራ ቤተሰቦች የተሠራ የዲጂታል ቅርስ ስፍራ ነው፦ የቤተሰብ ዛፍ፣ የአዛውንቶች የድምፅ ታሪኮች፣ የጋራ የቤተሰብ የቡድን ውይይት፣ የፎቶ ካዝና እና በኢትዮጵያዊ ቀን መቁጠሪያና QR የተመሳሰሉ ዝግጅቶችን አንድ ላይ ያቀርባል። ስለ እቅዶች፣ ውይይት ወይም አጀማመር ይጠይቁኝ!"
+        "አደራ ለኢትዮጵያውያን እና ለዲያስፖራ ቤተሰቦች የተሠራ የዲጂታል ቅርስ ስፍራ ነው፦ የቤተሰብ ዛፍ፣ የአዛውንቶች የድምፅ ታሪኮች፣ የጋራ የቤተሰብ የቡድን ውይይት፣ የፎቶ ካዝና እና በኢትዮጵያዊ ቀን መቁጠሪያና QR የተመሳሰሉ ዝግጅቶችን አንድ ላይ ያቀርባል። ስለ እቅዶች፣ ውይይት ወይም አጀማመር ይጠይቁኝ!"
         if lang == 'am'
-        else "KinKeep brings together your interactive multi-generation Family Tree, elder Voice Stories, a Telegram-style Family Group Chat, private Photo Vault, and Ethiopian/Gregorian Events with QR guest uploads. Ask me about plans, features, privacy, or how to begin!"
+        else "Adera brings together your interactive multi-generation Family Tree, elder Voice Stories, a Telegram-style Family Group Chat, private Photo Vault, and Ethiopian/Gregorian Events with QR guest uploads. Ask me about plans, features, privacy, or how to begin!"
     )
     return {
         'reply': reply,
@@ -358,9 +358,9 @@ def answer_visitor_question(
 
     if not clean_msg:
         reply = (
-            "ሰላም! እኔ የKinKeep መመሪያ ነኝ። ስለ ቤተሰብ ዛፍ፣ የድምፅ ታሪኮች፣ የቡድን ውይይት፣ ዝግጅቶች/QR፣ እቅዶች እና አጠቃቀም ማንኛውንም ጥያቄ ይጠይቁኝ!"
+            "ሰላም! እኔ የአደራ መመሪያ ነኝ። ስለ ቤተሰብ ዛፍ፣ የድምፅ ታሪኮች፣ የቡድን ውይይት፣ ዝግጅቶች/QR፣ እቅዶች እና አጠቃቀም ማንኛውንም ጥያቄ ይጠይቁኝ!"
             if lang == 'am'
-            else "Selam! I'm the KinKeep Guide. Ask me anything about KinKeep's features, pricing, Family Group Chat, Ethiopian calendar events, or how to get started!"
+            else "Selam! I'm the Adera Guide. Ask me anything about Adera's features, pricing, Family Group Chat, Ethiopian calendar events, or how to get started!"
         )
         return {
             'reply': reply,

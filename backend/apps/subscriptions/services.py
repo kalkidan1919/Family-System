@@ -194,7 +194,7 @@ def _pdf_escape(text: str) -> str:
 def build_invoice_pdf_bytes(invoice) -> bytes:
     """Generates a valid standalone PDF receipt for a family Invoice using built-in Helvetica."""
     lines = [
-        ("KINKEEP DIGITAL HERITAGE ARCHIVE", 14, True),
+        ("ADERA DIGITAL HERITAGE ARCHIVE", 14, True),
         ("OFFICIAL SUBSCRIPTION INVOICE RECEIPT", 11, True),
         ("", 10, False),
         (f"Invoice Number: {invoice.invoice_number}", 10, True),

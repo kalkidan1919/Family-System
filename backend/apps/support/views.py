@@ -19,7 +19,7 @@ from apps.support.chatbot import answer_visitor_question
 
 class VisitorChatbotView(APIView):
     """
-    Public pre-registration KinKeep Guide chatbot endpoint.
+    Public pre-registration Adera Guide chatbot endpoint.
     Uses live database Plan metrics and accurate implemented platform knowledge.
     """
     authentication_classes = []

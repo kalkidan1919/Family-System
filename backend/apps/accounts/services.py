@@ -91,8 +91,8 @@ def generate_totp_secret() -> str:
 
 
 def build_totp_provisioning_uri(user: User, secret: str) -> str:
-    label = quote(f"KinKeep:{user.email}")
-    issuer = quote("KinKeep")
+    label = quote(f"Adera:{user.email}")
+    issuer = quote("Adera")
     return f"otpauth://totp/{label}?secret={secret}&issuer={issuer}&algorithm=SHA1&digits=6&period=30"
 
 
@@ -285,7 +285,7 @@ def _resolve_brevo_sender() -> tuple[str, str]:
     sender_name, sender_email = parseaddr(raw_from)
 
     # Avoid placeholder/Resend-only sender addresses when sending through Brevo
-    if not sender_email or sender_email.endswith('resend.dev') or sender_email in ('your-email@gmail.com', 'no-reply@kinkeep.com'):
+    if not sender_email or sender_email.endswith('resend.dev') or sender_email in ('your-email@gmail.com', 'no-reply@adera.family'):
         fallback_email = (getattr(settings, 'EMAIL_HOST_USER', '') or '').strip()
         if fallback_email:
             sender_email = fallback_email
@@ -295,7 +295,7 @@ def _resolve_brevo_sender() -> tuple[str, str]:
             "Brevo sender email is not configured. Set BREVO_SENDER_EMAIL or DEFAULT_FROM_EMAIL to your verified Brevo sender address."
         )
 
-    return (sender_name or 'KinKeep'), sender_email
+    return (sender_name or 'Adera'), sender_email
 
 
 def _send_via_brevo(api_key: str, to_email: str, subject: str, text_body: str, html_body: str) -> None:
@@ -365,7 +365,7 @@ def _send_via_webhook(
         'subject': subject,
         'body': text_body,
         'htmlBody': html_body,
-        'senderName': 'KinKeep',
+        'senderName': 'Adera (አደራ)',
     }
     webhook_secret = (getattr(settings, 'EMAIL_WEBHOOK_SECRET', '') or '').strip()
     if webhook_secret:
@@ -433,9 +433,9 @@ def _deliver_email(to_email: str, subject: str, text_body: str, html_body: str) 
             try:
                 import resend
                 resend.api_key = resend_api_key
-                from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'KinKeep <onboarding@resend.dev>')
+                from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'Adera <onboarding@resend.dev>')
                 if 'your-email@gmail.com' in from_email:
-                    from_email = 'KinKeep <onboarding@resend.dev>'
+                    from_email = 'Adera <onboarding@resend.dev>'
                 resend.Emails.send({
                     "from": from_email,
                     "to": [to_email],
@@ -467,7 +467,7 @@ def _deliver_email(to_email: str, subject: str, text_body: str, html_body: str) 
     msg = EmailMultiAlternatives(
         subject=subject,
         body=text_body,
-        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'KinKeep <no-reply@kinkeep.com>'),
+        from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'Adera <no-reply@adera.family>'),
         to=[to_email],
     )
     msg.attach_alternative(html_body, "text/html")
@@ -516,23 +516,23 @@ def send_verification_email(user: User, raw_token: str, otp_code: str) -> None:
         f"{frontend_url}/verify-email?token={quote(raw_token)}&email={quote(user.email)}"
     )
 
-    subject = "Verify your KinKeep email address"
+    subject = "Verify your Adera email address"
     text_body = (
         f"Hello {user.full_name},\n\n"
-        f"Welcome to KinKeep! Please verify your email address using the 6-digit verification code below:\n\n"
+        f"Welcome to Adera (አደራ)! Please verify your email address using the 6-digit verification code below:\n\n"
         f"Verification Code: {otp_code}\n\n"
         f"Or open this verification link directly in your browser:\n"
         f"{verification_link}\n\n"
         f"This code and link will expire in {expiry_minutes} minutes.\n"
-        f"If you did not create a KinKeep account, you can safely ignore this email.\n"
+        f"If you did not create a Adera account, you can safely ignore this email.\n"
     )
     safe_name = escape(user.full_name)
     safe_link = escape(verification_link)
     html_body = (
         f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 520px; margin: 0 auto; padding: 24px;\">"
-        f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">Verify your KinKeep email</h2>"
+        f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">Verify your Adera email</h2>"
         f"<p>Hello {safe_name},</p>"
-        f"<p>Welcome to KinKeep. Enter the verification code below to confirm your email address:</p>"
+        f"<p>Welcome to Adera (አደራ). Enter the verification code below to confirm your email address:</p>"
         f"<div style=\"margin: 20px 0; padding: 16px; background: #F6F1E9; border: 1px solid #EAE3D6; "
         f"border-radius: 8px; text-align: center; font-size: 28px; font-weight: bold; letter-spacing: 6px;\">"
         f"{otp_code}"
@@ -555,10 +555,10 @@ def send_password_reset_email(user: User, raw_token: str) -> None:
         f"{frontend_url}/reset-password?token={quote(raw_token)}&email={quote(user.email)}"
     )
 
-    subject = "Reset your KinKeep password"
+    subject = "Reset your Adera password"
     text_body = (
         f"Hello {user.full_name},\n\n"
-        f"We received a request to reset your KinKeep password. Open the link below to choose a new password:\n\n"
+        f"We received a request to reset your Adera password. Open the link below to choose a new password:\n\n"
         f"{reset_link}\n\n"
         f"This link expires in 1 hour.\n"
         f"If you did not request a password reset, you can safely ignore this email.\n"
@@ -567,9 +567,9 @@ def send_password_reset_email(user: User, raw_token: str) -> None:
     safe_link = escape(reset_link)
     html_body = (
         f"<div style=\"font-family: Arial, sans-serif; color: #2B2B2B; max-width: 520px; margin: 0 auto; padding: 24px;\">"
-        f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">Reset your KinKeep password</h2>"
+        f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">Reset your Adera password</h2>"
         f"<p>Hello {safe_name},</p>"
-        f"<p>Click the link below to reset your KinKeep password:</p>"
+        f"<p>Click the link below to reset your Adera password:</p>"
         f"<p style=\"margin: 24px 0;\">"
         f"<a href=\"{safe_link}\" style=\"display: inline-block; padding: 12px 24px; background: #C18B58; "
         f"color: #FFFFFF; text-decoration: none; border-radius: 6px; font-weight: 600;\">Reset Password</a>"
@@ -833,7 +833,7 @@ def authenticate_or_register_google_user(
     user_agent=None,
 ) -> tuple[User, str, str, bool]:
     """
-    Creates a new verified KinKeep account or authenticates an existing account from Google claims.
+    Creates a new verified Adera account or authenticates an existing account from Google claims.
     Returns (user, refresh_token, access_token, is_new_user).
     """
     email = idinfo['email'].strip().lower()

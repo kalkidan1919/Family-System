@@ -2205,7 +2205,7 @@ class PersonAccountLinkActionView(APIView):
                 actor=request.user,
                 category=Notification.Category.TREE,
                 title="Tree Profile Link Verified",
-                description=f"Your KinKeep account is now linked to {link.person.full_name} in {family.name}. You can now use Find My Relationship.",
+                description=f"Your Adera account is now linked to {link.person.full_name} in {family.name}. You can now use Find My Relationship.",
                 action_url=f"/{family.slug}/tree/kinship",
             )
             log_audit_event(

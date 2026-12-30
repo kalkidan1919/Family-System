@@ -35,7 +35,7 @@ def log_audit_event(
     Creates an immutable audit log record for security, administrative oversight, and SOC2 compliance.
     """
     actor_user = None
-    actor_email = 'system@kinkeep.family'
+    actor_email = 'system@adera.family'
 
     if actor and hasattr(actor, 'is_authenticated') and actor.is_authenticated:
         actor_user = actor

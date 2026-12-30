@@ -13,7 +13,7 @@ class UserSupportTicketMessageSerializer(serializers.ModelSerializer):
     def get_sender_name(self, obj):
         if obj.sender:
             return obj.sender.full_name or obj.sender.email
-        return "KinKeep Support"
+        return "Adera Support"
 
     def get_is_staff_reply(self, obj):
         return bool(obj.sender and (obj.sender.is_staff or obj.sender.is_superuser))

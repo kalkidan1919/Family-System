@@ -90,13 +90,13 @@ class ChapaPaymentProvider(BasePaymentProvider):
         payload: Dict[str, Any] = {
             "amount": str(amount),
             "currency": (currency or "ETB").upper(),
-            "email": customer_email or "billing@kinkeep.family",
+            "email": customer_email or "billing@adera.family",
             "first_name": first_name,
             "last_name": last_name,
             "tx_ref": reference,
             "return_url": return_url,
             "customization": {
-                "title": "KinKeep Plan",
+                "title": "Adera Plan",
                 "description": safe_desc[:80],
             },
         }

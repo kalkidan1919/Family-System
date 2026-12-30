@@ -24,7 +24,7 @@ GENERAL_OPERATIONS_KEY = 'general_operations'
 DEFAULT_GENERAL_SETTINGS: Dict[str, Any] = {
     'maintenance_mode': False,
     'maintenance_message': (
-        'KinKeep is currently undergoing scheduled platform maintenance. '
+        'Adera is currently undergoing scheduled platform maintenance. '
         'Family archives are safe and access will resume shortly.'
     ),
     'allow_registrations': True,
@@ -60,7 +60,7 @@ def is_registration_allowed() -> bool:
 
 
 def dispatch_notice_email(recipient_email: str, subject: str, message: str) -> Tuple[bool, str]:
-    """Best-effort official notice email dispatch via configured KinKeep HTTPS/SMTP email delivery."""
+    """Best-effort official notice email dispatch via configured Adera HTTPS/SMTP email delivery."""
     try:
         html_body = f"<p style='font-family:sans-serif;line-height:1.6'>{escape(message).replace(chr(10), '<br/>')}</p>"
         _deliver_email(recipient_email, subject, message, html_body)
@@ -286,7 +286,7 @@ def reconcile_payment_transaction(
                         billing_period_end=period_end,
                         line_items=[
                             {
-                                "description": f"KinKeep {tx.plan.name} ({tx.plan.billing_interval}) — {tx.provider}",
+                                "description": f"Adera {tx.plan.name} ({tx.plan.billing_interval}) — {tx.provider}",
                                 "amount": str(tx.amount),
                                 "currency": tx.currency or 'ETB',
                             }

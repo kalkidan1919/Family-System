@@ -50,7 +50,7 @@ class TelebirrPaymentProvider(BasePaymentProvider):
                     "trans_currency": currency or "ETB",
                     "notify_url": callback_url,
                     "redirect_url": return_url,
-                    "title": f"KinKeep Subscription {reference}",
+                    "title": f"Adera Subscription {reference}",
                 }
                 req = urllib.request.Request(
                     f"{self.base_url}/payment/v1/merchant/preOrder",

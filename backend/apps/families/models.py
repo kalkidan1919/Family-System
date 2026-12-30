@@ -7,7 +7,7 @@ from apps.accounts.models import User
 
 class Family(UUIDModel, TimestampedModel):
     """
-    Fundamental multi-tenant boundary for KinKeep.
+    Fundamental multi-tenant boundary for Adera.
     All genealogy records, stories, timeline events, events, and memories are scoped by family_id.
     """
     class FamilyStatus(models.TextChoices):

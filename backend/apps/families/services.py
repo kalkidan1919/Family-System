@@ -206,7 +206,7 @@ def send_family_invitation_email(
     kinship: str = '',
     personal_message: str = '',
 ) -> None:
-    """Sends a real family workspace invitation email with Accept, Decline, and Visit KinKeep links."""
+    """Sends a real family workspace invitation email with Accept, Decline, and Visit Adera (አደራ) links."""
     frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
     encoded_token = quote(raw_token)
     invitation_link = f"{frontend_url}/invitations/{encoded_token}"
@@ -226,7 +226,7 @@ def send_family_invitation_email(
     )
 
     greeting_name = effective_name or "there"
-    subject = f"{inviter_name} invited you to join {family_name} on KinKeep"
+    subject = f"{inviter_name} invited you to join {family_name} on Adera"
 
     kinship_display = ''
     if effective_kinship:
@@ -245,13 +245,13 @@ def send_family_invitation_email(
 
     text_body = (
         f"Hello {greeting_name},\n\n"
-        f"{inviter_name} has invited you to join the \"{family_name}\" family space on KinKeep as {role_name}.\n\n"
+        f"{inviter_name} has invited you to join the \"{family_name}\" family space on Adera as {role_name}.\n\n"
         f"{extra_text}"
         f"Accept Invitation (registers or signs you in, then opens your relative profile form):\n"
         f"{accept_link}\n\n"
         f"Decline Invitation:\n"
         f"{decline_link}\n\n"
-        f"Visit KinKeep Website:\n"
+        f"Visit Adera (አደራ) Website:\n"
         f"{frontend_url}\n\n"
         f"Or review the full invitation link: {invitation_link}\n"
         f"This invitation expires in 7 days.\n"
@@ -279,7 +279,7 @@ def send_family_invitation_email(
         f"<h2 style=\"margin-top: 0; color: #2B2B2B;\">You're invited to {safe_family}</h2>"
         f"<p>Hello {safe_greeting},</p>"
         f"<p><strong>{safe_inviter}</strong> has invited you to join the <strong>{safe_family}</strong> "
-        f"family workspace on KinKeep with the role <strong>{safe_role}</strong>.</p>"
+        f"family workspace on Adera with the role <strong>{safe_role}</strong>.</p>"
         f"{kinship_html}"
         f"{note_html}"
         f"<div style=\"margin: 24px 0;\">"
@@ -288,7 +288,7 @@ def send_family_invitation_email(
         f"<a href=\"{safe_decline}\" style=\"display: inline-block; padding: 11px 18px; border: 1px solid #D5C9B8; "
         f"color: #7A3E3E; text-decoration: none; border-radius: 6px; font-weight: 600; margin-right: 10px;\">Decline</a>"
         f"<a href=\"{safe_home}\" style=\"display: inline-block; padding: 11px 18px; background: #F6F1E9; "
-        f"color: #2B2B2B; text-decoration: none; border-radius: 6px; font-weight: 600;\">Visit KinKeep</a>"
+        f"color: #2B2B2B; text-decoration: none; border-radius: 6px; font-weight: 600;\">Visit Adera (አደራ)</a>"
         f"</div>"
         f"<p style=\"font-size: 12px; color: #7A7A7A;\">Invitation link: <a href=\"{safe_link}\" style=\"color: #C18B58;\">{safe_link}</a></p>"
         f"<p style=\"font-size: 12px; color: #7A7A7A;\">This invitation expires in 7 days.</p>"
@@ -308,7 +308,7 @@ def send_invitation_sms(invitation: FamilyInvitation, raw_token: str = '') -> di
     invitee_name = (invitation.invitee_name or '').strip() or "there"
     sms_text = (
         f"Selam {invitee_name}, {inviter_name} invited you to join the \"{invitation.family.name}\" "
-        f"family workspace on KinKeep. Please check your email ({invitation.email}) to review and accept the invitation."
+        f"family workspace on Adera. Please check your email ({invitation.email}) to review and accept the invitation."
     )
     if not phone:
         return {"sent": False, "channel": "none", "sms_text": sms_text}
@@ -323,7 +323,7 @@ def send_invitation_sms(invitation: FamilyInvitation, raw_token: str = '') -> di
                 json={
                     "to": phone,
                     "message": sms_text,
-                    "sender": os.getenv('AFROMESSAGE_SENDER_ID', 'KinKeep'),
+                    "sender": os.getenv('AFROMESSAGE_SENDER_ID', 'Adera'),
                 },
                 timeout=6,
             )

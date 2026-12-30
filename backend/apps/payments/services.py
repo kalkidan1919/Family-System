@@ -25,7 +25,7 @@ def _append_query_params(url: str, extra: Dict[str, str]) -> str:
 
 
 def _sanitize_return_url(raw_return_url: str, default_url: str) -> str:
-    """Restricts checkout return_url strictly to KinKeep's own allowed frontend origins (prevents open redirects)."""
+    """Restricts checkout return_url strictly to Adera's own allowed frontend origins (prevents open redirects)."""
     val = (raw_return_url or '').strip()
     if not val:
         return default_url
@@ -119,7 +119,7 @@ def initiate_subscription_checkout(
         )
 
         provider = get_payment_provider(provider_name)
-        customer_email = user.email if user and hasattr(user, 'email') else "billing@kinkeep.family"
+        customer_email = user.email if user and hasattr(user, 'email') else "billing@adera.family"
         customer_name = getattr(user, 'full_name', 'Family Subscriber')
 
         init_result = provider.initialize_transaction(

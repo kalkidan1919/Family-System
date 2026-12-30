@@ -22,7 +22,7 @@ def is_payment_sandbox_mode() -> bool:
 
 class BasePaymentProvider(ABC):
     """
-    Abstract interface for all KinKeep payment gateways (Telebirr, Chapa, Stripe, Bank Transfer).
+    Abstract interface for all Adera payment gateways (Telebirr, Chapa, Stripe, Bank Transfer).
     """
 
     @abstractmethod

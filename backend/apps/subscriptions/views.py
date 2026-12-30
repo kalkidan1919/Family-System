@@ -185,7 +185,7 @@ class InvoiceReceiptPdfView(APIView):
 
         pdf_bytes = build_invoice_pdf_bytes(invoice)
         response = HttpResponse(pdf_bytes, content_type='application/pdf')
-        response['Content-Disposition'] = f'attachment; filename="KinKeep-{invoice.invoice_number}.pdf"'
+        response['Content-Disposition'] = f'attachment; filename="Adera-{invoice.invoice_number}.pdf"'
         return response
 
 
@@ -200,5 +200,5 @@ class FamilyArchiveExportView(APIView):
 
         zip_bytes = build_family_archive_zip(family)
         response = HttpResponse(zip_bytes, content_type='application/zip')
-        response['Content-Disposition'] = f'attachment; filename="kinkeep-{family.slug}-archive.zip"'
+        response['Content-Disposition'] = f'attachment; filename="adera-{family.slug}-archive.zip"'
         return response

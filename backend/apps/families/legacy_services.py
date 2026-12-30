@@ -800,7 +800,7 @@ def platform_admin_review_succession_request(
             category=Notification.Category.LEGACY_SUCCESSION,
             title="Succession Continuity Request Declined",
             description=(
-                f"A KinKeep Platform Administrator declined the {req.get_reason_display()} continuity claim "
+                f"A Adera Platform Administrator declined the {req.get_reason_display()} continuity claim "
                 f"for {req.family.name}."
                 + (f" Note: {req.review_decision_note}" if req.review_decision_note else "")
             ),

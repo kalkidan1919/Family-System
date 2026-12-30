@@ -47,7 +47,7 @@ def _validate_ethiopia_country(value: str) -> str:
     if not cleaned or cleaned.lower() in ('ethiopia', 'et', 'eth'):
         return 'Ethiopia'
     raise serializers.ValidationError(
-        "KinKeep is currently built for Ethiopia. Country of origin is fixed to Ethiopia."
+        "Adera is currently built for Ethiopia. Country of origin is fixed to Ethiopia."
     )
 
 
