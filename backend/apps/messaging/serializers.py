@@ -4,6 +4,16 @@ from apps.media_storage.object_store import sign_media_url
 from apps.messaging.models import FamilyChatGroup, FamilyChatMember, FamilyChatMessage
 
 
+def user_avatar_url(user) -> str:
+    if not user:
+        return ''
+    profile = getattr(user, 'profile', None)
+    if profile and getattr(profile, 'avatar_filename', ''):
+        ts = int(profile.updated_at.timestamp()) if getattr(profile, 'updated_at', None) else 0
+        return f"/api/v1/auth/avatar/{user.id}/?v={ts}"
+    return ''
+
+
 class FamilyChatMemberSerializer(serializers.ModelSerializer):
     user_id = serializers.UUIDField(source='user.id', read_only=True)
     full_name = serializers.CharField(source='user.full_name', read_only=True)
@@ -25,7 +35,7 @@ class FamilyChatMemberSerializer(serializers.ModelSerializer):
         ]
 
     def get_avatar_url(self, obj):
-        return ''
+        return user_avatar_url(obj.user)
 
     def get_family_role(self, obj):
         fam_map = self.context.get('family_role_map')
@@ -108,6 +118,7 @@ class FamilyChatMessageSerializer(serializers.ModelSerializer):
 
 
 class FamilyChatGroupSerializer(serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
     my_role = serializers.SerializerMethodField()
     is_group_admin = serializers.SerializerMethodField()
@@ -116,6 +127,11 @@ class FamilyChatGroupSerializer(serializers.ModelSerializer):
     member_count = serializers.SerializerMethodField()
     unread_count = serializers.SerializerMethodField()
     last_message = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
+    is_pinned = serializers.SerializerMethodField()
+    is_muted = serializers.SerializerMethodField()
+    is_archived = serializers.SerializerMethodField()
+    other_user = serializers.SerializerMethodField()
 
     class Meta:
         model = FamilyChatGroup
@@ -125,18 +141,88 @@ class FamilyChatGroupSerializer(serializers.ModelSerializer):
             'description',
             'visibility',
             'is_default',
+            'is_direct',
+            'avatar_url',
             'created_by_id',
             'created_by_name',
             'my_role',
             'is_group_admin',
             'is_joined',
             'can_add_members',
+            'is_pinned',
+            'is_muted',
+            'is_archived',
+            'other_user',
             'member_count',
             'unread_count',
             'last_message',
             'created_at',
             'updated_at',
         ]
+
+    def _other_dm_member(self, obj):
+        if not obj.is_direct:
+            return None
+        dm_map = self.context.get('dm_other_map') or {}
+        if str(obj.id) in dm_map:
+            return dm_map[str(obj.id)]
+        request = self.context.get('request')
+        uid = getattr(getattr(request, 'user', None), 'id', None) if request else None
+        qs = obj.members.select_related('user', 'user__profile').all()
+        for m in qs:
+            if uid and m.user_id != uid:
+                return m
+        return qs[0] if qs else None
+
+    def get_other_user(self, obj):
+        m = self._other_dm_member(obj)
+        if not m or not m.user:
+            return None
+        fam_map = self.context.get('family_role_map') or {}
+        role_name = fam_map.get(str(m.user_id), '')
+        if not role_name:
+            fm = FamilyMembership.objects.filter(
+                family=obj.family,
+                user=m.user,
+                status=FamilyMembership.MembershipStatus.ACTIVE,
+            ).select_related('role').first()
+            role_name = fm.role.name if fm else ''
+        return {
+            'user_id': str(m.user_id),
+            'full_name': m.user.full_name or m.user.email,
+            'email': m.user.email,
+            'avatar_url': user_avatar_url(m.user),
+            'family_role': role_name,
+        }
+
+    def get_name(self, obj):
+        if obj.is_direct:
+            other = self.get_other_user(obj)
+            if other and other.get('full_name'):
+                return other['full_name']
+        return obj.name
+
+    def get_avatar_url(self, obj):
+        if obj.is_direct:
+            other = self.get_other_user(obj)
+            return (other or {}).get('avatar_url') or ''
+        if obj.avatar_media_id:
+            family = self.context.get('family') or obj.family
+            raw = f"/api/v1/families/by-slug/{family.slug}/chat/groups/{obj.id}/media/avatar/"
+            return sign_media_url(raw)
+        return ''
+
+    def get_is_pinned(self, obj):
+        m = self._my_membership(obj)
+        return bool(m and m.is_pinned)
+
+    def get_is_muted(self, obj):
+        m = self._my_membership(obj)
+        return bool(m and m.is_muted)
+
+    def get_is_archived(self, obj):
+        m = self._my_membership(obj)
+        return bool(m and m.is_archived)
 
     def get_created_by_name(self, obj):
         return (obj.created_by.full_name or obj.created_by.email) if obj.created_by else ''

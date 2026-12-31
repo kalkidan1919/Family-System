@@ -94,6 +94,7 @@ def create_family_chat_group(
     description: str = '',
     visibility: str = FamilyChatGroup.Visibility.PUBLIC,
     initial_user_ids=None,
+    avatar_media=None,
 ) -> FamilyChatGroup:
     vis = str(visibility or FamilyChatGroup.Visibility.PUBLIC).upper()
     if vis not in (FamilyChatGroup.Visibility.PUBLIC, FamilyChatGroup.Visibility.PRIVATE):
@@ -104,6 +105,8 @@ def create_family_chat_group(
         description=(description or '').strip(),
         visibility=vis,
         is_default=False,
+        is_direct=False,
+        avatar_media=avatar_media,
         created_by=creator,
     )
     FamilyChatMember.objects.create(
@@ -129,4 +132,54 @@ def create_family_chat_group(
                         'added_by': creator,
                     },
                 )
+    return group
+
+
+@transaction.atomic
+def get_or_create_direct_chat_group(family: Family, user_a, user_b) -> FamilyChatGroup:
+    """Finds or creates the canonical 1-on-1 private Direct Message thread between two family members."""
+    pair = sorted([str(user_a.id), str(user_b.id)])
+    pair_key = f"{pair[0]}:{pair[1]}"
+    existing = (
+        FamilyChatGroup.objects.filter(
+            family=family,
+            is_direct=True,
+            dm_pair_key=pair_key,
+            is_active=True,
+        )
+        .select_related('created_by', 'avatar_media')
+        .first()
+    )
+    if existing:
+        for u in (user_a, user_b):
+            FamilyChatMember.objects.get_or_create(
+                group=existing,
+                user=u,
+                defaults={'role': FamilyChatMember.MemberRole.MEMBER, 'added_by': user_a},
+            )
+        return existing
+
+    group = FamilyChatGroup.objects.create(
+        family=family,
+        name=f"{user_a.full_name or user_a.email} · {user_b.full_name or user_b.email}"[:120],
+        description='',
+        visibility=FamilyChatGroup.Visibility.PRIVATE,
+        is_default=False,
+        is_direct=True,
+        dm_pair_key=pair_key,
+        created_by=user_a,
+    )
+    FamilyChatMember.objects.create(
+        group=group,
+        user=user_a,
+        role=FamilyChatMember.MemberRole.MEMBER,
+        added_by=user_a,
+    )
+    if user_b.id != user_a.id:
+        FamilyChatMember.objects.create(
+            group=group,
+            user=user_b,
+            role=FamilyChatMember.MemberRole.MEMBER,
+            added_by=user_a,
+        )
     return group

@@ -220,3 +220,76 @@ class FamilyMessagingTests(APITestCase):
             f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{group_id}/messages/{msg_id}/'
         )
         self.assertEqual(del_res.status_code, status.HTTP_200_OK)
+
+    def test_direct_messages_preferences_mark_read_and_group_avatar(self):
+        # Owner starts a direct message with relative
+        self.client.force_authenticate(user=self.owner)
+        dm1 = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/direct/',
+            {'user_id': str(self.relative.id)},
+            format='json',
+        )
+        self.assertEqual(dm1.status_code, status.HTTP_200_OK)
+        self.assertTrue(dm1.data['data']['is_direct'])
+        dm_id = dm1.data['data']['id']
+
+        # Relative opening DM returns the same canonical thread
+        self.client.force_authenticate(user=self.relative)
+        dm2 = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/direct/',
+            {'user_id': str(self.owner.id)},
+            format='json',
+        )
+        self.assertEqual(dm2.status_code, status.HTTP_200_OK)
+        self.assertEqual(dm2.data['data']['id'], dm_id)
+
+        # Cannot DM self or non-family outsider
+        self_dm = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/direct/',
+            {'user_id': str(self.relative.id)},
+            format='json',
+        )
+        self.assertEqual(self_dm.status_code, status.HTTP_400_BAD_REQUEST)
+        outsider_dm = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/direct/',
+            {'user_id': str(self.outsider.id)},
+            format='json',
+        )
+        self.assertEqual(outsider_dm.status_code, status.HTTP_404_NOT_FOUND)
+
+        # Pin, mute, archive preference toggles on DM
+        pref_res = self.client.patch(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{dm_id}/preferences/',
+            {'is_pinned': True, 'is_muted': True, 'is_archived': True},
+            format='json',
+        )
+        self.assertEqual(pref_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(pref_res.data['data']['is_pinned'])
+        self.assertTrue(pref_res.data['data']['is_muted'])
+        self.assertTrue(pref_res.data['data']['is_archived'])
+
+        # Group avatar upload on create + serve endpoint
+        self.client.force_authenticate(user=self.owner)
+        png_bytes = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
+        avatar_file = SimpleUploadedFile('circle.png', png_bytes, content_type='image/png')
+        grp_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/',
+            {'name': 'Recipes & Traditions', 'visibility': 'PUBLIC', 'avatar': avatar_file},
+            format='multipart',
+        )
+        self.assertEqual(grp_res.status_code, status.HTTP_201_CREATED)
+        self.assertIn('?sig=', grp_res.data['data']['avatar_url'])
+        new_grp_id = grp_res.data['data']['id']
+
+        av_res = self.client.get(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{new_grp_id}/media/avatar/'
+        )
+        self.assertEqual(av_res.status_code, status.HTTP_200_OK)
+
+        # Mark all read returns 200
+        mark_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/mark-read-all/',
+            {},
+            format='json',
+        )
+        self.assertEqual(mark_res.status_code, status.HTTP_200_OK)

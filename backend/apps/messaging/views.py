@@ -1,3 +1,4 @@
+import json
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
@@ -22,17 +23,26 @@ from apps.media_storage.object_store import (
 )
 from apps.media_storage.services import (
     delete_media_asset_and_file,
+    inspect_uploaded_binary,
     save_uploaded_media_file,
 )
+
+
+def _save_group_avatar_asset(family: Family, file_obj, user) -> MediaAsset:
+    """Validates an uploaded group avatar is a real image binary before saving to object storage."""
+    inspect_uploaded_binary(file_obj, allowed_categories=(MediaAsset.MediaType.IMAGE,))
+    return save_uploaded_media_file(family=family, file_obj=file_obj, user=user)
 from apps.messaging.models import FamilyChatGroup, FamilyChatMember, FamilyChatMessage
 from apps.messaging.serializers import (
     FamilyChatGroupSerializer,
     FamilyChatMemberSerializer,
     FamilyChatMessageSerializer,
+    user_avatar_url,
 )
 from apps.messaging.services import (
     create_family_chat_group,
     ensure_default_family_chat_group,
+    get_or_create_direct_chat_group,
     is_group_admin_user,
 )
 
@@ -61,13 +71,13 @@ def _build_family_roster_payload(family: Family) -> list[dict]:
     memberships = FamilyMembership.objects.filter(
         family=family,
         status=FamilyMembership.MembershipStatus.ACTIVE,
-    ).select_related('user', 'role').order_by('joined_at')
+    ).select_related('user', 'user__profile', 'role').order_by('joined_at')
     return [
         {
             'user_id': str(m.user_id),
             'full_name': m.user.full_name or m.user.email,
             'email': m.user.email,
-            'avatar_url': '',
+            'avatar_url': user_avatar_url(m.user),
             'family_role': m.role.name,
             'family_role_code': m.role.code,
         }
@@ -75,12 +85,67 @@ def _build_family_roster_payload(family: Family) -> list[dict]:
     ]
 
 
+def _build_family_role_map(family: Family) -> dict[str, str]:
+    return {
+        str(m.user_id): m.role.name
+        for m in FamilyMembership.objects.filter(
+            family=family,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        ).select_related('role')
+    }
+
+
+def _build_dm_other_map(groups, current_user_id) -> dict[str, FamilyChatMember]:
+    dm_ids = [g.id for g in groups if g.is_direct]
+    if not dm_ids:
+        return {}
+    dm_members = (
+        FamilyChatMember.objects.filter(group_id__in=dm_ids)
+        .select_related('user', 'user__profile')
+        .all()
+    )
+    out: dict[str, FamilyChatMember] = {}
+    for m in dm_members:
+        gid = str(m.group_id)
+        if m.user_id != current_user_id:
+            out[gid] = m
+        elif gid not in out:
+            out[gid] = m
+    return out
+
+
+def _parse_member_ids(request_data) -> list[str]:
+    if hasattr(request_data, 'getlist'):
+        raw_list = request_data.getlist('member_ids')
+        if len(raw_list) == 1 and isinstance(raw_list[0], str) and raw_list[0].strip().startswith('['):
+            try:
+                parsed = json.loads(raw_list[0])
+                if isinstance(parsed, list):
+                    return [str(x) for x in parsed if x]
+            except ValueError:
+                pass
+        if raw_list:
+            return [str(x) for x in raw_list if x]
+    raw = request_data.get('member_ids') or []
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return [str(x) for x in parsed if x]
+        except ValueError:
+            return [x.strip() for x in raw.split(',') if x.strip()]
+    if isinstance(raw, list):
+        return [str(x) for x in raw if x]
+    return []
+
+
 class ChatGroupListCreateView(APIView):
     permission_classes = [IsFamilyMember]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, id=None, slug=None):
         """
-        Lists common/custom family chat groups the caller belongs to plus any discoverable PUBLIC groups
+        Lists common/custom family chat groups & DMs the caller belongs to plus any discoverable PUBLIC groups
         in the family workspace. Everyone in the family can create groups.
         """
         family = request.family
@@ -90,7 +155,7 @@ class ChatGroupListCreateView(APIView):
             group__family=family,
             group__is_active=True,
             user=request.user,
-        ).select_related('group', 'group__created_by')
+        ).select_related('group', 'group__created_by', 'group__avatar_media')
 
         my_member_map = {str(m.group_id): m for m in my_memberships}
         groups = [m.group for m in my_memberships]
@@ -98,17 +163,33 @@ class ChatGroupListCreateView(APIView):
         public_unjoined = FamilyChatGroup.objects.filter(
             family=family,
             is_active=True,
+            is_direct=False,
             visibility=FamilyChatGroup.Visibility.PUBLIC,
-        ).exclude(id__in=[g.id for g in groups]).select_related('created_by')
+        ).exclude(id__in=[g.id for g in groups]).select_related('created_by', 'avatar_media')
         groups.extend(list(public_unjoined))
-        groups.sort(key=lambda g: (not g.is_default, str(g.id) not in my_member_map, g.created_at))
+        groups.sort(
+            key=lambda g: (
+                not bool(getattr(my_member_map.get(str(g.id)), 'is_pinned', False)),
+                not g.is_default,
+                str(g.id) not in my_member_map,
+                -(g.updated_at.timestamp() if g.updated_at else 0),
+            )
+        )
 
         can_create_group = True
+        role_map = _build_family_role_map(family)
+        dm_other_map = _build_dm_other_map(groups, request.user.id)
 
         serializer = FamilyChatGroupSerializer(
             groups,
             many=True,
-            context={'request': request, 'my_member_map': my_member_map},
+            context={
+                'request': request,
+                'family': family,
+                'my_member_map': my_member_map,
+                'family_role_map': role_map,
+                'dm_other_map': dm_other_map,
+            },
         )
         return success_response(
             data={
@@ -140,9 +221,19 @@ class ChatGroupListCreateView(APIView):
         if visibility not in (FamilyChatGroup.Visibility.PUBLIC, FamilyChatGroup.Visibility.PRIVATE):
             visibility = FamilyChatGroup.Visibility.PUBLIC
 
-        member_ids = request.data.get('member_ids') or []
-        if not isinstance(member_ids, list):
-            member_ids = []
+        member_ids = _parse_member_ids(request.data)
+        avatar_file = request.FILES.get('avatar') or request.FILES.get('image')
+        avatar_asset = None
+        if avatar_file:
+            try:
+                avatar_asset = _save_group_avatar_asset(family, avatar_file, request.user)
+            except ValueError as exc:
+                err_msg = str(exc)
+                err_code = "STORAGE_QUOTA_EXCEEDED" if "quota exceeded" in err_msg.lower() else "VALIDATION_ERROR"
+                return Response(
+                    {"success": False, "error": {"code": err_code, "message": err_msg}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         group = create_family_chat_group(
             family=family,
@@ -151,12 +242,13 @@ class ChatGroupListCreateView(APIView):
             description=description,
             visibility=visibility,
             initial_user_ids=member_ids,
+            avatar_media=avatar_asset,
         )
         my_m = _get_group_membership(group, request.user)
         return success_response(
             data=FamilyChatGroupSerializer(
                 group,
-                context={'request': request, 'my_member_map': {str(group.id): my_m}},
+                context={'request': request, 'family': family, 'my_member_map': {str(group.id): my_m}},
             ).data,
             message=f"Group '{group.name}' created.",
             status_code=status.HTTP_201_CREATED,
@@ -165,6 +257,7 @@ class ChatGroupListCreateView(APIView):
 
 class ChatGroupDetailView(APIView):
     permission_classes = [IsFamilyMember]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, group_id, id=None, slug=None):
         group = _get_active_family_group(request.family, group_id)
@@ -180,19 +273,20 @@ class ChatGroupDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        role_map = {
-            str(m.user_id): m.role.name
-            for m in FamilyMembership.objects.filter(
-                family=request.family,
-                status=FamilyMembership.MembershipStatus.ACTIVE,
-            ).select_related('role')
-        }
-        members_qs = group.members.select_related('user').all()
+        role_map = _build_family_role_map(request.family)
+        members_qs = group.members.select_related('user', 'user__profile').all()
+        dm_other_map = _build_dm_other_map([group], request.user.id)
         return success_response(
             data={
                 'group': FamilyChatGroupSerializer(
                     group,
-                    context={'request': request, 'my_member_map': {str(group.id): my_m}},
+                    context={
+                        'request': request,
+                        'family': request.family,
+                        'my_member_map': {str(group.id): my_m},
+                        'family_role_map': role_map,
+                        'dm_other_map': dm_other_map,
+                    },
                 ).data,
                 'members': FamilyChatMemberSerializer(
                     members_qs,
@@ -208,6 +302,11 @@ class ChatGroupDetailView(APIView):
             return Response(
                 {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+        if group.is_direct:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Direct message conversations do not have editable group settings."}},
+                status=status.HTTP_400_BAD_REQUEST,
             )
         if not _can_admin_group(group, request.family_membership, request.user):
             return Response(
@@ -236,14 +335,36 @@ class ChatGroupDetailView(APIView):
                 group.visibility = vis
                 update_fields.append('visibility')
 
+        avatar_file = request.FILES.get('avatar') or request.FILES.get('image')
+        remove_avatar = str(request.data.get('remove_avatar') or '').lower() in ('1', 'true', 'yes')
+        old_avatar = group.avatar_media if (avatar_file or remove_avatar) else None
+
+        if avatar_file:
+            try:
+                new_avatar = _save_group_avatar_asset(request.family, avatar_file, request.user)
+            except ValueError as exc:
+                err_msg = str(exc)
+                err_code = "STORAGE_QUOTA_EXCEEDED" if "quota exceeded" in err_msg.lower() else "VALIDATION_ERROR"
+                return Response(
+                    {"success": False, "error": {"code": err_code, "message": err_msg}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            group.avatar_media = new_avatar
+            update_fields.append('avatar_media')
+        elif remove_avatar and group.avatar_media_id:
+            group.avatar_media = None
+            update_fields.append('avatar_media')
+
         if update_fields:
             group.save(update_fields=update_fields + ['updated_at'])
+            if old_avatar and old_avatar.id != group.avatar_media_id:
+                delete_media_asset_and_file(old_avatar)
 
         my_m = _get_group_membership(group, request.user)
         return success_response(
             data=FamilyChatGroupSerializer(
                 group,
-                context={'request': request, 'my_member_map': {str(group.id): my_m} if my_m else {}},
+                context={'request': request, 'family': request.family, 'my_member_map': {str(group.id): my_m} if my_m else {}},
             ).data,
             message="Group updated.",
         )
@@ -260,9 +381,9 @@ class ChatGroupDetailView(APIView):
                 {"success": False, "error": {"code": "FORBIDDEN", "message": "Only a Group Admin can delete this group."}},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        if group.is_default:
+        if group.is_default or group.is_direct:
             return Response(
-                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "The default Family Circle group cannot be deleted."}},
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "This conversation cannot be deleted."}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         group.is_active = False
@@ -483,6 +604,7 @@ class ChatMessageListCreateView(APIView):
         messages_list = list(qs.order_by('-created_at')[:120])
         messages_list.reverse()
 
+        prev_read_iso = my_m.last_read_at.isoformat() if my_m.last_read_at else None
         my_m.last_read_at = timezone.now()
         my_m.save(update_fields=['last_read_at'])
 
@@ -495,7 +617,15 @@ class ChatMessageListCreateView(APIView):
             many=True,
             context={'request': request, 'family': request.family, 'chat_role_map': chat_role_map},
         )
-        return success_response(data=serializer.data)
+        return Response(
+            {
+                "success": True,
+                "message": "Operation completed successfully.",
+                "data": serializer.data,
+                "meta": {"previous_last_read_at": prev_read_iso},
+            },
+            status=status.HTTP_200_OK,
+        )
 
     def post(self, request, group_id, id=None, slug=None):
         """Sends a text message and/or attachment into the group chat."""
@@ -823,6 +953,141 @@ class ChatMediaServeView(APIView):
         return open_storage_response(
             asset.storage_key,
             content_type=asset.mime_type or 'application/octet-stream',
+            range_header=request.headers.get('Range'),
+            is_private=True,
+            bucket_name=asset.storage_bucket if asset.storage_bucket != 'local-media-vault' else None,
+        )
+
+
+class ChatDirectMessageStartView(APIView):
+    """Starts or resumes a 1-on-1 private Direct Message conversation with another workspace relative."""
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, id=None, slug=None):
+        user_id = request.data.get('user_id')
+        if not user_id:
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "user_id is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if str(user_id) == str(request.user.id):
+            return Response(
+                {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Select another family member to message."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        target_membership = FamilyMembership.objects.filter(
+            family=request.family,
+            user_id=user_id,
+            status=FamilyMembership.MembershipStatus.ACTIVE,
+        ).select_related('user', 'user__profile', 'role').first()
+        if not target_membership:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "User is not an active member of this family workspace."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        group = get_or_create_direct_chat_group(request.family, request.user, target_membership.user)
+        my_m = _get_group_membership(group, request.user)
+        role_map = _build_family_role_map(request.family)
+        dm_other_map = _build_dm_other_map([group], request.user.id)
+        return success_response(
+            data=FamilyChatGroupSerializer(
+                group,
+                context={
+                    'request': request,
+                    'family': request.family,
+                    'my_member_map': {str(group.id): my_m} if my_m else {},
+                    'family_role_map': role_map,
+                    'dm_other_map': dm_other_map,
+                },
+            ).data,
+            message="Direct conversation ready.",
+        )
+
+
+class ChatGroupPreferenceView(APIView):
+    """Updates caller's per-conversation pin, mute, and archive flags."""
+    permission_classes = [IsFamilyMember]
+
+    def patch(self, request, group_id, id=None, slug=None):
+        group = _get_active_family_group(request.family, group_id)
+        if not group:
+            return Response(
+                {"success": False, "error": {"code": "NOT_FOUND", "message": "Chat group not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        my_m = _get_group_membership(group, request.user)
+        if not my_m:
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "You are not a member of this conversation."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        update_fields = []
+        for field in ('is_pinned', 'is_muted', 'is_archived'):
+            if field in request.data:
+                setattr(my_m, field, bool(request.data.get(field)))
+                update_fields.append(field)
+        if update_fields:
+            my_m.save(update_fields=update_fields)
+
+        role_map = _build_family_role_map(request.family)
+        dm_other_map = _build_dm_other_map([group], request.user.id)
+        return success_response(
+            data=FamilyChatGroupSerializer(
+                group,
+                context={
+                    'request': request,
+                    'family': request.family,
+                    'my_member_map': {str(group.id): my_m},
+                    'family_role_map': role_map,
+                    'dm_other_map': dm_other_map,
+                },
+            ).data,
+            message="Conversation preferences updated.",
+        )
+
+
+class ChatMarkAllReadView(APIView):
+    """Marks all joined conversations in this family workspace as read for the caller."""
+    permission_classes = [IsFamilyMember]
+
+    def post(self, request, id=None, slug=None):
+        FamilyChatMember.objects.filter(
+            group__family=request.family,
+            group__is_active=True,
+            user=request.user,
+        ).update(last_read_at=timezone.now())
+        return success_response(message="All family conversations marked as read.")
+
+
+class ChatGroupAvatarServeView(APIView):
+    """Streams a custom chat group's avatar image securely after checking authorization."""
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, group_id, id=None, slug=None):
+        family = (
+            Family.objects.filter(slug=slug).first()
+            if slug
+            else Family.objects.filter(id=id).first()
+        )
+        if not family or not is_authorized_family_media_request(request, family):
+            return Response(
+                {"success": False, "error": {"code": "FORBIDDEN", "message": "Not authorized to view this group photo."}},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        group = FamilyChatGroup.objects.filter(
+            id=group_id,
+            family=family,
+            is_active=True,
+        ).select_related('avatar_media').first()
+        if not group or not group.avatar_media:
+            raise Http404("Group avatar not found.")
+
+        asset = group.avatar_media
+        return open_storage_response(
+            asset.storage_key,
+            content_type=asset.mime_type or 'image/jpeg',
             range_header=request.headers.get('Range'),
             is_private=True,
             bucket_name=asset.storage_bucket if asset.storage_bucket != 'local-media-vault' else None,

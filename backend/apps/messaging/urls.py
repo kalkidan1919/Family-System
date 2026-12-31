@@ -1,10 +1,14 @@
 from django.urls import path
 from apps.messaging.views import (
+    ChatDirectMessageStartView,
+    ChatGroupAvatarServeView,
     ChatGroupDetailView,
     ChatGroupJoinView,
     ChatGroupListCreateView,
     ChatGroupMemberDetailView,
     ChatGroupMemberManageView,
+    ChatGroupPreferenceView,
+    ChatMarkAllReadView,
     ChatMediaServeView,
     ChatMessageDetailView,
     ChatMessageListCreateView,
@@ -14,7 +18,11 @@ from apps.messaging.views import (
 
 urlpatterns = [
     path('<uuid:id>/chat/groups/', ChatGroupListCreateView.as_view(), name='chat-groups'),
+    path('<uuid:id>/chat/direct/', ChatDirectMessageStartView.as_view(), name='chat-direct'),
+    path('<uuid:id>/chat/mark-read-all/', ChatMarkAllReadView.as_view(), name='chat-mark-all-read'),
     path('<uuid:id>/chat/groups/<uuid:group_id>/', ChatGroupDetailView.as_view(), name='chat-group-detail'),
+    path('<uuid:id>/chat/groups/<uuid:group_id>/media/avatar/', ChatGroupAvatarServeView.as_view(), name='chat-group-avatar'),
+    path('<uuid:id>/chat/groups/<uuid:group_id>/preferences/', ChatGroupPreferenceView.as_view(), name='chat-group-preferences'),
     path('<uuid:id>/chat/groups/<uuid:group_id>/join/', ChatGroupJoinView.as_view(), name='chat-group-join'),
     path('<uuid:id>/chat/groups/<uuid:group_id>/members/', ChatGroupMemberManageView.as_view(), name='chat-group-members'),
     path('<uuid:id>/chat/groups/<uuid:group_id>/members/<uuid:member_id>/', ChatGroupMemberDetailView.as_view(), name='chat-group-member-detail'),
@@ -25,7 +33,11 @@ urlpatterns = [
     path('<uuid:id>/chat/media/<uuid:asset_id>/', ChatMediaServeView.as_view(), name='chat-media-serve'),
     # Slug routes
     path('by-slug/<str:slug>/chat/groups/', ChatGroupListCreateView.as_view(), name='chat-groups-by-slug'),
+    path('by-slug/<str:slug>/chat/direct/', ChatDirectMessageStartView.as_view(), name='chat-direct-by-slug'),
+    path('by-slug/<str:slug>/chat/mark-read-all/', ChatMarkAllReadView.as_view(), name='chat-mark-all-read-by-slug'),
     path('by-slug/<str:slug>/chat/groups/<uuid:group_id>/', ChatGroupDetailView.as_view(), name='chat-group-detail-by-slug'),
+    path('by-slug/<str:slug>/chat/groups/<uuid:group_id>/media/avatar/', ChatGroupAvatarServeView.as_view(), name='chat-group-avatar-by-slug'),
+    path('by-slug/<str:slug>/chat/groups/<uuid:group_id>/preferences/', ChatGroupPreferenceView.as_view(), name='chat-group-preferences-by-slug'),
     path('by-slug/<str:slug>/chat/groups/<uuid:group_id>/join/', ChatGroupJoinView.as_view(), name='chat-group-join-by-slug'),
     path('by-slug/<str:slug>/chat/groups/<uuid:group_id>/members/', ChatGroupMemberManageView.as_view(), name='chat-group-members-by-slug'),
     path('by-slug/<str:slug>/chat/groups/<uuid:group_id>/members/<uuid:member_id>/', ChatGroupMemberDetailView.as_view(), name='chat-group-member-detail-by-slug'),
