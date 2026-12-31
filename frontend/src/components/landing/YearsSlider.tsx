@@ -63,7 +63,7 @@ export function YearsSlider() {
           <span className="text-[5.5rem] tracking-tight sm:text-[9rem]">{label}</span>
           <span className="text-xl text-[#F3C98B] sm:text-3xl">{label - 8} {tr("E.C.")}</span>
         </p>
-        <p key={current} className="animate-kk-fade-up mt-3 max-w-lg font-serif text-xl leading-snug sm:text-2xl">{tr(ERAS[current].text)}</p>
+        <p key={current} className="animate-kk-fade-up mt-3 max-w-3xl font-serif text-xl leading-snug sm:text-2xl">{tr(ERAS[current].text)}</p>
         <input
           type="range"
           min={FIRST}

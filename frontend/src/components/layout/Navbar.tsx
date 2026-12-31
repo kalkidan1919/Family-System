@@ -158,7 +158,7 @@ export function Navbar() {
               setHoveredKey(null);
               setFeaturesOpen(false);
             }}
-            className="hidden md:flex items-center gap-1 lg:gap-2"
+            className="hidden lg:flex items-center gap-1 lg:gap-2"
           >
             {primaryItems.map((item) => {
               const isCurrent = item.isDropdown
@@ -287,7 +287,7 @@ export function Navbar() {
           </nav>
 
           {/* Desktop Auth & Controls */}
-          <div className="hidden md:flex items-center gap-2.5 lg:gap-3 shrink-0">
+          <div className="hidden lg:flex items-center gap-2.5 lg:gap-3 shrink-0">
             <Link
               href="/login"
               className="whitespace-nowrap text-sm font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:text-brand-ink transition-colors px-2 py-1.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
@@ -307,7 +307,7 @@ export function Navbar() {
           </div>
 
           {/* Mobile menu button */}
-          <div className="md:hidden flex items-center gap-2">
+          <div className="lg:hidden flex items-center gap-2">
             <PreferenceControls compact />
             <button
               type="button"
@@ -330,7 +330,7 @@ export function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="md:hidden overflow-hidden bg-[#F6F1E9] dark:bg-[#14110E] border-b border-[#EAE3D6] dark:border-[#342B22]"
+            className="lg:hidden overflow-hidden bg-[#F6F1E9] dark:bg-[#14110E] border-b border-[#EAE3D6] dark:border-[#342B22]"
           >
             <div className="px-6 pt-3 pb-6 space-y-1.5">
               <Link

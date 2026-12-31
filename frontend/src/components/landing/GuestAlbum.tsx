@@ -17,7 +17,7 @@ const SHOTS = [
 /** Visitors play a wedding guest: every press drops another photo into the family album. */
 export function GuestAlbum() {
   const { tr } = useLanguage();
-  const [count, setCount] = useState(1);
+  const [count, setCount] = useState(3);
   const full = count === SHOTS.length;
   return (
     <section id="qr-vault" className="scroll-mt-16 overflow-hidden bg-[#F6F1E9] py-20 dark:bg-[#0B0B0D] sm:py-28">
@@ -35,11 +35,11 @@ export function GuestAlbum() {
             {full ? <RotateCcw className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
             {full ? tr("Start again") : tr("Share a photo as a guest")}
           </button>
-          <p className="mt-3 text-[13px] tabular-nums text-[#6B6357] dark:text-[#B9AA95]" aria-live="polite">
+          <p className="mt-3 text-[14px] tabular-nums text-[#6B6357] dark:text-[#B9AA95]" aria-live="polite">
             {count} / {SHOTS.length} {tr("photos in the album")}
           </p>
         </Reveal>
-        <div className="relative mx-auto aspect-square w-full max-w-[540px]">
+        <div className="relative mx-auto aspect-square w-full max-w-[580px]">
           <motion.div
             key={count}
             initial={{ scale: 1.07 }}
@@ -48,8 +48,8 @@ export function GuestAlbum() {
             className="absolute left-1/2 top-1/2 z-10 -ml-[19%] -mt-[22%] w-[38%] rounded-2xl bg-[#1D140D] p-4 text-center text-white shadow-2xl"
           >
             <span className="block rounded-xl bg-[#FFFEFC] p-2.5 text-[#1D140D]"><QrCode className="h-auto w-full" strokeWidth={1.4} /></span>
-            <span className="mt-2.5 block font-serif text-[15px] font-semibold leading-tight">{tr("Selam & Dawit")}</span>
-            <span className="text-[11px] text-[#F3C98B]">{tr("Scan to share")}</span>
+            <span className="mt-2.5 block font-serif text-[17px] font-semibold leading-tight">{tr("Selam & Dawit")}</span>
+            <span className="text-[12.5px] text-[#F3C98B]">{tr("Scan to share")}</span>
           </motion.div>
           <AnimatePresence>
             {SHOTS.slice(0, count).map((s) => (
@@ -65,7 +65,7 @@ export function GuestAlbum() {
                 <span className="relative block aspect-[4/5] overflow-hidden rounded">
                   <Image src={`/assets/onboarding/${s.photo}.jpg`} alt="" fill sizes="200px" className="object-cover" />
                 </span>
-                <figcaption className="pt-1.5 text-center text-[12px] font-medium text-[#3B2A1C]">{tr(s.by)}</figcaption>
+                <figcaption className="pt-1.5 text-center text-[13px] font-medium text-[#3B2A1C]">{tr(s.by)}</figcaption>
               </motion.figure>
             ))}
           </AnimatePresence>

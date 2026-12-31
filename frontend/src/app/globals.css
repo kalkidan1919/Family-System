@@ -4,11 +4,11 @@
 
 /* Compact scale: text, spacing, buttons, icons and the sidebar all follow this one size */
 html {
-  font-size: 93.75%;
+  font-size: 97%;
 }
 @media (min-width: 768px) {
   html {
-    font-size: 87.5%;
+    font-size: 92.5%;
   }
 }
 
@@ -554,11 +554,14 @@ button:is(.bg-brand, .bg-\[\#C18B58\]):is(.rounded-lg, .rounded-xl) {
 :is(h1, h2, h3).font-serif { font-weight: 600; letter-spacing: -0.012em; }
 .kk-app main h1:is(.text-2xl, .text-3xl) { font-size: 2.4rem; line-height: 1.12; text-wrap: balance; }
 
-html:not(.dark) :is(.text-\[\#2B2B2B\], .text-\[\#343434\], .text-charcoal-900) { color: #181716; }
-html:not(.dark) :is(.text-\[\#5A5A5A\], .text-\[\#6B6B6B\], .text-\[\#7A7A7A\]) { color: #5F574D; }
-html:not(.dark) :is(.border-\[\#EAE3D6\], .border-border) { border-color: #E4DDD0; }
+html:not(.dark) :is(.text-\[\#2B2B2B\], .text-\[\#343434\], .text-charcoal-900):not(.dark *) { color: #181716; }
+html:not(.dark) :is(.text-\[\#5A5A5A\], .text-\[\#6B6B6B\], .text-\[\#7A7A7A\]):not(.dark *) { color: #5F574D; }
+html:not(.dark) :is(.border-\[\#EAE3D6\], .border-border):not(.dark *) { border-color: #E4DDD0; }
 
 /* The dark theme had two sets of surfaces, one brown and one neutral; the landing page's wins */
 html.dark :is(.dark\:bg-\[\#14110E\], .dark\:bg-\[\#0D0B0A\]) { background-color: var(--kk-bg); }
 html.dark .dark\:bg-\[\#1D1814\] { background-color: var(--kk-surface); }
 html.dark :is(.dark\:border-\[\#342B22\], .dark\:border-\[\#3D3328\]) { border-color: var(--kk-border); }
+
+.kk-thin-scroll { scrollbar-width: thin; scrollbar-color: #D5C9B8 transparent; }
+html.dark .kk-thin-scroll { scrollbar-color: #3A3A42 transparent; }

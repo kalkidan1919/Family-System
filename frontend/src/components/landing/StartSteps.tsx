@@ -33,7 +33,7 @@ export function StartSteps() {
                 <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand font-serif text-lg font-semibold text-white ring-8 ring-white dark:ring-[#111115]">{i + 1}</span>
                 <div>
                   <h3 className="font-serif text-2xl font-semibold md:mt-6">{tr(name)}</h3>
-                  <p className="mt-2 max-w-xs text-[14px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95]">{tr(text)}</p>
+                  <p className="mt-2 max-w-xs text-[15.5px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95]">{tr(text)}</p>
                 </div>
               </Reveal>
             </li>

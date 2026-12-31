@@ -31,7 +31,7 @@ export function AlbumWall() {
     <section id="albums" className="scroll-mt-16 bg-[#F6F1E9] py-20 dark:bg-[#0B0B0D] sm:py-28">
       <div className={SECTION}>
         <Reveal>
-          <h2 className={`${HEADING} max-w-2xl`}>{tr("Albums that remember who, where and when")}</h2>
+          <h2 className={`${HEADING} max-w-5xl`}>{tr("Albums that remember who, where and when")}</h2>
           <p className={LEAD}>
             {tr("Gather photos, videos, recordings and old documents into albums. Tag the people in them, then find any moment by person, place or era.")}
           </p>
@@ -46,7 +46,7 @@ export function AlbumWall() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setAlbum(a.id)}
-                className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
+                className={`rounded-full px-4 py-2 text-[14px] font-semibold transition-colors ${
                   on
                     ? "bg-[#1D140D] text-[#F3C98B] dark:bg-[#F3C98B] dark:text-[#22160D]"
                     : "border border-[#DDD3C2] hover:border-brand hover:text-brand-ink dark:border-[#2D2D34]"
@@ -72,7 +72,7 @@ export function AlbumWall() {
                   />
                 </div>
                 <p className="mt-2.5 font-serif text-[16px] font-semibold leading-tight">{tr(p.name)}</p>
-                <p className="mt-0.5 text-[12.5px] text-[#6B6357] dark:text-[#B9AA95]">{tr(p.place)}, {p.year}</p>
+                <p className="mt-0.5 text-[13.5px] text-[#6B6357] dark:text-[#B9AA95]">{tr(p.place)}, {p.year}</p>
               </li>
             );
           })}

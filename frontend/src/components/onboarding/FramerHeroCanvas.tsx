@@ -139,13 +139,22 @@ export function FramerHeroCanvas() {
       </motion.div>
       <div className="absolute inset-0 bg-gradient-to-b from-[#120D0A]/85 via-[#120D0A]/75 to-[#120D0A] lg:bg-gradient-to-r lg:from-[#120D0A]/90 lg:via-[#120D0A]/75 lg:to-[#120D0A]/80" />
 
-      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-4 px-6 py-10 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:gap-6 lg:px-12">
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-6 py-10 sm:px-8 lg:px-10 lg:py-8">
+        {/* One wide line on larger screens, two on a phone */}
+        <motion.h1
+          style={calm ? undefined : { opacity: fade }}
+          className="font-serif text-[min(9.2vw,2.6rem)] font-semibold leading-[1.1] tracking-tight sm:text-5xl md:text-[min(4.9vw,4.25rem)]"
+        >
+          <span className="block md:inline">{words(tr("Every Generation,"), 0.1)}</span>
+          <span className="block md:inline">{words(tr("In One Sanctuary."), 0.35, "italic text-[#F3C98B]")}</span>
+        </motion.h1>
+        <div className="mt-5 grid items-center gap-4 lg:mt-2 lg:grid-cols-[0.8fr_1.35fr] lg:gap-6">
         <motion.div style={calm ? undefined : { y: copyY, opacity: fade }}>
           <motion.button
             type="button"
             {...rise(0)}
             onClick={() => setFlip((i) => (i + 1) % FLIPS.length)}
-            className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/35 px-3.5 py-1.5 text-[12px] backdrop-blur-md transition-colors hover:border-[#F3C98B]/70"
+            className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/35 px-3.5 py-1.5 text-[13px] backdrop-blur-md transition-colors hover:border-[#F3C98B]/70"
           >
             <Globe2 className="h-3.5 w-3.5 text-[#F3C98B]" />
             <span className="font-semibold text-[#F3C98B]">EN ⇄ አማ</span>
@@ -163,11 +172,7 @@ export function FramerHeroCanvas() {
             </AnimatePresence>
           </motion.button>
 
-          <h1 className="font-serif text-[2.6rem] font-semibold leading-[1.06] tracking-tight sm:text-6xl lg:text-[4.3rem]">
-            <span className="block">{words(tr("Every Generation,"), 0.1)}</span>
-            <span className="block">{words(tr("In One Sanctuary."), 0.35, "italic text-[#F3C98B]")}</span>
-          </h1>
-          <motion.p {...rise(0.7)} className="mt-4 max-w-md text-[15px] leading-relaxed text-[#E9DDCD]">
+          <motion.p {...rise(0.7)} className="max-w-md text-lg leading-relaxed text-[#E9DDCD]">
             {tr("Trees, elder voices, celebrations, and family photographs preserved together.")}
           </motion.p>
           <motion.div {...rise(0.85)} className="mt-7 flex flex-wrap items-center gap-5">
@@ -191,7 +196,7 @@ export function FramerHeroCanvas() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 1.1, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
           style={calm ? undefined : { x: treeX, y: treeY }}
-          className="dark relative h-[430px] sm:h-[520px] lg:h-[min(660px,78vh)]"
+          className="dark relative h-[430px] sm:h-[520px] lg:h-[min(640px,68vh)]"
         >
           <LivingTree
             showcase
@@ -203,12 +208,13 @@ export function FramerHeroCanvas() {
             }}
           />
           {!touched && (
-            <p className="pointer-events-none absolute inset-x-0 -bottom-1 flex items-center justify-center gap-1.5 text-[12px] text-[#E9DDCD]">
+            <p className="pointer-events-none absolute inset-x-0 -bottom-1 flex items-center justify-center gap-1.5 text-[13px] text-[#E9DDCD]">
               <MousePointerClick className="h-3.5 w-3.5 text-[#F3C98B]" />
               {tr("Choose anyone to see the family through their eyes")}
             </p>
           )}
         </motion.div>
+        </div>
       </div>
     </section>
   );

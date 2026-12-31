@@ -36,7 +36,7 @@ export function PrivateByDefault() {
                   </button>
                 </h3>
                 <div className={`grid transition-[grid-template-rows] duration-300 ${on ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-                  <p className={`overflow-hidden text-[14px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95] ${on ? "" : "invisible"}`}>
+                  <p className={`overflow-hidden text-[15.5px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95] ${on ? "" : "invisible"}`}>
                     <span className="block pb-5 pr-8">{tr(a)}</span>
                   </p>
                 </div>

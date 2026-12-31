@@ -18,8 +18,8 @@ export function TwoCalendars() {
       <div className={SECTION}>
         <Reveal className="rounded-3xl bg-[#1D140D] px-6 py-12 text-white sm:px-12 sm:py-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
-            <h2 className={`${HEADING} max-w-xl`}>{tr("Your language. Your calendar.")}</h2>
-            <label className="text-[13px] text-[#DCCFBE]">
+            <h2 className={`${HEADING} max-w-3xl`}>{tr("Your language. Your calendar.")}</h2>
+            <label className="text-[14px] text-[#DCCFBE]">
               {tr("Try a birthday")}
               <input
                 type="date"
@@ -35,7 +35,7 @@ export function TwoCalendars() {
               { key: "en", name: tr("Gregorian calendar"), value: western, gold: false },
             ].map((c) => (
               <div key={c.key} className="min-h-[5.5rem]">
-                <p className="text-[13px] text-[#DCCFBE]">{c.name}</p>
+                <p className="text-[14px] text-[#DCCFBE]">{c.name}</p>
                 <AnimatePresence mode="wait">
                   <motion.p
                     key={c.value || "-"}
@@ -51,7 +51,7 @@ export function TwoCalendars() {
               </div>
             ))}
           </div>
-          <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-[#E3D6C5]">
+          <p className="mt-6 max-w-3xl [text-wrap:pretty] text-[17px] leading-relaxed text-[#E3D6C5]">
             {tr("Birthdays, holidays and gatherings carry both dates. The whole of Adera works in Amharic and English, so grandparents and grandchildren can both feel at home.")}
           </p>
         </Reveal>

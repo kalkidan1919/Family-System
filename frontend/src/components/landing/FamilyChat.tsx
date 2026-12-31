@@ -62,7 +62,7 @@ function Voice() {
           <span key={i} className={`flex-1 rounded-full bg-[#C18B58] ${playing ? "kk-wave" : ""}`} style={{ height: h, animationDelay: `${(i % 6) * 0.12}s` }} />
         ))}
       </span>
-      <span className="text-[12px] tabular-nums text-[#6B6357] dark:text-[#B9AA95]">0:42</span>
+      <span className="text-[13px] tabular-nums text-[#6B6357] dark:text-[#B9AA95]">0:42</span>
     </span>
   );
 }
@@ -78,8 +78,8 @@ function Bubble({ m }: { m: Message }) {
       transition={{ type: "spring", stiffness: 210, damping: 21 }}
       className={`w-fit max-w-[82%] ${mine ? "ml-auto" : ""}`}
     >
-      <div className={`rounded-2xl px-4 py-2.5 text-[14px] ${mine ? "rounded-br-md bg-brand text-white" : "rounded-bl-md bg-white shadow-sm dark:bg-[#242429]"}`}>
-        {m.who && <span className="block text-[12px] font-bold text-brand-ink">{tr(m.who)}</span>}
+      <div className={`rounded-2xl px-4 py-2.5 text-[15.5px] ${mine ? "rounded-br-md bg-brand text-white" : "rounded-bl-md bg-white shadow-sm dark:bg-[#242429]"}`}>
+        {m.who && <span className="block text-[13px] font-bold text-brand-ink">{tr(m.who)}</span>}
         {m.photo && (
           <span className="relative my-1.5 block h-36 w-56 max-w-full overflow-hidden rounded-xl">
             <Image src={`/assets/onboarding/${m.photo}.jpg`} alt="" fill sizes="224px" className="object-cover object-[center_20%]" />
@@ -94,7 +94,7 @@ function Bubble({ m }: { m: Message }) {
           aria-pressed={loved}
           aria-label={tr("React")}
           onClick={() => setLoved(!loved)}
-          className={`mt-1 rounded-full border px-2.5 py-0.5 text-[12px] tabular-nums transition-colors ${
+          className={`mt-1 rounded-full border px-2.5 py-0.5 text-[13px] tabular-nums transition-colors ${
             loved ? "border-brand bg-[#F3E3CB] dark:bg-[#3A2A1A]" : "border-[#E4DDD0] bg-white hover:border-brand dark:border-[#34343C] dark:bg-[#1C1C20]"
           }`}
         >
@@ -135,13 +135,13 @@ export function FamilyChat() {
 
   return (
     <section id="family-chat" className="scroll-mt-16 bg-white py-20 dark:bg-[#111115] sm:py-28">
-      <div className={`${SECTION} grid items-center gap-12 lg:grid-cols-[0.8fr_1.2fr]`}>
+      <div className={`${SECTION} grid items-center gap-12 lg:grid-cols-2`}>
         <Reveal>
           <h2 className={HEADING}>{tr("The family group chat, finally in its own home")}</h2>
           <p className={LEAD}>
             {tr("If your family uses Telegram, you already know how this works. Make public or private groups, send voice notes, photos and files, pin what matters and react to the rest.")}
           </p>
-          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95]">
+          <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95]">
             {tr("Only people you have welcomed into the family can be in it.")}
           </p>
         </Reveal>
@@ -157,20 +157,20 @@ export function FamilyChat() {
                 className={`flex-1 rounded-2xl px-4 py-2.5 text-left transition-colors ${i === open ? "bg-[#1D140D] text-white" : "hover:bg-white dark:hover:bg-[#242429]"}`}
               >
                 <span className="block font-serif text-[16px] font-semibold leading-tight">{tr(g.name)}</span>
-                <span className={`text-[12px] ${i === open ? "text-[#F3C98B]" : "text-[#6B6357] dark:text-[#B9AA95]"}`}>{g.people} {tr("members")}</span>
+                <span className={`text-[13px] ${i === open ? "text-[#F3C98B]" : "text-[#6B6357] dark:text-[#B9AA95]"}`}>{g.people} {tr("members")}</span>
               </button>
             ))}
           </div>
-          <p className="flex items-center gap-2 border-b border-[#E4DDD0] px-5 py-2.5 text-[13px] dark:border-[#2D2D34]">
+          <p className="flex items-center gap-2 border-b border-[#E4DDD0] px-5 py-2.5 text-[14px] dark:border-[#2D2D34]">
             <Pin className="h-3.5 w-3.5 shrink-0 text-brand-ink" /> {tr(group.pinned)}
           </p>
-          <ul ref={list} key={open} className="h-[370px] space-y-3 overflow-y-auto p-5" aria-live="polite">
+          <ul ref={list} key={open} className="kk-thin-scroll h-[400px] space-y-3 overflow-y-auto p-5" aria-live="polite">
             {[...group.messages, ...said[open]].map((m, i) => (
               <Bubble key={i} m={m} />
             ))}
             <AnimatePresence>
               {writing && (
-                <motion.li initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-[13px] italic text-[#6B6357] dark:text-[#B9AA95]">
+                <motion.li initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-[14px] italic text-[#6B6357] dark:text-[#B9AA95]">
                   {tr(writing)} {tr("is writing…")}
                 </motion.li>
               )}
@@ -183,13 +183,13 @@ export function FamilyChat() {
                 type="button"
                 disabled={!!writing}
                 onClick={() => reply(text, answer)}
-                className="rounded-full border border-brand px-4 py-2 text-[13px] font-semibold text-brand-ink transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+                className="rounded-full border border-brand px-4 py-2 text-[14px] font-semibold text-brand-ink transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
               >
                 {tr(text)}
               </button>
             ))}
             {group.replies.every(([text]) => used.includes(text)) && !writing && (
-              <span className="px-1 text-[13px] text-[#6B6357] dark:text-[#B9AA95]">{tr("Your own family is the best part. Invite them in.")}</span>
+              <span className="px-1 text-[14px] text-[#6B6357] dark:text-[#B9AA95]">{tr("Your own family is the best part. Invite them in.")}</span>
             )}
           </div>
         </Reveal>

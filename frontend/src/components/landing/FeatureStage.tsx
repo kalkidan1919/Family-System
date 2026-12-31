@@ -42,8 +42,8 @@ function Preview({ id }: { id: (typeof FEATURES)[number]["id"] }) {
               <span className={`flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#F3C98B] font-serif font-bold ${i === 3 ? "bg-[#F3C98B] text-[#22160D]" : "bg-[#2B1D12] text-[#F3C98B]"}`}>
                 {tr(name).charAt(0)}
               </span>
-              <span className="mt-1.5 text-[12px] font-semibold">{tr(name)}</span>
-              <span className="text-[11px] leading-tight text-[#DCCFBE]">{tr(kin)}</span>
+              <span className="mt-1.5 text-[13px] font-semibold">{tr(name)}</span>
+              <span className="text-[12.5px] leading-tight text-[#DCCFBE]">{tr(kin)}</span>
             </motion.div>
           ))}
         </div>
@@ -82,7 +82,7 @@ function Preview({ id }: { id: (typeof FEATURES)[number]["id"] }) {
             <span className="relative block aspect-square overflow-hidden rounded-sm">
               <Image src={`/assets/onboarding/${photo}.jpg`} alt="" fill sizes="160px" className="object-cover" />
             </span>
-            <figcaption className="pt-1.5 text-center font-serif text-[12px] text-[#3B2A1C]">{["1954", "2019", "2024"][i]}</figcaption>
+            <figcaption className="pt-1.5 text-center font-serif text-[13px] text-[#3B2A1C]">{["1954", "2019", "2024"][i]}</figcaption>
           </motion.figure>
         ))}
       </div>
@@ -91,10 +91,10 @@ function Preview({ id }: { id: (typeof FEATURES)[number]["id"] }) {
   return (
     <motion.div {...pop(0.25)} className={`${GLASS} w-full max-w-md p-5`}>
       <p className="font-serif text-xl font-semibold">{tr("Sunday coffee at Grandmother's")}</p>
-      <p className="mt-0.5 text-[13px] text-[#F3C98B]">{tr("Sunday at 3, Gondar")}</p>
+      <p className="mt-0.5 text-[14px] text-[#F3C98B]">{tr("Sunday at 3, Gondar")}</p>
       <ul className="mt-4 space-y-2">
         {[["Yonas", "Coming, with two children"], ["Marta", "Coming"], ["Dawit", "Coming, bringing bread"]].map(([who, answer], i) => (
-          <motion.li key={who} {...pop(0.6 + i * 0.4)} className="flex items-center gap-2.5 text-[13px]">
+          <motion.li key={who} {...pop(0.6 + i * 0.4)} className="flex items-center gap-2.5 text-[14px]">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F3C98B] text-[#22160D]"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
             <b>{tr(who)}</b> <span className="text-[#DCCFBE]">{tr(answer)}</span>
           </motion.li>
@@ -125,7 +125,7 @@ export function FeatureStage() {
     <section id="features" className="scroll-mt-16 bg-white py-20 dark:bg-[#111115] sm:py-28">
       <div className={SECTION}>
         <Reveal>
-          <h2 className={`${HEADING} max-w-2xl`}>{tr("Everything your family is, in one place")}</h2>
+          <h2 className={`${HEADING} max-w-5xl`}>{tr("Everything your family is, in one place")}</h2>
         </Reveal>
         <div ref={ref} className="mt-10 grid gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-10">
           <div className="order-2 flex flex-col justify-center lg:order-1">
@@ -140,7 +140,7 @@ export function FeatureStage() {
                     setChosen(true);
                     setActive(i);
                   }}
-                  className="group relative border-t border-[#E4DDD0] py-4 text-left last:border-b dark:border-[#2D2D34]"
+                  className="group relative border-t border-[#E4DDD0] py-5 text-left last:border-b dark:border-[#2D2D34]"
                 >
                   {on && (
                     <motion.span
@@ -151,12 +151,12 @@ export function FeatureStage() {
                       transition={{ duration: playing ? SECONDS : 0, ease: "linear" }}
                     />
                   )}
-                  <span className={`flex items-center gap-3 font-serif text-xl font-semibold transition-colors ${on ? "" : "text-[#736B5E] group-hover:text-[#2B2B2B] dark:text-[#9898A4] dark:group-hover:text-white"}`}>
+                  <span className={`flex items-center gap-3 font-serif text-[1.65rem] leading-tight font-semibold transition-colors ${on ? "" : "text-[#736B5E] group-hover:text-[#2B2B2B] dark:text-[#9898A4] dark:group-hover:text-white"}`}>
                     <f.icon className={`h-5 w-5 shrink-0 ${on ? "text-brand-ink" : ""}`} strokeWidth={1.8} />
                     {tr(f.name)}
                   </span>
                   <span className={`grid transition-[grid-template-rows] duration-500 ${on ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-                    <span className="overflow-hidden pl-8 text-[14px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95]">
+                    <span className="overflow-hidden pl-8 text-[15.5px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95]">
                       <span className="block pt-1.5">{tr(f.text)}</span>
                     </span>
                   </span>
@@ -164,7 +164,7 @@ export function FeatureStage() {
               );
             })}
           </div>
-          <div className="relative order-1 h-[400px] overflow-hidden rounded-3xl bg-[#1A120C] sm:h-[500px] lg:order-2">
+          <div className="relative order-1 h-[400px] overflow-hidden rounded-3xl bg-[#1A120C] sm:h-[540px] lg:order-2">
             <AnimatePresence>
               <motion.div key={feature.photo} className="absolute inset-0" initial={{ opacity: 0, scale: 1.08 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }}>
                 <Image src={`/assets/onboarding/${feature.photo}.jpg`} alt="" fill sizes="(min-width: 1024px) 700px, 100vw" className="object-cover" />

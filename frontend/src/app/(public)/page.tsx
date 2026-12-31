@@ -190,9 +190,9 @@ export default function OnboardingLandingPage() {
             viewport={{ once: true, amount: 0.14 }}
             transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
             style={shouldReduceMotion ? undefined : { y: pricingY, opacity: pricingOpacity }}
-            className="max-w-6xl w-full mx-auto px-6 sm:px-8"
+            className="w-full mx-auto max-w-7xl px-6 sm:px-8 lg:px-10"
           >
-            <div className="max-w-2xl mb-10">
+            <div className="max-w-5xl mb-10">
               <h2 className={HEADING}>
                 {tr("Room for every chapter of your story.")}
               </h2>
@@ -220,39 +220,39 @@ export default function OnboardingLandingPage() {
                       e.currentTarget.style.setProperty("--mx", `${e.clientX - area.left}px`);
                       e.currentTarget.style.setProperty("--my", `${e.clientY - area.top}px`);
                     }}
-                    className={`kk-spot rounded-2xl p-5 flex flex-col justify-between transition-colors ${
+                    className={`kk-spot rounded-3xl p-6 flex flex-col justify-between transition-colors ${
                       isPopular
                         ? "bg-[#FAF5EE] dark:bg-[#1E1914] border-2 border-[#C18B58] shadow-md"
                         : "bg-[#FAF9F6] dark:bg-[#16161B] border border-[#E4DDD0] dark:border-[#242429] hover:border-[#C18B58]/50"
                     }`}
                   >
                     <div>
-                      <p className="text-[11px] uppercase tracking-[0.18em] text-brand-ink font-semibold mb-1.5">
+                      <p className="text-[13px] text-brand-ink font-semibold mb-2">
                         {plan.badge ? tr(plan.badge) : tr("HERITAGE PLAN")}
                       </p>
-                      <h3 className="font-serif text-lg font-bold text-[#181716] dark:text-[#FAFAFA]">
+                      <h3 className="font-serif text-2xl font-bold text-[#181716] dark:text-[#FAFAFA]">
                         {tr(plan.name)}
                       </h3>
-                      <p className="text-[12px] text-[#6B6357] dark:text-[#9898A4] mt-0.5 mb-3.5 min-h-[28px] leading-snug">
+                      <p className="text-[14px] text-[#6B6357] dark:text-[#9898A4] mt-0.5 mb-3.5 min-h-[3.9em] leading-snug">
                         {plan.tagline ? tr(plan.tagline) : ""}
                       </p>
 
                       <div className="flex items-baseline gap-1 pb-3.5 border-b border-[#E4DDD0] dark:border-[#242429]">
-                        <span className="font-serif text-2xl font-bold tabular-nums text-[#181716] dark:text-[#FAFAFA]">
+                        <span className="font-serif text-[2rem] leading-none font-bold tabular-nums text-[#181716] dark:text-[#FAFAFA]">
                           {priceLabel}
                         </span>
                         {!isFree && (
-                          <span className="text-[12px] text-[#6B6357] dark:text-[#9898A4]">
+                          <span className="text-[14px] text-[#6B6357] dark:text-[#9898A4]">
                             / {plan.billing_interval === "ANNUAL" ? tr("year") : tr("month")}
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-3.5 space-y-2 text-[12px]">
+                      <div className="mt-3.5 space-y-2 text-[14px]">
                         <div className="flex justify-between">
                           <span className="text-[#6B6357] dark:text-[#9898A4]">{tr("Storage")}</span>
                           <span className="font-semibold tabular-nums text-[#181716] dark:text-[#FAFAFA]">
-                            {plan.storage_limit_gb} GB
+                            {Number(plan.storage_limit_gb) >= 1024 ? `${Math.round(Number(plan.storage_limit_gb) / 1024)} TB` : `${plan.storage_limit_gb} GB`}
                           </span>
                         </div>
                         <div className="flex justify-between">
@@ -264,7 +264,7 @@ export default function OnboardingLandingPage() {
                         {featureRows.map(([k, enabled]) => (
                           <div key={k} className="flex items-center justify-between gap-1.5">
                             <span
-                              className={`truncate ${
+                              className={`${
                                 enabled
                                   ? "text-[#4D4740] dark:text-[#D4D4DC]"
                                   : "text-faint dark:text-[#9898A4]"
@@ -273,9 +273,9 @@ export default function OnboardingLandingPage() {
                               {tr(FEATURE_LABELS[k] || k.replace(/_/g, " "))}
                             </span>
                             {enabled ? (
-                              <Check className="w-3 h-3 text-[#3F6B4C] dark:text-[#7BC894] shrink-0" />
+                              <Check className="w-4 h-4 text-[#3F6B4C] dark:text-[#7BC894] shrink-0" />
                             ) : (
-                              <X className="w-3 h-3 text-faint shrink-0" />
+                              <X className="w-4 h-4 text-faint shrink-0" />
                             )}
                           </div>
                         ))}
@@ -283,7 +283,7 @@ export default function OnboardingLandingPage() {
                     </div>
                     <Link
                       href="/register"
-                      className={`relative mt-5 block rounded-lg px-4 py-2 text-center text-xs font-semibold transition-colors ${
+                      className={`relative mt-5 block rounded-lg px-4 py-2.5 text-center text-sm font-semibold transition-colors ${
                         isPopular
                           ? "bg-brand text-white hover:bg-brand-dark"
                           : "border border-[#D5C9B8] hover:border-[#C18B58] dark:border-[#34343C]"
@@ -317,18 +317,18 @@ export default function OnboardingLandingPage() {
             <div className="absolute inset-0 bg-gradient-to-tr from-[#0B0907]/90 via-[#0B0907]/40 to-transparent" />
           </motion.div>
 
-          <div className="relative z-10 max-w-6xl mx-auto px-6 sm:px-8 pb-16 pt-40 sm:pb-24 w-full">
+          <div className="relative z-10 mx-auto max-w-7xl px-6 sm:px-8 lg:px-10 pb-16 pt-40 sm:pb-24 w-full">
             <motion.div
               initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 28, scale: 0.96 }}
               whileInView={{ opacity: 1, y: 0, scale: 1 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="max-w-xl space-y-5"
+              className="max-w-5xl space-y-5"
             >
               <h2 className="text-balance font-serif text-5xl font-semibold leading-[1.05] tracking-tight text-white sm:text-7xl">
                 {tr("Someone will want to know.")}
               </h2>
-              <p className="text-[15px] leading-relaxed text-[#EFE4D5]">
+              <p className="text-lg leading-relaxed text-[#EFE4D5]">
                 {tr("One day a child in your family will ask where they come from. Start the answer today.")}
               </p>
               <div>

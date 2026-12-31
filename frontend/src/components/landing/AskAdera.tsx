@@ -48,13 +48,13 @@ export function AskAdera() {
     <section id="ask-adera" className="scroll-mt-16 bg-[#1D140D] py-20 text-white sm:py-28">
       <div ref={ref} className={SECTION}>
         <Reveal>
-          <h2 className={`${HEADING} max-w-2xl`}>{tr("Ask your family archive a question")}</h2>
-          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[#E3D6C5]">
+          <h2 className={`${HEADING} max-w-5xl`}>{tr("Ask your family archive a question")}</h2>
+          <p className="mt-4 max-w-3xl [text-wrap:pretty] text-[17px] leading-relaxed text-[#E3D6C5]">
             {tr("Adera's AI assistant is beside you on every page, from the tree to the albums. It tells you what your family has kept and what is still missing. The family owner decides who can use it.")}
           </p>
         </Reveal>
         <div className="mt-10 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-          <div className={CARD}>
+          <div className={`${CARD} flex flex-col`}>
             <div className="flex flex-wrap gap-2">
               {ASKED.map(([q], i) => (
                 <button
@@ -62,7 +62,7 @@ export function AskAdera() {
                   type="button"
                   aria-pressed={i === asked}
                   onClick={() => setAsked(i)}
-                  className={`rounded-full px-4 py-2 text-left text-[13px] font-medium transition-colors ${
+                  className={`rounded-full px-4 py-2 text-left text-[14px] font-medium transition-colors ${
                     i === asked ? "bg-[#F3C98B] text-[#22160D]" : "border border-white/25 text-[#EFE4D5] hover:border-[#F3C98B]"
                   }`}
                 >
@@ -70,12 +70,12 @@ export function AskAdera() {
                 </button>
               ))}
             </div>
-            <div className="mt-7 flex gap-4">
+            <div className="my-auto flex gap-4 py-8">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F3C98B] text-[#22160D]">
                 <Sparkles className="h-4 w-4" />
               </span>
               {/* The full answer holds the space, so the page never jumps while it is typed */}
-              <p className="relative font-serif text-xl leading-snug sm:text-2xl">
+              <p className="relative font-serif text-xl leading-snug sm:text-[1.9rem]">
                 <span className="invisible" aria-hidden="true">{answer}</span>
                 <span className="absolute inset-0" aria-hidden="true">
                   {answer.slice(0, typed)}
@@ -90,7 +90,7 @@ export function AskAdera() {
               <ScanLine className="h-5 w-5 text-[#F3C98B]" strokeWidth={1.8} />
               {tr("Old papers fill themselves in")}
             </h3>
-            <p className="mt-2 text-[14px] leading-relaxed text-[#E3D6C5]">
+            <p className="mt-2 text-[15.5px] leading-relaxed text-[#E3D6C5]">
               {tr("Scan a birth certificate or an ID, and Adera reads the details for you to check.")}
             </p>
             <div className="relative mt-5 overflow-hidden rounded-xl bg-[#FFFBF3] px-5 py-4 text-[#2B1D12]">
@@ -106,7 +106,7 @@ export function AskAdera() {
               <dl className="space-y-3">
                 {FIELDS.map(([label, value], i) => (
                   <div key={label} className="border-b border-[#E8DCC8] pb-2.5 last:border-0 last:pb-0">
-                    <dt className="text-[12px] text-[#6B5B49]">{tr(label)}</dt>
+                    <dt className="text-[13px] text-[#6B5B49]">{tr(label)}</dt>
                     <motion.dd
                       className="flex items-center justify-between font-serif text-[17px] font-semibold"
                       initial={{ opacity: 0, x: -8 }}

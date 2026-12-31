@@ -18,6 +18,6 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
   );
 }
 
-export const SECTION = "mx-auto w-full max-w-6xl px-6 sm:px-8";
+export const SECTION = "mx-auto w-full max-w-7xl px-6 sm:px-8 lg:px-10";
 export const HEADING = "text-balance font-serif text-[2.1rem] font-semibold leading-[1.12] tracking-tight sm:text-5xl";
-export const LEAD = "mt-4 max-w-xl text-[15px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95]";
+export const LEAD = "mt-4 max-w-2xl [text-wrap:pretty] text-[17px] leading-relaxed text-[#5F574D] dark:text-[#B9AA95]";
