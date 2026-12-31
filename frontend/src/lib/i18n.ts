@@ -5002,6 +5002,7 @@ export const PHRASES_AM: Record<string, string> = {
   "Drag to adjust": "ለማስተካከል ይጎትቱ",
   "Zoom": "ማጉላት",
   "Reset position": "ቦታውን ዳግም አስጀምር",
+  "Your email is verified! Taking you back to complete your family invitation automatically...": "ኢሜይልዎ ተረጋግጧል! የቤተሰብ ግብዣዎን በራስ-ሰር ለማጠናቀቅ እየመለስንዎት ነው...",
 };
 
 const STATUS_CODES = new Set(
