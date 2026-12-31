@@ -140,15 +140,7 @@ export function FramerHeroCanvas() {
       <div className="absolute inset-0 bg-gradient-to-b from-[#120D0A]/85 via-[#120D0A]/75 to-[#120D0A] lg:bg-gradient-to-r lg:from-[#120D0A]/90 lg:via-[#120D0A]/75 lg:to-[#120D0A]/80" />
 
       <div className="relative z-10 mx-auto w-full max-w-7xl px-6 py-10 sm:px-8 lg:px-10 lg:py-8">
-        {/* One wide line on larger screens, two on a phone */}
-        <motion.h1
-          style={calm ? undefined : { opacity: fade }}
-          className="font-serif text-[min(9.2vw,2.6rem)] font-semibold leading-[1.1] tracking-tight sm:text-5xl md:text-[min(4.9vw,4.25rem)]"
-        >
-          <span className="block md:inline">{words(tr("Every Generation,"), 0.1)}</span>
-          <span className="block md:inline">{words(tr("In One Sanctuary."), 0.35, "italic text-[#F3C98B]")}</span>
-        </motion.h1>
-        <div className="mt-5 grid items-center gap-4 lg:mt-2 lg:grid-cols-[0.8fr_1.35fr] lg:gap-6">
+        <div className="grid items-center gap-4 lg:grid-cols-[1fr_1.12fr] lg:gap-6">
         <motion.div style={calm ? undefined : { y: copyY, opacity: fade }}>
           <motion.button
             type="button"
@@ -172,6 +164,11 @@ export function FramerHeroCanvas() {
             </AnimatePresence>
           </motion.button>
 
+          {/* Always two lines: each phrase stays whole */}
+          <h1 className="mb-4 whitespace-nowrap font-serif text-[min(9.2vw,2.6rem)] font-semibold leading-[1.1] tracking-tight sm:text-6xl lg:text-[min(4.7vw,4rem)]">
+            <span className="block">{words(tr("Every Generation,"), 0.1)}</span>
+            <span className="block">{words(tr("In One Sanctuary."), 0.35, "italic text-[#F3C98B]")}</span>
+          </h1>
           <motion.p {...rise(0.7)} className="max-w-md text-lg leading-relaxed text-[#E9DDCD]">
             {tr("Trees, elder voices, celebrations, and family photographs preserved together.")}
           </motion.p>
@@ -196,7 +193,7 @@ export function FramerHeroCanvas() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 1.1, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
           style={calm ? undefined : { x: treeX, y: treeY }}
-          className="dark relative h-[430px] sm:h-[520px] lg:h-[min(640px,68vh)]"
+          className="dark relative h-[430px] sm:h-[520px] lg:h-[min(660px,78vh)]"
         >
           <LivingTree
             showcase
