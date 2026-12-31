@@ -28,6 +28,15 @@ class FamilyChatGroup(models.Model):
         db_index=True,
     )
     is_default = models.BooleanField(default=False)
+    is_direct = models.BooleanField(default=False, db_index=True)
+    dm_pair_key = models.CharField(max_length=80, blank=True, default='', db_index=True)
+    avatar_media = models.ForeignKey(
+        'media_storage.MediaAsset',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='chat_group_avatars',
+    )
     is_active = models.BooleanField(default=True, db_index=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -76,6 +85,9 @@ class FamilyChatMember(models.Model):
     )
     joined_at = models.DateTimeField(auto_now_add=True)
     last_read_at = models.DateTimeField(null=True, blank=True)
+    is_pinned = models.BooleanField(default=False)
+    is_muted = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'family_chat_members'
