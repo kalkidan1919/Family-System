@@ -198,6 +198,8 @@ export default function FamilyGroupChatPage() {
   };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const groupsRef = useRef<ChatGroup[]>(groups);
+  groupsRef.current = groups;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -218,12 +220,17 @@ export default function FamilyGroupChatPage() {
         groups: ChatGroup[];
         can_create_group: boolean;
         family_roster: FamilyRosterItem[];
+        current_user_id?: string;
       }>(`/api/v1/families/by-slug/${familySlug}/chat/groups/`);
 
       setLoadingGroups(false);
       if (!res.success || !res.data) {
         setErrorMsg(tr(res.error?.message || "Unable to load family group chats."));
         return;
+      }
+
+      if (res.data.current_user_id) {
+        setCurrentUserId(String(res.data.current_user_id));
       }
 
       const list = res.data.groups || [];
@@ -242,7 +249,7 @@ export default function FamilyGroupChatPage() {
   const loadActiveGroupData = useCallback(
     async (groupId: string, q = "", scrollToEnd = false) => {
       if (!groupId) return;
-      const target = groups.find((g) => g.id === groupId);
+      const target = groupsRef.current.find((g) => g.id === groupId);
       if (target && !target.is_joined) {
         setMessages([]);
         setGroupMembers([]);
@@ -263,6 +270,9 @@ export default function FamilyGroupChatPage() {
       setLoadingMessages(false);
       if (msgRes.success && Array.isArray(msgRes.data)) {
         setMessages(msgRes.data);
+        setGroups((prev) =>
+          prev.map((g) => (g.id === groupId && g.unread_count !== 0 ? { ...g, unread_count: 0 } : g))
+        );
         if (scrollToEnd) {
           setTimeout(() => scrollToLatest(), 60);
         }
@@ -274,7 +284,7 @@ export default function FamilyGroupChatPage() {
         setEditGroupVisibility(detailRes.data.group.visibility || "PUBLIC");
       }
     },
-    [familySlug, groups]
+    [familySlug]
   );
 
   useEffect(() => {
@@ -293,10 +303,11 @@ export default function FamilyGroupChatPage() {
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadActiveGroupData(activeGroupId, searchText, false);
+        loadGroups(true);
       }
     }, 4000);
     return () => window.clearInterval(interval);
-  }, [activeGroupId, searchText, loadActiveGroupData]);
+  }, [activeGroupId, searchText, loadActiveGroupData, loadGroups]);
 
   const activeGroup = useMemo(
     () => groups.find((g) => g.id === activeGroupId) || null,
@@ -1153,7 +1164,7 @@ export default function FamilyGroupChatPage() {
                                         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium border transition ${
                                           reacted
                                             ? isMine
-                                              ? "bg-white text-[#9C6635] dark:text-[#E4BD88] border-white"
+                                              ? "bg-white text-[#9C6635] border-white"
                                               : "bg-[#C18B58]/20 text-[#9C6635] dark:text-[#E5B88B] border-[#C18B58]"
                                             : isMine
                                             ? "bg-white/15 text-white border-white/25"
@@ -1323,7 +1334,7 @@ export default function FamilyGroupChatPage() {
                       ref={fileInputRef}
                       type="file"
                       className="hidden"
-                      accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
+                      accept="image/*,video/*,audio/*,.pdf"
                       onChange={(e) => {
                         const f = e.target.files?.[0] || null;
                         if (f) setSelectedFile(f);
