@@ -2,11 +2,12 @@ import base64
 import json
 import logging
 import re
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import requests
 from django.conf import settings
 
+from apps.common.ai_insights import _discover_gemini_models, _extract_provider_error_summary
 from apps.verification.services import MAX_VERIFICATION_FILE_BYTES, detect_verification_file_type
 
 logger = logging.getLogger(__name__)
@@ -22,12 +23,24 @@ VALID_DOC_TYPES = {
 }
 
 
-def _strip_json_fences(raw_text: str) -> str:
+def _parse_json_object(raw_text: str) -> Dict[str, Any]:
     text = (raw_text or '').strip()
     if text.startswith('```'):
         text = re.sub(r'^```(?:json)?\s*', '', text, flags=re.IGNORECASE)
         text = re.sub(r'\s*```$', '', text)
-    return text.strip()
+        text = text.strip()
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return parsed
+    except Exception:
+        pass
+    match = re.search(r'\{[\s\S]*\}', text)
+    if match:
+        parsed = json.loads(match.group(0))
+        if isinstance(parsed, dict):
+            return parsed
+    raise ValueError("No valid JSON object in scanner output.")
 
 
 def _normalize_extracted(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -47,7 +60,6 @@ def _normalize_extracted(payload: Dict[str, Any]) -> Dict[str, Any]:
     amharic_name = _clean_str('amharic_name', 150)
     birth_place = _clean_str('birth_place', 200)
 
-    # If model returned only full_name, split across Ethiopian 3-part naming cleanly
     full_name = _clean_str('full_name', 250)
     if full_name and not first_name:
         parts = [p for p in full_name.split() if p]
@@ -108,10 +120,131 @@ def _normalize_extracted(payload: Dict[str, Any]) -> Dict[str, Any]:
     return cleaned
 
 
+def _scan_with_gemini(api_key: str, mime: str, b64_data: str, prompt: str, timeout: int) -> tuple[Dict[str, Any] | None, str]:
+    configured_model = (getattr(settings, 'GEMINI_MODEL', 'gemini-2.5-flash') or 'gemini-2.5-flash').strip()
+    candidates_order: List[str] = []
+    for m in (
+        configured_model,
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-flash-lite-latest',
+        'gemini-2.0-flash',
+        'gemini-2.0-flash-lite',
+    ):
+        if m and m not in candidates_order:
+            candidates_order.append(m)
+
+    tried: set[str] = set()
+    discovered_added = False
+    last_error = ""
+    idx = 0
+
+    while idx < len(candidates_order):
+        model_name = candidates_order[idx]
+        idx += 1
+        if model_name in tried:
+            continue
+        tried.add(model_name)
+
+        gen_cfg: Dict[str, Any] = {
+            "temperature": 0.1,
+            "maxOutputTokens": 1000,
+        }
+        # Crucial on Gemini 2.5 models so hidden thinking doesn't exhaust output tokens
+        if model_name.startswith("gemini-2.5"):
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+
+        payload = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": prompt},
+                        {"inline_data": {"mime_type": mime, "data": b64_data}},
+                    ],
+                }
+            ],
+            "generationConfig": gen_cfg,
+        }
+
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+            resp = requests.post(
+                url,
+                headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+                json=payload,
+                timeout=timeout,
+            )
+            if resp.status_code >= 400:
+                last_error = _extract_provider_error_summary(resp, api_key)
+                logger.warning("Document scan Gemini model %s returned %s", model_name, last_error)
+                if not discovered_added and resp.status_code in (404, 503):
+                    discovered_added = True
+                    for d_model in _discover_gemini_models(api_key, timeout):
+                        if d_model not in candidates_order:
+                            candidates_order.append(d_model)
+                continue
+
+            data = resp.json() or {}
+            candidates = data.get("candidates") or []
+            if not candidates:
+                last_error = f"HTTP 200 no candidates from {model_name}"
+                continue
+            parts = ((candidates[0].get("content") or {}).get("parts")) or []
+            raw_text = "".join(str(p.get("text") or "") for p in parts).strip()
+            if not raw_text:
+                last_error = f"HTTP 200 empty text from {model_name}"
+                continue
+
+            parsed = _parse_json_object(raw_text)
+            return _normalize_extracted(parsed), ""
+        except Exception as exc:
+            last_error = str(exc)
+            logger.warning("Document scan attempt failed on Gemini model %s: %s", model_name, exc)
+            continue
+
+    return None, last_error
+
+
+def _scan_with_openai(api_key: str, mime: str, b64_data: str, prompt: str, timeout: int) -> tuple[Dict[str, Any] | None, str]:
+    if not mime.startswith("image/"):
+        return None, "OpenAI fallback supports image uploads (PNG/JPG/WebP)."
+    model = (getattr(settings, 'OPENAI_MODEL', 'gpt-4o-mini') or 'gpt-4o-mini').strip()
+    try:
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": model,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64_data}"}},
+                        ],
+                    }
+                ],
+                "temperature": 0.1,
+                "max_tokens": 800,
+            },
+            timeout=timeout,
+        )
+        if resp.status_code >= 400:
+            return None, f"OpenAI HTTP {resp.status_code}"
+        data = resp.json() or {}
+        raw_text = str(data["choices"][0]["message"]["content"] or "").strip()
+        parsed = _parse_json_object(raw_text)
+        return _normalize_extracted(parsed), ""
+    except Exception as exc:
+        logger.warning("OpenAI document scan failed: %s", exc)
+        return None, str(exc)
+
+
 def scan_identity_document(uploaded_file, hint_document_type: str = '') -> Dict[str, Any]:
     """
     Validates magic bytes of an uploaded National ID, Passport, Birth Certificate, or Kebele ID
-    and extracts profile fields using Gemini multimodal vision when configured.
+    and extracts profile fields using Gemini (or OpenAI) multimodal vision when configured.
     Never exposes or persists raw document content; returns structured extracted fields or graceful fallback.
     """
     if not uploaded_file:
@@ -132,21 +265,20 @@ def scan_identity_document(uploaded_file, hint_document_type: str = '') -> Dict[
     raw_bytes = uploaded_file.read()
     uploaded_file.seek(0)
 
-    api_key = (getattr(settings, 'GEMINI_API_KEY', '') or '').strip()
-    if not api_key:
+    gemini_key = (getattr(settings, 'GEMINI_API_KEY', '') or '').strip()
+    openai_key = (getattr(settings, 'OPENAI_API_KEY', '') or '').strip()
+    if not gemini_key and not openai_key:
         return {
             "scanned": False,
             "extracted": {},
             "message": "Document attached securely. Automatic OCR scan is not configured on the server; please review or enter your details below.",
         }
 
-    configured_model = (getattr(settings, 'GEMINI_MODEL', 'gemini-2.5-flash') or 'gemini-2.5-flash').strip()
     timeout = int(getattr(settings, 'AI_TIMEOUT_SECONDS', 20) or 20)
-
     prompt = (
         "Extract person identity details visible in this Ethiopian or international official document "
         f"(hint type: {hint_document_type or 'Official ID / Vital Certificate'}). "
-        "Return ONLY valid JSON with keys: "
+        "Return ONLY a JSON object with exact keys: "
         "first_name, father_name, grandfather_name, amharic_name, gender (MALE or FEMALE or empty string), "
         "birth_date (YYYY-MM-DD in Gregorian if visible, else empty string), "
         "birth_year (4-digit year if visible, else empty string), "
@@ -157,54 +289,11 @@ def scan_identity_document(uploaded_file, hint_document_type: str = '') -> Dict[
     )
 
     b64_data = base64.b64encode(raw_bytes).decode('ascii')
-    payload = {
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {"text": prompt},
-                    {"inline_data": {"mime_type": mime, "data": b64_data}},
-                ],
-            }
-        ],
-        "generationConfig": {
-            "temperature": 0.1,
-            "maxOutputTokens": 500,
-            "responseMimeType": "application/json",
-        },
-    }
+    last_error = ""
 
-    models_to_try = []
-    for m in (configured_model, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'):
-        if m and m not in models_to_try:
-            models_to_try.append(m)
-
-    for model_name in models_to_try:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-            resp = requests.post(
-                url,
-                headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-                json=payload,
-                timeout=timeout,
-            )
-            if resp.status_code == 404:
-                continue
-            if resp.status_code >= 400:
-                logger.warning("Document scan provider returned HTTP %s on model %s", resp.status_code, model_name)
-                continue
-
-            data = resp.json() or {}
-            candidates = data.get("candidates") or []
-            if not candidates:
-                continue
-            parts = ((candidates[0].get("content") or {}).get("parts")) or []
-            raw_text = "".join(str(p.get("text") or "") for p in parts).strip()
-            if not raw_text:
-                continue
-
-            parsed = json.loads(_strip_json_fences(raw_text))
-            extracted = _normalize_extracted(parsed)
+    if gemini_key:
+        extracted, last_error = _scan_with_gemini(gemini_key, mime, b64_data, prompt, timeout)
+        if extracted is not None:
             return {
                 "scanned": True,
                 "extracted": extracted,
@@ -214,12 +303,24 @@ def scan_identity_document(uploaded_file, hint_document_type: str = '') -> Dict[
                     else "Document verified as readable, but no text fields could be confidently extracted. Please enter your details below."
                 ),
             }
-        except Exception as exc:
-            logger.warning("Document scan attempt failed on model %s: %s", model_name, exc)
-            continue
 
+    if openai_key:
+        extracted, openai_err = _scan_with_openai(openai_key, mime, b64_data, prompt, timeout)
+        if extracted is not None:
+            return {
+                "scanned": True,
+                "extracted": extracted,
+                "message": (
+                    f"Scanned {len(extracted)} field(s) from your document and filled the form below. Please review and complete any remaining fields."
+                    if extracted
+                    else "Document verified as readable, but no text fields could be confidently extracted. Please enter your details below."
+                ),
+            }
+        last_error = openai_err or last_error
+
+    safe_reason = f" ({last_error[:120]})" if last_error else ""
     return {
         "scanned": False,
         "extracted": {},
-        "message": "Document attached securely, but automatic text scan was unavailable right now. Please enter or confirm your details below.",
+        "message": f"Document attached securely, but automatic text scan was unavailable right now{safe_reason}. Please enter or confirm your details below.",
     }
