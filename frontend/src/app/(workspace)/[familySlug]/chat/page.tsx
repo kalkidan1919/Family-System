@@ -15,6 +15,7 @@ import {
   Info,
   Loader2,
   Lock,
+  Maximize2,
   MessageSquare,
   Mic,
   MoreHorizontal,
@@ -99,6 +100,8 @@ export default function FamilyGroupChatPage() {
   const [pinnedCycleIdx, setPinnedCycleIdx] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const [maximizePendingOpen, setMaximizePendingOpen] = useState(false);
 
   // Voice Note Recorder
   const [isRecording, setIsRecording] = useState(false);
@@ -113,8 +116,8 @@ export default function FamilyGroupChatPage() {
   const [editGroupName, setEditGroupName] = useState("");
   const [editGroupDesc, setEditGroupDesc] = useState("");
   const [editGroupVisibility, setEditGroupVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
-  const [editAvatarFile, setEditAvatarFile] = useState<File | null>(null);
-  const [editRemoveAvatar, setEditRemoveAvatar] = useState(false);
+  const [uploadingGroupAvatar, setUploadingGroupAvatar] = useState(false);
+  const [avatarNotice, setAvatarNotice] = useState<string | null>(null);
   const [savingGroup, setSavingGroup] = useState(false);
   const [memberActionId, setMemberActionId] = useState<string | null>(null);
   const [memberSearchText, setMemberSearchText] = useState("");
@@ -128,6 +131,22 @@ export default function FamilyGroupChatPage() {
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const groupsRef = useRef<ChatGroup[]>(groups);
   groupsRef.current = groups;
+  const infoOpenRef = useRef<boolean>(infoOpen);
+  infoOpenRef.current = infoOpen;
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setPendingPreviewUrl(null);
+      setMaximizePendingOpen(false);
+      return;
+    }
+    if (selectedFile.type.startsWith("image/") || selectedFile.type.startsWith("video/")) {
+      const url = URL.createObjectURL(selectedFile);
+      setPendingPreviewUrl(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    setPendingPreviewUrl(null);
+  }, [selectedFile]);
 
   const scrollToLatest = () => {
     const list = messagesEndRef.current?.closest(".overflow-y-auto");
@@ -218,11 +237,11 @@ export default function FamilyGroupChatPage() {
       }
       if (detailRes.success && detailRes.data) {
         setGroupMembers(detailRes.data.members || []);
-        setEditGroupName(detailRes.data.group.name);
-        setEditGroupDesc(detailRes.data.group.description || "");
-        setEditGroupVisibility(detailRes.data.group.visibility || "PUBLIC");
-        setEditAvatarFile(null);
-        setEditRemoveAvatar(false);
+        if (!infoOpenRef.current) {
+          setEditGroupName(detailRes.data.group.name);
+          setEditGroupDesc(detailRes.data.group.description || "");
+          setEditGroupVisibility(detailRes.data.group.visibility || "PUBLIC");
+        }
       }
     },
     [familySlug]
@@ -672,38 +691,72 @@ export default function FamilyGroupChatPage() {
     await Promise.all([loadActiveGroupData(activeGroupId, searchText, false), loadGroups(true)]);
   };
 
+  const handleUploadGroupAvatar = async (file: File) => {
+    if (!activeGroupId) return;
+    setUploadingGroupAvatar(true);
+    setAvatarNotice(null);
+    setErrorMsg(null);
+    const fd = new FormData();
+    fd.append("avatar", file);
+    const res = await apiRequest<ChatGroup>(
+      `/api/v1/families/by-slug/${familySlug}/chat/groups/${activeGroupId}/`,
+      { method: "PATCH", body: fd }
+    );
+    setUploadingGroupAvatar(false);
+    if (!res.success || !res.data) {
+      setErrorMsg(tr(res.error?.message || "Failed to upload group photo."));
+      return;
+    }
+    setGroups((prev) => prev.map((g) => (g.id === res.data!.id ? { ...g, ...res.data! } : g)));
+    setAvatarNotice(tr("Group photo uploaded."));
+    window.setTimeout(() => setAvatarNotice(null), 4000);
+    await loadGroups(true);
+  };
+
+  const handleRemoveGroupAvatar = async () => {
+    if (!activeGroupId) return;
+    setUploadingGroupAvatar(true);
+    setAvatarNotice(null);
+    setErrorMsg(null);
+    const res = await apiRequest<ChatGroup>(
+      `/api/v1/families/by-slug/${familySlug}/chat/groups/${activeGroupId}/`,
+      { method: "PATCH", body: JSON.stringify({ remove_avatar: true }) }
+    );
+    setUploadingGroupAvatar(false);
+    if (!res.success || !res.data) {
+      setErrorMsg(tr(res.error?.message || "Failed to remove group photo."));
+      return;
+    }
+    setGroups((prev) => prev.map((g) => (g.id === res.data!.id ? { ...g, ...res.data! } : g)));
+    setAvatarNotice(tr("Group photo removed."));
+    window.setTimeout(() => setAvatarNotice(null), 4000);
+    await loadGroups(true);
+  };
+
   const handleSaveGroupDetails = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeGroupId || !editGroupName.trim()) return;
     setSavingGroup(true);
-    let res;
-    if (editAvatarFile || editRemoveAvatar) {
-      const fd = new FormData();
-      fd.append("name", editGroupName.trim());
-      fd.append("description", editGroupDesc.trim());
-      fd.append("visibility", editGroupVisibility);
-      if (editAvatarFile) fd.append("avatar", editAvatarFile);
-      if (editRemoveAvatar) fd.append("remove_avatar", "true");
-      res = await apiRequest(`/api/v1/families/by-slug/${familySlug}/chat/groups/${activeGroupId}/`, {
-        method: "PATCH",
-        body: fd,
-      });
-    } else {
-      res = await apiRequest(`/api/v1/families/by-slug/${familySlug}/chat/groups/${activeGroupId}/`, {
+    const res = await apiRequest<ChatGroup>(
+      `/api/v1/families/by-slug/${familySlug}/chat/groups/${activeGroupId}/`,
+      {
         method: "PATCH",
         body: JSON.stringify({
           name: editGroupName.trim(),
           description: editGroupDesc.trim(),
           visibility: editGroupVisibility,
         }),
-      });
-    }
+      }
+    );
     setSavingGroup(false);
     if (!res.success) {
       setErrorMsg(tr(res.error?.message || "Could not save group settings."));
       return;
     }
-    await Promise.all([loadGroups(true), loadActiveGroupData(activeGroupId, searchText, false)]);
+    if (res.data) {
+      setGroups((prev) => prev.map((g) => (g.id === res.data!.id ? { ...g, ...res.data! } : g)));
+    }
+    await loadGroups(true);
   };
 
   const handleDeleteGroup = async () => {
@@ -1758,10 +1811,10 @@ export default function FamilyGroupChatPage() {
                     <div ref={messagesEndRef} />
                   </div>
 
-                  {/* Reply / Edit / Pending File Banner */}
+                  {/* Reply / Edit / Pending File Preview Banner */}
                   {(replyTarget || editingMessageId || selectedFile) && (
-                    <div className="px-4 py-2 border-t border-[#E5DDD0] dark:border-[#24211D] bg-[#FBF9F5] dark:bg-[#161513] flex items-center justify-between gap-2 text-xs">
-                      <div className="min-w-0">
+                    <div className="px-4 py-2.5 border-t border-[#E5DDD0] dark:border-[#24211D] bg-[#FBF9F5] dark:bg-[#161513] flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0 flex items-center gap-3 flex-1">
                         {editingMessageId ? (
                           <span className="font-semibold text-[#9C6635] dark:text-[#E5B88B]">
                             {tr("Editing message")}
@@ -1774,9 +1827,43 @@ export default function FamilyGroupChatPage() {
                             {replyTarget.text || replyTarget.attachment_name}
                           </span>
                         ) : selectedFile ? (
-                          <span className="font-medium text-[#181716] dark:text-[#FAFAFA] truncate block">
-                            {tr("Attachment ready:")} {selectedFile.name} ({formatBytes(selectedFile.size)})
-                          </span>
+                          <>
+                            {pendingPreviewUrl && selectedFile.type.startsWith("image/") && (
+                              <button
+                                type="button"
+                                onClick={() => setMaximizePendingOpen(true)}
+                                title={tr("Maximize image preview")}
+                                className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#C18B58]/60 shrink-0 group"
+                              >
+                                <img
+                                  src={pendingPreviewUrl}
+                                  alt={selectedFile.name}
+                                  className="w-full h-full object-cover"
+                                />
+                                <span className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                  <Maximize2 className="w-4 h-4" />
+                                </span>
+                              </button>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="font-semibold text-[#181716] dark:text-[#FAFAFA] truncate">
+                                {selectedFile.name}
+                              </p>
+                              <p className="text-[11px] text-[#736B5E] dark:text-[#9898A4]">
+                                {formatBytes(selectedFile.size)}
+                              </p>
+                            </div>
+                            {pendingPreviewUrl && selectedFile.type.startsWith("image/") && (
+                              <button
+                                type="button"
+                                onClick={() => setMaximizePendingOpen(true)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D8CBB8] dark:border-[#34343C] bg-white dark:bg-[#1E1E24] text-[11px] font-semibold text-[#8E5B2D] dark:text-[#E5B88B] hover:border-[#C18B58] shrink-0"
+                              >
+                                <Maximize2 className="w-3 h-3" />
+                                <span>{tr("Maximize")}</span>
+                              </button>
+                            )}
+                          </>
                         ) : null}
                       </div>
                       <button
@@ -1786,11 +1873,12 @@ export default function FamilyGroupChatPage() {
                           setReplyTarget(null);
                           setEditingMessageId(null);
                           setSelectedFile(null);
+                          setMaximizePendingOpen(false);
                           if (editingMessageId) setComposerText("");
                         }}
-                        className="p-1 text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#181716]"
+                        className="p-1.5 rounded-lg text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#181716] dark:hover:text-white"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4" />
                       </button>
                     </div>
                   )}
@@ -1869,6 +1957,22 @@ export default function FamilyGroupChatPage() {
                             type="text"
                             value={composerText}
                             onChange={(e) => setComposerText(e.target.value)}
+                            onPaste={(e) => {
+                              const items = e.clipboardData?.items;
+                              if (!items) return;
+                              for (let i = 0; i < items.length; i += 1) {
+                                const item = items[i];
+                                if (item.kind === "file" && item.type.startsWith("image/")) {
+                                  const img = item.getAsFile();
+                                  if (img) {
+                                    e.preventDefault();
+                                    setSelectedFile(img);
+                                    setMaximizePendingOpen(true);
+                                    break;
+                                  }
+                                }
+                              }
+                            }}
                             placeholder={tr("Write a message...")}
                             className="flex-1 rounded-xl border border-[#E5DDD0] dark:border-[#2A2622] bg-white dark:bg-[#1B1917] px-4 py-2 text-sm text-[#181716] dark:text-[#FAFAFA] placeholder:text-[#8B8275] dark:placeholder:text-[#7E7E8A] focus:outline-none focus:border-[#C18B58]"
                           />
@@ -1949,11 +2053,11 @@ export default function FamilyGroupChatPage() {
           setEditGroupDesc={setEditGroupDesc}
           editGroupVisibility={editGroupVisibility}
           setEditGroupVisibility={setEditGroupVisibility}
-          editAvatarFile={editAvatarFile}
-          setEditAvatarFile={setEditAvatarFile}
-          editRemoveAvatar={editRemoveAvatar}
-          setEditRemoveAvatar={setEditRemoveAvatar}
+          uploadingAvatar={uploadingGroupAvatar}
+          avatarNotice={avatarNotice}
           savingGroup={savingGroup}
+          onUploadAvatar={handleUploadGroupAvatar}
+          onRemoveAvatar={handleRemoveGroupAvatar}
           onAddMember={handleAddMemberToGroup}
           onToggleMemberRole={handleToggleMemberRole}
           onRemoveMember={handleRemoveMember}
@@ -1975,6 +2079,86 @@ export default function FamilyGroupChatPage() {
         onSubmitGroup={handleCreateGroupWizardSubmit}
         tr={tr}
       />
+
+      {/* Pre-Send Maximized Image Preview Modal */}
+      {maximizePendingOpen && selectedFile && pendingPreviewUrl && (
+        <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl rounded-2xl border border-[#E5DDD0] dark:border-[#2C2823] bg-[#FAF7F2] dark:bg-[#141417] shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+            <div className="px-5 py-3.5 border-b border-[#E5DDD0] dark:border-[#26231E] bg-white dark:bg-[#18181D] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-serif text-lg font-bold text-[#181716] dark:text-[#FAFAFA] truncate">
+                  {tr("Preview Photo Before Sending")}
+                </h3>
+                <p className="text-[11px] text-[#736B5E] dark:text-[#9898A4] truncate">
+                  {selectedFile.name} · {formatBytes(selectedFile.size)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMaximizePendingOpen(false)}
+                aria-label={tr("Close")}
+                className="p-1.5 rounded-lg border border-[#E5DDD0] dark:border-[#2D2D34] text-[#736B5E] dark:text-[#A1A1AA]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-auto bg-[#181512] flex items-center justify-center p-4">
+              <img
+                src={pendingPreviewUrl}
+                alt={selectedFile.name}
+                className="max-h-[60dvh] w-auto object-contain rounded-xl shadow-lg"
+              />
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setMaximizePendingOpen(false);
+                await handleSendMessage(undefined);
+              }}
+              className="p-4 border-t border-[#E5DDD0] dark:border-[#26231E] bg-white dark:bg-[#18181D] space-y-3"
+            >
+              <input
+                type="text"
+                value={composerText}
+                onChange={(e) => setComposerText(e.target.value)}
+                placeholder={tr("Add a caption (optional)...")}
+                className="w-full rounded-xl border border-[#E5DDD0] dark:border-[#2A2622] bg-[#FAF8F5] dark:bg-[#1E1E24] px-3.5 py-2 text-sm text-[#181716] dark:text-[#FAFAFA] focus:outline-none focus:border-[#C18B58]"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFile(null);
+                    setMaximizePendingOpen(false);
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-900/50 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+                >
+                  {tr("Remove")}
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMaximizePendingOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-[#DED4C5] dark:border-[#34343C] text-xs font-semibold text-[#34343C] dark:text-[#D4D4DC]"
+                  >
+                    {tr("Back")}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sending}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#C18B58] hover:bg-[#AA7747] disabled:opacity-50 text-white text-xs font-semibold"
+                  >
+                    {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                    <span>{tr("Send Photo")}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Photo Lightbox */}
       {lightboxUrl && (

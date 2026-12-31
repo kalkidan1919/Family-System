@@ -28,6 +28,7 @@ import { SupportedLanguage, useLanguage } from "@/contexts/LanguageContext";
 import { ThemePreference, useTheme } from "@/contexts/ThemeContext";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { PasswordRequirements } from "@/components/common/PasswordRequirements";
+import { PhotoCropAdjusterModal } from "@/components/chat/PhotoCropAdjusterModal";
 import { Sun, Moon, Monitor } from "lucide-react";
 
 export default function UserProfilePage() {
@@ -71,6 +72,7 @@ export default function UserProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const [cropAvatarFile, setCropAvatarFile] = useState<File | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -520,7 +522,7 @@ export default function UserProfilePage() {
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
-                          if (f) handleAvatarUpload(f);
+                          if (f) setCropAvatarFile(f);
                           e.target.value = "";
                         }}
                       />
@@ -1093,6 +1095,19 @@ export default function UserProfilePage() {
           </div>
         )}
       </div>
+
+      <PhotoCropAdjusterModal
+        file={cropAvatarFile}
+        title={tr("Adjust profile photo")}
+        confirmLabel={tr("Upload Photo")}
+        busy={avatarBusy}
+        onCancel={() => setCropAvatarFile(null)}
+        onConfirm={async (cropped) => {
+          await handleAvatarUpload(cropped);
+          setCropAvatarFile(null);
+        }}
+        tr={tr}
+      />
     </div>
   );
 }
