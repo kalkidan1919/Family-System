@@ -12,9 +12,11 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/contexts/ConfirmContext";
 
 export default function AdminSettingsPage() {
   const { t, tr } = useLanguage();
+  const confirm = useConfirm();
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState(
     "Adera is currently undergoing scheduled platform maintenance. Family archives are safe and access will resume shortly."
@@ -69,9 +71,7 @@ export default function AdminSettingsPage() {
     e.preventDefault();
     if (
       maintenanceMode &&
-      !window.confirm(
-        "Confirm enabling Maintenance Mode? Ordinary users will be blocked from workspace APIs and directed to the maintenance page. Super Admins retain access."
-      )
+      !(await confirm({ message: tr("Confirm enabling Maintenance Mode? Ordinary users will be blocked from workspace APIs and directed to the maintenance page. Super Admins retain access."), title: tr("Turn on maintenance mode?"), confirmLabel: tr("Turn on"), danger: true }))
     ) {
       return;
     }
@@ -144,7 +144,7 @@ export default function AdminSettingsPage() {
   };
 
   const handleDeleteNotice = async (notice: any) => {
-    if (!window.confirm(`${tr("Delete platform notice")} "${notice.title}"?`)) return;
+    if (!(await confirm({ message: `${tr("Delete platform notice")} "${notice.title}"?`, title: tr("Delete this notice?"), confirmLabel: tr("Delete"), danger: true }))) return;
     const res = await apiRequest(`/api/v1/platform-admin/notices/${notice.id}/`, {
       method: "DELETE",
     });
@@ -158,7 +158,7 @@ export default function AdminSettingsPage() {
   if (loading) {
     return (
       <div className="p-10 flex justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -191,7 +191,7 @@ export default function AdminSettingsPage() {
         <form onSubmit={handleSaveSettings} className="space-y-6">
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8 space-y-5">
             <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-              Platform Operations &amp; Access Controls
+              {tr("Platform Operations & Access Controls")}
             </h3>
 
             <div className="flex items-center justify-between rounded-2xl border border-[#EAE3D6] dark:border-[#342B22] bg-[#FAF8F5] dark:bg-[#221C17] p-4">
@@ -199,7 +199,7 @@ export default function AdminSettingsPage() {
                 <h4 className="text-xs font-bold text-[#2B2B2B] dark:text-[#F4EDE2]">
                   {t("admin.allowRegistrations", "Allow New User Registrations")}
                 </h4>
-                <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+                <p className="text-[12px] text-[#736B5E] dark:text-[#B9AA95]">
                   {tr("Controls public sign-up and new Google OAuth account creation. Existing users can always log in.")}
                 </p>
               </div>
@@ -207,7 +207,7 @@ export default function AdminSettingsPage() {
                 type="checkbox"
                 checked={allowRegistrations}
                 onChange={(e) => setAllowRegistrations(e.target.checked)}
-                className="h-4 w-4 rounded text-[#C18B58]"
+                className="h-4 w-4 rounded text-brand-ink"
               />
             </div>
 
@@ -217,8 +217,8 @@ export default function AdminSettingsPage() {
                   <h4 className="text-xs font-bold text-amber-950 dark:text-amber-200">
                     {t("admin.maintenanceMode", "Maintenance Mode")}
                   </h4>
-                  <p className="text-[11px] text-amber-900">
-                    Blocks ordinary workspace APIs with HTTP 503 and routes ordinary users to the Maintenance page. Super Admins keep full access.
+                  <p className="text-[12px] text-amber-900">
+                    {tr("Blocks family workspaces and shows members the maintenance page. Super Admins keep full access.")}
                   </p>
                 </div>
                 <input
@@ -229,8 +229,8 @@ export default function AdminSettingsPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-amber-950 mb-1">
-                  Public Maintenance Message
+                <label className="block text-[12px] font-semibold text-amber-950 mb-1">
+                  {tr("Public Maintenance Message")}
                 </label>
                 <input
                   type="text"
@@ -244,7 +244,7 @@ export default function AdminSettingsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
                 <label className="block font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                  Default Free Storage Quota (GB)
+                  {tr("Default Free Storage Quota (GB)")}
                 </label>
                 <input
                   type="number"
@@ -257,7 +257,7 @@ export default function AdminSettingsPage() {
               </div>
               <div>
                 <label className="block font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                  Session Timeout (Hours)
+                  {tr("Session Timeout (Hours)")}
                 </label>
                 <input
                   type="number"
@@ -274,7 +274,7 @@ export default function AdminSettingsPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>{saving ? "Saving..." : "Save Platform Settings"}</span>
@@ -286,13 +286,13 @@ export default function AdminSettingsPage() {
         {/* Platform Notices Manager */}
         <div id="notices" className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8 space-y-6">
           <div className="flex items-center gap-2">
-            <Bell className="h-5 w-5 text-[#C18B58]" />
+            <Bell className="h-5 w-5 text-brand-ink" />
             <div>
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                Platform Announcements &amp; In-App Delivery
+                {tr("Platform Announcements & In-App Delivery")}
               </h3>
               <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                Automatically dispatches deduplicated in-app notifications to the selected audience and tracks delivery counts.
+                {tr("Automatically dispatches deduplicated in-app notifications to the selected audience and tracks delivery counts.")}
               </p>
             </div>
           </div>
@@ -374,23 +374,23 @@ export default function AdminSettingsPage() {
                 <div key={n.id} className="py-3.5 flex items-start justify-between gap-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-[#FAF5EE] dark:bg-[#241E17] px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
+                      <span className="rounded bg-[#FAF5EE] dark:bg-[#241E17] px-2 py-0.5 text-[11px] font-bold text-brand-ink">
                         {n.notice_type}
                       </span>
-                      <span className="rounded bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#242429] px-2 py-0.5 text-[10px] font-semibold text-[#736B5E] dark:text-[#A1A1AA]">
+                      <span className="rounded bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#242429] px-2 py-0.5 text-[11px] font-semibold text-[#736B5E] dark:text-[#A1A1AA]">
                         {n.target_audience}
                       </span>
                       <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{n.title}</span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          n.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#736B5E] dark:text-[#A1A1AA]"
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          n.is_active ? "bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]" : "bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#736B5E] dark:text-[#A1A1AA]"
                         }`}
                       >
                         {n.is_active ? tr("Published") : tr("Unpublished")}
                       </span>
                     </div>
                     <p className="mt-1 text-[#736B5E] dark:text-[#A1A1AA]">{n.message}</p>
-                    <p className="mt-1 text-[10px] text-[#A89F91]">
+                    <p className="mt-1 text-[11px] text-faint">
                       {tr("Delivered to")} <strong>{n.delivered_count ?? 0}</strong> {tr("accounts")}
                       {n.scheduled_for ? ` · ${tr("Scheduled:")} ${new Date(n.scheduled_for).toLocaleString()}` : ""}
                       {n.last_published_at ? ` · ${tr("Last delivered:")} ${new Date(n.last_published_at).toLocaleString()}` : ""}

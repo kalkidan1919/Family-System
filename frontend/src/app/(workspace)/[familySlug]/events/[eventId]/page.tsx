@@ -178,7 +178,7 @@ export default function EventDetailsPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9] dark:bg-[#0B0B0D]">
-        <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -193,9 +193,9 @@ export default function EventDetailsPage() {
           </h2>
           <Link
             href={`/${slug}/events`}
-            className="mt-5 inline-block rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white"
+            className="mt-5 inline-block rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white"
           >
-            Back to Events
+            {tr("Back to Events")}
           </Link>
         </div>
       </div>
@@ -263,11 +263,11 @@ export default function EventDetailsPage() {
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA]">
       {/* Top Breadcrumb Nav */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+      <div className="rounded-t-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-            <Link href={`/${slug}/events`} className="hover:text-[#C18B58]">
-              Events
+            <Link href={`/${slug}/events`} className="hover:text-brand-ink">
+              {tr("Events")}
             </Link>
             <span>/</span>
             <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate max-w-[200px] sm:max-w-none">
@@ -278,7 +278,7 @@ export default function EventDetailsPage() {
           <div className="flex items-center gap-2">
             <Link
               href={`/${slug}/events/${eventData.slug || eventId}/qr`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-1.5 text-xs font-semibold text-brand-ink hover:bg-[#F3EAD9]"
             >
               <QrCode className="h-4 w-4" />
               <span>{tr("Event QR Card")}</span>
@@ -311,15 +311,15 @@ export default function EventDetailsPage() {
 
         <div className="absolute bottom-6 left-6 right-6 mx-auto max-w-7xl md:bottom-8 md:left-10 md:right-10">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-[#C18B58] px-3 py-1 text-xs font-semibold text-white capitalize">
-              {(eventData.event_type || "reunion").toLowerCase()}
+            <span className="rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white capitalize">
+              {tr((eventData.event_type || "reunion").toLowerCase().replace(/^./, (c: string) => c.toUpperCase()))}
             </span>
             {ethiopianDate && (
               <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
                 {ethiopianDate}
               </span>
             )}
-            <span className="rounded-full bg-[#4A7C59] px-2.5 py-1 text-[11px] font-semibold text-white capitalize">
+            <span className="rounded-full bg-[#4A7C59] px-2.5 py-1 text-[12px] font-semibold text-white capitalize">
               {(eventData.status || "upcoming").toLowerCase()}
             </span>
           </div>
@@ -336,9 +336,9 @@ export default function EventDetailsPage() {
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="sticky top-0 z-20 border-b border-[#EAE3D6] dark:border-[#242429] bg-white/95 px-6 backdrop-blur-sm md:px-10">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto text-xs font-semibold">
-          <span className="border-b-2 border-[#C18B58] py-3.5 text-[#C18B58]">
+      <div className="sticky top-0 z-20 rounded-b-2xl border border-t-0 border-[#EAE3D6] dark:border-[#242429] bg-white/95 px-5 shadow-sm backdrop-blur-sm sm:px-7">
+        <div className="mx-auto flex max-w-7xl items-center gap-6 kk-tabs text-xs font-semibold">
+          <span className="border-b-2 border-[#C18B58] py-3.5 text-brand-ink">
             {tr("Overview & Venue")}
           </span>
           <Link
@@ -359,7 +359,7 @@ export default function EventDetailsPage() {
           >
             <span>{tr("Guest Photo Stream")} ({eventMemories.length})</span>
             {(pendingGuestUploads.length > 0 || (eventData.pending_memories_count || 0) > 0) && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                 {pendingGuestUploads.length || eventData.pending_memories_count} {tr("pending")}
               </span>
             )}
@@ -374,7 +374,7 @@ export default function EventDetailsPage() {
       </div>
 
       {/* Content Layout */}
-      <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-7xl py-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           {/* Main 2-Col Content */}
           <div className="space-y-8 lg:col-span-2">
@@ -389,17 +389,17 @@ export default function EventDetailsPage() {
 
               <div className="mt-5 grid grid-cols-1 gap-4 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4 sm:grid-cols-2 text-xs">
                 <div className="flex items-start gap-2.5">
-                  <CalendarIcon className="mt-0.5 h-4 w-4 text-[#C18B58]" />
+                  <CalendarIcon className="mt-0.5 h-4 w-4 text-brand-ink" />
                   <div>
                     <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Gregorian Date")}</p>
                     <p className="text-[#736B5E] dark:text-[#A1A1AA]">{gregorianDate}</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <CalendarIcon className="mt-0.5 h-4 w-4 text-[#C18B58]" />
+                  <CalendarIcon className="mt-0.5 h-4 w-4 text-brand-ink" />
                   <div>
                     <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Ethiopian Calendar")}</p>
-                    <p className="text-[#C18B58] font-medium">
+                    <p className="text-brand-ink font-medium">
                       {ethiopianDate} {eventData.ethiopian_date_english ? `(${eventData.ethiopian_date_english})` : ""}
                     </p>
                   </div>
@@ -424,7 +424,7 @@ export default function EventDetailsPage() {
                     href={navUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
                   >
                     <Navigation className="h-3.5 w-3.5" />
                     <span>{tr("Navigate to Venue")}</span>
@@ -439,7 +439,7 @@ export default function EventDetailsPage() {
                   className="h-64 w-full border-0"
                 />
                 {!hasValidCoords && (
-                  <p className="bg-[#FAF8F5] dark:bg-[#1A1A1F] px-4 py-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <p className="bg-[#FAF8F5] dark:bg-[#1A1A1F] px-4 py-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Showing Ethiopia city map centered on")} {fallbackEthiopiaCenter.name}
                     {eventData.location_name ? ` · ${eventData.location_name}` : ""}
                   </p>
@@ -461,14 +461,14 @@ export default function EventDetailsPage() {
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/${slug}/memories/upload?event=${encodeURIComponent(eventData.id)}`}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#C18B58]/40 bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-xs font-semibold text-brand-ink hover:bg-[#F3EAD9]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{tr("Add Photo")}</span>
                   </Link>
                   <Link
                     href={`/${slug}/events/${eventData.slug || eventId}/stream`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#C18B58] hover:text-[#A97544]"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:text-[#A97544]"
                   >
                     <span>{tr("Full Stream")}</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -486,7 +486,7 @@ export default function EventDetailsPage() {
                     <button
                       type="button"
                       onClick={handleApproveAllGuestUploads}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#4A7C59] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#3B6448]"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#4A7C59] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[#3B6448]"
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>{tr("Approve All")}</span>
@@ -502,18 +502,18 @@ export default function EventDetailsPage() {
                           ) : m.thumbnail_url || (m.media_type === "IMAGE" && m.media_url) ? (
                             <img src={resolveMediaUrl(m.thumbnail_url || m.media_url)} alt={m.title} className="h-full w-full object-cover" />
                           ) : (
-                            <Camera className="h-5 w-5 text-[#C18B58]" />
+                            <Camera className="h-5 w-5 text-brand-ink" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{m.uploader_name || tr("Event Guest")}</p>
-                          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate">{m.description || m.title}</p>
+                          <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] truncate">{m.description || m.title}</p>
                           <div className="mt-2 flex items-center gap-1.5">
                             <button
                               type="button"
                               disabled={moderationBusyId === m.id}
                               onClick={() => handleModerateUpload(m.id, "APPROVE")}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#4A7C59] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#3B6448] disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#4A7C59] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#3B6448] disabled:opacity-50"
                             >
                               <Check className="h-3 w-3" />
                               <span>{tr("Approve")}</span>
@@ -522,7 +522,7 @@ export default function EventDetailsPage() {
                               type="button"
                               disabled={moderationBusyId === m.id}
                               onClick={() => handleModerateUpload(m.id, "REJECT")}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[10px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                             >
                               <XIcon className="h-3 w-3" />
                               <span>{tr("Reject")}</span>
@@ -562,12 +562,12 @@ export default function EventDetailsPage() {
                             className="h-full w-full object-cover group-hover:scale-105 transition"
                           />
                         ) : (
-                          <Camera className="h-6 w-6 text-[#C18B58]" />
+                          <Camera className="h-6 w-6 text-brand-ink" />
                         )}
                       </div>
-                      <div className="p-2 text-[11px]">
+                      <div className="p-2 text-[12px]">
                         <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{m.title || tr("Shared Photo")}</p>
-                        <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA] truncate">{m.uploader_name || tr("Family")}</p>
+                        <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate">{m.uploader_name || tr("Family")}</p>
                       </div>
                     </Link>
                   ))}
@@ -588,7 +588,7 @@ export default function EventDetailsPage() {
                 </div>
                 <Link
                   href={`/${slug}/events/${eventData.slug || eventId}/guestbook`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#C18B58] hover:text-[#A97544]"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:text-[#A97544]"
                 >
                   <span>{tr("Open Guestbook")}</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -642,7 +642,7 @@ export default function EventDetailsPage() {
                   onClick={() => handleRsvpChange("TENTATIVE")}
                   className={`rounded-xl py-2.5 text-center text-xs font-semibold transition ${
                     rsvpStatus === "TENTATIVE"
-                      ? "bg-[#C18B58] text-white shadow-sm"
+                      ? "bg-brand text-white shadow-sm"
                       : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-white dark:hover:bg-[#1C1C22]"
                   }`}
                 >
@@ -663,7 +663,7 @@ export default function EventDetailsPage() {
               </div>
 
               {showRsvpFeedback && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#EAF3EC] p-2.5 text-xs text-[#4A7C59]">
+                <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#EAF3EC] p-2.5 text-xs text-[#3F6B4C] dark:text-[#7BC894]">
                   <CheckCircle2 className="h-4 w-4" />
                   <span>{tr("RSVP saved!")}</span>
                 </div>
@@ -676,15 +676,15 @@ export default function EventDetailsPage() {
               )}
 
               <div className="mt-5 border-t border-[#F2ECE1] dark:border-[#242429] pt-4 space-y-3 text-xs">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA]">
+                <p className="text-[12px] font-semibold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Guest Attendance Breakdown")}
                 </p>
 
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    { id: "ATTENDING" as const, label: tr("Coming"), count: attendingCount, cls: "text-[#4A7C59]" },
-                    { id: "PENDING" as const, label: tr("Pending"), count: waitingCount, cls: "text-amber-600" },
-                    { id: "TENTATIVE" as const, label: tr("Maybe"), count: maybeCount, cls: "text-[#C18B58]" },
+                    { id: "ATTENDING" as const, label: tr("Coming"), count: attendingCount, cls: "text-[#3F6B4C] dark:text-[#7BC894]" },
+                    { id: "PENDING" as const, label: tr("Pending"), count: waitingCount, cls: "text-amber-700 dark:text-amber-400" },
+                    { id: "TENTATIVE" as const, label: tr("Maybe"), count: maybeCount, cls: "text-brand-ink" },
                     { id: "DECLINED" as const, label: tr("Not Coming"), count: declinedCount, cls: "text-[#9A3B3B]" },
                   ].map((tab) => {
                     const active = rosterTab === tab.id;
@@ -709,26 +709,26 @@ export default function EventDetailsPage() {
                 {/* Guest List for Selected Status */}
                 <div className="rounded-xl border border-[#F2ECE1] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2.5 max-h-44 overflow-y-auto space-y-1.5">
                   {rosterByTab.length === 0 ? (
-                    <p className="py-2 text-center text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    <p className="py-2 text-center text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("No guests in this status yet.")}
                     </p>
                   ) : (
                     rosterByTab.map((g: any) => (
                       <div
                         key={g.id}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-[#141417] px-2.5 py-1.5 text-[11px] border border-[#EAE3D6]/70 dark:border-[#242429]"
+                        className="flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-[#141417] px-2.5 py-1.5 text-[12px] border border-[#EAE3D6]/70 dark:border-[#242429]"
                       >
                         <div className="min-w-0">
                           <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
                             {g.full_name}
                           </p>
                           {g.email && (
-                            <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA] truncate">
+                            <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate">
                               {g.email}
                             </p>
                           )}
                         </div>
-                        <span className="shrink-0 font-mono text-[10px] text-[#C18B58]">
+                        <span className="shrink-0 font-mono text-[11px] text-brand-ink">
                           ×{g.party_size || 1}
                         </span>
                       </div>
@@ -752,19 +752,19 @@ export default function EventDetailsPage() {
               </h3>
               <div className="mt-4 space-y-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 <div className="flex items-start gap-2.5">
-                  <MapPin className="mt-0.5 h-4 w-4 text-[#C18B58] flex-shrink-0" />
+                  <MapPin className="mt-0.5 h-4 w-4 text-brand-ink flex-shrink-0" />
                   <div>
                     <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {eventData.location_name || tr("Venue TBA")}
                     </p>
                     {eventData.location_address && <p className="mt-0.5">{eventData.location_address}</p>}
-                    <p className="text-[11px] text-[#A89F91]">
+                    <p className="text-[12px] text-faint">
                       {[eventData.location_city, eventData.location_country].filter(Boolean).join(", ")}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <Clock className="h-4 w-4 text-[#C18B58] flex-shrink-0" />
+                  <Clock className="h-4 w-4 text-brand-ink flex-shrink-0" />
                   <span>{timeRange}</span>
                 </div>
               </div>
@@ -776,12 +776,12 @@ export default function EventDetailsPage() {
                 {tr("Event Host")}
               </h3>
               <div className="mt-3 flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink">
                   <UserCheck className="h-4 w-4" />
                 </div>
                 <div className="text-xs">
                   <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{hostName}</p>
-                  {hostEmail && <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{hostEmail}</p>}
+                  {hostEmail && <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">{hostEmail}</p>}
                 </div>
               </div>
             </div>

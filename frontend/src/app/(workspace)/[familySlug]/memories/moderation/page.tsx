@@ -39,10 +39,13 @@ export default function GuestPhotoModerationPage() {
   const [error, setError] = useState<string | null>(null);
   const [activePreview, setActivePreview] = useState<PendingSubmission | null>(null);
 
+  const [denied, setDenied] = useState(false);
+
   const loadModerationQueue = useCallback(async () => {
     if (!slug) return;
     setLoading(true);
     setError(null);
+    setDenied(false);
     const res = await apiRequest(`/api/v1/families/by-slug/${slug}/memories/moderation/`);
     if (res.success && Array.isArray(res.data)) {
       const live: PendingSubmission[] = res.data.map((m: any) => ({
@@ -59,15 +62,14 @@ export default function GuestPhotoModerationPage() {
       setSubmissions(live);
     } else {
       setSubmissions([]);
-      if (!res.success) {
-        setError(
-          res.error?.message ||
-            "Only workspace owners or admins can view the guest moderation queue."
-        );
+      if (res.error?.code === "FORBIDDEN" || res.error?.code === "PERMISSION_DENIED") {
+        setDenied(true);
+      } else {
+        setError(tr(res.error?.message || "Could not load the review queue. Please try again."));
       }
     }
     setLoading(false);
-  }, [slug]);
+  }, [slug, tr]);
 
   useEffect(() => {
     loadModerationQueue();
@@ -123,17 +125,17 @@ export default function GuestPhotoModerationPage() {
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/memories`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-ink">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>{tr("Memory Quality Safeguards")}</span>
               </div>
@@ -155,7 +157,7 @@ export default function GuestPhotoModerationPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-6xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-6xl py-8">
         {error && (
           <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -176,12 +178,21 @@ export default function GuestPhotoModerationPage() {
         {/* Loading / Empty / Submissions List */}
         {loading ? (
           <div className="mt-8 flex flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/80 p-12 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-8 w-8 animate-spin text-brand-ink" />
             <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Checking moderation queue...")}</p>
           </div>
-        ) : submissions.length === 0 || pendingCount === 0 ? (
+        ) : denied ? (
+          <div className="mt-8 rounded-3xl border border-[#EAE3D6] bg-white p-12 text-center dark:border-[#342B22] dark:bg-[#1D1814]">
+            <ShieldCheck className="mx-auto h-10 w-10 text-brand-ink" />
+            <h3 className="mt-3 font-serif text-lg font-bold">{tr("Only reviewers can open this queue")}</h3>
+            <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Ask a family owner or admin if you need to review guest uploads.")}</p>
+            <Link href={`/${slug}/memories`} className="mt-5 inline-block rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-dark">
+              {tr("Return to Memory Vault")}
+            </Link>
+          </div>
+        ) : error && submissions.length === 0 ? null : submissions.length === 0 || pendingCount === 0 ? (
           <div className="mt-8 rounded-3xl border border-dashed border-[#D5CBB9] bg-white/70 p-12 text-center">
-            <CheckCircle2 className="mx-auto h-12 w-12 text-[#4A7C59]" />
+            <CheckCircle2 className="mx-auto h-12 w-12 text-[#3F6B4C] dark:text-[#7BC894]" />
             <h3 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Moderation Queue Is Clear")}
             </h3>
@@ -190,7 +201,7 @@ export default function GuestPhotoModerationPage() {
             </p>
             <Link
               href={`/${slug}/memories`}
-              className="mt-5 inline-block rounded-xl bg-[#C18B58] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="mt-5 inline-block rounded-xl bg-brand px-5 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               {tr("Return to Memory Vault")}
             </Link>
@@ -214,7 +225,7 @@ export default function GuestPhotoModerationPage() {
                         className="h-full w-full object-cover group-hover:scale-105 transition"
                       />
                     ) : (
-                      <FileText className="h-8 w-8 text-[#C18B58]" />
+                      <FileText className="h-8 w-8 text-brand-ink" />
                     )}
                     <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                       <Eye className="h-5 w-5 text-white" />
@@ -226,13 +237,13 @@ export default function GuestPhotoModerationPage() {
                       <span className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {sub.uploaderName}
                       </span>
-                      <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
+                      <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink">
                         {sub.mediaType}
                       </span>
-                      <span className="text-[11px] text-[#A89F91]">{sub.submittedAt}</span>
+                      <span className="text-[12px] text-faint">{sub.submittedAt}</span>
                     </div>
 
-                    <p className="mt-0.5 text-xs text-[#C18B58]">
+                    <p className="mt-0.5 text-xs text-brand-ink">
                       {sub.title} &bull; {sub.eventTitle}
                     </p>
 
@@ -245,7 +256,7 @@ export default function GuestPhotoModerationPage() {
                 {/* Status / Buttons */}
                 <div className="flex items-center gap-3">
                   {sub.status === "approved" ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#4A7C59]">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#3F6B4C] dark:text-[#7BC894]">
                       <CheckCircle2 className="h-4 w-4" />
                       {tr("Approved & Live")}
                     </span>
@@ -292,7 +303,7 @@ export default function GuestPhotoModerationPage() {
                   className="max-h-full w-auto object-contain"
                 />
               ) : (
-                <FileText className="h-14 w-14 text-[#C18B58]" />
+                <FileText className="h-14 w-14 text-brand-ink" />
               )}
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-[#EAE3D6] dark:border-[#242429] pt-3">
@@ -301,14 +312,14 @@ export default function GuestPhotoModerationPage() {
                   {activePreview.uploaderName} &mdash; {activePreview.title}
                 </p>
                 {activePreview.note && (
-                  <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{activePreview.note}</p>
+                  <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">{activePreview.note}</p>
                 )}
               </div>
               <button
                 onClick={() => setActivePreview(null)}
-                className="rounded-xl bg-[#C18B58] px-4 py-1.5 text-xs font-semibold text-white"
+                className="rounded-xl bg-brand px-4 py-1.5 text-xs font-semibold text-white"
               >
-                Close Preview
+                {tr("Close Preview")}
               </button>
             </div>
           </div>

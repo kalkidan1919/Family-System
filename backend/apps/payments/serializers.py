@@ -6,7 +6,7 @@ from apps.payments.models import PaymentTransaction
 class CheckoutInitiateSerializer(serializers.Serializer):
     plan_slug = serializers.CharField(required=True)
     provider = serializers.ChoiceField(
-        choices=PaymentTransaction.PaymentProvider.choices,
+        choices=[(PaymentTransaction.PaymentProvider.CHAPA, 'Chapa')],
         default=PaymentTransaction.PaymentProvider.CHAPA
     )
     return_url = serializers.CharField(required=False, allow_blank=True, default='')

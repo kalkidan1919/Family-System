@@ -245,10 +245,10 @@ function EventAttendanceContent() {
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] text-[#2B2B2B] dark:bg-[#14110E] dark:text-[#F4EDE2]">
-      <div className="border-b border-[#EAE3D6] bg-white px-6 py-4 dark:border-[#342B22] dark:bg-[#1D1814] md:px-10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+      <div className="rounded-2xl border border-[#EAE3D6] bg-white px-5 py-4 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814] sm:px-7">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/events/${eventId}`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
@@ -269,29 +269,29 @@ function EventAttendanceContent() {
             onClick={handleCopyLink}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-1.5 text-xs font-semibold hover:bg-[#EAE3D6] dark:border-[#342B22] dark:bg-[#221C17]"
           >
-            {copiedLink ? <Check className="h-4 w-4 text-[#4A7C59]" /> : <Copy className="h-4 w-4 text-[#C18B58]" />}
+            {copiedLink ? <Check className="h-4 w-4 text-[#3F6B4C] dark:text-[#7BC894]" /> : <Copy className="h-4 w-4 text-brand-ink" />}
             <span>{copiedLink ? tr("Event Link Copied") : tr("Copy Event Link")}</span>
           </button>
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8 md:px-10 space-y-6">
+      <div className="mx-auto max-w-7xl py-8 space-y-6">
         {/* Summary Stats */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[#736B5E] dark:text-[#B9AA95]">{tr("Coming")}</span>
-              <CheckCircle2 className="h-4 w-4 text-[#4A7C59]" />
+              <CheckCircle2 className="h-4 w-4 text-[#3F6B4C] dark:text-[#7BC894]" />
             </div>
-            <p className="mt-2 font-serif text-2xl font-bold text-[#4A7C59]">{attendingCount}</p>
-            <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+            <p className="mt-2 font-serif text-2xl font-bold text-[#3F6B4C] dark:text-[#7BC894]">{attendingCount}</p>
+            <p className="text-[12px] text-[#736B5E] dark:text-[#B9AA95]">
               {totalHeadcount} {tr("total people")}
             </p>
           </div>
           <div className="rounded-2xl border border-[#EAE3D6] bg-white p-5 shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[#736B5E] dark:text-[#B9AA95]">{tr("Maybe")}</span>
-              <HelpCircle className="h-4 w-4 text-[#C18B58]" />
+              <HelpCircle className="h-4 w-4 text-brand-ink" />
             </div>
             <p className="mt-2 font-serif text-2xl font-bold">{maybeCount}</p>
           </div>
@@ -330,7 +330,7 @@ function EventAttendanceContent() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-serif text-base font-bold">{tr("Invite Guest by Email")}</h2>
-              <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+              <p className="text-[12px] text-[#736B5E] dark:text-[#B9AA95]">
                 {tr("Sends an email with Accept / Decline buttons so you can see who is coming and who is not.")}
               </p>
             </div>
@@ -339,20 +339,20 @@ function EventAttendanceContent() {
                 type="checkbox"
                 checked={sendEmailInvite}
                 onChange={(e) => setSendEmailInvite(e.target.checked)}
-                className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
+                className="h-4 w-4 rounded text-brand-ink focus:ring-[#C18B58]"
               />
               <span>{tr("Send email invitation (Accept / Decline link)")}</span>
             </label>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             <input
               type="text"
               required
               placeholder={tr("Guest full name *")}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+              className="lg:col-span-4 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
             />
             <input
               type="email"
@@ -360,28 +360,28 @@ function EventAttendanceContent() {
               placeholder={sendEmailInvite ? tr("Guest email *") : tr("Email (optional)")}
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
-              className="sm:col-span-3 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+              className="lg:col-span-4 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
             />
             <input
               type="tel"
-              placeholder={tr("Phone for SMS notice (optional)")}
+              placeholder={tr("Phone (optional)")}
               value={newPhone}
               onChange={(e) => setNewPhone(e.target.value)}
-              className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+              className="lg:col-span-4 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
             />
             {sendEmailInvite ? (
               <input
                 type="text"
-                placeholder={tr("Personal note in email (optional)")}
+                placeholder={tr("Note in email (optional)")}
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}
-                className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+                className="lg:col-span-7 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
               />
             ) : (
               <select
                 value={newStatus}
                 onChange={(e) => setNewStatus(e.target.value as any)}
-                className="sm:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+                className="lg:col-span-7 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
               >
                 <option value="PENDING">{tr("Waiting Reply")}</option>
                 <option value="ATTENDING">{tr("Coming (Attending)")}</option>
@@ -394,14 +394,15 @@ function EventAttendanceContent() {
               min={1}
               max={20}
               title={tr("Party size")}
+              aria-label={tr("Party size")}
               value={newPartySize}
               onChange={(e) => setNewPartySize(Number(e.target.value) || 1)}
-              className="sm:col-span-1 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
+              className="lg:col-span-2 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3.5 py-2.5 text-xs focus:border-[#C18B58] focus:outline-none dark:border-[#342B22] dark:bg-[#221C17]"
             />
             <button
               type="submit"
               disabled={adding}
-              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+              className="lg:col-span-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
             >
               {sendEmailInvite ? <Send className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
               <span>
@@ -431,7 +432,7 @@ function EventAttendanceContent() {
                 onClick={() => setFilterStatus(st.id)}
                 className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                   filterStatus === st.id
-                    ? "bg-[#C18B58] text-white"
+                    ? "bg-brand text-white"
                     : "border border-[#EAE3D6] bg-white text-[#736B5E] dark:border-[#342B22] dark:bg-[#1D1814] dark:text-[#B9AA95]"
                 }`}
               >
@@ -441,7 +442,7 @@ function EventAttendanceContent() {
           </div>
 
           <div className="relative min-w-[220px]">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-faint" />
             <input
               type="text"
               placeholder={tr("Search guest...")}
@@ -456,7 +457,7 @@ function EventAttendanceContent() {
         <div className="overflow-hidden rounded-2xl border border-[#EAE3D6] bg-white shadow-sm dark:border-[#342B22] dark:bg-[#1D1814]">
           {loading ? (
             <div className="flex justify-center p-10">
-              <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+              <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
             </div>
           ) : filteredGuests.length === 0 ? (
             <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#B9AA95]">
@@ -479,9 +480,9 @@ function EventAttendanceContent() {
                     <tr key={g.id}>
                       <td className="py-3.5 pl-5 pr-3">
                         <p className="font-semibold">{g.name}</p>
-                        {g.email && <p className="text-[11px] text-[#736B5E] dark:text-[#B9AA95]">{g.email}</p>}
+                        {g.email && <p className="text-[12px] text-[#736B5E] dark:text-[#B9AA95]">{g.email}</p>}
                         {g.dietaryNotes && (
-                          <p className="mt-0.5 text-[10px] italic text-[#736B5E] dark:text-[#B9AA95]">
+                          <p className="mt-0.5 text-[11px] italic text-[#736B5E] dark:text-[#B9AA95]">
                             {tr("Note:")} {g.dietaryNotes}
                           </p>
                         )}
@@ -492,29 +493,29 @@ function EventAttendanceContent() {
                             type="button"
                             disabled={g.partySize <= 1}
                             onClick={() => handleUpdateRsvp(g.id, undefined, g.partySize - 1)}
-                            className="h-5 w-5 rounded border border-[#EAE3D6] dark:border-[#342B22] text-[11px] font-bold hover:border-[#C18B58] disabled:opacity-40"
+                            className="h-5 w-5 rounded border border-[#EAE3D6] dark:border-[#342B22] text-[12px] font-bold hover:border-[#C18B58] disabled:opacity-40"
                             title={tr("Decrease seats")}
                           >
                             -
                           </button>
                           <span className="inline-flex min-w-[24px] items-center justify-center gap-1 font-semibold">
-                            <Users className="h-3 w-3 text-[#C18B58]" />
+                            <Users className="h-3 w-3 text-brand-ink" />
                             {g.partySize}
                           </span>
                           <button
                             type="button"
                             disabled={g.partySize >= 20}
                             onClick={() => handleUpdateRsvp(g.id, undefined, g.partySize + 1)}
-                            className="h-5 w-5 rounded border border-[#EAE3D6] dark:border-[#342B22] text-[11px] font-bold hover:border-[#C18B58] disabled:opacity-40"
+                            className="h-5 w-5 rounded border border-[#EAE3D6] dark:border-[#342B22] text-[12px] font-bold hover:border-[#C18B58] disabled:opacity-40"
                             title={tr("Increase seats")}
                           >
                             +
                           </button>
                         </div>
                       </td>
-                      <td className="px-3 py-3.5 text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
+                      <td className="px-3 py-3.5 text-[12px] text-[#736B5E] dark:text-[#B9AA95]">
                         {g.invitationSentAt ? (
-                          <span className="inline-flex items-center gap-1 text-[#4A7C59] font-medium">
+                          <span className="inline-flex items-center gap-1 text-[#3F6B4C] dark:text-[#7BC894] font-medium">
                             <Mail className="h-3 w-3" />
                             {tr("Sent")} {g.invitationSentAt}
                           </span>
@@ -524,13 +525,13 @@ function EventAttendanceContent() {
                       </td>
                       <td className="px-3 py-3.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                             g.status === "attending"
-                              ? "bg-[#EAF3EC] text-[#3B6448]"
+                              ? "bg-[#EAF3EC] text-[#3B6448] dark:text-[#7BC894]"
                               : g.status === "declined"
                               ? "bg-red-50 text-[#9A3B3B]"
                               : g.status === "maybe"
-                              ? "bg-[#FAF5EE] dark:bg-[#241E17] text-[#A97544]"
+                              ? "bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink"
                               : "bg-amber-50 text-amber-800"
                           }`}
                         >
@@ -543,7 +544,7 @@ function EventAttendanceContent() {
                             : tr("Waiting Reply")}
                         </span>
                         {g.respondedAt && (
-                          <p className="mt-0.5 text-[10px] text-[#736B5E] dark:text-[#B9AA95]">
+                          <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#B9AA95]">
                             {g.respondedAt}
                           </p>
                         )}
@@ -554,7 +555,7 @@ function EventAttendanceContent() {
                             type="button"
                             disabled={sendingGuestId === g.id}
                             onClick={() => handleSendOrResendInvite(g.id)}
-                            className="rounded-lg border border-[#C18B58]/50 bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-1 text-[11px] font-semibold text-[#A97544] hover:bg-[#F3E9D8] disabled:opacity-50"
+                            className="rounded-lg border border-[#C18B58]/50 bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-1 text-[12px] font-semibold text-brand-ink hover:bg-[#F3E9D8] disabled:opacity-50"
                           >
                             {sendingGuestId === g.id
                               ? tr("Sending...")
@@ -568,7 +569,7 @@ function EventAttendanceContent() {
                             key={s}
                             type="button"
                             onClick={() => handleUpdateRsvp(g.id, s)}
-                            className="rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-2 py-1 text-[11px] font-medium hover:border-[#C18B58] dark:border-[#342B22] dark:bg-[#221C17]"
+                            className="rounded-lg border border-[#EAE3D6] bg-[#FAF8F5] px-2 py-1 text-[12px] font-medium hover:border-[#C18B58] dark:border-[#342B22] dark:bg-[#221C17]"
                           >
                             {s === "ATTENDING"
                               ? tr("Coming")
@@ -595,7 +596,7 @@ export default function EventAttendancePage() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[#F6F1E9] dark:bg-[#14110E]">
-          <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+          <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
         </div>
       }
     >

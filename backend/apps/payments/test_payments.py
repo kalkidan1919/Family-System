@@ -92,17 +92,97 @@ class PaymentAndCheckoutTests(TestCase):
         self.assertEqual(tx.status, PaymentTransaction.TransactionStatus.PENDING)
         self.assertEqual(tx.amount, Decimal('350.00'))
 
-    def test_initiate_checkout_telebirr(self):
-        """Verifies Telebirr initialization."""
-        plan = Plan.objects.get(slug='dynasty-legacy')
-        res = initiate_subscription_checkout(
-            family=self.family,
-            user=self.owner,
-            plan=plan,
-            provider_name='TELEBIRR'
+    def test_chapa_is_the_only_online_gateway(self):
+        """Direct Telebirr/Stripe checkouts and webhooks are refused and create nothing."""
+        for name in ('TELEBIRR', 'STRIPE'):
+            res = self.client.post(
+                f"/api/v1/families/by-slug/{self.family.slug}/payments/checkout/",
+                {"plan_slug": "family-roots", "provider": name},
+                format="json",
+            )
+            self.assertEqual(res.status_code, 400)
+            ok, _, _ = process_payment_webhook(name, b'{}', {"tx_ref": "KK-TX-X", "status": "success"}, {})
+            self.assertFalse(ok)
+        self.assertEqual(PaymentTransaction.objects.count(), 0)
+
+    def _pending_chapa_tx(self, reference, plan_slug='family-roots'):
+        plan = Plan.objects.get(slug=plan_slug)
+        return PaymentTransaction.objects.create(
+            family=self.family, user=self.owner, plan=plan, provider='CHAPA', reference=reference,
+            idempotency_key=f"idem-{reference}", amount=plan.price_etb, currency='ETB',
+            status=PaymentTransaction.TransactionStatus.PENDING,
         )
-        self.assertEqual(res['provider'], 'TELEBIRR')
-        self.assertIn('telebirr.et', res['checkout_url'])
+
+    def _verify_with(self, tx, result):
+        from unittest.mock import patch
+        with patch('apps.payments.providers.chapa.ChapaPaymentProvider.verify_transaction_status', return_value=result):
+            return self.client.post(
+                f"/api/v1/families/by-slug/{self.family.slug}/payments/verify/",
+                {"reference": tx.reference}, format="json",
+            )
+
+    def test_verify_separates_pending_unreachable_and_failed(self):
+        tx = self._pending_chapa_tx('KK-TX-STATES')
+        cases = [('PENDING', 409, 'PAYMENT_PENDING', 'PENDING'),
+                 ('UNREACHABLE', 503, 'GATEWAY_UNREACHABLE', 'PENDING'),
+                 ('FAILED', 400, 'PAYMENT_FAILED', 'FAILED')]
+        for state, http_status, code, tx_status in cases:
+            res = self._verify_with(tx, (False, state, {"gateway_state": state}))
+            self.assertEqual(res.status_code, http_status)
+            self.assertEqual(res.data['error']['code'], code)
+            tx.refresh_from_db()
+            self.assertEqual(tx.status, tx_status)
+        self.assertFalse(FamilySubscription.objects.filter(family=self.family).exists())
+
+    def test_chapa_http_responses_map_to_gateway_states(self):
+        import io
+        import os
+        import urllib.error
+        from unittest.mock import patch
+        from apps.payments.providers import get_payment_provider
+
+        def http_error(code):
+            return urllib.error.HTTPError('u', code, 'x', {}, io.BytesIO(b'{"message":"x"}'))
+
+        with patch.dict(os.environ, {"CHAPA_SECRET_KEY": "CHASECK_TEST-unitkey123"}):
+            for exc, expected in ((http_error(404), 'PENDING'), (http_error(401), 'UNREACHABLE'),
+                                  (http_error(500), 'UNREACHABLE'), (TimeoutError(), 'UNREACHABLE')):
+                with patch('urllib.request.urlopen', side_effect=exc):
+                    ok, _, details = get_payment_provider('CHAPA').verify_transaction_status('KK-TX-1')
+                self.assertFalse(ok)
+                self.assertEqual(details['gateway_state'], expected)
+
+    def test_webhook_keeps_payment_open_when_chapa_unreachable(self):
+        from unittest.mock import patch
+        tx = self._pending_chapa_tx('KK-TX-HOOK')
+        target = 'apps.payments.providers.chapa.ChapaPaymentProvider'
+        with patch(f'{target}.verify_webhook_signature', return_value=(True, '')), patch(
+            f'{target}.verify_transaction_status', return_value=(False, 'down', {"gateway_state": "UNREACHABLE"})
+        ):
+            ok, _, _ = process_payment_webhook('CHAPA', b'{}', {"tx_ref": tx.reference, "status": "success"}, {})
+        self.assertFalse(ok)
+        tx.refresh_from_db()
+        self.assertEqual(tx.status, PaymentTransaction.TransactionStatus.PENDING)
+
+    def test_early_renewal_keeps_remaining_days_and_plan_switch_starts_today(self):
+        from datetime import timedelta
+        paid = {"gateway_state": "PAID", "amount": "9999", "currency": "ETB", "reference": "AP1"}
+        self.assertEqual(self._verify_with(self._pending_chapa_tx('KK-TX-R1'), (True, 'ok', paid)).status_code, 200)
+        sub = FamilySubscription.objects.get(family=self.family)
+        first_start, first_end = sub.current_period_start, sub.current_period_end
+
+        self.assertEqual(self._verify_with(self._pending_chapa_tx('KK-TX-R2'), (True, 'ok', paid)).status_code, 200)
+        sub.refresh_from_db()
+        self.assertEqual(sub.current_period_start, first_start)
+        self.assertEqual(sub.current_period_end, first_end + timedelta(days=30))
+        renewal = PaymentTransaction.objects.get(reference='KK-TX-R2').invoice
+        self.assertEqual(renewal.billing_period_start, first_end)
+
+        upgrade = self._pending_chapa_tx('KK-TX-R3', 'dynasty-legacy')
+        self.assertEqual(self._verify_with(upgrade, (True, 'ok', paid)).status_code, 200)
+        sub.refresh_from_db()
+        self.assertEqual(sub.plan.slug, 'dynasty-legacy')
+        self.assertLess(sub.current_period_end, timezone.now() + timedelta(days=31))
 
     def test_webhook_processing_activates_subscription(self):
         """Validates that a verified webhook completes the transaction, creates an invoice, and activates subscription."""
@@ -179,26 +259,22 @@ class PaymentAndCheckoutTests(TestCase):
 
     def test_idempotent_duplicate_webhook_prevention(self):
         """Ensures that repeated webhook deliveries do not duplicate invoices or charges."""
-        plan = Plan.objects.get(slug='family-roots')
-        checkout = initiate_subscription_checkout(
-            family=self.family,
-            user=self.owner,
-            plan=plan,
-            provider_name='TELEBIRR'
-        )
-        ref = checkout['reference']
-        payload = {"tx_ref": ref, "status": "success"}
+        from unittest.mock import patch
+        tx = self._pending_chapa_tx('KK-TX-IDEMP')
+        payload = {"tx_ref": tx.reference, "status": "success"}
+        paid = (True, 'ok', {"gateway_state": "PAID", "amount": "350.00", "currency": "ETB"})
+        target = 'apps.payments.providers.chapa.ChapaPaymentProvider'
+        with patch(f'{target}.verify_webhook_signature', return_value=(True, '')), patch(
+            f'{target}.verify_transaction_status', return_value=paid
+        ):
+            success1, _, _ = process_payment_webhook('CHAPA', b'', payload, {})
+            self.assertTrue(success1)
+            self.assertEqual(self.family.invoices.count(), 1)
 
-        # First call
-        success1, _, _ = process_payment_webhook('TELEBIRR', b'', payload, {})
-        self.assertTrue(success1)
-        self.assertEqual(self.family.invoices.count(), 1)
-
-        # Duplicate delivery
-        success2, msg2, _ = process_payment_webhook('TELEBIRR', b'', payload, {})
+            success2, msg2, _ = process_payment_webhook('CHAPA', b'', payload, {})
         self.assertTrue(success2)
         self.assertIn("idempotently", msg2)
-        self.assertEqual(self.family.invoices.count(), 1) # Still exactly 1 invoice!
+        self.assertEqual(self.family.invoices.count(), 1)  # Still exactly 1 invoice!
 
     def test_billing_and_payment_endpoints_restricted_to_owner_or_billing_admin(self):
         """
@@ -584,8 +660,7 @@ class PaymentAndCheckoutTests(TestCase):
         self.client.force_authenticate(user=self.owner)
         gw = self.client.get(f"/api/v1/families/by-slug/{self.family.slug}/payments/gateway-status/")
         self.assertEqual(gw.status_code, 200)
-        self.assertFalse(gw.data['data']['telebirr']['configured'])
-        self.assertFalse(gw.data['data']['stripe']['configured'])
+        self.assertEqual(set(gw.data['data']), {'chapa'})
 
         free_plan = Plan.objects.create(
             name="Free Tier",

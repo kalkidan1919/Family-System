@@ -50,7 +50,7 @@ export const TERMS_DOCUMENT: LocalizedLegalDocument = {
       "[Legal Review Needed] Governing law jurisdiction and dispute resolution forum (e.g., Federal Democratic Republic of Ethiopia courts or arbitration).",
       "[Legal Review Needed] Minimum age for independent account registration (e.g., 13, 16, or 18) and parental consent process for minors.",
       "[Legal Review Needed] Official legal & abuse contact email address (to replace support ticket reference).",
-      "[Legal Review Needed] Paid subscription refund, cooling-off, and chargeback terms for ETB (Chapa/Telebirr/Bank Transfer) and USD (Stripe) payments.",
+      "[Legal Review Needed] Paid subscription refund, cooling-off, and chargeback terms for ETB (Chapa/Bank Transfer) payments.",
     ],
     crossLinkHref: "/privacy",
     crossLinkLabel: "Read Privacy Policy",
@@ -135,7 +135,7 @@ export const TERMS_DOCUMENT: LocalizedLegalDocument = {
           "Adera offers tiered subscription plans priced in Ethiopian Birr (ETB) and/or US Dollars (USD) on monthly or annual billing intervals. Paid upgrades become active once verified server-side.",
         ],
         bullets: [
-          "Chapa & Online Gateways: Online ETB payments are processed via Chapa (supporting CBEBirr, Telebirr via Chapa, Awash, Amole, and cards) on Chapa's external hosted checkout page. Telebirr direct H5 and Stripe (USD) adapters are also supported in the platform.",
+          "Chapa & Online Gateways: Online ETB payments are processed via Chapa (supporting CBEBirr, Telebirr via Chapa, Awash, Amole, and cards) on Chapa's external hosted checkout page.",
           "Sandbox vs. Live Processing: In development or staging environments where PAYMENT_SANDBOX_MODE=True or test keys (CHASECK_TEST-...) are active, no real money is charged. Live charges occur only in production with live gateway credentials.",
           "Manual Bank Transfers: Workspaces may submit a local bank transfer reference (e.g., CBE, Dashen Bank, Awash Bank) for manual verification and reconciliation by a Platform Super Admin.",
           "No Raw Card/PIN Storage: You enter payment credentials directly on the payment provider's interface. Adera stores only transaction references, plan metadata, verification status, and generated PDF invoices/receipts.",
@@ -200,7 +200,7 @@ export const TERMS_DOCUMENT: LocalizedLegalDocument = {
       "[ህጋዊ ማረጋገጫ ያስፈልጋል] ተፈጻሚ የሚሆን የሀገር ህግ እና የክርክር መፍቻ ስርዓት (ለምሳሌ የኢትዮጵያ ፌዴራላዊ ዲሞክራሲያዊ ሪፐብሊክ ፍርድ ቤቶች)።",
       "[ህጋዊ ማረጋገጫ ያስፈልጋል] መለያ ለመክፈት የሚፈቀድ ዝቅተኛ ዕድሜ (ለምሳሌ 13፣ 16 ወይም 18 ዓመት) እና የወላጅ ፈቃድ።",
       "[ህጋዊ ማረጋገጫ ያስፈልጋል] ይፋዊ የህግ እና የቅሬታ መቀበያ ኢሜይል አድራሻ።",
-      "[ህጋዊ ማረጋገጫ ያስፈልጋል] ለETB (Chapa/Telebirr/ባንክ ዝውውር) እና USD (Stripe) ክፍያዎች የገንዘብ ተመላሽ (Refund) ደንብ።",
+      "[ህጋዊ ማረጋገጫ ያስፈልጋል] ለETB (Chapa/ባንክ ዝውውር) ክፍያዎች የገንዘብ ተመላሽ (Refund) ደንብ።",
     ],
     crossLinkHref: "/privacy",
     crossLinkLabel: "የግላዊነት ፖሊሲን ያንብቡ",
@@ -284,7 +284,7 @@ export const TERMS_DOCUMENT: LocalizedLegalDocument = {
           "አደራ በኢትዮጵያ ብር (ETB) ወይም በአሜሪካ ዶላር (USD) ወርሃዊና ዓመታዊ የደንበኝነት ዕቅዶችን ያቀርባል። የሚከፈሉ ዕቅዶች በሰርቨር ከተረጋገጡ በኋላ ይከፈታሉ።",
         ],
         bullets: [
-          "Chapa እና የመስመር ላይ ክፍያዎች፡ የETB የመስመር ላይ ክፍያዎች በChapa ውጫዊ የክፍያ ገጽ በኩል (CBEBirr፣ Telebirr፣ Awash፣ Amole እና ካርዶች) ይከናወናሉ። እንዲሁም የTelebirr H5 እና Stripe (USD) አማራጮች አሉ።",
+          "Chapa እና የመስመር ላይ ክፍያዎች፡ የETB የመስመር ላይ ክፍያዎች በChapa ውጫዊ የክፍያ ገጽ በኩል (CBEBirr፣ Telebirr፣ Awash፣ Amole እና ካርዶች) ይከናወናሉ።",
           "የሙከራ (Sandbox) ከቀጥታ (Live) ክፍያ፡ በሙከራ አካባቢ (PAYMENT_SANDBOX_MODE=True ወይም CHASECK_TEST-...) እውነተኛ ገንዘብ አይቆረጥም። እውነተኛ ክፍያ የሚፈጸመው የምርት (Production) ቁልፎች ሲገቡ ብቻ ነው።",
           "የባንክ ዝውውር፡ ቤተሰቦች የባንክ ማጣቀሻ ቁጥር (CBE፣ ዳሸን፣ አዋሽ) በማስገባት በመድረክ አስተዳዳሪ እንዲረጋገጥ መላክ ይችላሉ።",
           "የካርድ ወይም የፒን ቁጥር አለማከማቸት፡ የክፍያ ዝርዝሮች በቀጥታ በክፍያ አቅራቢው ገጽ ላይ ይገባሉ። አደራ የግብይት መለያ ቁጥር (KK-TX-...)፣ ሁኔታ እና የPDF ደረሰኝ ብቻ ያስቀምጣል።",
@@ -368,7 +368,7 @@ export const PRIVACY_DOCUMENT: LocalizedLegalDocument = {
           "Credentials & Auth Metadata: Password hashes (Argon2 / PBKDF2 — we never store plaintext passwords), email OTP/token verification records, Google OAuth email/ID/name when you choose Google Sign-In, and active browser session metadata (user agent and login timestamp).",
           "Family Workspace & Genealogy Content: Family space name, ancestral origin, membership roles, invitations, legacy steward nominations, ancestor/relative profiles (names, birth/death years, biographies, photos, relationship links), stories, oral audio notes, timeline milestones, and uploaded memories.",
           "Events & QR Guest Submissions: Event dates (Gregorian & Ethiopian), venue names/coordinates, RSVP responses, guestbook wishes, and media submitted via QR guest portals alongside the uploader's entered name and optional caption.",
-          "Billing & Support Records: Selected subscription plans, transaction references (KK-TX-...), payment provider names (Chapa, Telebirr, Stripe, Bank Transfer), amounts/currencies, bank transfer references entered by your workspace, PDF invoices, and support ticket messages.",
+          "Billing & Support Records: Selected subscription plans, transaction references (KK-TX-...), payment provider names (Chapa, Bank Transfer), amounts/currencies, bank transfer references entered by your workspace, PDF invoices, and support ticket messages.",
         ],
       },
       {
@@ -408,7 +408,7 @@ export const PRIVACY_DOCUMENT: LocalizedLegalDocument = {
         bullets: [
           "Members of Your Family Workspace: Content you post in a Family Workspace is visible to other members of that same workspace according to their assigned roles.",
           "Authentication & Email Delivery: Google OAuth (only if you click 'Continue with Google') and Resend API / SMTP email servers (to deliver OTP verification codes, password resets, and invitations).",
-          "Payment Processors: Chapa (checkout.chapa.co / api.chapa.co), Telebirr, or Stripe receive checkout initialization details (amount, currency, name, email, tx_ref) when your billing admin initiates checkout. Adera never sees or stores raw card numbers or mobile wallet PINs.",
+          "Payment Processors: Chapa (checkout.chapa.co / api.chapa.co) receives checkout initialization details (amount, currency, name, email, tx_ref) when your billing admin initiates checkout. Adera never sees or stores raw card numbers or mobile wallet PINs.",
           "Map & Venue Search: When searching for an event venue, the search text you type is queried against OpenStreetMap Nominatim, and saved map previews load OpenStreetMap embed tiles.",
           "Cloud Hosting Infrastructure: Render (web/API hosting), Neon (PostgreSQL database hosting), and Supabase Storage (private S3-compatible media object hosting) in cloud deployments.",
         ],
@@ -498,7 +498,7 @@ export const PRIVACY_DOCUMENT: LocalizedLegalDocument = {
           "የደህንነት መረጃ፡ በArgon2/PBKDF2 የተመሰጠረ የይለፍ ቃል (ግልጽ የይለፍ ቃል በፍጹም አይቀመጥም)፣ የኢሜይል OTP መዝገቦች፣ በGoogle ሲገቡ ከGoogle የሚገኝ መረጃ እና የመሳሪያ/ክፍለ-ጊዜ መረጃ።",
           "የቤተሰብ ስፍራ እና የዘር ሐረግ ይዘት፡ የቤተሰብ ስም፣ የትውልድ ቦታ፣ ሚናዎች፣ ግብዣዎች፣ የሰዎች መገለጫዎች፣ ዝምድናዎች፣ ታሪኮች፣ የድምፅ ቅጂዎች፣ የጊዜ መስመር እና የተጫኑ ትውስታዎች።",
           "ዝግጅቶች እና የQR እንግዳ ስቀላዎች፡ የግሪጎሪያንና የኢትዮጵያ ቀናት፣ የቦታ ስም/መጋጠሚያ፣ RSVP ምላሾች፣ የምኞት መልዕክቶች እና በQR መግቢያ የተላኩ ፎቶዎች።",
-          "የክፍያ እና ድጋፍ መዝገቦች፡ የምዝገባ ዕቅድ፣ የግብይት መለያ (KK-TX-...)፣ የክፍያ ዘዴ (Chapa፣ Telebirr፣ Stripe፣ ባንክ)፣ መጠን፣ የባንክ ማጣቀሻ ቁጥር፣ የPDF ደረሰኞች እና የድጋፍ መልዕክቶች።",
+          "የክፍያ እና ድጋፍ መዝገቦች፡ የምዝገባ ዕቅድ፣ የግብይት መለያ (KK-TX-...)፣ የክፍያ ዘዴ (Chapa፣ ባንክ)፣ መጠን፣ የባንክ ማጣቀሻ ቁጥር፣ የPDF ደረሰኞች እና የድጋፍ መልዕክቶች።",
         ],
       },
       {
@@ -538,7 +538,7 @@ export const PRIVACY_DOCUMENT: LocalizedLegalDocument = {
         bullets: [
           "የቤተሰብ ስፍራዎ አባላት፡ በቤተሰብ ስፍራ ውስጥ የሚለጥፉት ይዘት እንደየሚናቸው ለተጋበዙ አባላት ይታያል።",
           "ማረጋገጫ እና ኢሜይል፡ Google OAuth (በGoogle ሲገቡ ብቻ) እና Resend / SMTP የኢሜይል አገልግሎት (OTP፣ የይለፍ ቃል መቀየሪያ እና ግብዣ ለመላክ)።",
-          "የክፍያ አቅራቢዎች፡ ክፍያ ሲጀምሩ Chapa (`checkout.chapa.co`)፣ Telebirr ወይም Stripe የክፍያ መጠን፣ ስም፣ ኢሜይል እና tx_ref ይቀበላሉ። አደራ የካርድ ቁጥር ወይም ፒን አያይም፣ አያስቀምጥም።",
+          "የክፍያ አቅራቢዎች፡ ክፍያ ሲጀምሩ Chapa (`checkout.chapa.co`) የክፍያ መጠን፣ ስም፣ ኢሜይል እና tx_ref ይቀበላል። አደራ የካርድ ቁጥር ወይም ፒን አያይም፣ አያስቀምጥም።",
           "የካርታ ፍለጋ፡ የዝግጅት ቦታ ሲፈልጉ የጻፉት የቦታ ስም ወደ OpenStreetMap Nominatim ይላካል።",
           "የደመና መሠረተ ልማት፡ በኦንላይን Staging አካባቢ Render (ሰርቨር)፣ Neon (PostgreSQL) እና Supabase Storage (ፋይሎች)።",
         ],

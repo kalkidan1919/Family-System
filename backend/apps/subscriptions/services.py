@@ -9,6 +9,18 @@ from apps.subscriptions.models import Plan, FamilySubscription
 DEFAULT_STORAGE_LIMIT_BYTES = 5 * 1024 * 1024 * 1024 # 5 GB
 
 
+def compute_paid_period(family: Family, plan: Plan, now):
+    """
+    Returns (period_start, period_end) for a newly paid plan. Renewing the same plan early
+    extends the running period so no paid days are lost; switching plans starts today.
+    """
+    # Row lock (callers run inside transaction.atomic) so two renewals cannot overwrite each other
+    current = FamilySubscription.objects.select_for_update().filter(family=family).first()
+    if current and current.plan_id == plan.id and current.is_active_subscription:
+        return current.current_period_start, current.current_period_end + plan.period_length
+    return now, now + plan.period_length
+
+
 def seed_default_plans():
     """
     Populates default subscription plans in PostgreSQL if not already present.

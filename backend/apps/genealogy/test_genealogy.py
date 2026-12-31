@@ -1107,6 +1107,28 @@ class GenealogyTests(TestCase):
         self.assertEqual(owner_detail.data['data']['birth_place'], 'Addis Ababa Secret')
 
 
+    def test_unmarried_sibling_stays_level_with_sibling_married_into_deeper_line(self):
+        from apps.genealogy.models import ParentChildRelationship, PartnerRelationship
+        from apps.genealogy.services import recompute_family_generations
+
+        def person(name):
+            return Person.objects.create(family=self.family, first_name=name)
+
+        great, grand, father = person('Great'), person('Grand'), person('Father')
+        maternal, mother, aunt, child = person('Maternal'), person('Mother'), person('Aunt'), person('Child')
+        for parent, kid in ((great, grand), (grand, father), (maternal, mother), (maternal, aunt),
+                            (father, child), (mother, child)):
+            ParentChildRelationship.objects.create(family=self.family, parent=parent, child=kid)
+        PartnerRelationship.objects.create(family=self.family, person1=father, person2=mother)
+
+        recompute_family_generations(self.family.id)
+        levels = {p.first_name: p.generation_level for p in Person.objects.filter(family=self.family)}
+        self.assertEqual(levels['Aunt'], levels['Mother'])
+        self.assertEqual(levels['Mother'], levels['Father'])
+        self.assertEqual(levels['Maternal'], levels['Grand'])
+        self.assertEqual(levels['Child'], levels['Father'] + 1)
+
+
 class AuditGenealogyExtensionsTests(TestCase):
     def setUp(self):
         self.client = APIClient()

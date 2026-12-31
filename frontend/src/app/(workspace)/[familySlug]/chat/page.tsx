@@ -36,6 +36,7 @@ import {
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/contexts/ConfirmContext";
 
 interface LastMessagePreview {
   id: string;
@@ -135,6 +136,7 @@ export default function FamilyGroupChatPage() {
   const familySlug = params.familySlug;
   const access = useWorkspaceAccess();
   const { tr } = useLanguage();
+  const confirm = useConfirm();
 
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [loadingGroups, setLoadingGroups] = useState(true);
@@ -189,8 +191,15 @@ export default function FamilyGroupChatPage() {
   const [creatingGroup, setCreatingGroup] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  // Scroll only the message list, so the page header stays in view.
+  const scrollToLatest = () => {
+    const list = messagesEndRef.current?.closest(".overflow-y-auto");
+    list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+  };
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const groupsRef = useRef<ChatGroup[]>(groups);
+  groupsRef.current = groups;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -211,12 +220,17 @@ export default function FamilyGroupChatPage() {
         groups: ChatGroup[];
         can_create_group: boolean;
         family_roster: FamilyRosterItem[];
+        current_user_id?: string;
       }>(`/api/v1/families/by-slug/${familySlug}/chat/groups/`);
 
       setLoadingGroups(false);
       if (!res.success || !res.data) {
         setErrorMsg(tr(res.error?.message || "Unable to load family group chats."));
         return;
+      }
+
+      if (res.data.current_user_id) {
+        setCurrentUserId(String(res.data.current_user_id));
       }
 
       const list = res.data.groups || [];
@@ -235,7 +249,7 @@ export default function FamilyGroupChatPage() {
   const loadActiveGroupData = useCallback(
     async (groupId: string, q = "", scrollToEnd = false) => {
       if (!groupId) return;
-      const target = groups.find((g) => g.id === groupId);
+      const target = groupsRef.current.find((g) => g.id === groupId);
       if (target && !target.is_joined) {
         setMessages([]);
         setGroupMembers([]);
@@ -256,8 +270,11 @@ export default function FamilyGroupChatPage() {
       setLoadingMessages(false);
       if (msgRes.success && Array.isArray(msgRes.data)) {
         setMessages(msgRes.data);
+        setGroups((prev) =>
+          prev.map((g) => (g.id === groupId && g.unread_count !== 0 ? { ...g, unread_count: 0 } : g))
+        );
         if (scrollToEnd) {
-          setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 60);
+          setTimeout(() => scrollToLatest(), 60);
         }
       }
       if (detailRes.success && detailRes.data) {
@@ -267,7 +284,7 @@ export default function FamilyGroupChatPage() {
         setEditGroupVisibility(detailRes.data.group.visibility || "PUBLIC");
       }
     },
-    [familySlug, groups]
+    [familySlug]
   );
 
   useEffect(() => {
@@ -286,10 +303,11 @@ export default function FamilyGroupChatPage() {
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadActiveGroupData(activeGroupId, searchText, false);
+        loadGroups(true);
       }
     }, 4000);
     return () => window.clearInterval(interval);
-  }, [activeGroupId, searchText, loadActiveGroupData]);
+  }, [activeGroupId, searchText, loadActiveGroupData, loadGroups]);
 
   const activeGroup = useMemo(
     () => groups.find((g) => g.id === activeGroupId) || null,
@@ -438,7 +456,7 @@ export default function FamilyGroupChatPage() {
     }
     setReplyTarget(null);
     loadGroups(true);
-    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
+    setTimeout(() => scrollToLatest(), 50);
   };
 
   // Telegram Voice Note Recorder
@@ -629,7 +647,7 @@ export default function FamilyGroupChatPage() {
 
   const handleDeleteGroup = async () => {
     if (!activeGroup || activeGroup.is_default) return;
-    if (!window.confirm(tr("Archive and remove this chat group?"))) return;
+    if (!(await confirm({ message: tr("Archive and remove this chat group?"), title: tr("Remove this chat group?"), confirmLabel: tr("Remove group"), danger: true }))) return;
     const res = await apiRequest(
       `/api/v1/families/by-slug/${familySlug}/chat/groups/${activeGroup.id}/`,
       { method: "DELETE" }
@@ -675,7 +693,7 @@ export default function FamilyGroupChatPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="-mb-20 space-y-4">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -691,7 +709,7 @@ export default function FamilyGroupChatPage() {
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] hover:bg-[#AA7747] text-white px-4 py-2 text-xs font-semibold shadow-sm transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-[#AA7747] text-white px-4 py-2 text-xs font-semibold shadow-sm transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>{tr("New Group")}</span>
@@ -705,14 +723,14 @@ export default function FamilyGroupChatPage() {
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
-          <button type="button" onClick={() => setErrorMsg(null)} className="hover:opacity-70">
+          <button aria-label={tr("Close")} type="button" onClick={() => setErrorMsg(null)} className="hover:opacity-70">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
       {/* Main Telegram-style Split Workspace */}
-      <div className="relative grid grid-cols-1 lg:grid-cols-12 h-[calc(100vh-205px)] min-h-[560px] rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm overflow-hidden">
+      <div className="relative grid grid-cols-1 lg:grid-cols-12 h-[calc(100dvh-215px)] min-h-[480px] rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm overflow-hidden">
         {/* LEFT SIDEBAR: Group Threads */}
         <aside
           className={`lg:col-span-4 border-r border-[#EAE3D6] dark:border-[#242429] flex flex-col bg-[#FAF8F5] dark:bg-[#111114] min-h-0 ${
@@ -721,21 +739,21 @@ export default function FamilyGroupChatPage() {
         >
           <div className="px-4 py-3 border-b border-[#EAE3D6] dark:border-[#242429] space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA]">
                 {tr("Family Channels")} ({groups.length})
               </span>
               {canCreateGroup && (
                 <button
                   type="button"
                   onClick={() => setCreateOpen(true)}
-                  className="text-xs font-semibold text-[#C18B58] hover:underline"
+                  className="text-xs font-semibold text-brand-ink hover:underline"
                 >
                   + {tr("New")}
                 </button>
               )}
             </div>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#7A7A7A] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#6B6B6B] dark:text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={groupFilterText}
@@ -749,7 +767,7 @@ export default function FamilyGroupChatPage() {
           <div className="flex-1 overflow-y-auto divide-y divide-[#EAE3D6]/70 dark:divide-[#242429]/70">
             {loadingGroups ? (
               <div className="flex items-center justify-center py-14 text-xs text-[#736B5E] gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+                <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
                 <span>{tr("Loading chats...")}</span>
               </div>
             ) : filteredGroups.length === 0 ? (
@@ -778,7 +796,7 @@ export default function FamilyGroupChatPage() {
                     <div
                       className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                         g.is_default
-                          ? "bg-[#C18B58] text-white"
+                          ? "bg-brand text-white"
                           : g.visibility === "PRIVATE"
                           ? "bg-[#2B2B2B] text-white dark:bg-[#27272E]"
                           : "bg-[#EAE3D6] text-[#2B2B2B] dark:bg-[#242429] dark:text-[#FAFAFA]"
@@ -791,19 +809,19 @@ export default function FamilyGroupChatPage() {
                         <p className="text-sm font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate flex items-center gap-1.5">
                           <span className="truncate">{g.name}</span>
                           {g.visibility === "PRIVATE" ? (
-                            <Lock className="w-3 h-3 text-[#7A7A7A] shrink-0" />
+                            <Lock className="w-3 h-3 text-[#6B6B6B] dark:text-[#A1A1AA] shrink-0" />
                           ) : (
-                            <Globe className="w-3 h-3 text-[#C18B58] shrink-0" />
+                            <Globe className="w-3 h-3 text-brand-ink shrink-0" />
                           )}
                         </p>
-                        <span className="text-[10px] text-[#7A7A7A] shrink-0">
+                        <span className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA] shrink-0">
                           {g.last_message ? formatClock(g.last_message.created_at) : ""}
                         </span>
                       </div>
 
                       <div className="flex items-center justify-between gap-2 mt-0.5">
                         {!g.is_joined && g.visibility === "PUBLIC" ? (
-                          <span className="text-[11px] font-medium text-[#C18B58]">
+                          <span className="text-[12px] font-medium text-brand-ink">
                             {tr("Public group · Tap to join")}
                           </span>
                         ) : (
@@ -814,7 +832,7 @@ export default function FamilyGroupChatPage() {
                           </p>
                         )}
                         {g.unread_count > 0 && g.is_joined && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#C18B58] text-white text-[10px] font-bold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded-full bg-brand text-white text-[11px] font-bold shrink-0">
                             {g.unread_count}
                           </span>
                         )}
@@ -857,11 +875,11 @@ export default function FamilyGroupChatPage() {
                     className="min-w-0 text-left group"
                   >
                     <div className="flex items-center gap-2">
-                      <h2 className="font-serif text-base sm:text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] truncate group-hover:text-[#C18B58] transition-colors">
+                      <h2 className="font-serif text-base sm:text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] truncate group-hover:text-brand-ink transition-colors">
                         {activeGroup.name}
                       </h2>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                           activeGroup.visibility === "PRIVATE"
                             ? "bg-[#2B2B2B]/10 text-[#2B2B2B] dark:bg-white/10 dark:text-[#E4E4E7]"
                             : "bg-[#C18B58]/15 text-[#9C6635] dark:text-[#E5B88B]"
@@ -875,7 +893,7 @@ export default function FamilyGroupChatPage() {
                         {activeGroup.visibility === "PRIVATE" ? tr("Private") : tr("Public")}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate">
+                    <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] truncate">
                       {activeGroup.member_count} {tr("members")}
                       {activeGroup.visibility === "PUBLIC"
                         ? ` · ${tr("All members can add relatives")}`
@@ -906,7 +924,7 @@ export default function FamilyGroupChatPage() {
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#EAE3D6] dark:border-[#242429] text-xs font-medium text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
                     >
-                      {canAddToActiveGroup ? <UserPlus className="w-3.5 h-3.5 text-[#C18B58]" /> : <Users className="w-3.5 h-3.5 text-[#C18B58]" />}
+                      {canAddToActiveGroup ? <UserPlus className="w-3.5 h-3.5 text-brand-ink" /> : <Users className="w-3.5 h-3.5 text-brand-ink" />}
                       <span className="hidden sm:inline">{tr("Group Info")}</span>
                     </button>
                   </div>
@@ -925,9 +943,9 @@ export default function FamilyGroupChatPage() {
                   className="px-4 py-2 border-b border-[#EAE3D6] dark:border-[#242429] bg-[#FBF7F0] dark:bg-[#1B1712] flex items-center justify-between gap-3 text-left hover:bg-[#F5EDE0] dark:hover:bg-[#221D16] transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <Pin className="w-3.5 h-3.5 text-[#C18B58] shrink-0" />
+                    <Pin className="w-3.5 h-3.5 text-brand-ink shrink-0" />
                     <div className="min-w-0">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#C18B58] block">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-brand-ink block">
                         {tr("Pinned Message")} ({pinnedMessages.length})
                       </span>
                       <p className="text-xs text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
@@ -937,14 +955,14 @@ export default function FamilyGroupChatPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-semibold text-[#C18B58] shrink-0">{tr("Jump")}</span>
+                  <span className="text-[11px] font-semibold text-brand-ink shrink-0">{tr("Jump")}</span>
                 </button>
               )}
 
               {/* Search Bar */}
               {searchOpen && activeGroup.is_joined && (
                 <div className="px-5 py-2 border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#16161B] flex items-center gap-2">
-                  <Search className="w-3.5 h-3.5 text-[#7A7A7A]" />
+                  <Search className="w-3.5 h-3.5 text-[#6B6B6B] dark:text-[#A1A1AA]" />
                   <input
                     type="text"
                     value={searchText}
@@ -953,7 +971,7 @@ export default function FamilyGroupChatPage() {
                     className="flex-1 bg-transparent text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:outline-none"
                   />
                   {searchText && (
-                    <button type="button" onClick={() => setSearchText("")} className="text-xs text-[#C18B58]">
+                    <button type="button" onClick={() => setSearchText("")} className="text-xs text-brand-ink">
                       {tr("Clear")}
                     </button>
                   )}
@@ -963,7 +981,7 @@ export default function FamilyGroupChatPage() {
               {/* Public Group Join Gate */}
               {!activeGroup.is_joined ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-[#C18B58]/15 flex items-center justify-center text-[#C18B58]">
+                  <div className="w-16 h-16 rounded-full bg-[#C18B58]/15 flex items-center justify-center text-brand-ink">
                     <Globe className="w-8 h-8" />
                   </div>
                   <div className="max-w-sm space-y-1.5">
@@ -979,7 +997,7 @@ export default function FamilyGroupChatPage() {
                     type="button"
                     disabled={joiningGroupId === activeGroup.id}
                     onClick={() => handleJoinPublicGroup(activeGroup.id)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] hover:bg-[#AA7747] text-white px-6 py-2.5 text-xs font-semibold shadow-sm disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand hover:bg-[#AA7747] text-white px-6 py-2.5 text-xs font-semibold shadow-sm disabled:opacity-50"
                   >
                     {joiningGroupId === activeGroup.id ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -995,7 +1013,7 @@ export default function FamilyGroupChatPage() {
                   <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3">
                     {loadingMessages && messages.length === 0 ? (
                       <div className="flex items-center justify-center py-16 text-xs text-[#736B5E] gap-2">
-                        <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+                        <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
                         <span>{tr("Loading conversation...")}</span>
                       </div>
                     ) : messages.length === 0 ? (
@@ -1027,27 +1045,27 @@ export default function FamilyGroupChatPage() {
                             <div
                               className={`group relative max-w-[85%] sm:max-w-[72%] rounded-2xl px-4 py-2.5 shadow-sm border ${
                                 isMine
-                                  ? "bg-[#C18B58] text-white border-[#B37D4C] rounded-br-sm"
+                                  ? "bg-brand text-white border-[#B37D4C] rounded-br-sm"
                                   : "bg-white dark:bg-[#1E1E24] text-[#2B2B2B] dark:text-[#FAFAFA] border-[#EAE3D6] dark:border-[#2C2C34] rounded-bl-sm"
                               }`}
                             >
                               {/* Sender Name & Badges */}
                               <div className="flex items-center justify-between gap-2 mb-1">
                                 <span
-                                  className={`text-[11px] font-bold flex items-center gap-1 ${
-                                    isMine ? "text-white/95" : "text-[#C18B58]"
+                                  className={`text-[12px] font-bold flex items-center gap-1 ${
+                                    isMine ? "text-white/95" : "text-brand-ink"
                                   }`}
                                 >
                                   {!isMine && msg.sender_name}
                                   {!isMine && msg.sender_role === "ADMIN" && (
-                                    <span className="inline-flex items-center gap-0.5 text-[9px] uppercase px-1.5 py-0.2 rounded bg-[#C18B58]/15 text-[#C18B58]">
+                                    <span className="inline-flex items-center gap-0.5 text-[12px] uppercase px-1.5 py-0.2 rounded bg-[#C18B58]/15 text-brand-ink">
                                       <Crown className="w-2.5 h-2.5" /> {tr("Admin")}
                                     </span>
                                   )}
                                   {msg.is_pinned && (
                                     <span
-                                      className={`inline-flex items-center gap-0.5 text-[9px] font-semibold ${
-                                        isMine ? "text-white/85" : "text-[#C18B58]"
+                                      className={`inline-flex items-center gap-0.5 text-[12px] font-semibold ${
+                                        isMine ? "text-white/85" : "text-brand-ink"
                                       }`}
                                     >
                                       <Pin className="w-2.5 h-2.5" /> {tr("Pinned")}
@@ -1063,7 +1081,7 @@ export default function FamilyGroupChatPage() {
                                   onClick={() =>
                                     msg.reply_preview && scrollToMessage(msg.reply_preview.id)
                                   }
-                                  className={`w-full text-left mb-2 pl-2.5 py-1 pr-2 rounded border-l-2 text-[11px] transition-opacity hover:opacity-90 ${
+                                  className={`w-full text-left mb-2 pl-2.5 py-1 pr-2 rounded border-l-2 text-[12px] transition-opacity hover:opacity-90 ${
                                     isMine
                                       ? "bg-white/15 border-white/80 text-white"
                                       : "bg-[#FAF6EF] dark:bg-[#141418] border-[#C18B58] text-[#555] dark:text-[#BDBDC5]"
@@ -1119,7 +1137,7 @@ export default function FamilyGroupChatPage() {
                                   <FileText className="w-4 h-4 shrink-0" />
                                   <span className="truncate max-w-[180px]">{msg.attachment_name}</span>
                                   {msg.attachment_size > 0 && (
-                                    <span className="opacity-75 text-[10px]">
+                                    <span className="opacity-75 text-[11px]">
                                       {formatBytes(msg.attachment_size)}
                                     </span>
                                   )}
@@ -1143,7 +1161,7 @@ export default function FamilyGroupChatPage() {
                                         key={emoji}
                                         type="button"
                                         onClick={() => handleToggleReaction(msg.id, emoji)}
-                                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium border transition ${
+                                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium border transition ${
                                           reacted
                                             ? isMine
                                               ? "bg-white text-[#9C6635] border-white"
@@ -1162,7 +1180,7 @@ export default function FamilyGroupChatPage() {
                               )}
 
                               {/* Timestamp & Quick Actions */}
-                              <div className="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] opacity-80">
+                              <div className="mt-1.5 flex items-center justify-end gap-1.5 text-[11px] opacity-80">
                                 {msg.edited_at && <span>{tr("edited")}</span>}
                                 <span>{formatClock(msg.created_at)}</span>
 
@@ -1280,10 +1298,10 @@ export default function FamilyGroupChatPage() {
                     <div className="px-4 py-2 border-t border-[#EAE3D6] dark:border-[#242429] bg-[#FAF6EF] dark:bg-[#19191F] flex items-center justify-between gap-2 text-xs">
                       <div className="min-w-0">
                         {editingMessageId ? (
-                          <span className="font-semibold text-[#C18B58]">{tr("Editing message")}</span>
+                          <span className="font-semibold text-brand-ink">{tr("Editing message")}</span>
                         ) : replyTarget ? (
                           <span className="truncate block text-[#736B5E] dark:text-[#A1A1AA]">
-                            <strong className="text-[#C18B58]">{tr("Replying to")} {replyTarget.sender_name}:</strong>{" "}
+                            <strong className="text-brand-ink">{tr("Replying to")} {replyTarget.sender_name}:</strong>{" "}
                             {replyTarget.text || replyTarget.attachment_name}
                           </span>
                         ) : selectedFile ? (
@@ -1292,7 +1310,7 @@ export default function FamilyGroupChatPage() {
                           </span>
                         ) : null}
                       </div>
-                      <button
+                      <button aria-label={tr("Close")}
                         type="button"
                         onClick={() => {
                           setReplyTarget(null);
@@ -1300,7 +1318,7 @@ export default function FamilyGroupChatPage() {
                           setSelectedFile(null);
                           if (editingMessageId) setComposerText("");
                         }}
-                        className="p-1 text-[#7A7A7A] hover:text-[#2B2B2B]"
+                        className="p-1 text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -1316,7 +1334,7 @@ export default function FamilyGroupChatPage() {
                       ref={fileInputRef}
                       type="file"
                       className="hidden"
-                      accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
+                      accept="image/*,video/*,audio/*,.pdf"
                       onChange={(e) => {
                         const f = e.target.files?.[0] || null;
                         if (f) setSelectedFile(f);
@@ -1341,7 +1359,7 @@ export default function FamilyGroupChatPage() {
                           <button
                             type="button"
                             onClick={() => stopVoiceRecording(true)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#C18B58] px-3 py-1 text-white font-semibold hover:bg-[#AA7747]"
+                            className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1 text-white font-semibold hover:bg-[#AA7747]"
                           >
                             <Square className="w-3 h-3 fill-current" />
                             {tr("Send Voice")}
@@ -1354,7 +1372,7 @@ export default function FamilyGroupChatPage() {
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           title={tr("Attach photo, video, audio, or document")}
-                          className="p-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] text-[#736B5E] hover:text-[#C18B58] shrink-0"
+                          className="p-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] text-[#736B5E] hover:text-brand-ink shrink-0"
                         >
                           <Paperclip className="w-4 h-4" />
                         </button>
@@ -1372,7 +1390,7 @@ export default function FamilyGroupChatPage() {
                             type="button"
                             onClick={startVoiceRecording}
                             title={tr("Record voice note")}
-                            className="p-2.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] text-[#736B5E] hover:text-[#C18B58] hover:border-[#C18B58] shrink-0"
+                            className="p-2.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] text-[#736B5E] hover:text-brand-ink hover:border-[#C18B58] shrink-0"
                           >
                             <Mic className="w-4 h-4" />
                           </button>
@@ -1380,7 +1398,7 @@ export default function FamilyGroupChatPage() {
                           <button
                             type="submit"
                             disabled={sending}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] hover:bg-[#AA7747] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold shrink-0"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-[#AA7747] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold shrink-0"
                           >
                             {sending ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -1413,23 +1431,23 @@ export default function FamilyGroupChatPage() {
                 <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {activeGroup.name}
                 </h3>
-                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                   {activeGroup.visibility === "PRIVATE"
                     ? tr("Private Group · Creator/Admin adds members")
                     : tr("Public Group · Anyone can join or add relatives")}
                 </p>
               </div>
-              <button
+              <button aria-label={tr("Close")}
                 type="button"
                 onClick={() => setInfoOpen(false)}
-                className="p-1.5 rounded-lg text-[#7A7A7A] hover:bg-[#FAF8F5] dark:hover:bg-[#1E1E24]"
+                className="p-1.5 rounded-lg text-[#6B6B6B] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1E1E24]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Info Tabs */}
-            <div className="grid grid-cols-4 border-b border-[#EAE3D6] dark:border-[#242429] text-[11px] font-semibold">
+            <div className="grid grid-cols-4 border-b border-[#EAE3D6] dark:border-[#242429] text-[12px] font-semibold">
               {[
                 { id: "MEMBERS", label: `${tr("Members")} (${groupMembers.length})` },
                 { id: "MEDIA", label: `${tr("Media")} (${sharedMediaMessages.length})` },
@@ -1442,7 +1460,7 @@ export default function FamilyGroupChatPage() {
                   onClick={() => setInfoTab(tab.id as any)}
                   className={`py-2.5 px-2 text-center border-b-2 transition-colors ${
                     infoTab === tab.id
-                      ? "border-[#C18B58] text-[#C18B58]"
+                      ? "border-[#C18B58] text-brand-ink"
                       : "border-transparent text-[#736B5E] dark:text-[#A1A1AA]"
                   }`}
                 >
@@ -1457,7 +1475,7 @@ export default function FamilyGroupChatPage() {
                   {/* Add Relatives (Available to ALL group members in Public groups, Admin-only in Private groups) */}
                   {canAddToActiveGroup && (
                     <div className="space-y-2">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-[#7A7A7A]">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA]">
                         {tr("Add Relatives")}
                       </h4>
                       <input
@@ -1480,13 +1498,13 @@ export default function FamilyGroupChatPage() {
                             >
                               <div className="min-w-0">
                                 <p className="text-xs font-semibold truncate">{r.full_name}</p>
-                                <p className="text-[11px] text-[#7A7A7A] truncate">{r.family_role}</p>
+                                <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] truncate">{r.family_role}</p>
                               </div>
                               <button
                                 type="button"
                                 disabled={memberActionId === r.user_id}
                                 onClick={() => handleAddMemberToGroup(r.user_id)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C18B58] text-white text-[11px] font-semibold hover:bg-[#AA7747] disabled:opacity-50"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand text-white text-[12px] font-semibold hover:bg-[#AA7747] disabled:opacity-50"
                               >
                                 <UserPlus className="w-3 h-3" /> {tr("Add")}
                               </button>
@@ -1499,7 +1517,7 @@ export default function FamilyGroupChatPage() {
 
                   {/* Current Members */}
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#7A7A7A]">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA]">
                       {tr("Current Members")} ({groupMembers.length})
                     </h4>
                     <div className="space-y-2">
@@ -1516,12 +1534,12 @@ export default function FamilyGroupChatPage() {
                               <p className="text-xs font-semibold truncate flex items-center gap-1.5">
                                 {m.full_name}
                                 {m.role === "ADMIN" && (
-                                  <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-[#C18B58]/15 text-[#C18B58]">
+                                  <span className="inline-flex items-center gap-0.5 text-[11px] px-1.5 py-0.5 rounded bg-[#C18B58]/15 text-brand-ink">
                                     <Crown className="w-2.5 h-2.5" /> {tr("Group Admin")}
                                   </span>
                                 )}
                               </p>
-                              <p className="text-[11px] text-[#7A7A7A] truncate">
+                              <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] truncate">
                                 {m.family_role} · {m.email}
                               </p>
                             </div>
@@ -1534,7 +1552,7 @@ export default function FamilyGroupChatPage() {
                                 disabled={memberActionId === m.id}
                                 onClick={() => handleToggleMemberRole(m)}
                                 title={m.role === "ADMIN" ? tr("Demote to Member") : tr("Make Group Admin")}
-                                className="p-1.5 rounded-lg border border-[#EAE3D6] dark:border-[#242429] text-[#736B5E] hover:text-[#C18B58]"
+                                className="p-1.5 rounded-lg border border-[#EAE3D6] dark:border-[#242429] text-[#736B5E] hover:text-brand-ink"
                               >
                                 <Shield className="w-3.5 h-3.5" />
                               </button>
@@ -1607,18 +1625,18 @@ export default function FamilyGroupChatPage() {
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           {m.attachment_type === "AUDIO" ? (
-                            <Mic className="w-4 h-4 text-[#C18B58] shrink-0" />
+                            <Mic className="w-4 h-4 text-brand-ink shrink-0" />
                           ) : (
-                            <FileText className="w-4 h-4 text-[#C18B58] shrink-0" />
+                            <FileText className="w-4 h-4 text-brand-ink shrink-0" />
                           )}
                           <div className="min-w-0">
                             <p className="text-xs font-semibold truncate">{m.attachment_name || tr("Voice Note")}</p>
-                            <p className="text-[10px] text-[#7A7A7A]">
+                            <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                               {m.sender_name} · {formatClock(m.created_at)}
                             </p>
                           </div>
                         </div>
-                        <span className="text-[10px] text-[#7A7A7A] shrink-0">
+                        <span className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA] shrink-0">
                           {formatBytes(m.attachment_size)}
                         </span>
                       </a>
@@ -1665,13 +1683,13 @@ export default function FamilyGroupChatPage() {
                           >
                             <div className="flex items-center gap-1.5 font-semibold">
                               {vis === "PUBLIC" ? (
-                                <Globe className="w-3.5 h-3.5 text-[#C18B58]" />
+                                <Globe className="w-3.5 h-3.5 text-brand-ink" />
                               ) : (
-                                <Lock className="w-3.5 h-3.5 text-[#C18B58]" />
+                                <Lock className="w-3.5 h-3.5 text-brand-ink" />
                               )}
                               {vis === "PUBLIC" ? tr("Public") : tr("Private")}
                             </div>
-                            <p className="mt-1 text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
+                            <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                               {vis === "PUBLIC"
                                 ? tr("Anyone can add relatives & join")
                                 : tr("Only creator / admin adds")}
@@ -1697,7 +1715,7 @@ export default function FamilyGroupChatPage() {
                     <button
                       type="submit"
                       disabled={savingGroup}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C18B58] text-white font-semibold hover:bg-[#AA7747] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-white font-semibold hover:bg-[#AA7747] disabled:opacity-50"
                     >
                       <Settings2 className="w-3.5 h-3.5" />
                       {savingGroup ? tr("Saving...") : tr("Save Changes")}
@@ -1718,7 +1736,7 @@ export default function FamilyGroupChatPage() {
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Create Family Chat Group")}
               </h3>
-              <button type="button" onClick={() => setCreateOpen(false)} className="text-[#7A7A7A]">
+              <button aria-label={tr("Close")} type="button" onClick={() => setCreateOpen(false)} className="text-[#6B6B6B] dark:text-[#A1A1AA]">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1749,10 +1767,10 @@ export default function FamilyGroupChatPage() {
                     }`}
                   >
                     <div className="flex items-center gap-1.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                      <Globe className="w-3.5 h-3.5 text-[#C18B58]" />
+                      <Globe className="w-3.5 h-3.5 text-brand-ink" />
                       {tr("Public Group")}
                     </div>
-                    <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    <p className="mt-1 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("Everyone in the group can add each other and join freely.")}
                     </p>
                   </button>
@@ -1767,10 +1785,10 @@ export default function FamilyGroupChatPage() {
                     }`}
                   >
                     <div className="flex items-center gap-1.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                      <Lock className="w-3.5 h-3.5 text-[#C18B58]" />
+                      <Lock className="w-3.5 h-3.5 text-brand-ink" />
                       {tr("Private Group")}
                     </div>
-                    <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    <p className="mt-1 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("Only you (the group creator & admin) can add or remove members.")}
                     </p>
                   </button>
@@ -1810,7 +1828,7 @@ export default function FamilyGroupChatPage() {
                             }
                           />
                           <span className="truncate">{r.full_name}</span>
-                          <span className="ml-auto text-[10px] text-[#7A7A7A]">{r.family_role}</span>
+                          <span className="ml-auto text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">{r.family_role}</span>
                         </label>
                       );
                     })}
@@ -1828,7 +1846,7 @@ export default function FamilyGroupChatPage() {
                 <button
                   type="submit"
                   disabled={creatingGroup}
-                  className="px-5 py-2 rounded-xl bg-[#C18B58] text-white font-semibold hover:bg-[#AA7747] disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-brand text-white font-semibold hover:bg-[#AA7747] disabled:opacity-50"
                 >
                   {creatingGroup ? tr("Creating...") : tr("Create Group")}
                 </button>

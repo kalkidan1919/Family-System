@@ -145,7 +145,7 @@ export function OptionalMemberVerificationField({
               <span className="font-semibold text-sm text-[#2B2B2B] dark:text-[#FAFAFA] block">
                 {tr("Upload Official Document (National ID, Passport, or Birth Certificate)")}
               </span>
-              <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] block mt-0.5">
+              <span className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] block mt-0.5">
                 {tr("Upload your document first — our system scans visible details to auto-fill the form below, and you can fill or edit any remaining fields.")}
               </span>
             </div>
@@ -163,7 +163,7 @@ export function OptionalMemberVerificationField({
               <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] block">
                 {tr("Optional: Supporting Document Verification")}
               </span>
-              <span className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] block truncate">
+              <span className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] block truncate">
                 {value.file
                   ? `${value.file.name} (${tr("ready to attach")})`
                   : tr("Attach a birth/marriage certificate or ID now, or skip and verify later.")}
@@ -171,16 +171,16 @@ export function OptionalMemberVerificationField({
             </div>
           </div>
           {expanded ? (
-            <ChevronUp className="w-4 h-4 text-[#7A7A7A] shrink-0" />
+            <ChevronUp className="w-4 h-4 text-[#6B6B6B] dark:text-[#A1A1AA] shrink-0" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#7A7A7A] shrink-0" />
+            <ChevronDown className="w-4 h-4 text-[#6B6B6B] dark:text-[#A1A1AA] shrink-0" />
           )}
         </button>
       )}
 
       {isExpanded && (
         <div className="mt-3 pt-3 border-t border-[#EAE3D6] dark:border-[#242429] space-y-3">
-          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] leading-relaxed">
+          <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] leading-relaxed">
             {tr("Documents are stored in isolated private storage and reviewed only by authorized admins—never visible to ordinary members or the public.")}
           </p>
 
@@ -255,8 +255,8 @@ export function OptionalMemberVerificationField({
             </div>
 
             {value.file && (
-              <div className="flex items-center gap-2 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
-                <FileText className="w-3.5 h-3.5 text-[#C18B58]" />
+              <div className="flex items-center gap-2 text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">
+                <FileText className="w-3.5 h-3.5 text-brand-ink" />
                 <span className="truncate max-w-[180px]">{value.file.name}</span>
                 <button
                   type="button"

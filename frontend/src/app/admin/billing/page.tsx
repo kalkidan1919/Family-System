@@ -18,11 +18,13 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/contexts/ConfirmContext";
 
 type BillingTab = "payments" | "subscriptions" | "plans" | "storage";
 
 export default function AdminBillingPage() {
   const { tr } = useLanguage();
+  const confirm = useConfirm();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<BillingTab>("payments");
 
@@ -242,9 +244,7 @@ export default function AdminBillingPage() {
     e.preventDefault();
     if (!reconcileTx) return;
     if (
-      !window.confirm(
-        `${tr("Confirm reconciling transaction")} ${reconcileTx.reference} (${reconcileTx.status} -> ${targetStatus})?`
-      )
+      !(await confirm(`${tr("Confirm reconciling transaction")} ${reconcileTx.reference} (${reconcileTx.status} -> ${targetStatus})?`))
     ) {
       return;
     }
@@ -274,7 +274,7 @@ export default function AdminBillingPage() {
   const handleManageSubscription = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!manageSub) return;
-    if (!window.confirm(`${tr("Confirm action")} (${tr(subAction)}) — ${manageSub.family_name}?`)) return;
+    if (!(await confirm(`${tr("Confirm action")} (${tr(subAction)}) — ${manageSub.family_name}?`))) return;
     setManagingSub(true);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -299,7 +299,7 @@ export default function AdminBillingPage() {
   };
 
   const handleReconcileStorage = async () => {
-    if (!window.confirm(tr("Reconcile all local MediaAsset records against physical disk files?"))) return;
+    if (!(await confirm(tr("Reconcile all local MediaAsset records against physical disk files?")))) return;
     setReconcilingStorage(true);
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -447,7 +447,7 @@ export default function AdminBillingPage() {
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                   activeTab === tabItem.id
-                    ? "bg-[#C18B58] text-white"
+                    ? "bg-brand text-white"
                     : "text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                 }`}
               >
@@ -514,7 +514,7 @@ export default function AdminBillingPage() {
                   }}
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                     paymentStatusFilter === st
-                      ? "bg-[#C18B58] text-white"
+                      ? "bg-brand text-white"
                       : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA]"
                   }`}
                 >
@@ -574,7 +574,7 @@ export default function AdminBillingPage() {
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <div className="relative flex-1 sm:w-64">
-                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-faint" />
                   <input
                     type="text"
                     value={paymentSearch}
@@ -592,7 +592,7 @@ export default function AdminBillingPage() {
                   onClick={handleExportPayments}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] disabled:opacity-50"
                 >
-                  <Download className="h-3.5 w-3.5 text-[#C18B58]" />
+                  <Download className="h-3.5 w-3.5 text-brand-ink" />
                   <span>{exportingPayments ? "..." : "CSV"}</span>
                 </button>
               </div>
@@ -602,7 +602,7 @@ export default function AdminBillingPage() {
           <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm">
             {loading ? (
               <div className="p-10 flex justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+                <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
               </div>
             ) : payments.length === 0 ? (
               <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
@@ -628,19 +628,19 @@ export default function AdminBillingPage() {
                         <td className="py-4 pl-6 pr-3">
                           <p className="font-mono font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tx.reference}</p>
                           {tx.provider_tx_id && (
-                            <p className="font-mono text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
-                              Gateway Ref: {tx.provider_tx_id}
+                            <p className="font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                              {tr("Gateway Ref:")} {tx.provider_tx_id}
                             </p>
                           )}
                           {tx.bank_submission && (
-                            <p className="text-[10px] text-[#9C6635]">
-                              Bank: {tx.bank_submission.bank_name} ({tx.bank_submission.submitted_reference})
+                            <p className="text-[11px] text-[#9C6635] dark:text-[#E4BD88]">
+                              {tr("Bank:")} {tx.bank_submission.bank_name} ({tx.bank_submission.submitted_reference})
                             </p>
                           )}
                         </td>
                         <td className="px-3 py-4">
                           <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tx.family_name}</p>
-                          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                          <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                             {tx.plan_name || "Subscription"} · {tx.user_email || tx.family_slug}
                           </p>
                         </td>
@@ -648,21 +648,21 @@ export default function AdminBillingPage() {
                           {tx.amount} {tx.currency}
                         </td>
                         <td className="px-3 py-4">
-                          <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[11px] font-semibold text-[#C18B58]">
+                          <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[12px] font-semibold text-brand-ink">
                             {tx.provider}
                           </span>
                         </td>
                         <td className="px-3 py-4">
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                               tx.status === "COMPLETED"
-                                ? "bg-[#EAF3EC] text-[#4A7C59]"
+                                ? "bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]"
                                 : tx.status === "FAILED"
                                 ? "bg-[#FDF2F2] text-[#9A3B3B]"
                                 : "bg-amber-50 text-amber-800"
                             }`}
                           >
-                            {tx.status}
+                            {tr(tx.status)}
                           </span>
                         </td>
                         <td className="px-3 py-4 text-[#736B5E] dark:text-[#A1A1AA]">
@@ -678,12 +678,12 @@ export default function AdminBillingPage() {
                                 setVerificationRef(tx.bank_submission?.submitted_reference || "");
                                 setReconcileReason("");
                               }}
-                              className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
+                              className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[12px] font-semibold text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#F3E9DC]"
                             >
-                              Verify / Reconcile
+                              {tr("Verify / Reconcile")}
                             </button>
                           ) : (
-                            <span className="text-[11px] text-[#A89F91]">{tr("Settled")}</span>
+                            <span className="text-[12px] text-faint">{tr("Settled")}</span>
                           )}
                         </td>
                       </tr>
@@ -697,7 +697,7 @@ export default function AdminBillingPage() {
           {paymentPagination.total_pages > 1 && (
             <div className="flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               <span>
-                Page {paymentPagination.current_page} of {paymentPagination.total_pages}
+                {tr("Page")} {paymentPagination.current_page} of {paymentPagination.total_pages}
               </span>
               <div className="flex gap-2">
                 <button
@@ -706,7 +706,7 @@ export default function AdminBillingPage() {
                   onClick={() => setPaymentPage((p) => Math.max(1, p - 1))}
                   className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold disabled:opacity-40"
                 >
-                  Previous
+                  {tr("Previous")}
                 </button>
                 <button
                   type="button"
@@ -714,7 +714,7 @@ export default function AdminBillingPage() {
                   onClick={() => setPaymentPage((p) => p + 1)}
                   className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-1.5 font-semibold disabled:opacity-40"
                 >
-                  Next
+                  {tr("Next")}
                 </button>
               </div>
             </div>
@@ -737,7 +737,7 @@ export default function AdminBillingPage() {
                   }}
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                     subStatusFilter === st
-                      ? "bg-[#C18B58] text-white"
+                      ? "bg-brand text-white"
                       : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA]"
                   }`}
                 >
@@ -749,7 +749,7 @@ export default function AdminBillingPage() {
               ))}
             </div>
             <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
+              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-faint" />
               <input
                 type="text"
                 value={subSearch}
@@ -766,11 +766,11 @@ export default function AdminBillingPage() {
           <div className="overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm">
             {loading ? (
               <div className="p-10 flex justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+                <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
               </div>
             ) : subscriptions.length === 0 ? (
               <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                No subscriptions found for the selected filter.
+                {tr("No subscriptions found for the selected filter.")}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -790,14 +790,14 @@ export default function AdminBillingPage() {
                       <tr key={s.id} className="hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]">
                         <td className="py-4 pl-6 pr-3">
                           <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{s.family_name}</p>
-                          <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{s.owner_email || s.family_slug}</p>
+                          <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">{s.owner_email || s.family_slug}</p>
                         </td>
                         <td className="px-3 py-4 font-semibold">{s.plan_name}</td>
                         <td className="px-3 py-4">
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                               s.status === "ACTIVE" || s.status === "TRIALING"
-                                ? "bg-[#EAF3EC] text-[#4A7C59]"
+                                ? "bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]"
                                 : "bg-amber-50 text-amber-800"
                             }`}
                           >
@@ -818,7 +818,7 @@ export default function AdminBillingPage() {
                               setSubExtendDays("30");
                               setSubReason("");
                             }}
-                            className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[11px] font-semibold text-[#9C6635] hover:bg-[#F3E9DC]"
+                            className="rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 text-[12px] font-semibold text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#F3E9DC]"
                           >
                             {tr("Manage")}
                           </button>
@@ -866,7 +866,7 @@ export default function AdminBillingPage() {
             <button
               type="button"
               onClick={() => openPlanEditor()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               <Plus className="h-4 w-4" />
               <span>{tr("Create New Plan")}</span>
@@ -875,11 +875,11 @@ export default function AdminBillingPage() {
 
           {loading ? (
             <div className="p-10 flex justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+              <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
             </div>
           ) : plans.length === 0 ? (
             <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-              {tr("No subscription plans configured in PostgreSQL yet.")}
+              {tr("No subscription plans set up yet.")}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -892,11 +892,11 @@ export default function AdminBillingPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{p.name}</h3>
-                        <p className="font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">slug: {p.slug}</p>
+                        <p className="font-mono text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">slug: {p.slug}</p>
                       </div>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          p.is_active ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#736B5E] dark:text-[#A1A1AA]"
+                        className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
+                          p.is_active ? "bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]" : "bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#736B5E] dark:text-[#A1A1AA]"
                         }`}
                       >
                         {p.is_active ? tr("Active") : tr("Inactive")}
@@ -925,7 +925,7 @@ export default function AdminBillingPage() {
                     <button
                       type="button"
                       onClick={() => openPlanEditor(p)}
-                      className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:underline"
+                      className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                       <span>{tr("Edit Plan")}</span>
@@ -958,7 +958,7 @@ export default function AdminBillingPage() {
 
           {loading || !storageOverview ? (
             <div className="p-10 flex justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+              <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
             </div>
           ) : (
             <>
@@ -966,7 +966,7 @@ export default function AdminBillingPage() {
                 <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-sm">
                   <span className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Total Used")}</span>
                   <p className="mt-1 font-serif text-xl font-bold">{storageOverview.total_mb} MB</p>
-                  <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {storageOverview.total_gb} GB · {storageOverview.total_files} {tr("files")}
                   </p>
                 </div>
@@ -976,7 +976,7 @@ export default function AdminBillingPage() {
                     <p className="mt-1 font-serif text-xl font-bold">
                       {storageOverview.by_type?.[cat]?.size_mb ?? 0} MB
                     </p>
-                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {storageOverview.by_type?.[cat]?.count ?? 0} {tr("files")}
                     </p>
                   </div>
@@ -1000,15 +1000,15 @@ export default function AdminBillingPage() {
                         <tr key={w.family_id} className="hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]">
                           <td className="py-4 pl-6 pr-3">
                             <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{w.family_name}</p>
-                            <p className="font-mono text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{w.family_slug}</p>
+                            <p className="font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{w.family_slug}</p>
                           </td>
                           <td className="px-3 py-4">{w.file_count}</td>
                           <td className="px-3 py-4 font-semibold">{w.used_mb} MB ({w.used_gb} GB)</td>
                           <td className="px-3 py-4">{w.limit_gb} GB</td>
                           <td className="py-4 pl-3 pr-6 text-right">
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                w.near_limit ? "bg-[#FDF2F2] text-[#9A3B3B]" : "bg-[#EAF3EC] text-[#4A7C59]"
+                              className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
+                                w.near_limit ? "bg-[#FDF2F2] text-[#9A3B3B]" : "bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]"
                               }`}
                             >
                               {w.usage_percentage}% {w.near_limit ? "(Near Limit)" : ""}
@@ -1031,9 +1031,9 @@ export default function AdminBillingPage() {
           <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xl">
             <div className="flex items-center justify-between border-b border-[#F2ECE1] dark:border-[#242429] pb-3">
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                Safe Payment Reconciliation
+                {tr("Safe Payment Reconciliation")}
               </h3>
-              <button
+              <button aria-label={tr("Close")}
                 type="button"
                 onClick={() => setReconcileTx(null)}
                 className="text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
@@ -1048,8 +1048,8 @@ export default function AdminBillingPage() {
                   {reconcileTx.family_name} · {reconcileTx.amount} {reconcileTx.currency} ({reconcileTx.provider})
                 </p>
                 {reconcileTx.bank_submission && (
-                  <p className="text-[#9C6635]">
-                    Submitted Bank Ref: <strong>{reconcileTx.bank_submission.submitted_reference}</strong>{" "}
+                  <p className="text-[#9C6635] dark:text-[#E4BD88]">
+                    {tr("Submitted Bank Ref:")} <strong>{reconcileTx.bank_submission.submitted_reference}</strong>{" "}
                     ({reconcileTx.bank_submission.bank_name}) — {reconcileTx.bank_submission.evidence_note || "No note"}
                   </p>
                 )}
@@ -1101,7 +1101,7 @@ export default function AdminBillingPage() {
                 <button
                   type="submit"
                   disabled={reconciling}
-                  className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                  className="rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
                   {reconciling ? tr("Reconciling...") : tr("Confirm Reconciliation")}
                 </button>
@@ -1119,7 +1119,7 @@ export default function AdminBillingPage() {
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Manage Subscription:")} {manageSub.family_name}
               </h3>
-              <button type="button" onClick={() => setManageSub(null)} className="text-[#736B5E] dark:text-[#A1A1AA]">
+              <button aria-label={tr("Close")} type="button" onClick={() => setManageSub(null)} className="text-[#736B5E] dark:text-[#A1A1AA]">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1188,7 +1188,7 @@ export default function AdminBillingPage() {
                 <button type="button" onClick={() => setManageSub(null)} className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] px-4 py-2 font-semibold text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Cancel")}
                 </button>
-                <button type="submit" disabled={managingSub} className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white">
+                <button type="submit" disabled={managingSub} className="rounded-xl bg-brand px-4 py-2 font-semibold text-white">
                   {managingSub ? tr("Applying...") : tr("Confirm Action")}
                 </button>
               </div>
@@ -1205,7 +1205,7 @@ export default function AdminBillingPage() {
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {editingPlan ? `${tr("Edit Plan:")} ${editingPlan.name}` : tr("Create Subscription Plan")}
               </h3>
-              <button
+              <button aria-label={tr("Close")}
                 type="button"
                 onClick={() => setShowPlanModal(false)}
                 className="text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
@@ -1257,7 +1257,7 @@ export default function AdminBillingPage() {
                     className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-2 disabled:bg-[#FAF8F5]"
                   />
                   {!editingPlan && (
-                    <p className="mt-1 text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("Auto-generated from name; lowercase letters, numbers, and hyphens only.")}
                     </p>
                   )}
@@ -1354,7 +1354,7 @@ export default function AdminBillingPage() {
                 <button
                   type="submit"
                   disabled={savingPlan}
-                  className="rounded-xl bg-[#C18B58] px-4 py-2 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                  className="rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
                   {savingPlan ? tr("Saving...") : tr("Save Plan")}
                 </button>

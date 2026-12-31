@@ -220,10 +220,10 @@ function UploadMemoryContent() {
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/memories`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
@@ -241,14 +241,14 @@ function UploadMemoryContent() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-4xl py-8">
         {createdMemoryId ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center shadow-lg">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-              Memory Preserved in Vault!
+              {tr("Memory Preserved in Vault!")}
             </h2>
             <p className="mx-auto mt-2 max-w-md text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               &ldquo;{title}&rdquo; has been saved to your family archive.
@@ -257,15 +257,15 @@ function UploadMemoryContent() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={`/${slug}/memories/${createdMemoryId}`}
-                className="rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+                className="rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
               >
-                View Memory Details
+                {tr("View Memory Details")}
               </Link>
               <Link
                 href={`/${slug}/memories`}
                 className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#EAE3D6]"
               >
-                Return to Vault
+                {tr("Return to Vault")}
               </Link>
             </div>
           </div>
@@ -280,10 +280,10 @@ function UploadMemoryContent() {
                 </div>
                 {error.toLowerCase().includes("quota") && (
                   <div className="flex flex-wrap gap-3 pl-6 pt-1">
-                    <Link href={`/${slug}/billing/plans`} className="font-semibold underline hover:text-[#C18B58]">
+                    <Link href={`/${slug}/billing/plans`} className="font-semibold underline hover:text-brand-ink">
                       {tr("Upgrade Plan")}
                     </Link>
-                    <Link href={`/${slug}/memories/trash`} className="font-semibold underline hover:text-[#C18B58]">
+                    <Link href={`/${slug}/memories/trash`} className="font-semibold underline hover:text-brand-ink">
                       {tr("Manage Trash")}
                     </Link>
                   </div>
@@ -294,10 +294,10 @@ function UploadMemoryContent() {
             {/* 1. Real File Picker */}
             <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm md:p-8">
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                1. Select File to Preserve *
+                {tr("1. Select File to Preserve *")}
               </h2>
               <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                Supports PNG, JPG, WebP, GIF, PDF, MP3, WAV, OGG, M4A, MP4, MOV, and WebM up to 50 MB
+                {tr("Supports PNG, JPG, WebP, GIF, PDF, MP3, WAV, OGG, M4A, MP4, MOV, and WebM up to 50 MB")}
               </p>
 
               <input
@@ -318,14 +318,14 @@ function UploadMemoryContent() {
                   }}
                   className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C18B58]/50 bg-[#FAF5EE] dark:bg-[#241E17] p-8 text-center transition hover:border-[#C18B58] hover:bg-[#F3EAD9]"
                 >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white dark:bg-[#141417] text-[#C18B58] shadow-sm">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white dark:bg-[#141417] text-brand-ink shadow-sm">
                     <Upload className="h-6 w-6" />
                   </div>
                   <p className="mt-3 text-sm font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                    Drag and drop a file here, or click to choose from your computer
+                    {tr("Drag and drop a file here, or click to choose from your computer")}
                   </p>
                   <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                    Real photos, documents, audio memos, or family videos
+                    {tr("Real photos, documents, audio memos, or family videos")}
                   </p>
                 </div>
               ) : (
@@ -339,24 +339,24 @@ function UploadMemoryContent() {
                           className="h-full w-full object-cover"
                         />
                       ) : mediaType === "DOCUMENT" ? (
-                        <FileText className="h-6 w-6 text-[#C18B58]" />
+                        <FileText className="h-6 w-6 text-brand-ink" />
                       ) : mediaType === "AUDIO" ? (
-                        <Volume2 className="h-6 w-6 text-[#C18B58]" />
+                        <Volume2 className="h-6 w-6 text-brand-ink" />
                       ) : (
-                        <Film className="h-6 w-6 text-[#C18B58]" />
+                        <Film className="h-6 w-6 text-brand-ink" />
                       )}
                     </div>
                     <div>
                       <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {selectedFile.name}
                       </p>
-                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                         {formatFileSize(selectedFile.size)} &bull; {mediaType} &bull; Ready to upload
                       </p>
                     </div>
                   </div>
 
-                  <button
+                  <button aria-label={tr("Remove")}
                     type="button"
                     onClick={handleRemoveFile}
                     className="rounded-full p-1 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-white dark:hover:bg-[#1C1C22] hover:text-[#9A3B3B]"
@@ -432,12 +432,12 @@ function UploadMemoryContent() {
                     onChange={(e) => setDateGregorian(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                   />
-                  <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <label className="mt-2 inline-flex items-center gap-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                     <input
                       type="checkbox"
                       checked={isApproximateDate}
                       onChange={(e) => setIsApproximateDate(e.target.checked)}
-                      className="rounded border-[#EAE3D6] dark:border-[#242429] text-[#C18B58]"
+                      className="rounded border-[#EAE3D6] dark:border-[#242429] text-brand-ink"
                     />
                     <span>{tr("Approximate historical date")}</span>
                   </label>
@@ -448,14 +448,14 @@ function UploadMemoryContent() {
                     {tr("Ethiopian Calendar Equivalent (Auto-Calculated)")}
                   </label>
                   <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA]">
-                    <Calendar className="h-4 w-4 text-[#C18B58] shrink-0" />
+                    <Calendar className="h-4 w-4 text-brand-ink shrink-0" />
                     {ethiopianDate ? (
                       <span>
                         <strong>{ethiopianDate.formattedAmharic}</strong>{" "}
                         <span className="text-[#736B5E] dark:text-[#A1A1AA]">({ethiopianDate.formattedEnglish})</span>
                       </span>
                     ) : (
-                      <span className="text-[#A89F91]">
+                      <span className="text-faint">
                         {tr("Select a Gregorian date to calculate automatically")}
                       </span>
                     )}
@@ -533,7 +533,7 @@ function UploadMemoryContent() {
               <button
                 type="submit"
                 disabled={isSubmitting || !selectedFile}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
@@ -557,7 +557,7 @@ export default function UploadMemoryPage() {
     <Suspense
       fallback={
         <div className="flex min-h-[360px] items-center justify-center">
-          <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+          <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
         </div>
       }
     >

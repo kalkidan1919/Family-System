@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 from django.db import models
 from django.utils import timezone
@@ -54,6 +55,10 @@ class Plan(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.get_billing_interval_display()}) - {self.price_etb} ETB"
+
+    @property
+    def period_length(self) -> timedelta:
+        return timedelta(days=365 if self.billing_interval == self.BillingInterval.ANNUAL else 30)
 
     @property
     def storage_limit_gb(self) -> float:

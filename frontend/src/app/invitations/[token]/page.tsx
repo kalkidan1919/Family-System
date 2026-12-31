@@ -140,7 +140,7 @@ function InvitationAcceptanceContent() {
             aria-label={tr("Go back")}
             className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#5A5A5A] transition-colors hover:border-[#C18B58] hover:text-[#2B2B2B] dark:border-[#2D2D34] dark:bg-[#1A1A1F] dark:text-[#D4D4DC] dark:hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#C18B58]" />
+            <ArrowLeft className="h-3.5 w-3.5 text-brand-ink" />
             <span>{tr("Back")}</span>
           </button>
 
@@ -373,7 +373,7 @@ function InvitationAcceptanceContent() {
         {topBar}
         <div className="relative z-10 flex flex-1 overflow-y-auto px-4 py-6">
           <div className="m-auto rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-10 text-center shadow-lg">
-            <Loader2 className="w-8 h-8 animate-spin text-[#C18B58] mx-auto" />
+            <Loader2 className="w-8 h-8 animate-spin text-brand-ink mx-auto" />
             <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading family invitation...")}</p>
           </div>
         </div>
@@ -397,7 +397,7 @@ function InvitationAcceptanceContent() {
           </p>
           <Link
             href="/"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
           >
             {tr("Visit Adera")}
           </Link>
@@ -450,7 +450,7 @@ function InvitationAcceptanceContent() {
           <div className="mt-6 flex items-center justify-center gap-3">
             <Link
               href={`/${invite.family_slug}/tree`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               <GitFork className="w-3.5 h-3.5" />
               {tr("Open Family Tree")}
@@ -581,7 +581,7 @@ function InvitationAcceptanceContent() {
         <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-6 md:p-8 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C18B58]/15 px-3 py-1 text-[11px] font-semibold text-[#C18B58]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C18B58]/15 px-3 py-1 text-[12px] font-semibold text-brand-ink">
                 <Sparkles className="w-3.5 h-3.5" />
                 {tr("Family Workspace Invitation")}
               </span>
@@ -590,12 +590,12 @@ function InvitationAcceptanceContent() {
               </h1>
               <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Invited by")} <strong className="text-[#2B2B2B] dark:text-[#FAFAFA]">{invite.inviter_name}</strong>{" "}
-                · {tr("Role")}: <strong className="text-[#C18B58]">{tr(invite.role_name)}</strong>
+                · {tr("Role")}: <strong className="text-brand-ink">{tr(invite.role_name)}</strong>
               </p>
             </div>
             {(invite.origin_city || invite.origin_country) && (
-              <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                <MapPin className="w-3.5 h-3.5 text-[#C18B58]" />
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3 py-1.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <MapPin className="w-3.5 h-3.5 text-brand-ink" />
                 {[invite.origin_city, invite.origin_country].filter(Boolean).join(", ")}
               </div>
             )}
@@ -603,12 +603,12 @@ function InvitationAcceptanceContent() {
 
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#18181D] p-4 text-xs">
             <div className="flex items-center gap-2 text-[#4E473D] dark:text-[#D4CFC7]">
-              <Mail className="w-4 h-4 text-[#C18B58] shrink-0" />
+              <Mail className="w-4 h-4 text-brand-ink shrink-0" />
               <span className="truncate">{invite.email}</span>
             </div>
             {invite.phone_number && (
               <div className="flex items-center gap-2 text-[#4E473D] dark:text-[#D4CFC7]">
-                <Phone className="w-4 h-4 text-[#C18B58] shrink-0" />
+                <Phone className="w-4 h-4 text-brand-ink shrink-0" />
                 <span>{invite.phone_number}</span>
               </div>
             )}
@@ -663,7 +663,7 @@ function InvitationAcceptanceContent() {
                 <>
                   <Link
                     href={registerUrl}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-3 text-xs font-semibold text-white hover:bg-[#A97544] shadow-sm"
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-xs font-semibold text-white hover:bg-brand-dark shadow-sm"
                   >
                     <UserPlus className="w-4 h-4" />
                     {tr("Create Account & Accept Invitation")}
@@ -680,7 +680,7 @@ function InvitationAcceptanceContent() {
                 <>
                   <Link
                     href={loginUrl}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-3 text-xs font-semibold text-white hover:bg-[#A97544] shadow-sm"
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-xs font-semibold text-white hover:bg-brand-dark shadow-sm"
                   >
                     {tr("Sign In to Complete Profile")}
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -716,7 +716,7 @@ function InvitationAcceptanceContent() {
             <button
               type="button"
               onClick={handleSwitchAccount}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               <LogOut className="w-4 h-4" />
               {tr("Switch Account")}
@@ -732,7 +732,7 @@ function InvitationAcceptanceContent() {
             className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-6 md:p-8 shadow-[0_20px_60px_rgba(36,27,18,0.12)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.65)] space-y-6"
           >
             <div className="border-b border-[#EAE3D6] dark:border-[#242429] pb-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#C18B58]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-brand-ink">
                 <GitFork className="w-4 h-4" />
                 {tr("Step 2: Upload Document & Complete Your Family Tree Profile")}
               </div>
@@ -895,7 +895,7 @@ function InvitationAcceptanceContent() {
                   className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:outline-none"
                 />
                 {ethiopianBirth && (
-                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#C18B58]">
+                  <p className="mt-1 inline-flex items-center gap-1 text-[12px] font-medium text-brand-ink">
                     <Calendar className="w-3 h-3" />
                     {ethiopianBirth.formattedAmharic} ({ethiopianBirth.formattedEnglish})
                   </p>
@@ -914,7 +914,7 @@ function InvitationAcceptanceContent() {
                   placeholder="1992"
                   className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:outline-none"
                 />
-                <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <label className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                   <input
                     type="checkbox"
                     checked={birthDateApprox}
@@ -946,7 +946,7 @@ function InvitationAcceptanceContent() {
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mb-1">
+                    <label className="block text-[12px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mb-1">
                       {tr("I am the...")}
                     </label>
                     <select
@@ -962,7 +962,7 @@ function InvitationAcceptanceContent() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mb-1">
+                    <label className="block text-[12px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mb-1">
                       {tr("Of Relative")}
                     </label>
                     <select
@@ -984,7 +984,7 @@ function InvitationAcceptanceContent() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {needsSide && (
                       <div>
-                        <label className="block text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mb-1">
+                        <label className="block text-[12px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mb-1">
                           {tr("Family Side")}
                         </label>
                         <select
@@ -999,7 +999,7 @@ function InvitationAcceptanceContent() {
                       </div>
                     )}
                     <div>
-                      <label className="block text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mb-1">
+                      <label className="block text-[12px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mb-1">
                         {tr("Relationship Basis")}
                       </label>
                       <select
@@ -1063,7 +1063,7 @@ function InvitationAcceptanceContent() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544] shadow-sm disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark shadow-sm disabled:opacity-50"
                 >
                   {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                   {tr("Submit Profile & Join Family")}
@@ -1085,7 +1085,7 @@ export default function InvitationAcceptancePage() {
         <div className="relative min-h-screen overflow-hidden flex items-center justify-center bg-[#1D150F] dark:bg-[#0B0B0D]">
           <HeritageBackdrop />
           <div className="relative z-10 rounded-2xl bg-white/90 dark:bg-[#141417]/90 p-6 backdrop-blur-md shadow-lg">
-            <Loader2 className="w-8 h-8 animate-spin text-[#C18B58]" />
+            <Loader2 className="w-8 h-8 animate-spin text-brand-ink" />
           </div>
         </div>
       }

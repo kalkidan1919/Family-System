@@ -321,7 +321,7 @@ export default function FamilyDashboardPage() {
         </p>
         <Link
           href={`/${slug}/tree`}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+          className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
         >
           <GitFork className="w-4 h-4" />
           <span>{tr("Open Family Tree")}</span>
@@ -333,8 +333,8 @@ export default function FamilyDashboardPage() {
   return (
     <div className="space-y-7 pb-16">
       {/* 1. HERO BANNER WITH DIRECT AI & ACTION TRIGGERS */}
-      <div className="relative rounded-2xl overflow-hidden bg-[#2B2B2B] text-white p-6 sm:p-9 shadow-sm border border-[#EAE3D6] dark:border-[#2D2D34]">
-        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30 z-0" />
+      <div className="kk-banner relative rounded-3xl overflow-hidden bg-[#1D140D] text-white p-6 sm:p-10">
+        <div className="absolute inset-0 bg-gradient-to-r from-[#120D0A] via-[#120D0A]/75 to-[#120D0A]/25 z-0" />
         <div
           className="absolute inset-0 bg-cover bg-center opacity-40 mix-blend-overlay z-0"
           style={{ backgroundImage: `url('${heroBgUrl}')` }}
@@ -355,15 +355,15 @@ export default function FamilyDashboardPage() {
             <div className="max-w-2xl space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 {locationBanner && (
-                  <span className="inline-flex items-center space-x-1.5 text-[10px] uppercase tracking-widest px-2.5 py-1 rounded-full bg-white/10 text-[#EAE3D6] font-semibold border border-white/20">
-                    <Sparkles className="w-3 h-3 text-[#C18B58]" />
+                  <span className="inline-flex items-center space-x-1.5 text-[11px] uppercase tracking-widest px-2.5 py-1 rounded-full bg-white/10 text-[#EAE3D6] font-semibold border border-white/20">
+                    <Sparkles className="w-3 h-3 text-brand-ink" />
                     <span>
                       {tr("ROOTED IN")} {locationBanner.toUpperCase()}
                     </span>
                   </span>
                 )}
                 {access.roleName && (
-                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#C18B58]/25 text-[#F4DFC6] font-semibold border border-[#C18B58]/40">
+                  <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#C18B58]/25 text-[#F4DFC6] font-semibold border border-[#C18B58]/40">
                     <ShieldCheck className="w-3 h-3 text-[#E4BD88]" />
                     <span>{tr(access.roleName)}</span>
                   </span>
@@ -371,7 +371,7 @@ export default function FamilyDashboardPage() {
                 {awaitingReviews > 0 && (
                   <Link
                     href={`/${slug}/tree/proposals`}
-                    className="inline-flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-semibold border border-amber-400/40 transition-colors"
+                    className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-semibold border border-amber-400/40 transition-colors"
                   >
                     <AlertCircle className="w-3 h-3" />
                     <span>
@@ -394,7 +394,7 @@ export default function FamilyDashboardPage() {
               <div className="pt-1 flex flex-wrap gap-2.5">
                 <Link
                   href={`/${slug}/tree`}
-                  className="inline-flex items-center px-4 py-2 rounded-xl bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors gap-1.5"
+                  className="inline-flex items-center px-4 py-2 rounded-xl bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors gap-1.5"
                 >
                   <GitFork className="w-3.5 h-3.5" />
                   <span>{t("nav.familyTree", "Family Tree")}</span>
@@ -414,7 +414,7 @@ export default function FamilyDashboardPage() {
 
           {/* Right Live Workspace Pulse Mini-Panel */}
           <div className="hidden xl:flex flex-col gap-2.5 rounded-2xl bg-black/40 backdrop-blur-md border border-white/15 p-4 min-w-[230px]">
-            <div className="flex items-center justify-between text-[11px] text-[#EADBC8]">
+            <div className="flex items-center justify-between text-[12px] text-[#EADBC8]">
               <span>{tr("Documentation Score")}</span>
               <span className="font-mono font-bold text-[#E4BD88]">{completenessPct}%</span>
             </div>
@@ -424,13 +424,13 @@ export default function FamilyDashboardPage() {
                 style={{ width: `${completenessPct}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-[#EADBC8] pt-1 border-t border-white/10">
+            <div className="flex items-center justify-between text-[12px] text-[#EADBC8] pt-1 border-t border-white/10">
               <span>{tr("Vault Storage")}</span>
               <span className="font-mono font-semibold text-white">
                 {usedMb} / {limitMb} MB
               </span>
             </div>
-            <div className="flex items-center justify-between text-[11px] text-[#EADBC8]">
+            <div className="flex items-center justify-between text-[12px] text-[#EADBC8]">
               <span>{tr("Activity (Period)")}</span>
               <span className="font-mono font-semibold text-[#7BE0A3]">
                 {am.activity_total_period ?? 0} {tr("updates")}
@@ -447,23 +447,23 @@ export default function FamilyDashboardPage() {
           className="group bg-white dark:bg-[#141417] p-5 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58] shadow-xs hover:shadow-md transition-all"
         >
           <div className="flex items-center justify-between mb-3">
-            <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
+            <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
               <GitFork className="w-4 h-4" />
             </div>
-            <ArrowUpRight className="w-4 h-4 text-[#A89F91] group-hover:text-[#C18B58] transition-colors" />
+            <ArrowUpRight className="w-4 h-4 text-faint group-hover:text-brand-ink transition-colors" />
           </div>
-          <span className="text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
+          <span className="text-[12px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold">
             {t("dash.generations", "Generations Recorded")}
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <p className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {loading ? "..." : `${am.documented_generations ?? summary?.generations_count ?? 0}`}
             </p>
-            <span className="text-[11px] font-medium text-[#4A7C59] dark:text-[#7BE0A3]">
+            <span className="text-[12px] font-medium text-[#3F6B4C] dark:text-[#7BE0A3]">
               {am.total_persons ?? 0} {tr("persons")}
             </span>
           </div>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
             {am.confirmed_parent_child_edges ?? 0} {tr("confirmed links")} ·{" "}
             {am.living_persons ?? 0} {tr("living")}
           </p>
@@ -474,12 +474,12 @@ export default function FamilyDashboardPage() {
           className="group bg-white dark:bg-[#141417] p-5 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58] shadow-xs hover:shadow-md transition-all"
         >
           <div className="flex items-center justify-between mb-3">
-            <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
+            <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
               <Users className="w-4 h-4" />
             </div>
-            <ArrowUpRight className="w-4 h-4 text-[#A89F91] group-hover:text-[#C18B58] transition-colors" />
+            <ArrowUpRight className="w-4 h-4 text-faint group-hover:text-brand-ink transition-colors" />
           </div>
-          <span className="text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
+          <span className="text-[12px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold">
             {t("members.title", "Family Members")}
           </span>
           <div className="mt-1 flex items-baseline gap-2">
@@ -487,12 +487,12 @@ export default function FamilyDashboardPage() {
               {loading ? "..." : `${am.total_members ?? summary?.member_count ?? 0}`}
             </p>
             {(am.new_members_period ?? 0) > 0 && (
-              <span className="text-[11px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+              <span className="text-[12px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
                 +{am.new_members_period} {tr("new")}
               </span>
             )}
           </div>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
             {am.active_members ?? 0} {tr("active")} · {am.pending_invitations ?? 0}{" "}
             {tr("pending invites")}
           </p>
@@ -503,23 +503,23 @@ export default function FamilyDashboardPage() {
           className="group bg-white dark:bg-[#141417] p-5 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58] shadow-xs hover:shadow-md transition-all"
         >
           <div className="flex items-center justify-between mb-3">
-            <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
+            <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
               <Calendar className="w-4 h-4" />
             </div>
-            <ArrowUpRight className="w-4 h-4 text-[#A89F91] group-hover:text-[#C18B58] transition-colors" />
+            <ArrowUpRight className="w-4 h-4 text-faint group-hover:text-brand-ink transition-colors" />
           </div>
-          <span className="text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
+          <span className="text-[12px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold">
             {t("dash.upcomingEvents", "Family Events")}
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <p className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {loading ? "..." : `${am.total_events ?? summary?.events_count ?? 0}`}
             </p>
-            <span className="text-[11px] font-medium text-[#C18B58]">
+            <span className="text-[12px] font-medium text-brand-ink">
               {am.upcoming_events ?? upcomingEvents.length} {tr("upcoming")}
             </span>
           </div>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
             {rsvpAttending} {tr("attending")} · {am.guestbook_entries_count ?? 0} {tr("guestbook")}
           </p>
         </Link>
@@ -529,23 +529,23 @@ export default function FamilyDashboardPage() {
           className="group bg-white dark:bg-[#141417] p-5 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58] shadow-xs hover:shadow-md transition-all"
         >
           <div className="flex items-center justify-between mb-3">
-            <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
+            <div className="w-9 h-9 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink flex items-center justify-center group-hover:bg-[#C18B58] group-hover:text-white transition-colors">
               <ImageIcon className="w-4 h-4" />
             </div>
-            <ArrowUpRight className="w-4 h-4 text-[#A89F91] group-hover:text-[#C18B58] transition-colors" />
+            <ArrowUpRight className="w-4 h-4 text-faint group-hover:text-brand-ink transition-colors" />
           </div>
-          <span className="text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
+          <span className="text-[12px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold">
             {t("dash.memoriesStored", "Memories & Stories")}
           </span>
           <div className="mt-1 flex items-baseline gap-2">
             <p className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {loading ? "..." : `${am.published_memories ?? summary?.memories_count ?? 0}`}
             </p>
-            <span className="text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA]">
+            <span className="text-[12px] font-medium text-[#736B5E] dark:text-[#A1A1AA]">
               + {am.published_stories ?? recentStories.length} {tr("stories")}
             </span>
           </div>
-          <p className="mt-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+          <p className="mt-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
             {am.albums_count ?? 0} {tr("albums")} · {usedMb} MB {tr("used")}
           </p>
         </Link>
@@ -556,17 +556,17 @@ export default function FamilyDashboardPage() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-[#EAE3D6] dark:border-[#242429] pb-4">
           <div>
             <h2 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-[#C18B58]" />
+              <BarChart3 className="w-5 h-5 text-brand-ink" />
               <span>{tr("Family Workspace Analytics")}</span>
             </h2>
             <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA] mt-0.5">
-              {tr("Live PostgreSQL statistics isolated strictly to this family space.")}
+              {tr("Live numbers for this family only.")}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-3 py-1.5 shadow-xs">
-              <Calendar className="w-3.5 h-3.5 text-[#C18B58] shrink-0" />
+              <Calendar className="w-3.5 h-3.5 text-brand-ink shrink-0" />
               <select
                 aria-label={tr("Analytics time range")}
                 value={analyticsRange}
@@ -633,7 +633,7 @@ export default function FamilyDashboardPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#C18B58]" />
+                  <Users className="w-4 h-4 text-brand-ink" />
                   <span>{tr("Membership & Joining Trend")}</span>
                 </h3>
                 <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA] mt-0.5">
@@ -641,7 +641,7 @@ export default function FamilyDashboardPage() {
                 </p>
               </div>
 
-              <div className="inline-flex items-center rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-0.5 text-[11px]">
+              <div className="inline-flex items-center rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-0.5 text-[12px]">
                 <button
                   type="button"
                   onClick={() => setGrowthMetric("total_members")}
@@ -728,7 +728,7 @@ export default function FamilyDashboardPage() {
                           x={pt.x}
                           y={chartH - 6}
                           textAnchor="middle"
-                          className={`text-[10px] ${
+                          className={`text-[11px] ${
                             isActive
                               ? "fill-[#C18B58] font-bold"
                               : "fill-[#736B5E] dark:fill-[#A1A1AA]"
@@ -743,7 +743,7 @@ export default function FamilyDashboardPage() {
 
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   {growthPts[activeGrowthIdx] && (
-                    <div className="inline-flex items-center gap-2 rounded-lg bg-[#181716] dark:bg-[#242429] text-white px-3 py-1 text-[11px] font-medium">
+                    <div className="inline-flex items-center gap-2 rounded-lg bg-[#181716] dark:bg-[#242429] text-white px-3 py-1 text-[12px] font-medium">
                       <span>{growthPts[activeGrowthIdx].raw.month}:</span>
                       <strong>
                         {growthPts[activeGrowthIdx].raw.total_members} {tr("total members")}
@@ -759,7 +759,7 @@ export default function FamilyDashboardPage() {
                       {roleBreakdown.slice(0, 4).map((rb) => (
                         <span
                           key={rb.role_code}
-                          className="rounded-full bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[10px] text-[#5A5A5A] dark:text-[#D4D4DC]"
+                          className="rounded-full bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[11px] text-[#5A5A5A] dark:text-[#D4D4DC]"
                         >
                           {tr(rb.role_name)}: <strong>{rb.count}</strong>
                         </span>
@@ -776,7 +776,7 @@ export default function FamilyDashboardPage() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
-                  <HeartHandshake className="w-4 h-4 text-[#C18B58]" />
+                  <HeartHandshake className="w-4 h-4 text-brand-ink" />
                   <span>{tr("Tree & Documentation Health")}</span>
                 </h3>
                 <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA] mt-0.5">
@@ -786,7 +786,7 @@ export default function FamilyDashboardPage() {
               </div>
               <Link
                 href={`/${slug}/tree`}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] hover:border-[#C18B58] px-2.5 py-1 text-[11px] font-semibold text-[#9C6635] dark:text-[#E4BD88] transition-colors shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] hover:border-[#C18B58] px-2.5 py-1 text-[12px] font-semibold text-[#9C6635] dark:text-[#E4BD88] transition-colors shrink-0"
               >
                 <span>{tr("Open Tree")}</span>
                 <ArrowUpRight className="w-3 h-3" />
@@ -823,13 +823,13 @@ export default function FamilyDashboardPage() {
                   <span className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {completenessPct}%
                   </span>
-                  <span className="text-[9px] uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA]">
-                    {tr("Profile Fill")}
+                  <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    {tr("Complete")}
                   </span>
                 </div>
               </div>
 
-              <div className="flex-1 w-full space-y-2 text-[11px]">
+              <div className="flex-1 w-full space-y-2 text-[12px]">
                 {docMetrics.map((dm) => {
                   const pct =
                     totalPersons > 0
@@ -858,11 +858,11 @@ export default function FamilyDashboardPage() {
             {/* Interactive Generation Bars */}
             {genDist.length > 0 && (
               <div className="space-y-1.5 pt-2 border-t border-[#F2ECE1] dark:border-[#242429]">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-[12px]">
                   <span className="font-semibold text-[#5A5A5A] dark:text-[#D4D4DC]">
                     {tr("Documented Persons per Generation")}
                   </span>
-                  <Link href={`/${slug}/tree`} className="text-[#C18B58] font-semibold hover:underline">
+                  <Link href={`/${slug}/tree`} className="text-brand-ink font-semibold hover:underline">
                     {tr("Open Tree")} →
                   </Link>
                 </div>
@@ -875,10 +875,10 @@ export default function FamilyDashboardPage() {
                         <Link
                           key={g.generation}
                           href={`/${slug}/tree`}
-                          className="group flex items-center gap-2 text-[11px]"
+                          className="group flex items-center gap-2 text-[12px]"
                         >
                           <span className="w-12 text-[#736B5E] dark:text-[#A1A1AA] font-mono">
-                            Gen {g.generation}
+                            {tr("Gen")} {g.generation}
                           </span>
                           <div className="flex-1 h-2 rounded-full bg-[#F2ECE1] dark:bg-[#242429] overflow-hidden">
                             <div
@@ -897,8 +897,8 @@ export default function FamilyDashboardPage() {
               </div>
             )}
 
-            <div className="pt-2 border-t border-[#F2ECE1] dark:border-[#242429] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <span className="text-[#4A7C59] dark:text-[#7BE0A3] font-medium inline-flex items-center gap-1">
+            <div className="pt-2 border-t border-[#F2ECE1] dark:border-[#242429] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <span className="text-[#3F6B4C] dark:text-[#7BE0A3] font-medium inline-flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {am.confirmed_parent_child_edges ?? 0} {tr("parent links")} ·{" "}
                 {am.confirmed_partner_edges ?? 0} {tr("unions")}
@@ -906,7 +906,7 @@ export default function FamilyDashboardPage() {
               {awaitingReviews > 0 ? (
                 <Link
                   href={`/${slug}/tree/proposals`}
-                  className="font-semibold text-[#D99B26] hover:underline"
+                  className="font-semibold text-[#8F6410] dark:text-[#E0B050] hover:underline"
                 >
                   {awaitingReviews} {tr("awaiting review")} →
                 </Link>
@@ -923,10 +923,10 @@ export default function FamilyDashboardPage() {
           <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
-                <HardDrive className="w-4 h-4 text-[#C18B58]" />
+                <HardDrive className="w-4 h-4 text-brand-ink" />
                 <span>{tr("Heritage & Media Vault")}</span>
               </h3>
-              <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[11px] font-semibold text-[#9C6635] dark:text-[#E4BD88]">
+              <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[12px] font-semibold text-[#9C6635] dark:text-[#E4BD88]">
                 {storagePct}% {tr("used")}
               </span>
             </div>
@@ -955,7 +955,7 @@ export default function FamilyDashboardPage() {
               />
             </div>
 
-            <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+            <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
               {usedMb} MB / {limitMb} MB · {am.published_stories ?? 0} {tr("stories")} (
               {am.stories_with_audio ?? 0} {tr("audio")}) · {am.milestones_count ?? 0}{" "}
               {tr("milestones")}
@@ -980,7 +980,7 @@ export default function FamilyDashboardPage() {
                         : "border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] hover:border-[#C18B58]/60"
                     }`}
                   >
-                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA] flex items-center gap-1.5">
+                    <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA] flex items-center gap-1.5">
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
                         style={{ backgroundColor: item.dot }}
@@ -995,13 +995,13 @@ export default function FamilyDashboardPage() {
               })}
             </div>
 
-            <div className="flex items-center justify-between pt-1 text-[11px]">
-              <Link href={`/${slug}/albums`} className="font-semibold text-[#C18B58] hover:underline inline-flex items-center gap-1">
+            <div className="flex items-center justify-between pt-1 text-[12px]">
+              <Link href={`/${slug}/albums`} className="font-semibold text-brand-ink hover:underline inline-flex items-center gap-1">
                 <FolderOpen className="w-3.5 h-3.5" />
                 <span>{tr("View Albums")} ({am.albums_count ?? 0})</span>
               </Link>
               {canWrite && (
-                <Link href={`/${slug}/memories/upload`} className="font-semibold text-[#C18B58] hover:underline">
+                <Link href={`/${slug}/memories/upload`} className="font-semibold text-brand-ink hover:underline">
                   {tr("Upload Memory")} +
                 </Link>
               )}
@@ -1012,10 +1012,10 @@ export default function FamilyDashboardPage() {
           <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#C18B58]" />
+                <Calendar className="w-4 h-4 text-brand-ink" />
                 <span>{tr("Events & Contributions")}</span>
               </h3>
-              <Link href={`/${slug}/events`} className="text-[11px] font-semibold text-[#C18B58] hover:underline">
+              <Link href={`/${slug}/events`} className="text-[12px] font-semibold text-brand-ink hover:underline">
                 {tr("Events")} →
               </Link>
             </div>
@@ -1030,25 +1030,25 @@ export default function FamilyDashboardPage() {
 
             <div className="grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2 border border-[#EAE3D6] dark:border-[#242429]">
-                <p className="text-[10px] text-[#7A7A7A]">{tr("Attending")}</p>
-                <p className="font-serif text-lg font-bold text-[#4A7C59]">{rsvpAttending}</p>
+                <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Attending")}</p>
+                <p className="font-serif text-lg font-bold text-[#3F6B4C] dark:text-[#7BC894]">{rsvpAttending}</p>
               </div>
               <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2 border border-[#EAE3D6] dark:border-[#242429]">
-                <p className="text-[10px] text-[#7A7A7A]">{tr("Pending")}</p>
-                <p className="font-serif text-lg font-bold text-[#D99B26]">{rsvpPending}</p>
+                <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Pending")}</p>
+                <p className="font-serif text-lg font-bold text-[#8F6410] dark:text-[#E0B050]">{rsvpPending}</p>
               </div>
               <div className="rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-2 border border-[#EAE3D6] dark:border-[#242429]">
-                <p className="text-[10px] text-[#7A7A7A]">{tr("Declined")}</p>
-                <p className="font-serif text-lg font-bold text-[#C45B4D]">{rsvpDeclined}</p>
+                <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Declined")}</p>
+                <p className="font-serif text-lg font-bold text-[#AF4839] dark:text-[#E58A7D]">{rsvpDeclined}</p>
               </div>
             </div>
 
             <div className="space-y-2 pt-2 border-t border-[#F2ECE1] dark:border-[#242429]">
-              <p className="text-[11px] font-semibold text-[#5A5A5A] dark:text-[#D4D4DC]">
+              <p className="text-[12px] font-semibold text-[#5A5A5A] dark:text-[#D4D4DC]">
                 {tr("Active Member Contributions (Period)")}
               </p>
               {contributors.filter((c) => c.total > 0).length === 0 ? (
-                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("No new contributions recorded in this date range.")}
                 </p>
               ) : (
@@ -1063,7 +1063,7 @@ export default function FamilyDashboardPage() {
                           <span className="truncate font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                             {c.display_name}
                           </span>
-                          <span className="text-[11px] font-mono text-[#C18B58] shrink-0">
+                          <span className="text-[12px] font-mono text-brand-ink shrink-0">
                             {c.total} {tr("items")}
                           </span>
                         </div>
@@ -1082,7 +1082,7 @@ export default function FamilyDashboardPage() {
           <div className="lg:col-span-4 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xs space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#C18B58]" />
+                <Clock className="w-4 h-4 text-brand-ink" />
                 <span>{tr("Recent Activity")}</span>
               </h3>
             </div>
@@ -1093,9 +1093,9 @@ export default function FamilyDashboardPage() {
                   key={f.id}
                   type="button"
                   onClick={() => setActivityFilter(f.id)}
-                  className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
                     activityFilter === f.id
-                      ? "bg-[#C18B58] text-white"
+                      ? "bg-brand text-white"
                       : "bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#242429] text-[#736B5E] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
                   }`}
                 >
@@ -1120,9 +1120,9 @@ export default function FamilyDashboardPage() {
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
                         {act.title}
                       </p>
-                      <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">{act.subtitle}</p>
+                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{act.subtitle}</p>
                     </div>
-                    <span className="text-[10px] text-[#A89F91] whitespace-nowrap">
+                    <span className="text-[11px] text-faint whitespace-nowrap">
                       {new Date(act.timestamp).toLocaleDateString()}
                     </span>
                   </Link>
@@ -1141,7 +1141,7 @@ export default function FamilyDashboardPage() {
             <div className="flex items-center justify-between mb-5 pb-3.5 border-b border-[#F6F1E9] dark:border-[#242429]">
               <div>
                 <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-[#C18B58]" />
+                  <BookOpen className="w-4 h-4 text-brand-ink" />
                   <span>{tr("Recent Stories & Oral Histories")}</span>
                 </h3>
                 <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light mt-0.5">
@@ -1150,7 +1150,7 @@ export default function FamilyDashboardPage() {
               </div>
               <Link
                 href={`/${slug}/stories`}
-                className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center shrink-0"
+                className="text-xs font-semibold text-brand-ink hover:underline flex items-center shrink-0"
               >
                 {tr("View all stories")} <ArrowRight className="w-3.5 h-3.5 ml-1" />
               </Link>
@@ -1158,13 +1158,13 @@ export default function FamilyDashboardPage() {
 
             {loading ? (
               <div className="flex justify-center py-6">
-                <Loader2 className="w-5 h-5 animate-spin text-[#C18B58]" />
+                <Loader2 className="w-5 h-5 animate-spin text-brand-ink" />
               </div>
             ) : recentStories.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#EAE3D6] dark:border-[#2D2D34] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("No stories recorded yet.")}{" "}
                 {canWrite && (
-                  <Link href={`/${slug}/stories/new`} className="font-semibold text-[#C18B58] hover:underline">
+                  <Link href={`/${slug}/stories/new`} className="font-semibold text-brand-ink hover:underline">
                     {tr("Write the first family story")} &rarr;
                   </Link>
                 )}
@@ -1185,7 +1185,7 @@ export default function FamilyDashboardPage() {
                         {st.summary}
                       </p>
                     )}
-                    <div className="flex items-center space-x-4 mt-2 text-[11px] text-[#7A7A7A] dark:text-[#9F9587]">
+                    <div className="flex items-center space-x-4 mt-2 text-[12px] text-[#6B6B6B] dark:text-[#9F9587]">
                       {st.author_name && <span>{st.author_name}</span>}
                       {st.created_at && <span>{new Date(st.created_at).toLocaleDateString()}</span>}
                     </div>
@@ -1204,7 +1204,7 @@ export default function FamilyDashboardPage() {
               {canWrite && (
                 <Link
                   href={`/${slug}/events/new`}
-                  className="text-xs font-semibold text-[#C18B58] hover:underline shrink-0"
+                  className="text-xs font-semibold text-brand-ink hover:underline shrink-0"
                 >
                   {tr("Create Event +")}
                 </Link>
@@ -1215,7 +1215,7 @@ export default function FamilyDashboardPage() {
               <div className="rounded-xl border border-dashed border-[#EAE3D6] dark:border-[#2D2D34] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("No upcoming events scheduled.")}{" "}
                 {canWrite && (
-                  <Link href={`/${slug}/events/new`} className="font-semibold text-[#C18B58] hover:underline">
+                  <Link href={`/${slug}/events/new`} className="font-semibold text-brand-ink hover:underline">
                     {tr("Schedule an event")} &rarr;
                   </Link>
                 )}
@@ -1232,8 +1232,8 @@ export default function FamilyDashboardPage() {
                       href={`/${slug}/events/${ev.slug || ev.id}`}
                       className="p-3.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58] dark:bg-[#1A1A1F] flex items-start space-x-3 transition"
                     >
-                      <div className="w-10 h-10 rounded-lg bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] flex flex-col items-center justify-center shrink-0">
-                        <span className="text-[10px] font-bold uppercase">{month}</span>
+                      <div className="w-10 h-10 rounded-lg bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink flex flex-col items-center justify-center shrink-0">
+                        <span className="text-[11px] font-bold uppercase">{month}</span>
                         <span className="text-sm font-serif font-bold leading-none">{day}</span>
                       </div>
                       <div className="min-w-0">
@@ -1241,8 +1241,8 @@ export default function FamilyDashboardPage() {
                           {ev.title}
                         </h5>
                         {ev.location_name && (
-                          <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-0.5 flex items-center gap-1 truncate">
-                            <MapPin className="w-3 h-3 text-[#C18B58] shrink-0" />
+                          <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] mt-0.5 flex items-center gap-1 truncate">
+                            <MapPin className="w-3 h-3 text-brand-ink shrink-0" />
                             <span className="truncate">{ev.location_name}</span>
                           </p>
                         )}
@@ -1262,12 +1262,12 @@ export default function FamilyDashboardPage() {
               <h3 className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA] uppercase tracking-wider">
                 {tr("Recent Memories")}
               </h3>
-              <Link href={`/${slug}/memories`} className="text-[11px] font-semibold text-[#C18B58] hover:underline">
+              <Link href={`/${slug}/memories`} className="text-[12px] font-semibold text-brand-ink hover:underline">
                 {tr("View Vault")}
               </Link>
             </div>
             {recentMemories.length === 0 ? (
-              <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("No memories uploaded yet.")}</p>
+              <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("No memories uploaded yet.")}</p>
             ) : (
               <div className="space-y-3 text-xs">
                 {recentMemories.map((m) => (
@@ -1279,7 +1279,7 @@ export default function FamilyDashboardPage() {
                     <div className="w-2 h-2 rounded-full bg-[#C18B58] mt-1.5 shrink-0" />
                     <div className="min-w-0">
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{m.title}</p>
-                      <span className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                      <span className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                         {m.uploader_name || tr("Family Member")} &bull;{" "}
                         {new Date(m.created_at).toLocaleDateString()}
                       </span>

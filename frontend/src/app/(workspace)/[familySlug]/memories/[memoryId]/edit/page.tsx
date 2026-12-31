@@ -169,7 +169,7 @@ export default function EditMemoryMetadataPage() {
   if (loading) {
     return (
       <div className="flex min-h-[380px] flex-col items-center justify-center rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-12 text-center">
-        <Loader2 className="h-8 w-8 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-8 w-8 animate-spin text-brand-ink" />
         <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{tr("Loading memory metadata...")}</p>
       </div>
     );
@@ -178,10 +178,10 @@ export default function EditMemoryMetadataPage() {
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/memories/${memoryId}`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
@@ -208,7 +208,7 @@ export default function EditMemoryMetadataPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-4xl py-8">
         {error && (
           <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -218,7 +218,7 @@ export default function EditMemoryMetadataPage() {
 
         {saveSuccess ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <h2 className="mt-3 font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -255,12 +255,12 @@ export default function EditMemoryMetadataPage() {
                   onChange={(e) => setDateGregorian(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                 />
-                <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <label className="mt-2 inline-flex items-center gap-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                   <input
                     type="checkbox"
                     checked={isApproximateDate}
                     onChange={(e) => setIsApproximateDate(e.target.checked)}
-                    className="rounded border-[#EAE3D6] dark:border-[#242429] text-[#C18B58]"
+                    className="rounded border-[#EAE3D6] dark:border-[#242429] text-brand-ink"
                   />
                   <span>{tr("Approximate historical date")}</span>
                 </label>
@@ -271,14 +271,14 @@ export default function EditMemoryMetadataPage() {
                   {tr("Ethiopian Calendar Equivalent")}
                 </label>
                 <div className="mt-1.5 flex min-h-[40px] items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE] dark:bg-[#241E17] px-3.5 py-2.5 text-xs text-[#2B2B2B] dark:text-[#FAFAFA]">
-                  <Calendar className="h-4 w-4 text-[#C18B58] shrink-0" />
+                  <Calendar className="h-4 w-4 text-brand-ink shrink-0" />
                   {ethiopianDate ? (
                     <span>
                       <strong>{ethiopianDate.formattedAmharic}</strong>{" "}
                       <span className="text-[#736B5E] dark:text-[#A1A1AA]">({ethiopianDate.formattedEnglish})</span>
                     </span>
                   ) : (
-                    <span className="text-[#A89F91]">{tr("Select a Gregorian date")}</span>
+                    <span className="text-faint">{tr("Select a Gregorian date")}</span>
                   )}
                 </div>
               </div>
@@ -347,7 +347,7 @@ export default function EditMemoryMetadataPage() {
                           onClick={() => togglePerson(person.id)}
                           className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                             active
-                              ? "bg-[#C18B58] text-white"
+                              ? "bg-brand text-white"
                               : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
                           }`}
                         >
@@ -385,7 +385,7 @@ export default function EditMemoryMetadataPage() {
               <button
                 type="submit"
                 disabled={isSaving}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
                 <span>{isSaving ? tr("Saving...") : tr("Save Changes")}</span>

@@ -14,6 +14,7 @@ import {
 import { apiRequest } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/contexts/ConfirmContext";
 
 interface PersonRef {
   id: string;
@@ -128,6 +129,7 @@ export default function FamilyLegacyPage() {
   const slug = (params?.familySlug as string) || "family";
   const access = useWorkspaceAccess();
   const { tr } = useLanguage();
+  const confirm = useConfirm();
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<LegacyOverviewData | null>(null);
@@ -276,7 +278,7 @@ export default function FamilyLegacyPage() {
   if (loading) {
     return (
       <div className="min-h-[45vh] flex flex-col items-center justify-center p-8 text-center">
-        <Loader2 className="w-7 h-7 animate-spin text-[#C18B58] mb-3" />
+        <Loader2 className="w-7 h-7 animate-spin text-brand-ink mb-3" />
         <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">{tr("Loading generational family legacy...")}</p>
       </div>
     );
@@ -305,7 +307,7 @@ export default function FamilyLegacyPage() {
       {/* Header */}
       <div className="pb-4 border-b border-[#EAE3D6] dark:border-[#242429] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="text-[10px] uppercase tracking-widest text-[#C18B58] font-bold">
+          <span className="text-[11px] uppercase tracking-widest text-brand-ink font-bold">
             {tr("GENERATIONAL CONTINUITY")}
           </span>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-1">
@@ -316,7 +318,7 @@ export default function FamilyLegacyPage() {
           </p>
         </div>
         <span className="text-xs px-3 py-1.5 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] font-medium w-fit">
-          {tr("Your Role:")} <strong className="text-[#C18B58]">{tr(data.caller.role_name)}</strong>
+          {tr("Your Role:")} <strong className="text-brand-ink">{tr(data.caller.role_name)}</strong>
         </span>
       </div>
 
@@ -336,11 +338,11 @@ export default function FamilyLegacyPage() {
       {pendingForCaller && (
         <div className="bg-[#FAF5EE] dark:bg-[#241E17] rounded-2xl border border-[#C18B58]/50 p-6 shadow-sm space-y-4">
           <div className="flex items-start space-x-3">
-            <div className="w-10 h-10 rounded-full bg-[#C18B58] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-full bg-brand text-white flex items-center justify-center shrink-0">
               <Crown className="w-5 h-5" />
             </div>
             <div className="space-y-1 flex-1">
-              <span className="text-[10px] uppercase tracking-wider font-bold text-[#C18B58]">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-brand-ink">
                 {tr("GENERATION")} {pendingForCaller.generation_number} {tr("STEWARDSHIP NOMINATION")}
               </span>
               <h2 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -361,7 +363,7 @@ export default function FamilyLegacyPage() {
               type="button"
               disabled={busy}
               onClick={() => handleRespondNomination(pendingForCaller.id, "accept")}
-              className="px-5 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold flex items-center space-x-1.5 disabled:opacity-60"
+              className="px-5 py-2.5 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold flex items-center space-x-1.5 disabled:opacity-60"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{tr("Accept Stewardship Nomination")}</span>
@@ -385,7 +387,7 @@ export default function FamilyLegacyPage() {
           <div className="flex items-center space-x-2 text-amber-900">
             <AlertTriangle className="w-4 h-4 text-amber-600" />
             <h3 className="font-serif text-sm font-bold">
-              Succession Continuity Verification Pending
+              {tr("Succession Continuity Verification Pending")}
             </h3>
           </div>
           {pendingSuccessionReqs.map((req) => (
@@ -399,13 +401,13 @@ export default function FamilyLegacyPage() {
                 </p>
                 <p className="text-[#5A5A5A] dark:text-[#A1A1AA]">{req.verification_note}</p>
                 {(req.supporting_evidence || req.evidence_reference) && (
-                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
-                    Supporting Evidence: {req.supporting_evidence || "Provided"}
+                  <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">
+                    {tr("Supporting Evidence:")} {req.supporting_evidence || "Provided"}
                     {req.evidence_reference ? ` · Ref: ${req.evidence_reference}` : ""}
                   </p>
                 )}
-                <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
-                  Requested {fmtDate(req.created_at)} ·{" "}
+                <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
+                  {tr("Requested")} {fmtDate(req.created_at)} ·{" "}
                   {req.request_platform_review
                     ? "Queued for Platform Administrator review (or optional steward/member verification)."
                     : "Awaiting verification review."}
@@ -417,9 +419,9 @@ export default function FamilyLegacyPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => handleCorroborate(req.id, true)}
-                    className="px-3.5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+                    className="px-3.5 py-2 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold"
                   >
-                    Verify & Activate Succession
+                    {tr("Verify & Activate Succession")}
                   </button>
                   {data.caller.is_current_steward && (
                     <button
@@ -428,7 +430,7 @@ export default function FamilyLegacyPage() {
                       onClick={() => handleCorroborate(req.id, false)}
                       className="px-3 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs text-red-700 hover:bg-red-50"
                     >
-                      Cancel Claim
+                      {tr("Cancel Claim")}
                     </button>
                   )}
                 </div>
@@ -441,45 +443,45 @@ export default function FamilyLegacyPage() {
       {/* 1. Three Key Stewardship Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-2">
-          <span className="text-[10px] uppercase tracking-wider font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">
-            ORIGINAL FOUNDER
+          <span className="text-[11px] uppercase tracking-wider font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">
+            {tr("ORIGINAL FOUNDER")}
           </span>
           <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {data.original_founder.full_name}
           </h3>
-          <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">{data.original_founder.email}</p>
-          <span className="inline-block text-[10px] px-2 py-0.5 rounded bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] font-semibold">
-            Permanently Recorded
+          <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">{data.original_founder.email}</p>
+          <span className="inline-block text-[11px] px-2 py-0.5 rounded bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] font-semibold">
+            {tr("Permanently Recorded")}
           </span>
         </div>
 
         <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#C18B58]/40 p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-2">
-          <span className="text-[10px] uppercase tracking-wider font-bold text-[#C18B58]">
-            CURRENT FAMILY LEGACY STEWARD
+          <span className="text-[11px] uppercase tracking-wider font-bold text-brand-ink">
+            {tr("CURRENT FAMILY LEGACY STEWARD")}
           </span>
           <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {data.current_steward.full_name}
           </h3>
-          <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">{data.current_steward.email}</p>
-          <span className="inline-block text-[10px] px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">
-            Generation {data.current_steward.generation_number} · Active
+          <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">{data.current_steward.email}</p>
+          <span className="inline-block text-[11px] px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold">
+            {tr("Generation")} {data.current_steward.generation_number} · Active
           </span>
         </div>
 
         <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-2">
-          <span className="text-[10px] uppercase tracking-wider font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">
-            DESIGNATED NEXT-GEN SUCCESSOR
+          <span className="text-[11px] uppercase tracking-wider font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">
+            {tr("DESIGNATED NEXT-GEN SUCCESSOR")}
           </span>
           {latestSuccessor ? (
             <>
               <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {latestSuccessor.nominee.full_name}
               </h3>
-              <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
-                Gen {latestSuccessor.generation_number} ({latestSuccessor.kinship_relation})
+              <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
+                {tr("Gen")} {latestSuccessor.generation_number} ({latestSuccessor.kinship_relation})
               </p>
               <span
-                className={`inline-block text-[10px] px-2 py-0.5 rounded font-semibold ${
+                className={`inline-block text-[11px] px-2 py-0.5 rounded font-semibold ${
                   getNominationBadge(latestSuccessor.status, latestSuccessor.status_label).cls
                 }`}
               >
@@ -492,8 +494,8 @@ export default function FamilyLegacyPage() {
             </>
           ) : (
             <>
-              <h3 className="font-serif text-lg font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Not Yet Designated")}</h3>
-              <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] font-light">
+              <h3 className="font-serif text-lg font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Not Yet Designated")}</h3>
+              <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] font-light">
                 {tr("Nominate an eligible relative to prepare the next generation.")}
               </p>
             </>
@@ -507,7 +509,7 @@ export default function FamilyLegacyPage() {
           {/* Nominate Form */}
           <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 space-y-4">
             <div className="flex items-center space-x-2 pb-3 border-b border-[#F6F1E9] dark:border-[#242429]">
-              <Crown className="w-4 h-4 text-[#C18B58]" />
+              <Crown className="w-4 h-4 text-brand-ink" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Nominate Next Family Steward")}
               </h2>
@@ -569,7 +571,7 @@ export default function FamilyLegacyPage() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-2.5 px-4 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-60"
+                  className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-60"
                 >
                   {busy ? tr("Sending Nomination...") : tr("Send Stewardship Nomination")}
                 </button>
@@ -578,8 +580,8 @@ export default function FamilyLegacyPage() {
 
             {pendingNominations.length > 0 && (
               <div className="pt-3 border-t border-[#F6F1E9] dark:border-[#242429] space-y-2">
-                <p className="text-[11px] font-semibold text-[#7A7A7A] dark:text-[#A1A1AA] uppercase tracking-wider">
-                  Pending Nomination (Revoke to Change Nominee)
+                <p className="text-[12px] font-semibold text-[#6B6B6B] dark:text-[#A1A1AA] uppercase tracking-wider">
+                  {tr("Pending Nomination (Revoke to Change Nominee)")}
                 </p>
                 {pendingNominations.map((n) => (
                   <div
@@ -588,17 +590,17 @@ export default function FamilyLegacyPage() {
                   >
                     <div>
                       <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{n.nominee.full_name}</span>
-                      <span className="text-[#7A7A7A] dark:text-[#A1A1AA] ml-2">
-                        Gen {n.generation_number} · {n.awaiting_invitation_acceptance ? "Awaiting invitation acceptance" : "Pending response"}
+                      <span className="text-[#6B6B6B] dark:text-[#A1A1AA] ml-2">
+                        {tr("Gen")} {n.generation_number} · {n.awaiting_invitation_acceptance ? "Awaiting invitation acceptance" : "Pending response"}
                       </span>
                     </div>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleRespondNomination(n.id, "revoke")}
-                      className="text-[11px] text-red-600 hover:underline font-medium"
+                      className="text-[12px] text-red-600 hover:underline font-medium"
                     >
-                      Revoke
+                      {tr("Revoke")}
                     </button>
                   </div>
                 ))}
@@ -609,9 +611,9 @@ export default function FamilyLegacyPage() {
           {/* Succession Continuity Panel */}
           <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 space-y-4">
             <div className="flex items-center space-x-2 pb-3 border-b border-[#F6F1E9] dark:border-[#242429]">
-              <ShieldCheck className="w-4 h-4 text-[#C18B58]" />
+              <ShieldCheck className="w-4 h-4 text-brand-ink" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                Succession & Continuity Controls
+                {tr("Succession & Continuity Controls")}
               </h2>
             </div>
 
@@ -631,12 +633,12 @@ export default function FamilyLegacyPage() {
                         <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           {nom.nominee.full_name} (Gen {nom.generation_number})
                         </p>
-                        <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
-                          Accepted {fmtDate(nom.accepted_at)}
+                        <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
+                          {tr("Accepted")} {fmtDate(nom.accepted_at)}
                         </p>
                       </div>
-                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                        ACCEPTED
+                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                        {tr("ACCEPTED")}
                       </span>
                     </div>
 
@@ -644,11 +646,9 @@ export default function FamilyLegacyPage() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => {
+                        onClick={async () => {
                           if (
-                            window.confirm(
-                              `${tr("Transfer primary Family Legacy Stewardship to")} ${nom.nominee.full_name}?`
-                            )
+                            (await confirm({ message: `${tr("Transfer primary Family Legacy Stewardship to")} ${nom.nominee.full_name}?`, title: tr("Hand over stewardship?"), confirmLabel: tr("Transfer"), danger: true }))
                           ) {
                             handleActivateSuccession(nom.id, "VOLUNTARY");
                           }
@@ -661,8 +661,8 @@ export default function FamilyLegacyPage() {
 
                     {nom.is_caller_nominee && !data.caller.is_current_steward && (
                       <div className="space-y-2 pt-2 border-t border-[#EAE3D6] dark:border-[#242429]">
-                        <p className="text-[11px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                          Request Continuity Succession (Steward Unavailable)
+                        <p className="text-[12px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
+                          {tr("Request Continuity Succession (Steward Unavailable)")}
                         </p>
                         <select
                           value={continuityReason}
@@ -702,12 +702,12 @@ export default function FamilyLegacyPage() {
                             />
                           </div>
                         )}
-                        <label className="flex items-center space-x-2 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] cursor-pointer">
+                        <label className="flex items-center space-x-2 text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={requestPlatformReview}
                             onChange={(e) => setRequestPlatformReview(e.target.checked)}
-                            className="rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
+                            className="rounded border-[#D5C9B8] dark:border-[#34343C] text-brand-ink focus:ring-[#C18B58]"
                           />
                           <span>{tr("Request Platform Administrator review")}</span>
                         </label>
@@ -724,9 +724,9 @@ export default function FamilyLegacyPage() {
                               requestPlatformReview
                             )
                           }
-                          className="w-full py-2 px-3 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+                          className="w-full py-2 px-3 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold"
                         >
-                          Submit Continuity Request
+                          {tr("Submit Continuity Request")}
                         </button>
                       </div>
                     )}
@@ -742,7 +742,7 @@ export default function FamilyLegacyPage() {
       {data.nominations.length > 0 && (
         <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 space-y-4">
           <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] pb-3 border-b border-[#F6F1E9] dark:border-[#242429]">
-            Successor Nominations & Statuses
+            {tr("Successor Nominations & Statuses")}
           </h2>
           <div className="divide-y divide-[#F6F1E9] dark:divide-[#242429]">
             {data.nominations.map((nom) => {
@@ -755,15 +755,15 @@ export default function FamilyLegacyPage() {
                   <div>
                     <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {nom.nominee.full_name}{" "}
-                      <span className="font-normal text-[#7A7A7A] dark:text-[#A1A1AA]">({nom.nominee.email})</span>
+                      <span className="font-normal text-[#6B6B6B] dark:text-[#A1A1AA]">({nom.nominee.email})</span>
                     </p>
-                    <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
-                      Generation {nom.generation_number} · Nominated by {nom.nominator.full_name} on {fmtDate(nom.created_at)}
+                    <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">
+                      {tr("Generation")} {nom.generation_number} · Nominated by {nom.nominator.full_name} on {fmtDate(nom.created_at)}
                       {nom.awaiting_invitation_acceptance ? " · Waiting for invitation acceptance" : ""}
                     </p>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <span className={`text-[10px] px-2.5 py-1 rounded-full font-semibold ${badge.cls}`}>
+                    <span className={`text-[11px] px-2.5 py-1 rounded-full font-semibold ${badge.cls}`}>
                       {badge.label}
                     </span>
                     {data.caller.is_steward_equivalent && nom.status === "PENDING" && (
@@ -771,9 +771,9 @@ export default function FamilyLegacyPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => handleRespondNomination(nom.id, "revoke")}
-                        className="text-[11px] text-red-600 hover:underline font-medium"
+                        className="text-[12px] text-red-600 hover:underline font-medium"
                       >
-                        Revoke
+                        {tr("Revoke")}
                       </button>
                     )}
                   </div>
@@ -787,9 +787,9 @@ export default function FamilyLegacyPage() {
       {/* 4. Generational Stewardship History */}
       <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] p-6 space-y-4">
         <div className="flex items-center space-x-2 pb-3 border-b border-[#F6F1E9] dark:border-[#242429]">
-          <Clock className="w-4 h-4 text-[#C18B58]" />
+          <Clock className="w-4 h-4 text-brand-ink" />
           <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-            Generational Stewardship History
+            {tr("Generational Stewardship History")}
           </h2>
         </div>
 
@@ -800,28 +800,28 @@ export default function FamilyLegacyPage() {
               className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
             >
               <div className="flex items-start space-x-3">
-                <div className="w-8 h-8 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-[#C18B58] font-serif font-bold flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-brand-ink font-serif font-bold flex items-center justify-center shrink-0">
                   G{rec.generation_number}
                 </div>
                 <div className="space-y-0.5">
                   <div className="flex items-center space-x-2 flex-wrap">
                     <span className="font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{rec.steward.full_name}</span>
                     {rec.is_original_founder && (
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] font-semibold">
-                        Original Founder
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-[#F6F1E9] dark:bg-[#0B0B0D] border border-[#EAE3D6] dark:border-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] font-semibold">
+                        {tr("Original Founder")}
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">{rec.role_title}</p>
-                  <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
-                    Nominated: {fmtDate(rec.nominated_at)} · Accepted: {fmtDate(rec.accepted_at)} · Activated: {fmtDate(rec.activated_at)}
+                  <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">{rec.role_title}</p>
+                  <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
+                    {tr("Nominated:")} {fmtDate(rec.nominated_at)} · Accepted: {fmtDate(rec.accepted_at)} · Activated: {fmtDate(rec.activated_at)}
                     {rec.ended_at ? ` · Handed over: ${fmtDate(rec.ended_at)}` : ""}
                   </p>
                 </div>
               </div>
 
               <span
-                className={`text-[10px] px-2.5 py-1 rounded-full font-semibold w-fit ${
+                className={`text-[11px] px-2.5 py-1 rounded-full font-semibold w-fit ${
                   rec.status === "ACTIVE"
                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                     : rec.status === "ACCEPTED_SUCCESSOR"

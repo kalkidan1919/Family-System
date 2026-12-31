@@ -80,7 +80,7 @@ def _build_visitor_knowledge_context() -> Dict[str, Any]:
         'storage_quotas_and_safety': 'Storage tracks uploaded photos, videos, audio recordings, and documents accurately per family against its active plan quota. Approaching-limit warnings notify Family Owners/Admins with upgrade or cleanup options; hitting 100% pauses new uploads cleanly without ever deleting existing memories.',
         'payments': {
             'ethiopia_etb': 'Chapa (Telebirr, CBE, local bank cards) — initiates real payment checkout, verifies transactions, and upgrades subscription storage immediately.',
-            'international_usd': 'USD pricing toggle displayed alongside ETB; Stripe billing supported where enabled.',
+            'international_usd': 'Payments are charged in ETB through Chapa; there is no separate USD checkout.',
         },
         'implemented_features': {
             'family_workspaces_and_discovery': 'Private (invite-only) OR Discoverable (searchable by relatives on Join Family; basic public preview only, join request requires Owner/Admin approval; private photos, stories, and documents never leak before approval). Custom family workspace cover image.',

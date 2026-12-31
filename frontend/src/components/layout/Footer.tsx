@@ -16,7 +16,7 @@ export function Footer() {
           <div className="md:col-span-4 space-y-4">
             <Link href="/" className="group inline-flex items-center gap-2.5">
               <KinKeepLogoMark className="w-9 h-9" />
-              <span className="font-serif font-bold text-3xl text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-[#C18B58] transition-colors">
+              <span className="font-serif font-bold text-3xl text-[#2B2B2B] dark:text-[#FAFAFA] group-hover:text-brand-ink transition-colors">
                 {tr("Adera")}
               </span>
             </Link>
@@ -31,7 +31,7 @@ export function Footer() {
                 {tr("Ethiopia · Global Family Diaspora")}
               </p>
               <p>{tr("Ethiopian & Gregorian Calendars · EN & አማርኛ")}</p>
-              <p>{tr("ETB (Chapa & Bank Transfer) · USD (Stripe)")}</p>
+              <p>{tr("ETB (Chapa & Bank Transfer)")}</p>
             </div>
           </div>
 
@@ -42,27 +42,27 @@ export function Footer() {
             </h4>
             <ul className="space-y-3 text-sm text-[#5A5A5A] dark:text-[#B9AA95]">
               <li>
-                <Link href="/" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/" className="hover:text-brand-ink transition-colors">
                   {t("pub.home", "Home")}
                 </Link>
               </li>
               <li>
-                <Link href="/#features" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/#features" className="hover:text-brand-ink transition-colors">
                   {t("pub.features", "Features")}
                 </Link>
               </li>
               <li>
-                <Link href="/#how-it-works" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/#how-it-works" className="hover:text-brand-ink transition-colors">
                   {t("pub.howItWorks", "How It Works")}
                 </Link>
               </li>
               <li>
-                <Link href="/#pricing" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/#pricing" className="hover:text-brand-ink transition-colors">
                   {t("pub.pricing", "Pricing")}
                 </Link>
               </li>
               <li>
-                <Link href="/#heritage" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/#privacy-promise" className="hover:text-brand-ink transition-colors">
                   {t("pub.about", "About")}
                 </Link>
               </li>
@@ -76,22 +76,22 @@ export function Footer() {
             </h4>
             <ul className="space-y-3 text-sm text-[#5A5A5A] dark:text-[#B9AA95]">
               <li>
-                <Link href="/register" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/register" className="hover:text-brand-ink transition-colors">
                   {t("pub.getStarted", "Start Your Family Space")}
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/login" className="hover:text-brand-ink transition-colors">
                   {t("common.signIn", "Sign In")}
                 </Link>
               </li>
               <li>
-                <Link href="/families" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/families" className="hover:text-brand-ink transition-colors">
                   {tr("Family Workspaces")}
                 </Link>
               </li>
               <li>
-                <Link href="/support" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/support" className="hover:text-brand-ink transition-colors">
                   {t("nav.support", "Help & Support")}
                 </Link>
               </li>
@@ -105,34 +105,34 @@ export function Footer() {
             </h4>
             <ul className="space-y-3 text-sm text-[#5A5A5A] dark:text-[#B9AA95]">
               <li>
-                <Link href="/privacy" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/privacy" className="hover:text-brand-ink transition-colors">
                   {t("pub.privacy", "Privacy Policy")}
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="hover:text-[#C18B58] transition-colors">
+                <Link href="/terms" className="hover:text-brand-ink transition-colors">
                   {t("pub.terms", "Terms of Service")}
                 </Link>
               </li>
               <li className="pt-1 text-xs leading-relaxed text-[#736B5E] dark:text-[#9898A4]">
-                {tr("Private tenant-isolated archives verified via email OTP or Google Sign-In.")}
+                {tr("Private family archives, verified via email OTP or Google Sign-In.")}
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="pt-8 border-t border-[#EAE3D6] dark:border-[#342B22] flex flex-col sm:flex-row items-center justify-between text-xs text-[#7A7A7A] dark:text-[#B9AA95] space-y-3 sm:space-y-0">
+        <div className="pt-8 border-t border-[#EAE3D6] dark:border-[#342B22] flex flex-col sm:flex-row items-center justify-between text-xs text-[#6B6B6B] dark:text-[#B9AA95] space-y-3 sm:space-y-0">
           <p>
             © {currentYear} {tr("Adera")}. {t("pub.rights", "All rights reserved.")}
           </p>
           <div className="flex items-center space-x-6">
-            <Link href="/support" className="hover:text-[#C18B58] transition-colors">
+            <Link href="/support" className="hover:text-brand-ink transition-colors">
               {t("nav.support", "Support")}
             </Link>
-            <Link href="/privacy" className="hover:text-[#C18B58] transition-colors">
+            <Link href="/privacy" className="hover:text-brand-ink transition-colors">
               {t("pub.privacy", "Privacy Policy")}
             </Link>
-            <Link href="/terms" className="hover:text-[#C18B58] transition-colors">
+            <Link href="/terms" className="hover:text-brand-ink transition-colors">
               {t("pub.terms", "Terms of Service")}
             </Link>
           </div>

@@ -127,7 +127,7 @@ export default function WorkspaceNotificationsPage() {
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-4 border-b border-[#EAE3D6] dark:border-[#242429] gap-4">
         <div>
-          <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
+          <span className="text-[11px] uppercase tracking-widest text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold">
             {t("notif.subtitle")}
           </span>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-1">
@@ -141,7 +141,7 @@ export default function WorkspaceNotificationsPage() {
         {unreadCount > 0 && (
           <button
             onClick={markAllRead}
-            className="text-xs font-semibold text-[#C18B58] hover:underline flex items-center space-x-1"
+            className="text-xs font-semibold text-brand-ink hover:underline flex items-center space-x-1"
           >
             <CheckCheck className="w-4 h-4 mr-1" />
             <span>{t("notif.markAllRead")}</span>
@@ -150,7 +150,7 @@ export default function WorkspaceNotificationsPage() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap border-b border-[#EAE3D6] dark:border-[#242429] gap-4 text-xs font-medium">
+      <div className="flex kk-tabs border-b border-[#EAE3D6] dark:border-[#242429] gap-4 text-xs font-medium">
         {filterTabs.map((tab) => (
           <button
             key={tab.id}
@@ -158,7 +158,7 @@ export default function WorkspaceNotificationsPage() {
             className={`pb-3 transition-colors relative whitespace-nowrap ${
               filter === tab.id
                 ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-                : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+                : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
             }`}
           >
             {tab.label}
@@ -169,7 +169,7 @@ export default function WorkspaceNotificationsPage() {
       {/* Notification List */}
       <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] divide-y divide-[#F6F1E9] dark:divide-[#242429] overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="p-12 text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+          <div className="p-12 text-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
             {t("notif.empty")}
           </div>
         ) : (
@@ -184,7 +184,7 @@ export default function WorkspaceNotificationsPage() {
               }`}
             >
               <div className="flex items-start space-x-3.5">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58] border border-[#EAE3D6] dark:border-[#242429]">
+                <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink border border-[#EAE3D6] dark:border-[#242429]">
                   {renderIcon(item.type)}
                 </div>
 
@@ -198,7 +198,7 @@ export default function WorkspaceNotificationsPage() {
                   <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA] font-light leading-relaxed">
                     {item.description}
                   </p>
-                  <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                  <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                     {item.actor} · {item.timeAgo}
                   </p>
                 </div>
@@ -209,7 +209,7 @@ export default function WorkspaceNotificationsPage() {
                 onClick={() => {
                   if (!item.read) void markSingleRead(item.id);
                 }}
-                className="shrink-0 ml-4 px-3 py-1.5 rounded bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] text-[11px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] transition-colors"
+                className="shrink-0 ml-4 px-3 py-1.5 rounded bg-white dark:bg-[#141417] border border-[#D5C9B8] dark:border-[#34343C] text-[12px] font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] transition-colors"
               >
                 {t("common.viewDetails")}
               </Link>

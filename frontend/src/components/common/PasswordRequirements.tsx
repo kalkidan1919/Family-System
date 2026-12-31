@@ -73,7 +73,7 @@ export function PasswordRequirements({ password }: PasswordRequirementsProps) {
 
   return (
     <div className="mt-2.5 p-3 bg-[#F6F1E9]/80 dark:bg-[#1A1A1F] rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] space-y-2 text-left">
-      <div className="flex items-center justify-between text-[11px]">
+      <div className="flex items-center justify-between text-[12px]">
         <span className="font-semibold text-[#5A5A5A] dark:text-[#A1A1AA]">
           {tr("Password Specification")}
         </span>
@@ -89,7 +89,7 @@ export function PasswordRequirements({ password }: PasswordRequirementsProps) {
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5 text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">
         {rules.map((r) => (
           <div key={r.label} className="flex items-center gap-1.5">
             {r.met ? (
@@ -104,7 +104,7 @@ export function PasswordRequirements({ password }: PasswordRequirementsProps) {
         ))}
       </div>
 
-      <p className="text-[10px] text-[#7A7A7A] dark:text-[#8E8E98]">
+      <p className="text-[11px] text-[#6B6B6B] dark:text-[#8E8E98]">
         {tr("Avoid common passwords or repeating your name/email.")}
       </p>
     </div>

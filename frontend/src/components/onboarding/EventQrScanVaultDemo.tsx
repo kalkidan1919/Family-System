@@ -45,12 +45,12 @@ export function EventQrScanVaultDemo({
     >
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2 mb-2.5">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-brand-ink">
           <QrCode className="w-3.5 h-3.5" />
           <span>{tr("Scan-to-Vault Flow")}</span>
         </span>
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
             darkSurface
               ? "bg-emerald-500/20 text-emerald-300"
               : "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
@@ -172,8 +172,8 @@ export function EventQrScanVaultDemo({
                   transition={{ duration: 0.3 }}
                   className={`rounded-lg bg-gradient-to-br ${tile.accent} p-2 flex flex-col justify-between min-h-[38px] text-white shadow-sm`}
                 >
-                  <span className="text-[9px] font-mono opacity-80">{tile.sub}</span>
-                  <span className="text-[10px] font-semibold leading-none">{tile.label}</span>
+                  <span className="text-[12px] font-mono opacity-80">{tile.sub}</span>
+                  <span className="text-[11px] font-semibold leading-none">{tile.label}</span>
                 </motion.div>
               );
             })}
@@ -183,7 +183,7 @@ export function EventQrScanVaultDemo({
 
       {/* Concise Status Footer */}
       <div
-        className={`mt-2 rounded-xl px-3 py-1.5 border flex items-center justify-between gap-2 text-[11px] ${
+        className={`mt-2 rounded-xl px-3 py-1.5 border flex items-center justify-between gap-2 text-[12px] ${
           darkSurface
             ? "bg-white/5 border-white/10 text-[#EADBC8]"
             : "bg-white dark:bg-[#111115] border-[#EAE3D6] dark:border-[#242429] text-[#5F574D] dark:text-[#A4A4B0]"
@@ -193,7 +193,7 @@ export function EventQrScanVaultDemo({
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           <span>{tr("Guests scan · Wedding photos join the vault")}</span>
         </span>
-        <span className="font-mono text-[10px] text-[#C18B58] font-semibold shrink-0">
+        <span className="font-mono text-[11px] text-brand-ink font-semibold shrink-0">
           QR → 4x
         </span>
       </div>

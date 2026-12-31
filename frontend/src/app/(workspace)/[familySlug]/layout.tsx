@@ -26,7 +26,7 @@ function WorkspaceGuardShell({
       <div className="min-h-screen bg-ivory-100 dark:bg-[#0B0B0D] flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#242429] rounded-2xl p-7 text-center shadow-sm space-y-4">
           <div className="w-12 h-12 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#3A2F22] flex items-center justify-center mx-auto">
-            <Lock className="w-5 h-5 text-[#C18B58]" />
+            <Lock className="w-5 h-5 text-brand-ink" />
           </div>
           <h1 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {tr("Private Family Workspace")}
@@ -47,7 +47,7 @@ function WorkspaceGuardShell({
             </Link>
             <Link
               href="/families/join"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold"
             >
               <Compass className="w-3.5 h-3.5" />
               <span>{tr("Find or Request Access")}</span>
@@ -59,14 +59,14 @@ function WorkspaceGuardShell({
   }
 
   return (
-    <div className="h-screen overflow-hidden flex bg-ivory-100 dark:bg-[#0B0B0D]">
+    <div className="kk-app h-screen overflow-hidden flex bg-ivory-100 dark:bg-[#0B0B0D]">
       {/* Persistent Fixed / Collapsible Left Sidebar */}
       <WorkspaceSidebar familySlug={familySlug} familyName={title} />
 
       {/* Independently Scrollable Main Workspace Stage */}
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto overscroll-contain">
         <WorkspaceTopBar familySlug={familySlug} familyName={title} />
-        <main className="flex-1 p-6 sm:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 pb-24 sm:p-8 sm:pb-24 max-w-7xl w-full mx-auto">
           {children}
         </main>
         <FloatingAiAssistant

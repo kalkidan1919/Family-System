@@ -120,7 +120,7 @@ export function FloatingAiAssistant({
     content:
       mode === "admin"
         ? tr(
-            "Selam! I'm your Adera Admin AI Assistant. Ask me about user growth, verified ETB/USD revenue, subscriptions, failed payments, or unusual activity based on live PostgreSQL metrics."
+            "Selam! I'm your Adera Admin AI Assistant. Ask me about user growth, verified ETB/USD revenue, subscriptions, failed payments, or unusual activity based on live figures."
           )
         : tr(
             `Selam! I'm your Adera AI Assistant for ${familyName || "your family space"}. Ask me about family members, documented generations, pending relationship reviews, stories, or vault activity.`
@@ -266,12 +266,12 @@ export function FloatingAiAssistant({
                     <p className="text-xs font-bold leading-tight truncate">
                       {tr("Ask AI")}
                     </p>
-                    <p className="text-[10px] text-[#EADBC8] flex items-center gap-1 truncate">
+                    <p className="text-[11px] text-[#EADBC8] flex items-center gap-1 truncate">
                       <Sparkles className="w-2.5 h-2.5 shrink-0" />
                       <span className="truncate">
                         {mode === "admin"
-                          ? tr("Live platform PostgreSQL insights")
-                          : `${familyName || tr("Family Workspace")} · ${tr("Tenant isolated")}`}
+                          ? tr("Live platform insights")
+                          : `${familyName || tr("Family Workspace")} · ${tr("Private to this family")}`}
                       </span>
                     </p>
                   </div>
@@ -300,7 +300,7 @@ export function FloatingAiAssistant({
               </div>
 
               {/* Quick Time Window Dropdown inside Chatbot */}
-              <div className="flex items-center justify-between gap-2 text-[10px]">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="inline-flex items-center gap-1 text-[#EADBC8]">
                   <Calendar className="w-3 h-3 text-[#E4BD88]" />
                   <span>{tr("Data Window")}:</span>
@@ -309,7 +309,7 @@ export function FloatingAiAssistant({
                   aria-label={tr("Data Window")}
                   value={range}
                   onChange={(e) => setRange(e.target.value)}
-                  className="cursor-pointer rounded-lg bg-black/35 border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white focus:outline-none focus:border-[#E4BD88]"
+                  className="cursor-pointer rounded-lg bg-black/35 border border-white/15 px-2.5 py-1 text-[12px] font-semibold text-white focus:outline-none focus:border-[#E4BD88]"
                 >
                   {RANGE_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id} className="bg-[#241B12] text-white">
@@ -335,7 +335,7 @@ export function FloatingAiAssistant({
                       className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
                         m.role === "user"
                           ? "bg-[#2B2B2B] dark:bg-[#34343C] text-white"
-                          : "bg-[#C18B58]/15 text-[#C18B58] border border-[#C18B58]/30"
+                          : "bg-[#C18B58]/15 text-brand-ink border border-[#C18B58]/30"
                       }`}
                     >
                       {m.role === "user" ? <UserIcon className="w-3 h-3" /> : <Bot className="w-3.5 h-3.5" />}
@@ -344,24 +344,24 @@ export function FloatingAiAssistant({
                     <div
                       className={`rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
                         m.role === "user"
-                          ? "bg-[#C18B58] text-white rounded-br-sm"
+                          ? "bg-brand text-white rounded-br-sm"
                           : "bg-white dark:bg-[#18181D] border border-[#EAE3D6] dark:border-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-bl-sm shadow-xs"
                       }`}
                     >
                       <p>{m.content}</p>
                       {m.meta && (
-                        <div className="mt-1.5 pt-1 border-t border-[#F2ECE1] dark:border-[#242429] flex items-center justify-between gap-2 text-[10px] text-[#8A8174] dark:text-[#9898A4] font-mono">
+                        <div className="mt-1.5 pt-1 border-t border-[#F2ECE1] dark:border-[#242429] flex items-center justify-between gap-2 text-[11px] text-[#8A8174] dark:text-[#9898A4] font-mono">
                           <span className="truncate">{m.meta}</span>
                           <button
                             type="button"
                             onClick={() => void handleCopy(m.id, m.content)}
-                            className="inline-flex items-center gap-1 hover:text-[#C18B58] transition-colors shrink-0"
+                            className="inline-flex items-center gap-1 hover:text-brand-ink transition-colors shrink-0"
                             title={tr("Copy answer")}
                           >
                             {copiedId === m.id ? (
                               <>
-                                <Check className="w-3 h-3 text-[#4A7C59]" />
-                                <span className="text-[#4A7C59]">{tr("Copied")}</span>
+                                <Check className="w-3 h-3 text-[#3F6B4C] dark:text-[#7BC894]" />
+                                <span className="text-[#3F6B4C] dark:text-[#7BC894]">{tr("Copied")}</span>
                               </>
                             ) : (
                               <Copy className="w-3 h-3" />
@@ -382,7 +382,7 @@ export function FloatingAiAssistant({
                             setOpen(false);
                             router.push(act.href);
                           }}
-                          className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/50 px-2.5 py-1 text-[11px] font-semibold text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#C18B58] hover:text-white transition-colors"
+                          className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/50 px-2.5 py-1 text-[12px] font-semibold text-[#9C6635] dark:text-[#E4BD88] hover:bg-[#C18B58] hover:text-white transition-colors"
                         >
                           <span>{act.label}</span>
                           <ArrowUpRight className="w-3 h-3" />
@@ -395,13 +395,13 @@ export function FloatingAiAssistant({
 
               {loading && (
                 <div className="flex items-center gap-2 text-xs text-[#8A8174] pl-1">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C18B58]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-ink" />
                   <span>{tr("Analyzing live dashboard metrics...")}</span>
                 </div>
               )}
 
               {errorMsg && (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-[12px] text-amber-900 dark:text-amber-200 flex items-start gap-2">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
                   <span>{errorMsg}</span>
                 </div>
@@ -409,7 +409,7 @@ export function FloatingAiAssistant({
 
               {/* Suggested Questions */}
               <div className="pt-1">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8A8174] dark:text-[#9898A4] mb-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8A8174] dark:text-[#9898A4] mb-1.5">
                   {tr("Suggested questions")}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -419,7 +419,7 @@ export function FloatingAiAssistant({
                       type="button"
                       disabled={loading}
                       onClick={() => void sendQuestion(prompt)}
-                      className="cursor-pointer text-left rounded-xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#18181D] hover:border-[#C18B58] hover:bg-[#FAF5EE] dark:hover:bg-[#241E17] px-2.5 py-1.5 text-[11px] text-[#4D4740] dark:text-[#D4D4DC] transition-colors disabled:opacity-50"
+                      className="cursor-pointer text-left rounded-xl border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#18181D] hover:border-[#C18B58] hover:bg-[#FAF5EE] dark:hover:bg-[#241E17] px-2.5 py-1.5 text-[12px] text-[#4D4740] dark:text-[#D4D4DC] transition-colors disabled:opacity-50"
                     >
                       {tr(prompt)}
                     </button>
@@ -448,7 +448,7 @@ export function FloatingAiAssistant({
                 type="submit"
                 disabled={loading || !input.trim()}
                 aria-label={tr("Send question")}
-                className="cursor-pointer p-2 rounded-xl bg-[#C18B58] hover:bg-[#AA7345] disabled:opacity-50 text-white transition-colors"
+                className="cursor-pointer p-2 rounded-xl bg-brand hover:bg-brand-dark disabled:opacity-50 text-white transition-colors"
               >
                 {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
               </button>
@@ -463,7 +463,7 @@ export function FloatingAiAssistant({
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? tr("Close") : tr("Ask AI")}
         aria-expanded={open}
-        className="cursor-pointer group inline-flex items-center gap-2.5 rounded-full bg-[#241B12] dark:bg-[#C18B58] hover:bg-[#C18B58] dark:hover:bg-[#AA7345] text-white px-4 py-3 shadow-[0_12px_32px_rgba(24,23,22,0.28)] border border-[#C18B58]/50 transition-all hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88]"
+        className="cursor-pointer group inline-flex items-center gap-2.5 rounded-full bg-[#241B12] dark:bg-brand hover:bg-[#C18B58] dark:hover:bg-brand-dark text-white p-3 sm:px-4 shadow-[0_12px_32px_rgba(24,23,22,0.28)] border border-[#C18B58]/50 transition-all hover:scale-[1.02] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88]"
       >
         {open ? (
           <X className="w-5 h-5" />
@@ -473,7 +473,7 @@ export function FloatingAiAssistant({
             <Sparkles className="w-2.5 h-2.5 text-[#E4BD88] dark:text-white absolute -top-1 -right-1.5" />
           </span>
         )}
-        <span className="text-xs font-semibold tracking-wide">
+        <span className="hidden sm:inline text-xs font-semibold tracking-wide">
           {open ? tr("Close") : tr("Ask AI")}
         </span>
       </button>

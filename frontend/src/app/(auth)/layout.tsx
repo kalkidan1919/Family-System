@@ -114,7 +114,7 @@ export default function AuthLayout({
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-2.5"
               >
-                <div className="inline-flex items-center space-x-2 text-[11px] uppercase tracking-widest text-[#E4BD88] font-semibold">
+                <div className="inline-flex items-center space-x-2 text-[12px] uppercase tracking-widest text-[#E4BD88] font-semibold">
                   <SlideIcon className="w-3.5 h-3.5" />
                   <span>{tr(activeSlide.label)}</span>
                 </div>
@@ -130,7 +130,7 @@ export default function AuthLayout({
             <div className="pt-4 border-t border-white/20 text-xs text-[#EAE3D6]/75 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#E4BD88]" />
-                <span>{tr("Privately hosted & tenant isolated")}</span>
+                <span>{tr("Private to your family")}</span>
               </span>
               <span className="italic font-serif">{tr("Made for families everywhere")}</span>
             </div>
@@ -147,7 +147,7 @@ export default function AuthLayout({
               href="/"
               aria-label={tr("Back to Home")}
               title={tr("Back to Home")}
-              className="group inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#EAE3D6] dark:border-[#242429] bg-white/90 dark:bg-[#141417]/90 backdrop-blur-md text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] hover:text-[#C18B58] dark:hover:text-[#E4BD88] shadow-sm transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
+              className="group inline-flex items-center justify-center w-10 h-10 rounded-full border border-[#EAE3D6] dark:border-[#242429] bg-white/90 dark:bg-[#141417]/90 backdrop-blur-md text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58] hover:text-brand-ink dark:hover:text-[#E4BD88] shadow-sm transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C18B58]"
             >
               <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
             </Link>

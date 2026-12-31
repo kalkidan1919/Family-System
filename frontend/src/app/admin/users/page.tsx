@@ -275,7 +275,7 @@ export default function AdminUsersPage() {
   const statusBadge = (st: string) => {
     if (st === "ACTIVE") {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[11px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF3EC] dark:bg-[#1E3325] px-2.5 py-0.5 text-[12px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
           <span className="w-1.5 h-1.5 rounded-full bg-[#4A7C59]" />
           {tr("Active")}
         </span>
@@ -283,14 +283,14 @@ export default function AdminUsersPage() {
     }
     if (st === "SUSPENDED") {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDF2F2] dark:bg-red-950/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#9A3B3B] dark:text-red-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDF2F2] dark:bg-red-950/40 px-2.5 py-0.5 text-[12px] font-semibold text-[#9A3B3B] dark:text-red-300">
           <span className="w-1.5 h-1.5 rounded-full bg-[#9A3B3B]" />
           {tr("Suspended")}
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 px-2.5 py-0.5 text-[12px] font-semibold text-amber-800 dark:text-amber-300">
         {tr(st)}
       </span>
     );
@@ -321,7 +321,7 @@ export default function AdminUsersPage() {
           <p className="mt-2 font-sans text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {summary.total_users.toLocaleString()}
           </p>
-          <p className="mt-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("All registered accounts")}</p>
+          <p className="mt-1.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">{tr("All registered accounts")}</p>
         </div>
 
         <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-5 shadow-xs">
@@ -329,9 +329,9 @@ export default function AdminUsersPage() {
           <p className="mt-2 font-sans text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {summary.active_users.toLocaleString()}
           </p>
-          <p className="mt-1.5 text-[11px]">
+          <p className="mt-1.5 text-[12px]">
             <span className="text-[#736B5E] dark:text-[#A1A1AA]">{activePct}% {tr("of all accounts")} · </span>
-            <span className="font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">{tr("Access enabled")}</span>
+            <span className="font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">{tr("Access enabled")}</span>
           </p>
         </div>
 
@@ -340,7 +340,7 @@ export default function AdminUsersPage() {
           <p className="mt-2 font-sans text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {summary.suspended_users.toLocaleString()}
           </p>
-          <p className="mt-1.5 text-[11px]">
+          <p className="mt-1.5 text-[12px]">
             <span className="text-[#736B5E] dark:text-[#A1A1AA]">{suspPct}% {tr("of all accounts")} · </span>
             <span className="font-semibold text-[#9A3B3B] dark:text-red-300">{tr("Access restricted")}</span>
           </p>
@@ -351,7 +351,7 @@ export default function AdminUsersPage() {
           <p className="mt-2 font-sans text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
             {summary.new_users_30d.toLocaleString()}
           </p>
-          <p className="mt-1.5 text-[11px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+          <p className="mt-1.5 text-[12px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
             {tr("Registered in last 30 days")}
           </p>
         </div>
@@ -375,7 +375,7 @@ export default function AdminUsersPage() {
             <span className="rounded-md bg-[#FAF5EE] dark:bg-[#242429] px-2.5 py-0.5 text-xs font-mono font-semibold text-[#736B5E] dark:text-[#D4D4DC]">
               {pagination.count.toLocaleString()}
             </span>
-            <span className="text-[11px] text-[#A89F91] hidden sm:inline">
+            <span className="text-[12px] text-faint hidden sm:inline">
               {tr("Account metadata only")}
             </span>
           </div>
@@ -398,7 +398,7 @@ export default function AdminUsersPage() {
         >
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             <div className="relative flex-1 min-w-[200px] max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#A89F91]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-faint" />
               <input
                 type="text"
                 value={draftSearch}
@@ -441,7 +441,7 @@ export default function AdminUsersPage() {
 
             <button
               type="submit"
-              className="rounded-xl bg-[#C18B58] hover:bg-[#A97544] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+              className="rounded-xl bg-brand hover:bg-brand-dark px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
             >
               {tr("Apply filters")}
             </button>
@@ -455,17 +455,17 @@ export default function AdminUsersPage() {
             </button>
           </div>
 
-          <span className="text-[11px] text-[#A89F91] whitespace-nowrap">8 {tr("per page")}</span>
+          <span className="text-[12px] text-faint whitespace-nowrap">8 {tr("per page")}</span>
         </form>
 
         {/* Table or Figma Empty States (Pages 14 & 15) */}
         {loading ? (
           <div className="p-14 flex items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
           </div>
         ) : users.length === 0 && hasFiltersActive ? (
           <div className="py-16 px-6 text-center space-y-3">
-            <Search className="w-7 h-7 text-[#A89F91] mx-auto" />
+            <Search className="w-7 h-7 text-faint mx-auto" />
             <h3 className="font-serif text-lg font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("No users match your filters")}
             </h3>
@@ -475,7 +475,7 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="mt-2 inline-flex items-center rounded-xl bg-[#C18B58] hover:bg-[#A97544] px-5 py-2 text-xs font-semibold text-white"
+              className="mt-2 inline-flex items-center rounded-xl bg-brand hover:bg-brand-dark px-5 py-2 text-xs font-semibold text-white"
             >
               {tr("Clear all filters")}
             </button>
@@ -491,7 +491,7 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={loadUsers}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] hover:bg-[#A97544] px-5 py-2 text-xs font-semibold text-white"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-dark px-5 py-2 text-xs font-semibold text-white"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>{tr("Refresh directory")}</span>
@@ -520,11 +520,11 @@ export default function AdminUsersPage() {
                         <button
                           type="button"
                           onClick={() => openUserDrawer(u)}
-                          className="text-left font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:text-[#C18B58]"
+                          className="text-left font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:text-brand-ink"
                         >
                           {u.full_name || u.email}
                         </button>
-                        <p className="text-[10px] font-mono text-[#A89F91]">
+                        <p className="text-[11px] font-mono text-faint">
                           {shortUsrCode(u.id)}
                           {u.is_superuser ? " · SUPERUSER" : u.is_staff ? " · STAFF" : ""}
                         </p>
@@ -557,16 +557,16 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             onClick={() => openUserDrawer(u)}
-                            className="rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#1A1A1F] px-2.5 py-1 text-[11px] font-medium text-[#2B2B2B] dark:text-[#E4E4E7] hover:border-[#C18B58]"
+                            className="rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#1A1A1F] px-2.5 py-1 text-[12px] font-medium text-[#2B2B2B] dark:text-[#E4E4E7] hover:border-[#C18B58]"
                           >
                             {tr("View")}
                           </button>
                           <button
                             type="button"
                             onClick={() => openSuspendModal(u)}
-                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                            className={`rounded-lg border px-2.5 py-1 text-[12px] font-medium transition-colors ${
                               isSuspended
-                                ? "border-[#4A7C59]/40 bg-white dark:bg-[#1A1A1F] text-[#4A7C59] dark:text-[#7BE0A3] hover:bg-[#EAF3EC]"
+                                ? "border-[#4A7C59]/40 bg-white dark:bg-[#1A1A1F] text-[#3F6B4C] dark:text-[#7BE0A3] hover:bg-[#EAF3EC]"
                                 : "border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#1A1A1F] text-[#9A3B3B] dark:text-red-300 hover:border-[#9A3B3B]"
                             }`}
                           >
@@ -575,7 +575,7 @@ export default function AdminUsersPage() {
                           <button
                             type="button"
                             onClick={() => openNoticeModal(u)}
-                            className="rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#1A1A1F] px-2.5 py-1 text-[11px] font-medium text-[#2B2B2B] dark:text-[#E4E4E7] hover:border-[#C18B58]"
+                            className="rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#1A1A1F] px-2.5 py-1 text-[12px] font-medium text-[#2B2B2B] dark:text-[#E4E4E7] hover:border-[#C18B58]"
                           >
                             {tr("Send Notice")}
                           </button>
@@ -611,7 +611,7 @@ export default function AdminUsersPage() {
                   onClick={() => setPage(pNum)}
                   className={`w-8 h-8 rounded-lg text-xs font-semibold transition-colors ${
                     page === pNum
-                      ? "bg-[#C18B58] text-white"
+                      ? "bg-brand text-white"
                       : "border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#1A1A1F] text-[#5A5A5A] dark:text-[#D4D4DC]"
                   }`}
                 >
@@ -645,9 +645,9 @@ export default function AdminUsersPage() {
       )}
 
       {/* Figma Footer Trust Strip */}
-      <div className="pt-2 border-t border-[#EAE3D6] dark:border-[#242429] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+      <div className="pt-2 border-t border-[#EAE3D6] dark:border-[#242429] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
         <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#4A7C59]" />
+          <ShieldCheck className="w-3.5 h-3.5 text-[#3F6B4C] dark:text-[#7BC894]" />
           <span>{tr("Platform-level data only. Private family trees and memories are never shown.")}</span>
         </span>
         <span>{tr("Live database metrics · All times UTC")}</span>
@@ -659,7 +659,7 @@ export default function AdminUsersPage() {
           <div className="w-full max-w-md h-full bg-white dark:bg-[#141417] border-l border-[#EAE3D6] dark:border-[#242429] shadow-2xl flex flex-col">
             <div className="p-6 border-b border-[#F2ECE1] dark:border-[#242429] flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C18B58]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-ink">
                   {tr("USER DETAILS")}
                 </p>
                 <h2 className="mt-1 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -686,7 +686,7 @@ export default function AdminUsersPage() {
             <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
               {drawerLoading ? (
                 <div className="py-10 flex justify-center">
-                  <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+                  <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
                 </div>
               ) : (
                 <>
@@ -697,7 +697,7 @@ export default function AdminUsersPage() {
                       </h3>
                       <Link
                         href={`/admin/users/${drawerUser.id}`}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C18B58] hover:underline"
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand-ink hover:underline"
                       >
                         <span>{tr("Full Page")}</span>
                         <ExternalLink className="w-3 h-3" />
@@ -720,7 +720,7 @@ export default function AdminUsersPage() {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-[#736B5E] dark:text-[#A1A1AA]">{tr("Email verification")}</span>
-                        <span className={`font-semibold ${drawerUser.is_verified ? "text-[#4A7C59]" : "text-amber-700"}`}>
+                        <span className={`font-semibold ${drawerUser.is_verified ? "text-[#3F6B4C] dark:text-[#7BC894]" : "text-amber-700"}`}>
                           {drawerUser.is_verified ? tr("Verified") : tr("Unverified")}
                         </span>
                       </div>
@@ -738,7 +738,7 @@ export default function AdminUsersPage() {
                     <h3 className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {tr("Subscription associations")}
                     </h3>
-                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("Billing links only — no workspace content.")}
                     </p>
                     {Array.isArray(drawerUser.workspaces) && drawerUser.workspaces.length > 0 ? (
@@ -750,22 +750,22 @@ export default function AdminUsersPage() {
                           >
                             <div>
                               <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{ws.plan_name || "Free Heritage"}</p>
-                              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                              <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                                 {ws.family_name} · {ws.role_name}
                               </p>
                             </div>
-                            <span className="text-[10px] font-semibold text-[#4A7C59] dark:text-[#7BE0A3]">
+                            <span className="text-[11px] font-semibold text-[#3F6B4C] dark:text-[#7BE0A3]">
                               {ws.subscription_status || "ACTIVE"}
                             </span>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-[#A89F91] italic">{tr("No workspace memberships yet.")}</p>
+                      <p className="text-[12px] text-faint italic">{tr("No workspace memberships yet.")}</p>
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3.5 text-[11px]">
+                  <div className="rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3.5 text-[12px]">
                     <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Administrative information only")}</p>
                     <p className="mt-0.5 text-[#736B5E] dark:text-[#A1A1AA]">
                       {tr("Family memories and tree data are never accessible here.")}
@@ -776,7 +776,7 @@ export default function AdminUsersPage() {
             </div>
 
             <div className="p-5 border-t border-[#F2ECE1] dark:border-[#242429] bg-[#FAF8F5]/70 dark:bg-[#18181D] space-y-3">
-              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
+              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Changes require confirmation and are recorded in audit logs.")}
               </p>
               <div className="grid grid-cols-2 gap-3">
@@ -794,7 +794,7 @@ export default function AdminUsersPage() {
                 <button
                   type="button"
                   onClick={() => openNoticeModal(drawerUser)}
-                  className="rounded-xl bg-[#C18B58] hover:bg-[#A97544] py-2.5 px-3 text-xs font-semibold text-white transition-colors"
+                  className="rounded-xl bg-brand hover:bg-brand-dark py-2.5 px-3 text-xs font-semibold text-white transition-colors"
                 >
                   {tr("Send Notice")}
                 </button>
@@ -809,7 +809,7 @@ export default function AdminUsersPage() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-2">
-              <p className={`text-[10px] font-bold uppercase tracking-[0.16em] ${suspendModalUser.status === "SUSPENDED" ? "text-[#C18B58]" : "text-[#9A3B3B]"}`}>
+              <p className={`text-[11px] font-bold uppercase tracking-[0.16em] ${suspendModalUser.status === "SUSPENDED" ? "text-brand-ink" : "text-[#9A3B3B]"}`}>
                 {suspendModalUser.status === "SUSPENDED" ? tr("RESTORE ACCOUNT ACCESS") : tr("SUSPEND ACCOUNT ACCESS")}
               </p>
               <button
@@ -833,7 +833,7 @@ export default function AdminUsersPage() {
             </p>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA] mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA] mb-1">
                 {tr("REASON FOR AUDIT LOG")}
               </label>
               <input
@@ -844,7 +844,7 @@ export default function AdminUsersPage() {
               />
             </div>
 
-            <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+            <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
               {tr("This administrative action is recorded in audit logs.")}
             </p>
 
@@ -862,7 +862,7 @@ export default function AdminUsersPage() {
                 onClick={confirmSuspendOrActivate}
                 className={`rounded-xl py-2.5 text-xs font-semibold text-white disabled:opacity-60 ${
                   suspendModalUser.status === "SUSPENDED"
-                    ? "bg-[#C18B58] hover:bg-[#A97544]"
+                    ? "bg-brand hover:bg-brand-dark"
                     : "bg-[#B85447] hover:bg-[#9A3B3B]"
                 }`}
               >
@@ -883,7 +883,7 @@ export default function AdminUsersPage() {
           <div className="w-full max-w-md rounded-2xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-white dark:bg-[#141417] p-6 shadow-2xl space-y-4">
             {noticeSentDone ? (
               <div className="space-y-4">
-                <div className="flex items-center gap-2 text-[#4A7C59] dark:text-[#7BE0A3]">
+                <div className="flex items-center gap-2 text-[#3F6B4C] dark:text-[#7BE0A3]">
                   <Check className="w-5 h-5" />
                   <h3 className="font-serif text-xl font-bold">{tr("Notice sent")}</h3>
                 </div>
@@ -891,14 +891,14 @@ export default function AdminUsersPage() {
                   {tr("Your notice was sent to")} <strong>{noticeModalUser.full_name || noticeModalUser.email}</strong>.
                 </p>
                 <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">{noticeModalUser.email}</p>
-                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Delivery request recorded in audit logs.")}
                 </p>
                 <div className="flex justify-end pt-2">
                   <button
                     type="button"
                     onClick={() => setNoticeModalUser(null)}
-                    className="rounded-xl bg-[#C18B58] hover:bg-[#A97544] px-6 py-2 text-xs font-semibold text-white"
+                    className="rounded-xl bg-brand hover:bg-brand-dark px-6 py-2 text-xs font-semibold text-white"
                   >
                     {tr("Done")}
                   </button>
@@ -907,7 +907,7 @@ export default function AdminUsersPage() {
             ) : (
               <>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C18B58]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-ink">
                     {tr("CONFIRM ACCOUNT COMMUNICATION")}
                   </p>
                   <button
@@ -930,7 +930,7 @@ export default function AdminUsersPage() {
                 </div>
 
                 <div className="rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#101013] p-4 space-y-2.5 text-xs">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA]">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("SUBJECT")}
                   </label>
                   <input
@@ -947,7 +947,7 @@ export default function AdminUsersPage() {
                   />
                 </div>
 
-                <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("This notice will be sent by email and recorded in audit logs. Account communications only.")}
                 </p>
 
@@ -963,7 +963,7 @@ export default function AdminUsersPage() {
                     type="button"
                     disabled={noticeBusy}
                     onClick={confirmSendNotice}
-                    className="rounded-xl bg-[#C18B58] hover:bg-[#A97544] py-2.5 text-xs font-semibold text-white disabled:opacity-60"
+                    className="rounded-xl bg-brand hover:bg-brand-dark py-2.5 text-xs font-semibold text-white disabled:opacity-60"
                   >
                     {noticeBusy ? tr("Sending...") : tr("Send Notice")}
                   </button>

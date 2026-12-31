@@ -81,17 +81,17 @@ export default function EventGuestbookPage() {
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA]">
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/events/${eventId}`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-ink">
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>{tr("Event Guestbook")}</span>
               </div>
@@ -104,7 +104,7 @@ export default function EventGuestbookPage() {
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
           >
             <Plus className="h-4 w-4" />
             <span>{tr("Sign Guestbook")}</span>
@@ -112,10 +112,10 @@ export default function EventGuestbookPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-7xl py-8">
         {loading ? (
           <div className="flex justify-center p-12">
-            <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
           </div>
         ) : entries.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#D5CBB9] bg-white dark:bg-[#141417] p-12 text-center">
@@ -138,7 +138,7 @@ export default function EventGuestbookPage() {
                   <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {entry.author_name}
                   </h3>
-                  <span className="text-[11px] text-[#A89F91]">
+                  <span className="text-[12px] text-faint">
                     {new Date(entry.created_at).toLocaleDateString("en-US", {
                       month: "short",
                       day: "numeric",
@@ -160,7 +160,7 @@ export default function EventGuestbookPage() {
           <div className="w-full max-w-md rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Sign Event Guestbook")}</h3>
-              <button type="button" onClick={() => setIsModalOpen(false)}>
+              <button aria-label={tr("Close")} type="button" onClick={() => setIsModalOpen(false)}>
                 <X className="h-4 w-4 text-[#736B5E] dark:text-[#A1A1AA]" />
               </button>
             </div>
@@ -202,7 +202,7 @@ export default function EventGuestbookPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>{submitting ? tr("Posting...") : tr("Post Wish")}</span>

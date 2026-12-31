@@ -365,7 +365,7 @@ export default function PersonProfilePage() {
   if (loading) {
     return (
       <div className="min-h-[45vh] flex flex-col items-center justify-center text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
-        <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
+        <Loader2 className="w-6 h-6 animate-spin text-brand-ink mb-2" />
         <span>{tr("Loading family member profile...")}</span>
       </div>
     );
@@ -376,7 +376,7 @@ export default function PersonProfilePage() {
       <div className="max-w-3xl mx-auto bg-white dark:bg-[#141417] rounded-xl p-8 border border-[#EAE3D6] dark:border-[#242429] text-center space-y-3 text-xs">
         <p className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Profile Unavailable")}</p>
         <p className="text-[#5A5A5A] dark:text-[#A1A1AA]">{error}</p>
-        <Link href={`/${slug}/tree`} className="inline-block text-[#C18B58] font-semibold hover:underline">
+        <Link href={`/${slug}/tree`} className="inline-block text-brand-ink font-semibold hover:underline">
           &larr; {tr("Back to Family Tree")}
         </Link>
       </div>
@@ -411,7 +411,7 @@ export default function PersonProfilePage() {
           <button
             type="button"
             onClick={() => setShowAddRelativeModal(true)}
-            className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-xs font-semibold text-white transition-colors"
+            className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-md bg-brand hover:bg-brand-dark text-xs font-semibold text-white transition-colors"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>{tr("Add Relative")}</span>
@@ -421,12 +421,12 @@ export default function PersonProfilePage() {
             onClick={openEditModal}
             className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]"
           >
-            <Pencil className="w-3.5 h-3.5 text-[#C18B58]" />
+            <Pencil className="w-3.5 h-3.5 text-brand-ink" />
             <span>{tr("Edit / Propose Details")}</span>
           </button>
           <Link
             href={`/${slug}/tree/kinship`}
-            className="text-xs font-semibold text-[#C18B58] hover:underline"
+            className="text-xs font-semibold text-brand-ink hover:underline"
           >
             {tr("Find My Relationship")} &rarr;
           </Link>
@@ -442,7 +442,7 @@ export default function PersonProfilePage() {
           }`}
         >
           <span>{editFeedback.text}</span>
-          <button type="button" onClick={() => setEditFeedback(null)}>
+          <button aria-label={tr("Close")} type="button" onClick={() => setEditFeedback(null)}>
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -476,41 +476,41 @@ export default function PersonProfilePage() {
             >
               {person.is_living ? tr("Living") : tr("Deceased")}
             </span>
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#F6F1E9] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#3A2F22] font-medium text-[#C18B58]">
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#F6F1E9] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#3A2F22] font-medium text-brand-ink">
               {tr("Generation")} {person.generation_level}
             </span>
           </div>
 
           {person.amharic_name && (
-            <p className="font-serif text-base text-[#C18B58] font-medium">
+            <p className="font-serif text-base text-brand-ink font-medium">
               {person.amharic_name}
             </p>
           )}
           {person.aliases && (
-            <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+            <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
               {tr("Also known as:")} {person.aliases}
             </p>
           )}
           {person.cultural_titles && (
-            <p className="font-serif text-sm text-[#7A7A7A] dark:text-[#A1A1AA] font-medium">
+            <p className="font-serif text-sm text-[#6B6B6B] dark:text-[#A1A1AA] font-medium">
               {person.cultural_titles}
             </p>
           )}
 
           <div className="pt-2 flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
             <span className="flex items-center">
-              <Calendar className="w-3.5 h-3.5 mr-1 text-[#C18B58]" />
+              <Calendar className="w-3.5 h-3.5 mr-1 text-brand-ink" />
               {person.is_minor_masked ? tr("Protected (Minor)") : `${birthText} – ${deathText}`}
             </span>
             {person.birth_place && (
               <span className="flex items-center">
-                <MapPin className="w-3.5 h-3.5 mr-1 text-[#C18B58]" />
+                <MapPin className="w-3.5 h-3.5 mr-1 text-brand-ink" />
                 {tr("Born in")} {tr(person.birth_place)}
               </span>
             )}
             {!person.is_living && person.death_place && (
               <span className="flex items-center">
-                <MapPin className="w-3.5 h-3.5 mr-1 text-[#7A7A7A] dark:text-[#A1A1AA]" />
+                <MapPin className="w-3.5 h-3.5 mr-1 text-[#6B6B6B] dark:text-[#A1A1AA]" />
                 {tr("Passed in")} {person.death_place}
               </span>
             )}
@@ -520,7 +520,7 @@ export default function PersonProfilePage() {
 
       {/* Viewer-Specific Relationship Perspective Card */}
       <div className="bg-[#FAF5EE] dark:bg-[#1A1713] rounded-2xl p-6 border border-[#EAE3D6] dark:border-[#342B22] space-y-3 text-xs">
-        <div className="flex items-center space-x-2 text-[10px] uppercase tracking-widest text-[#C18B58] font-bold">
+        <div className="flex items-center space-x-2 text-[11px] uppercase tracking-widest text-brand-ink font-bold">
           <Sparkles className="w-3.5 h-3.5" />
           <span>{tr("HOW THIS RELATIVE IS CONNECTED TO YOU")}</span>
         </div>
@@ -532,14 +532,14 @@ export default function PersonProfilePage() {
             </span>
             <Link
               href={`/${slug}/tree/kinship`}
-              className="font-semibold text-[#C18B58] hover:underline shrink-0"
+              className="font-semibold text-brand-ink hover:underline shrink-0"
             >
               {tr("Link Profile & Calculate")} &rarr;
             </Link>
           </div>
         ) : rel?.relationship_code === "UNLINKED" ? (
           <div className="flex items-center space-x-2 text-[#5A5A5A] dark:text-[#A1A1AA]">
-            <AlertCircle className="w-4 h-4 text-[#C18B58]" />
+            <AlertCircle className="w-4 h-4 text-brand-ink" />
             <span>{tr("No confirmed relationship found in the recorded family tree.")}</span>
           </div>
         ) : rel ? (
@@ -553,12 +553,12 @@ export default function PersonProfilePage() {
                   : `${tr("Your")} ${(rel.detailed_title || rel.relationship_en).toLowerCase()}`}
               </p>
               {language !== "am" && rel.relationship_am && (
-                <span className="text-xs px-2 py-0.5 rounded bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#34343C] text-[#C18B58] font-medium">
+                <span className="text-xs px-2 py-0.5 rounded bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#34343C] text-brand-ink font-medium">
                   {rel.relationship_am}
                 </span>
               )}
               {rel.side && rel.relationship_code !== "UNLINKED" && (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#34343C] text-[#5A5A5A] dark:text-[#A1A1AA] font-semibold">
+                <span className="text-[11px] px-2 py-0.5 rounded bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#34343C] text-[#5A5A5A] dark:text-[#A1A1AA] font-semibold">
                   {tr(
                     rel.side_label ||
                       (rel.side === "PATERNAL"
@@ -574,7 +574,7 @@ export default function PersonProfilePage() {
             </div>
 
             {Array.isArray(rel.ambiguity_notes) && rel.ambiguity_notes.length > 0 && (
-              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
+              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[12px] text-amber-900 space-y-1">
                 {rel.ambiguity_notes.map((n: string, i: number) => (
                   <p key={i}>{n}</p>
                 ))}
@@ -592,7 +592,7 @@ export default function PersonProfilePage() {
                       {node.full_name}
                     </Link>
                     {idx < rel.path_nodes.length - 1 && (
-                      <ArrowRight className="w-3.5 h-3.5 text-[#C18B58]" />
+                      <ArrowRight className="w-3.5 h-3.5 text-brand-ink" />
                     )}
                   </div>
                 ))}
@@ -611,13 +611,13 @@ export default function PersonProfilePage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap border-b border-[#EAE3D6] dark:border-[#242429] gap-6 sm:gap-8 text-xs font-medium">
+      <div className="flex kk-tabs border-b border-[#EAE3D6] dark:border-[#242429] gap-6 sm:gap-8 text-xs font-medium">
         <button
           onClick={() => setActiveTab("bio")}
           className={`pb-3 transition-colors relative ${
             activeTab === "bio"
               ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
+              : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
           }`}
         >
           {tr("Biography & Stories")} ({stories.length})
@@ -627,7 +627,7 @@ export default function PersonProfilePage() {
           className={`pb-3 transition-colors relative ${
             activeTab === "family"
               ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
+              : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
           }`}
         >
           {tr("Family Relationships")} ({parents.length + partners.length + siblings.length + children.length + extendedRelatives.length})
@@ -637,7 +637,7 @@ export default function PersonProfilePage() {
           className={`pb-3 transition-colors relative ${
             activeTab === "memories"
               ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
+              : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-[#FAFAFA]"
           }`}
         >
           {tr("Photos & Memories")} ({memories.length})
@@ -663,7 +663,7 @@ export default function PersonProfilePage() {
               {tr("Linked Family Stories")}
             </h3>
             {stories.length === 0 ? (
-              <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+              <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
                 {tr("No published stories linked to this relative yet.")}
               </p>
             ) : (
@@ -676,7 +676,7 @@ export default function PersonProfilePage() {
                   >
                     <div className="flex items-center justify-between">
                       <h4 className="font-serif font-bold text-sm text-[#2B2B2B] dark:text-[#FAFAFA]">{st.title}</h4>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">
                         {st.story_type}
                       </span>
                     </div>
@@ -699,7 +699,7 @@ export default function PersonProfilePage() {
             <button
               type="button"
               onClick={() => setShowAddRelativeModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold transition-colors"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>{tr("Add Relative")}</span>
@@ -709,8 +709,8 @@ export default function PersonProfilePage() {
           {/* Connect / Propose Relationship Form */}
           <form onSubmit={handleAddRelationship} className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE] dark:bg-[#241E17] p-4 space-y-3 text-xs">
             <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] flex items-center gap-1.5">
-              <Plus className="w-3.5 h-3.5 text-[#C18B58]" />
-              <span>Add or Propose Connection for {person.full_name}</span>
+              <Plus className="w-3.5 h-3.5 text-brand-ink" />
+              <span>{tr("Add or Propose Connection for")} {person.full_name}</span>
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <select
@@ -722,9 +722,9 @@ export default function PersonProfilePage() {
                 }}
                 className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417]"
               >
-                <option value="CHILD_OF">Selected person is PARENT of {person.first_name}</option>
-                <option value="PARENT_OF">Selected person is CHILD of {person.first_name}</option>
-                <option value="PARTNER">Selected person is SPOUSE/PARTNER of {person.first_name}</option>
+                <option value="CHILD_OF">{tr("Selected person is PARENT of")} {person.first_name}</option>
+                <option value="PARENT_OF">{tr("Selected person is CHILD of")} {person.first_name}</option>
+                <option value="PARTNER">{tr("Selected person is SPOUSE/PARTNER of")} {person.first_name}</option>
               </select>
               <select
                 value={newRelTargetId}
@@ -732,7 +732,7 @@ export default function PersonProfilePage() {
                 required
                 className="px-2.5 py-2 rounded-lg border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] sm:col-span-2"
               >
-                <option value="">-- Choose relative in tree --</option>
+                <option value="">{tr("-- Choose relative in tree --")}</option>
                 {allPersons.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.full_name} {p.birth_year ? `(b. ${p.birth_year})` : ""}
@@ -762,13 +762,13 @@ export default function PersonProfilePage() {
               </select>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+              <span className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                 Direction &amp; permissions are validated on the server; ordinary members create a pending proposal.
               </span>
               <button
                 type="submit"
                 disabled={relBusy || !newRelTargetId}
-                className="px-4 py-1.5 rounded-lg bg-[#C18B58] text-white font-semibold hover:bg-[#A97544] disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-brand text-white font-semibold hover:bg-brand-dark disabled:opacity-50"
               >
                 {relBusy ? "Saving..." : "Connect"}
               </button>
@@ -778,15 +778,15 @@ export default function PersonProfilePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             {/* Parents */}
             <div className="p-4 rounded-xl bg-[#F6F1E9]/40 dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] space-y-2">
-              <span className="text-[10px] uppercase font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Parents")}</span>
+              <span className="text-[11px] uppercase font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Parents")}</span>
               {parents.length === 0 ? (
-                <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("No parents recorded yet.")}</p>
+                <p className="text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("No parents recorded yet.")}</p>
               ) : (
                 parents.map((p: any) => (
                   <div key={p.id} className="p-2 rounded-lg bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] flex items-center justify-between gap-2">
-                    <Link href={`/${slug}/tree/person/${p.id}`} className="min-w-0 flex-1 hover:text-[#C18B58]">
+                    <Link href={`/${slug}/tree/person/${p.id}`} className="min-w-0 flex-1 hover:text-brand-ink">
                       <p className="font-serif font-bold text-xs text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{p.full_name}</p>
-                      <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                      <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                         {tr(p.relationship_type_display || p.relationship_type)} {tr("Parent")}
                       </p>
                     </Link>
@@ -797,7 +797,7 @@ export default function PersonProfilePage() {
                           value={p.relationship_type}
                           disabled={relBusy}
                           onChange={(e) => handleChangeRelType("parent-child", p.relationship_id, e.target.value)}
-                          className="rounded border border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-1.5 py-0.5 text-[10px]"
+                          className="rounded border border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-1.5 py-0.5 text-[11px]"
                         >
                           <option value="BIOLOGICAL">{tr("Biological")}</option>
                           <option value="ADOPTIVE">{tr("Adoptive")}</option>
@@ -822,15 +822,15 @@ export default function PersonProfilePage() {
 
             {/* Spouses / Partners */}
             <div className="p-4 rounded-xl bg-[#F6F1E9]/40 dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] space-y-2">
-              <span className="text-[10px] uppercase font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Spouse / Partner")}</span>
+              <span className="text-[11px] uppercase font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Spouse / Partner")}</span>
               {partners.length === 0 ? (
-                <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("No spouse or partner recorded.")}</p>
+                <p className="text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("No spouse or partner recorded.")}</p>
               ) : (
                 partners.map((pt: any) => (
                   <div key={pt.id} className="p-2 rounded-lg bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] flex items-center justify-between gap-2">
-                    <Link href={`/${slug}/tree/person/${pt.id}`} className="min-w-0 flex-1 hover:text-[#C18B58]">
+                    <Link href={`/${slug}/tree/person/${pt.id}`} className="min-w-0 flex-1 hover:text-brand-ink">
                       <p className="font-serif font-bold text-xs text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{pt.full_name}</p>
-                      <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                      <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                         {pt.gender === "FEMALE" ? tr("Wife") : pt.gender === "MALE" ? tr("Husband") : tr("Partner")} &middot;{" "}
                         {tr(pt.relationship_type_display || pt.relationship_type)}
                         {pt.marriage_date ? ` (${pt.marriage_date})` : ""}
@@ -843,7 +843,7 @@ export default function PersonProfilePage() {
                           value={pt.relationship_type}
                           disabled={relBusy}
                           onChange={(e) => handleChangeRelType("partner", pt.relationship_id, e.target.value)}
-                          className="rounded border border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-1.5 py-0.5 text-[10px]"
+                          className="rounded border border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-1.5 py-0.5 text-[11px]"
                         >
                           <option value="MARRIED">{tr("Married")}</option>
                           <option value="PARTNER">{tr("Partner")}</option>
@@ -868,9 +868,9 @@ export default function PersonProfilePage() {
 
             {/* Siblings */}
             <div className="p-4 rounded-xl bg-[#F6F1E9]/40 dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] space-y-2">
-              <span className="text-[10px] uppercase font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Siblings")}</span>
+              <span className="text-[11px] uppercase font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Siblings")}</span>
               {siblings.length === 0 ? (
-                <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("No siblings recorded.")}</p>
+                <p className="text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("No siblings recorded.")}</p>
               ) : (
                 siblings.map((s: any) => (
                   <Link
@@ -879,7 +879,7 @@ export default function PersonProfilePage() {
                     className="block p-2 rounded-lg bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] hover:border-[#C18B58]"
                   >
                     <p className="font-serif font-bold text-xs text-[#2B2B2B] dark:text-[#FAFAFA]">{s.full_name}</p>
-                    <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                    <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                       {s.gender === "MALE" ? tr("Brother") : s.gender === "FEMALE" ? tr("Sister") : tr("Sibling")}
                     </p>
                   </Link>
@@ -889,15 +889,15 @@ export default function PersonProfilePage() {
 
             {/* Children */}
             <div className="p-4 rounded-xl bg-[#F6F1E9]/40 dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] space-y-2">
-              <span className="text-[10px] uppercase font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("Children")}</span>
+              <span className="text-[11px] uppercase font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("Children")}</span>
               {children.length === 0 ? (
-                <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">{tr("No children recorded.")}</p>
+                <p className="text-[#6B6B6B] dark:text-[#A1A1AA]">{tr("No children recorded.")}</p>
               ) : (
                 children.map((c: any) => (
                   <div key={c.id} className="p-2 rounded-lg bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] flex items-center justify-between gap-2">
-                    <Link href={`/${slug}/tree/person/${c.id}`} className="min-w-0 flex-1 hover:text-[#C18B58]">
+                    <Link href={`/${slug}/tree/person/${c.id}`} className="min-w-0 flex-1 hover:text-brand-ink">
                       <p className="font-serif font-bold text-xs text-[#2B2B2B] dark:text-[#FAFAFA] truncate">{c.full_name}</p>
-                      <p className="text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                      <p className="text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                         {tr(c.relationship_type_display || c.relationship_type)} {tr("Child")}
                       </p>
                     </Link>
@@ -908,7 +908,7 @@ export default function PersonProfilePage() {
                           value={c.relationship_type}
                           disabled={relBusy}
                           onChange={(e) => handleChangeRelType("parent-child", c.relationship_id, e.target.value)}
-                          className="rounded border border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-1.5 py-0.5 text-[10px]"
+                          className="rounded border border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] px-1.5 py-0.5 text-[11px]"
                         >
                           <option value="BIOLOGICAL">{tr("Biological")}</option>
                           <option value="ADOPTIVE">{tr("Adoptive")}</option>
@@ -934,11 +934,11 @@ export default function PersonProfilePage() {
 
           {/* Extended Relatives (Uncles, Aunts, Grandparents, Grandchildren, Nieces, Nephews, Cousins) */}
           <div className="p-4 rounded-xl bg-[#F6F1E9]/40 dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] space-y-3 text-xs">
-            <span className="text-[10px] uppercase font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">
+            <span className="text-[11px] uppercase font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">
               {tr("Extended Family (Uncles, Aunts, Grandparents, Cousins & More)")}
             </span>
             {extendedRelatives.length === 0 ? (
-              <p className="text-[#7A7A7A] dark:text-[#A1A1AA]">
+              <p className="text-[#6B6B6B] dark:text-[#A1A1AA]">
                 {tr("No extended relatives recorded yet. Use Add Relative to link an uncle, aunt, grandparent, or cousin.")}
               </p>
             ) : (
@@ -950,7 +950,7 @@ export default function PersonProfilePage() {
                     className="block p-2.5 rounded-lg bg-white dark:bg-[#141417] border border-[#EAE3D6] dark:border-[#2D2D34] hover:border-[#C18B58]"
                   >
                     <p className="font-serif font-bold text-xs text-[#2B2B2B] dark:text-[#FAFAFA]">{er.full_name}</p>
-                    <p className="text-[10px] text-[#C18B58] font-medium">
+                    <p className="text-[11px] text-brand-ink font-medium">
                       {language === "am" && er.relation_label_am ? er.relation_label_am : tr(er.relation_label)}
                       {er.is_unconfirmed ? ` · ${tr("Claim")}` : ""}
                     </p>
@@ -966,7 +966,7 @@ export default function PersonProfilePage() {
       {activeTab === "memories" && (
         <div className="bg-white dark:bg-[#141417] rounded-xl p-6 border border-[#EAE3D6] dark:border-[#242429]">
           {memories.length === 0 ? (
-            <p className="text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA] py-6">
+            <p className="text-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA] py-6">
               {tr("No published memories tagged with this relative yet.")}
             </p>
           ) : (
@@ -977,7 +977,7 @@ export default function PersonProfilePage() {
                   href={`/${slug}/memories/${m.id}`}
                   className="bg-white dark:bg-[#1A1A1F] rounded-xl overflow-hidden border border-[#EAE3D6] dark:border-[#2D2D34] hover:border-[#C18B58] shadow-xs"
                 >
-                  <div className="aspect-[4/3] bg-[#EAE3D6] dark:bg-[#242429] overflow-hidden flex items-center justify-center text-[#7A7A7A] dark:text-[#A1A1AA]">
+                  <div className="aspect-[4/3] bg-[#EAE3D6] dark:bg-[#242429] overflow-hidden flex items-center justify-center text-[#6B6B6B] dark:text-[#A1A1AA]">
                     {m.file_url ? (
                       <img src={resolveMediaUrl(m.file_url)} alt={m.title} className="w-full h-full object-cover" />
                     ) : (
@@ -986,7 +986,7 @@ export default function PersonProfilePage() {
                   </div>
                   <div className="p-4">
                     <h4 className="font-serif font-bold text-xs text-[#2B2B2B] dark:text-[#FAFAFA]">{m.title}</h4>
-                    <div className="flex justify-between items-center text-[10px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-2">
+                    <div className="flex justify-between items-center text-[11px] text-[#6B6B6B] dark:text-[#A1A1AA] mt-2">
                       <span>{m.media_type}</span>
                       <span>{m.date_display}</span>
                     </div>
@@ -1020,11 +1020,11 @@ export default function PersonProfilePage() {
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Edit Person Profile")}</h3>
-                <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
+                <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
                   {tr("Managers save directly; ordinary members submit an edit proposal for approval.")}
                 </p>
               </div>
-              <button type="button" onClick={() => setShowEditModal(false)} aria-label={tr("Close")} className="text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white">
+              <button type="button" onClick={() => setShowEditModal(false)} aria-label={tr("Close")} className="text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1252,7 +1252,7 @@ export default function PersonProfilePage() {
                     />
                   )}
                   <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] bg-white dark:bg-[#141417] cursor-pointer hover:bg-[#FAF5EE] dark:hover:bg-[#241E17] font-semibold shrink-0">
-                    <Upload className="w-3.5 h-3.5 text-[#C18B58]" />
+                    <Upload className="w-3.5 h-3.5 text-brand-ink" />
                     <span>{uploadingPhoto ? tr("Uploading...") : tr("Upload Profile Photo")}</span>
                     <input
                       type="file"
@@ -1286,7 +1286,7 @@ export default function PersonProfilePage() {
 
               <div className="flex justify-end space-x-2 pt-2">
                 <button type="button" onClick={() => setShowEditModal(false)} className="px-3.5 py-1.5 rounded border border-[#D5C9B8] dark:border-[#34343C] text-[#5A5A5A] dark:text-[#A1A1AA]">{tr("Cancel")}</button>
-                <button type="submit" disabled={savingEdit} className="px-4 py-1.5 rounded bg-[#C18B58] text-white font-semibold hover:bg-[#b07d4b] disabled:opacity-50">
+                <button type="submit" disabled={savingEdit} className="px-4 py-1.5 rounded bg-brand text-white font-semibold hover:bg-brand-dark disabled:opacity-50">
                   {savingEdit ? tr("Saving...") : tr("Save Changes")}
                 </button>
               </div>

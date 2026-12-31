@@ -187,7 +187,7 @@ export default function UserSupportCenterPage() {
         <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-10 sm:py-14 space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-6">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C18B58] flex items-center gap-1.5 mb-1.5">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-brand-ink flex items-center gap-1.5 mb-1.5">
                 <LifeBuoy className="h-3.5 w-3.5" />
                 <span>{t("support.center")}</span>
               </p>
@@ -201,7 +201,7 @@ export default function UserSupportCenterPage() {
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] hover:bg-[#AA7345] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand hover:bg-brand-dark px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 <span>{tr("Sign In for Tickets")}</span>
@@ -232,11 +232,11 @@ export default function UserSupportCenterPage() {
                       type="button"
                       onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                       aria-expanded={isOpen}
-                      className="w-full cursor-pointer flex items-center justify-between gap-3 px-5 py-4 text-left text-sm font-semibold text-[#181716] dark:text-[#FAFAFA] hover:text-[#C18B58] transition-colors"
+                      className="w-full cursor-pointer flex items-center justify-between gap-3 px-5 py-4 text-left text-sm font-semibold text-[#181716] dark:text-[#FAFAFA] hover:text-brand-ink transition-colors"
                     >
                       <span>{tr(faq.q)}</span>
                       <ChevronDown
-                        className={`h-4 w-4 text-[#C18B58] shrink-0 transition-transform duration-200 ${
+                        className={`h-4 w-4 text-brand-ink shrink-0 transition-transform duration-200 ${
                           isOpen ? "rotate-180" : ""
                         }`}
                       />
@@ -254,7 +254,7 @@ export default function UserSupportCenterPage() {
             {/* Ticket Support Info Card */}
             <div className="lg:col-span-5 space-y-4">
               <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm space-y-4">
-                <div className="w-10 h-10 rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/30 flex items-center justify-center text-[#C18B58]">
+                <div className="w-10 h-10 rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] border border-[#C18B58]/30 flex items-center justify-center text-brand-ink">
                   <Lock className="h-5 w-5" />
                 </div>
                 <div>
@@ -268,7 +268,7 @@ export default function UserSupportCenterPage() {
                 <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
                   <Link
                     href="/login"
-                    className="flex-1 text-center rounded-xl bg-[#C18B58] hover:bg-[#AA7345] px-4 py-2.5 text-xs font-semibold text-white transition-colors"
+                    className="flex-1 text-center rounded-xl bg-brand hover:bg-brand-dark px-4 py-2.5 text-xs font-semibold text-white transition-colors"
                   >
                     {t("common.signIn", "Sign In")}
                   </Link>
@@ -312,7 +312,7 @@ export default function UserSupportCenterPage() {
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C18B58] flex items-center gap-1.5">
+              <p className="text-[12px] font-bold uppercase tracking-wider text-brand-ink flex items-center gap-1.5">
                 <LifeBuoy className="h-3.5 w-3.5" />
                 <span>{t("support.center")}</span>
               </p>
@@ -326,7 +326,7 @@ export default function UserSupportCenterPage() {
               onClick={loadData}
               className="cursor-pointer rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] inline-flex items-center gap-1.5 hover:border-[#C18B58] transition-colors"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#C18B58]" />
+              <RefreshCw className="h-3.5 w-3.5 text-brand-ink" />
               <span>{t("common.refresh")}</span>
             </button>
             <Link
@@ -359,7 +359,7 @@ export default function UserSupportCenterPage() {
               className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-6 shadow-sm space-y-3 text-xs"
             >
               <h2 className="font-serif text-base font-bold flex items-center gap-2">
-                <Plus className="h-4 w-4 text-[#C18B58]" />
+                <Plus className="h-4 w-4 text-brand-ink" />
                 <span>{t("support.submitNew")}</span>
               </h2>
               <input
@@ -418,7 +418,7 @@ export default function UserSupportCenterPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="cursor-pointer w-full rounded-xl bg-[#C18B58] py-2.5 font-semibold text-white hover:bg-[#A97544] disabled:opacity-50 transition-colors"
+                className="cursor-pointer w-full rounded-xl bg-brand py-2.5 font-semibold text-white hover:bg-brand-dark disabled:opacity-50 transition-colors"
               >
                 {submitting ? t("common.saving") : t("support.submitBtn")}
               </button>
@@ -430,7 +430,7 @@ export default function UserSupportCenterPage() {
               </h3>
               {loading ? (
                 <div className="py-6 flex justify-center">
-                  <Loader2 className="h-5 w-5 animate-spin text-[#C18B58]" />
+                  <Loader2 className="h-5 w-5 animate-spin text-brand-ink" />
                 </div>
               ) : tickets.length === 0 ? (
                 <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA] py-4">
@@ -450,12 +450,12 @@ export default function UserSupportCenterPage() {
                   >
                     <div className="flex justify-between font-semibold">
                       <span className="font-mono">{tItem.ticket_number}</span>
-                      <span className="text-[#C18B58]">{tr(tItem.status)}</span>
+                      <span className="text-brand-ink">{tr(tItem.status)}</span>
                     </div>
                     <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] mt-1">
                       {tItem.subject}
                     </p>
-                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] mt-0.5">
+                    <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] mt-0.5">
                       {tItem.family_name || tr("General")} · {(tItem.messages || []).length}{" "}
                       {tr("replies")}
                     </p>
@@ -476,7 +476,7 @@ export default function UserSupportCenterPage() {
                 <div className="space-y-4 text-xs">
                   <div className="border-b border-[#F2ECE1] dark:border-[#242429] pb-4 flex items-start justify-between gap-2">
                     <div>
-                      <span className="font-mono font-bold text-[#C18B58]">
+                      <span className="font-mono font-bold text-brand-ink">
                         {selectedTicket.ticket_number}
                       </span>
                       <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -486,13 +486,13 @@ export default function UserSupportCenterPage() {
                         {tr(selectedTicket.category)} · {selectedTicket.family_name || tr("General")}
                       </p>
                     </div>
-                    <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 font-semibold text-[#C18B58] shrink-0">
+                    <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 font-semibold text-brand-ink shrink-0">
                       {tr(selectedTicket.status)}
                     </span>
                   </div>
 
                   <div className="rounded-2xl bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#242429] p-4">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA] mb-1">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#736B5E] dark:text-[#A1A1AA] mb-1">
                       {tr("Initial Request")}
                     </p>
                     <p className="whitespace-pre-wrap">{selectedTicket.description}</p>
@@ -511,11 +511,11 @@ export default function UserSupportCenterPage() {
                         <div className="flex justify-between font-semibold mb-1 gap-2">
                           <span>
                             {m.sender_name}{" "}
-                            <span className="text-[10px] font-bold text-[#C18B58]">
+                            <span className="text-[11px] font-bold text-brand-ink">
                               {m.is_staff_reply ? `(${tr("Adera Support")})` : `(${tr("Family Member")})`}
                             </span>
                           </span>
-                          <span className="text-[10px] font-normal text-[#A89F91]">
+                          <span className="text-[11px] font-normal text-faint">
                             {new Date(m.created_at).toLocaleString()}
                           </span>
                         </div>
@@ -540,7 +540,7 @@ export default function UserSupportCenterPage() {
                     <button
                       type="submit"
                       disabled={sendingReply || !replyText.trim()}
-                      className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#C18B58] hover:bg-[#A97544] px-4 py-2 font-semibold text-white disabled:opacity-50 transition-colors"
+                      className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-dark px-4 py-2 font-semibold text-white disabled:opacity-50 transition-colors"
                     >
                       <Send className="h-3.5 w-3.5" />
                       <span>{t("support.replyBtn")}</span>

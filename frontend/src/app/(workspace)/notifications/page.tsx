@@ -8,15 +8,17 @@ import { PreferenceControls } from "@/components/common/PreferenceControls";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function GlobalNotificationsPage() {
-  const { t } = useLanguage();
+  const { t, tr } = useLanguage();
   const [items, setItems] = useState<any[]>([]);
   const [filter, setFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const loadNotifications = async () => {
     setLoading(true);
     const res = await apiRequest<any[]>("/api/v1/notifications/");
     setLoading(false);
+    setLoadFailed(!res.success);
     if (res.success && Array.isArray(res.data)) {
       setItems(res.data);
     }
@@ -70,16 +72,20 @@ export default function GlobalNotificationsPage() {
     { id: "LEGACY", label: t("notif.filterLegacy") },
   ];
 
+  const categoryLabel = (category: string) =>
+    filters.find((f) => f.id === (category.startsWith("LEGACY") ? "LEGACY" : category))?.label ||
+    tr(category.charAt(0) + category.slice(1).toLowerCase().replace(/_/g, " "));
+
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] p-6 sm:p-10 text-[#2B2B2B] dark:text-[#FAFAFA]">
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EAE3D6] dark:border-[#242429] pb-4">
           <div className="flex items-center gap-3">
-            <Link href="/families" className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-white dark:hover:bg-[#1C1C22]">
+            <Link aria-label={tr("Go back")} href="/families" className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-white dark:hover:bg-[#1C1C22]">
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#7A7A7A] dark:text-[#A1A1AA]">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-[#6B6B6B] dark:text-[#A1A1AA]">
                 {t("notif.subtitle")}
               </p>
               <h1 className="font-serif text-3xl font-bold mt-1">{t("notif.title")}</h1>
@@ -94,7 +100,7 @@ export default function GlobalNotificationsPage() {
               <button
                 type="button"
                 onClick={markAllRead}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C18B58] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink hover:underline"
               >
                 <CheckCheck className="h-4 w-4" />
                 <span>{t("notif.markAllRead")}</span>
@@ -111,7 +117,7 @@ export default function GlobalNotificationsPage() {
               onClick={() => setFilter(f.id)}
               className={`rounded-xl px-3 py-1.5 text-xs font-semibold border transition ${
                 filter === f.id
-                  ? "bg-[#C18B58] text-white border-[#C18B58]"
+                  ? "bg-brand text-white border-[#C18B58]"
                   : "bg-white dark:bg-[#141417] text-[#5A5A5A] dark:text-[#A1A1AA] border-[#EAE3D6] dark:border-[#242429] hover:border-[#C18B58]"
               }`}
             >
@@ -123,11 +129,18 @@ export default function GlobalNotificationsPage() {
         <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm divide-y divide-[#EAE3D6] dark:divide-[#242429] overflow-hidden">
           {loading ? (
             <div className="p-10 flex justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+              <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
+            </div>
+          ) : loadFailed ? (
+            <div className="p-10 text-center text-sm text-[#5A5A5A] dark:text-[#A1A1AA]">
+              <p>{tr("We could not load your notifications.")}</p>
+              <button type="button" onClick={loadNotifications} className="mt-3 font-semibold text-brand-ink hover:underline">
+                {tr("Try again")}
+              </button>
             </div>
           ) : filtered.length === 0 ? (
             <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-              <Bell className="h-6 w-6 mx-auto mb-2 text-[#C18B58]" />
+              <Bell className="h-6 w-6 mx-auto mb-2 text-brand-ink" />
               {t("notif.empty")}
             </div>
           ) : (
@@ -140,10 +153,10 @@ export default function GlobalNotificationsPage() {
                 className={`p-5 text-xs ${n.is_read ? "bg-white dark:bg-[#141417]" : "bg-[#FAF5EE]/60 cursor-pointer"}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-2 py-0.5 text-[10px] font-bold text-[#C18B58]">
-                    {n.category}
+                  <span className="rounded bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-2 py-0.5 text-[11px] font-bold text-brand-ink">
+                    {categoryLabel(n.category)}
                   </span>
-                  <span className="text-[11px] text-[#A89F91]">
+                  <span className="text-[12px] text-faint">
                     {new Date(n.created_at).toLocaleString()}
                   </span>
                 </div>
@@ -155,7 +168,7 @@ export default function GlobalNotificationsPage() {
                     onClick={() => {
                       if (!n.is_read) void markSingleRead(n.id);
                     }}
-                    className="mt-2 inline-block font-semibold text-[#C18B58] hover:underline"
+                    className="mt-2 inline-block font-semibold text-brand-ink hover:underline"
                   >
                     {t("common.viewDetails")} &rarr;
                   </Link>

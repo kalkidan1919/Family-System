@@ -226,7 +226,7 @@ export function AddRelativeModal({
             <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
               {tr("Add Relative for")} {anchorPerson.full_name}
             </h3>
-            <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-0.5">
+            <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] mt-0.5">
               {tr("Automatically creates accurate bidirectional links without duplicate or conflicting records.")}
             </p>
           </div>
@@ -234,7 +234,7 @@ export function AddRelativeModal({
             type="button"
             onClick={onClose}
             aria-label={tr("Close")}
-            className="text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white"
+            className="text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>
@@ -248,10 +248,10 @@ export function AddRelativeModal({
             className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors ${
               mode === "NEW"
                 ? "bg-white dark:bg-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-xs"
-                : "text-[#7A7A7A] dark:text-[#A1A1AA]"
+                : "text-[#6B6B6B] dark:text-[#A1A1AA]"
             }`}
           >
-            <UserPlus className="w-3.5 h-3.5 text-[#C18B58]" />
+            <UserPlus className="w-3.5 h-3.5 text-brand-ink" />
             <span>{tr("Create New Person")}</span>
           </button>
           <button
@@ -261,10 +261,10 @@ export function AddRelativeModal({
             className={`py-2 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 ${
               mode === "EXISTING"
                 ? "bg-white dark:bg-[#242429] text-[#2B2B2B] dark:text-[#FAFAFA] shadow-xs"
-                : "text-[#7A7A7A] dark:text-[#A1A1AA]"
+                : "text-[#6B6B6B] dark:text-[#A1A1AA]"
             }`}
           >
-            <Link2 className="w-3.5 h-3.5 text-[#C18B58]" />
+            <Link2 className="w-3.5 h-3.5 text-brand-ink" />
             <span>{tr("Link Existing Person")}</span>
           </button>
         </div>
@@ -281,7 +281,7 @@ export function AddRelativeModal({
           <div className="p-3.5 rounded-xl bg-[#FAF8F5] dark:bg-[#1A1A1F] border border-[#EAE3D6] dark:border-[#2D2D34] space-y-3">
             <div>
               <label className="block font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                {tr("Who is this relative to")} {anchorPerson.first_name}? <span className="text-[#C18B58]">*</span>
+                {tr("Who is this relative to")} {anchorPerson.first_name}? <span className="text-brand-ink">*</span>
               </label>
               <select
                 value={optionKey}
@@ -378,7 +378,7 @@ export function AddRelativeModal({
           {mode === "EXISTING" ? (
             <div>
               <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                {tr("Select Existing Family Member")} <span className="text-[#C18B58]">*</span>
+                {tr("Select Existing Family Member")} <span className="text-brand-ink">*</span>
               </label>
               <select
                 required
@@ -399,7 +399,7 @@ export function AddRelativeModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                    {tr("First Name")} <span className="text-[#C18B58]">*</span>
+                    {tr("First Name")} <span className="text-brand-ink">*</span>
                   </label>
                   <input
                     type="text"
@@ -534,7 +534,7 @@ export function AddRelativeModal({
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white font-semibold flex items-center gap-1.5 disabled:opacity-60"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-dark text-white font-semibold flex items-center gap-1.5 disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{tr("Save Relative & Connection")}</span>

@@ -6,196 +6,210 @@ import Image from "next/image";
 import {
   AnimatePresence,
   motion,
+  useMotionValue,
   useReducedMotion,
   useScroll,
+  useSpring,
   useTransform,
 } from "framer-motion";
-import { ArrowRight, Globe2 } from "lucide-react";
+import { ArrowRight, Globe2, MousePointerClick } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { LivingTree, type LivingPerson } from "@/components/genealogy/LivingTree";
 import { MagneticButton } from "./MagneticButton";
 
-const HERO_REEL = [
-  {
-    src: "/assets/onboarding/hero-gallery-wall.jpg",
-    alt: "Ethiopian family living room gallery wall with ancestor portraits and family photos",
-    tag: "Family Wall",
-  },
-  {
-    src: "/assets/onboarding/celebration-dinner-qr.jpg",
-    alt: "Joyful multi-generational Ethiopian family celebration dinner in traditional attire",
-    tag: "Shared Gatherings",
-  },
-  {
-    src: "/assets/onboarding/heritage-flatlay.jpg",
-    alt: "Authentic Ethiopian clay jebena pouring coffee beside vintage Ethiopian elder portraits",
-    tag: "Coffee & Heritage",
-  },
-];
+const PHOTOS = ["hero-gallery-wall", "celebration-dinner-qr", "heritage-flatlay"];
 
-const BILINGUAL_FLIPS = [
+const FLIPS = [
   { script: "EN", sample: "Tadesse Family · Meskerem 17" },
   { script: "አማ", sample: "የታደሰ ቤተሰብ · መስከረም 17" },
 ];
 
+/** A sample family for visitors to explore: [id, name, Amharic name, gender, born, parents, partners]. */
+const SAMPLE: [string, string, string, "MALE" | "FEMALE", number, string[], string[]][] = [
+  ["abebe", "Abebe", "አበበ", "MALE", 1931, [], ["tsehay"]],
+  ["tsehay", "Tsehay", "ፀሐይ", "FEMALE", 1936, [], ["abebe"]],
+  ["girma", "Girma", "ግርማ", "MALE", 1934, [], ["almaz"]],
+  ["almaz", "Almaz", "አልማዝ", "FEMALE", 1940, [], ["girma"]],
+  ["tadesse", "Tadesse", "ታደሰ", "MALE", 1958, ["abebe", "tsehay"], ["hirut"]],
+  ["marta", "Marta", "ማርታ", "FEMALE", 1963, ["abebe", "tsehay"], []],
+  ["hirut", "Hirut", "ሂሩት", "FEMALE", 1964, ["girma", "almaz"], ["tadesse"]],
+  ["selam", "Selam", "ሰላም", "FEMALE", 1990, ["tadesse", "hirut"], ["dawit"]],
+  ["yonas", "Yonas", "ዮናስ", "MALE", 1994, ["tadesse", "hirut"], []],
+  ["dawit", "Dawit", "ዳዊት", "MALE", 1988, [], ["selam"]],
+  ["liya", "Liya", "ሊያ", "FEMALE", 2017, ["selam", "dawit"], []],
+  ["noah", "Noah", "ኖህ", "MALE", 2020, ["selam", "dawit"], []],
+];
+const FAMILY: LivingPerson[] = SAMPLE.map(([id, fullName, amharicName, gender, year, parentIds, partnerIds]) => ({
+  id,
+  fullName,
+  amharicName,
+  gender,
+  birthYear: String(year),
+  isLiving: true,
+  generation: 1,
+  parentIds,
+  partnerIds,
+  childIds: SAMPLE.filter((p) => p[5].includes(id)).map((p) => p[0]),
+  siblingClaimIds: [],
+}));
+const TOUR = ["selam", "tadesse", "almaz", "liya"];
+
 export function FramerHeroCanvas() {
   const { tr } = useLanguage();
-  const shouldReduceMotion = useReducedMotion();
+  const calm = useReducedMotion();
   const heroRef = useRef<HTMLElement | null>(null);
-  const [idx, setIdx] = useState(0);
-  const [flipIdx, setFlipIdx] = useState(0);
+  const [photo, setPhoto] = useState(0);
+  const [flip, setFlip] = useState(0);
+  const [person, setPerson] = useState("selam");
+  const [touched, setTouched] = useState(false);
 
-  const { scrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
+  const copyY = useTransform(scrollYProgress, [0, 1], ["0%", "18%"]);
+  const fade = useTransform(scrollYProgress, [0, 0.85], [1, 0.1]);
 
-  const reelScale = useTransform(scrollYProgress, [0, 1], [1, 1.1]);
-  const copyY = useTransform(scrollYProgress, [0, 1], ["0%", "14%"]);
-  const copyOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0.2]);
+  // The photograph and the tree drift gently against each other as the pointer moves
+  const pointerX = useSpring(useMotionValue(0), { stiffness: 60, damping: 20 });
+  const pointerY = useSpring(useMotionValue(0), { stiffness: 60, damping: 20 });
+  const photoX = useTransform(pointerX, (v) => v * -18);
+  const photoY = useTransform(pointerY, (v) => v * -12);
+  const treeX = useTransform(pointerX, (v) => v * 14);
+  const treeY = useTransform(pointerY, (v) => v * 10);
 
   useEffect(() => {
-    if (shouldReduceMotion) return;
-    const timer = window.setInterval(() => {
-      setIdx((prev) => (prev + 1) % HERO_REEL.length);
-    }, 3800);
+    if (calm) return;
+    const photos = window.setInterval(() => setPhoto((i) => (i + 1) % PHOTOS.length), 5200);
+    const flips = window.setInterval(() => setFlip((i) => (i + 1) % FLIPS.length), 2800);
+    return () => {
+      window.clearInterval(photos);
+      window.clearInterval(flips);
+    };
+  }, [calm]);
+
+  // Until a visitor takes over, the tree shows itself from different relatives' points of view
+  useEffect(() => {
+    if (calm || touched) return;
+    const timer = window.setInterval(() => setPerson((id) => TOUR[(TOUR.indexOf(id) + 1) % TOUR.length]), 4600);
     return () => window.clearInterval(timer);
-  }, [shouldReduceMotion]);
+  }, [calm, touched]);
 
-  useEffect(() => {
-    if (shouldReduceMotion) return;
-    const langTimer = window.setInterval(() => {
-      setFlipIdx((prev) => (prev + 1) % BILINGUAL_FLIPS.length);
-    }, 2600);
-    return () => window.clearInterval(langTimer);
-  }, [shouldReduceMotion]);
-
-  const current = HERO_REEL[idx] || HERO_REEL[0];
-  const currentFlip = BILINGUAL_FLIPS[flipIdx];
+  const words = (text: string, from: number, className = "") =>
+    text.split(" ").map((word, i) => (
+      <span key={`${text}-${i}`} className="inline-block overflow-hidden pb-[0.12em] align-bottom">
+        <motion.span
+          className={`inline-block ${className}`}
+          initial={{ y: "110%", rotate: 5 }}
+          animate={{ y: "0%", rotate: 0 }}
+          transition={{ duration: 0.8, delay: from + i * 0.09, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {word}&nbsp;
+        </motion.span>
+      </span>
+    ));
+  const rise = (delay: number) => ({
+    initial: { opacity: 0, y: 18 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] as [number, number, number, number] },
+  });
 
   return (
     <section
       id="hero"
       ref={heroRef}
-      className="relative h-[calc(100vh-4rem)] min-h-[540px] max-h-[760px] flex flex-col justify-center overflow-hidden bg-[#120D0A] text-white py-8"
+      onPointerMove={(e) => {
+        if (calm || e.pointerType !== "mouse") return;
+        const area = e.currentTarget.getBoundingClientRect();
+        pointerX.set(((e.clientX - area.left) / area.width) * 2 - 1);
+        pointerY.set(((e.clientY - area.top) / area.height) * 2 - 1);
+      }}
+      className="relative flex min-h-[calc(100dvh-4rem)] items-center overflow-hidden bg-[#120D0A] text-white"
     >
-      {/* Continuous Auto-Playing Photography Reel */}
-      <motion.div
-        style={shouldReduceMotion ? undefined : { scale: reelScale }}
-        className="absolute inset-0 z-0 overflow-hidden will-change-transform"
-      >
-        <AnimatePresence mode="sync">
+      <motion.div className="absolute -inset-6" style={{ x: photoX, y: photoY }} aria-hidden="true">
+        <AnimatePresence>
           <motion.div
-            key={current.src}
-            initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 1.07 }}
-            animate={{ opacity: 1, scale: 1 }}
+            key={photo}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 1.8 }}
             className="absolute inset-0"
           >
-            <Image
-              src={current.src}
-              alt={current.alt}
-              fill
-              priority
-              sizes="100vw"
-              className={`object-cover object-center ${
-                shouldReduceMotion ? "" : "animate-kk-kenburns"
-              }`}
-            />
+            <Image src={`/assets/onboarding/${PHOTOS[photo]}.jpg`} alt="" fill priority={photo === 0} sizes="100vw" className="animate-kk-kenburns object-cover" />
           </motion.div>
         </AnimatePresence>
-
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0E0A07]/75 via-[#0E0A07]/50 to-[#0E0A07]/85" />
-        <div className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 h-80 w-[40rem] rounded-full bg-[#C18B58]/20 blur-[120px]" />
       </motion.div>
+      <div className="absolute inset-0 bg-gradient-to-b from-[#120D0A]/85 via-[#120D0A]/75 to-[#120D0A] lg:bg-gradient-to-r lg:from-[#120D0A]/90 lg:via-[#120D0A]/75 lg:to-[#120D0A]/80" />
 
-      {/* Single Focused Hero Message + Visual EN <-> AM Live Flip Badge */}
-      <motion.div
-        style={shouldReduceMotion ? undefined : { y: copyY, opacity: copyOpacity }}
-        className="relative z-10 max-w-3xl mx-auto px-6 sm:px-8 text-center will-change-transform"
-      >
-        {/* Interactive Visual Dual-Language Preview Chip */}
-        <motion.button
-          type="button"
-          onClick={() => setFlipIdx((prev) => (prev + 1) % BILINGUAL_FLIPS.length)}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="cursor-pointer inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/45 backdrop-blur-md px-3.5 py-1.5 text-[11px] text-white/95 mb-5 hover:border-[#E4BD88]/70 transition-colors"
-        >
-          <Globe2 className="w-3.5 h-3.5 text-[#E4BD88]" />
-          <span className="font-semibold text-[#E4BD88]">EN ⇄ አማ</span>
-          <span className="text-white/40">|</span>
-          <AnimatePresence mode="wait">
-            <motion.span
-              key={currentFlip.script}
-              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -5 }}
-              transition={{ duration: 0.25 }}
-              className="font-medium tracking-wide"
-            >
-              {currentFlip.sample}
-            </motion.span>
-          </AnimatePresence>
-        </motion.button>
+      <div className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-4 px-6 py-10 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:gap-6 lg:px-12">
+        <motion.div style={calm ? undefined : { y: copyY, opacity: fade }}>
+          <motion.button
+            type="button"
+            {...rise(0)}
+            onClick={() => setFlip((i) => (i + 1) % FLIPS.length)}
+            className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/35 px-3.5 py-1.5 text-[12px] backdrop-blur-md transition-colors hover:border-[#F3C98B]/70"
+          >
+            <Globe2 className="h-3.5 w-3.5 text-[#F3C98B]" />
+            <span className="font-semibold text-[#F3C98B]">EN ⇄ አማ</span>
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={flip}
+                initial={{ opacity: 0, rotateX: -80 }}
+                animate={{ opacity: 1, rotateX: 0 }}
+                exit={{ opacity: 0, rotateX: 80 }}
+                transition={{ duration: 0.28 }}
+                className="border-l border-white/20 pl-2"
+              >
+                {FLIPS[flip].sample}
+              </motion.span>
+            </AnimatePresence>
+          </motion.button>
 
-        <motion.h1
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="font-serif text-3xl sm:text-5xl lg:text-[3.6rem] font-normal leading-[1.06] tracking-tight text-white mb-4 text-balance"
-        >
-          {tr("Every Generation,")}{" "}
-          <span className="text-[#E4BD88] italic">{tr("In One Sanctuary.")}</span>
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="text-xs sm:text-sm text-[#F6F1E9]/90 max-w-lg mx-auto font-light leading-relaxed mb-7"
-        >
-          {tr("Trees, elder voices, celebrations, and family photographs preserved together.")}
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="flex justify-center"
-        >
-          <MagneticButton>
-            <Link
-              href="/register"
-              className="group cursor-pointer inline-flex items-center gap-2 rounded-full bg-[#C18B58] hover:bg-[#AA7345] px-7 py-3.5 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-[#C18B58]/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88]"
-            >
-              <span>{tr("Start Your Family Story")}</span>
-              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-            </Link>
-          </MagneticButton>
+          <h1 className="font-serif text-[2.6rem] font-semibold leading-[1.06] tracking-tight sm:text-6xl lg:text-[4.3rem]">
+            <span className="block">{words(tr("Every Generation,"), 0.1)}</span>
+            <span className="block">{words(tr("In One Sanctuary."), 0.35, "italic text-[#F3C98B]")}</span>
+          </h1>
+          <motion.p {...rise(0.7)} className="mt-4 max-w-md text-[15px] leading-relaxed text-[#E9DDCD]">
+            {tr("Trees, elder voices, celebrations, and family photographs preserved together.")}
+          </motion.p>
+          <motion.div {...rise(0.85)} className="mt-7 flex flex-wrap items-center gap-5">
+            <MagneticButton>
+              <Link
+                href="/register"
+                className="group inline-flex items-center gap-2 rounded-full bg-[#F3C98B] px-6 py-3 text-sm font-semibold text-[#22160D] transition-colors hover:bg-[#FFDDA8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F3C98B]"
+              >
+                {tr("Start Your Family Story")}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </MagneticButton>
+            <a href="#features" className="text-sm font-medium text-[#EBDFD0] underline-offset-4 hover:text-white hover:underline">
+              {tr("See what is inside")}
+            </a>
+          </motion.div>
         </motion.div>
 
-        {/* Reel Progress Pips */}
-        <div className="mt-7 flex items-center justify-center gap-1">
-          {HERO_REEL.map((frame, i) => (
-            <button
-              key={frame.src}
-              type="button"
-              aria-label={tr(frame.tag)}
-              aria-pressed={i === idx}
-              onClick={() => setIdx(i)}
-              className="cursor-pointer p-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88] rounded-full"
-            >
-              <span
-                className={`block h-1.5 rounded-full transition-all duration-300 ${
-                  i === idx ? "w-8 bg-[#C18B58]" : "w-2 bg-white/40 hover:bg-white/75"
-                }`}
-              />
-            </button>
-          ))}
-        </div>
-      </motion.div>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 1.1, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          style={calm ? undefined : { x: treeX, y: treeY }}
+          className="dark relative h-[430px] sm:h-[520px] lg:h-[min(660px,78vh)]"
+        >
+          <LivingTree
+            showcase
+            persons={FAMILY}
+            focusId={person}
+            onFocus={(id) => {
+              setTouched(true);
+              setPerson(id);
+            }}
+          />
+          {!touched && (
+            <p className="pointer-events-none absolute inset-x-0 -bottom-1 flex items-center justify-center gap-1.5 text-[12px] text-[#E9DDCD]">
+              <MousePointerClick className="h-3.5 w-3.5 text-[#F3C98B]" />
+              {tr("Choose anyone to see the family through their eyes")}
+            </p>
+          )}
+        </motion.div>
+      </div>
     </section>
   );
 }

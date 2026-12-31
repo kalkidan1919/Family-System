@@ -50,7 +50,11 @@ async function proxyRequest(request: NextRequest) {
       signal: controller.signal,
     };
     if (hasBody) {
-      if (isMultipart && request.body) {
+      // Django reads a body only up to its Content-Length, so a stream sent without one
+      // arrives empty. Stream uploads only when the browser told us the size.
+      const contentLength = request.headers.get("content-length");
+      if (isMultipart && request.body && contentLength) {
+        headers.set("content-length", contentLength);
         fetchInit.body = request.body;
         fetchInit.duplex = "half";
       } else {

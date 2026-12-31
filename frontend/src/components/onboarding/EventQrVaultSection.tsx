@@ -122,7 +122,7 @@ export function EventQrVaultSection() {
         {/* Top Row: Spacious Heading + Interactive Event Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
           <div className="max-w-xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C18B58]/20 border border-[#C18B58]/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#E4BD88] mb-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C18B58]/20 border border-[#C18B58]/40 px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-[#E4BD88] mb-2.5">
               <QrCode className="w-3.5 h-3.5" />
               <span>{tr("Event QR Scan-to-Vault")}</span>
             </span>
@@ -145,7 +145,7 @@ export function EventQrVaultSection() {
                   aria-pressed={active}
                   className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88] ${
                     active
-                      ? "bg-[#C18B58] text-white border-[#E4BD88]"
+                      ? "bg-brand text-white border-[#E4BD88]"
                       : "bg-white/5 text-white/80 border-white/15 hover:border-white/35"
                   }`}
                 >
@@ -170,12 +170,12 @@ export function EventQrVaultSection() {
           {/* LEFT: Brass Table Stand + Sweeping Phone Camera Silhouette */}
           <div className="lg:col-span-5 relative flex flex-col items-center">
             <div className="relative w-full max-w-md rounded-3xl border border-[#C18B58]/40 bg-gradient-to-b from-[#231B14] to-[#17120D] p-6 sm:p-7 shadow-[0_28px_72px_rgba(0,0,0,0.5)]">
-              <div className="flex items-center justify-between text-[11px] text-[#EADBC8] mb-4">
+              <div className="flex items-center justify-between text-[12px] text-[#EADBC8] mb-4">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[#E4BD88]">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>{tr(activeEvent.table)}</span>
                 </span>
-                <span className="font-mono text-[10px] text-white/75">
+                <span className="font-mono text-[11px] text-white/75">
                   {activeEvent.ethiopianDate}
                 </span>
               </div>
@@ -228,14 +228,14 @@ export function EventQrVaultSection() {
                       />
                     </div>
 
-                    <div className="flex items-center justify-center gap-1 text-[9px] text-emerald-300 font-semibold">
+                    <div className="flex items-center justify-center gap-1 text-[12px] text-emerald-300 font-semibold">
                       <Smartphone className="w-3 h-3" />
                       <span>{tr("Scanning")}</span>
                     </div>
                   </motion.div>
                 </div>
 
-                <p className="mt-3 text-center text-[10px] uppercase tracking-[0.18em] text-[#9A6838] font-semibold">
+                <p className="mt-3 text-center text-[11px] uppercase tracking-[0.18em] text-[#9A6838] font-semibold">
                   {tr("Adera Guest QR")}
                 </p>
               </div>
@@ -283,7 +283,7 @@ export function EventQrVaultSection() {
                     {syncedCount}/4 {tr("Photos synced to Family Vault")}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E4BD88]">
+                <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#E4BD88]">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{tr("No App")}</span>
                 </span>
@@ -299,11 +299,11 @@ export function EventQrVaultSection() {
                   <p className="font-serif text-base sm:text-lg font-semibold text-white">
                     {tr(activeEvent.title)} · {tr("Family Vault")}
                   </p>
-                  <p className="text-[11px] text-[#B8AC9D]">
+                  <p className="text-[12px] text-[#B8AC9D]">
                     {tr("Every scanned photo streams into your private archive")}
                   </p>
                 </div>
-                <span className="rounded-full bg-[#C18B58]/20 border border-[#C18B58]/40 px-3 py-1 text-[11px] font-semibold text-[#E4BD88] tabular-nums shrink-0">
+                <span className="rounded-full bg-[#C18B58]/20 border border-[#C18B58]/40 px-3 py-1 text-[12px] font-semibold text-[#E4BD88] tabular-nums shrink-0">
                   {syncedCount}/4 {tr("Synced")}
                 </span>
               </div>
@@ -348,9 +348,9 @@ export function EventQrVaultSection() {
                             initial={{ opacity: 0, scale: 0.8 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0 }}
-                            className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold backdrop-blur-md ${
+                            className={`absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold backdrop-blur-md ${
                               newest
-                                ? "bg-emerald-500 text-white shadow"
+                                ? "bg-emerald-700 text-white shadow"
                                 : "bg-black/60 text-emerald-300 border border-emerald-400/40"
                             }`}
                           >
@@ -365,7 +365,7 @@ export function EventQrVaultSection() {
                           <p className="font-serif text-xs sm:text-sm font-semibold leading-tight">
                             {tr(photo.caption)}
                           </p>
-                          <p className="text-[10px] text-[#EADBC8]/90">{tr(photo.guest)}</p>
+                          <p className="text-[11px] text-[#EADBC8]/90">{tr(photo.guest)}</p>
                         </div>
                       </div>
                     </motion.div>

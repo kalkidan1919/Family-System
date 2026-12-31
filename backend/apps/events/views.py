@@ -285,7 +285,7 @@ class EventGuestListView(APIView):
                 )
             except EmailDeliveryError as exc:
                 return Response(
-                    {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}, "data": EventGuestSerializer(guest).data},
+                    {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": exc.public_message}, "data": EventGuestSerializer(guest).data},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
             sms_info = getattr(guest, '_sms_status', None)
@@ -348,7 +348,7 @@ class EventGuestSendInviteView(APIView):
             issue_and_send_event_guest_invite(guest, inviter=request.user, personal_message=personal_message)
         except EmailDeliveryError as exc:
             return Response(
-                {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": str(exc)}, "data": EventGuestSerializer(guest).data},
+                {"success": False, "error": {"code": "EMAIL_DELIVERY_FAILED", "message": exc.public_message}, "data": EventGuestSerializer(guest).data},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 

@@ -177,12 +177,12 @@ export async function apiRequest<T = any>(
     }
 
     return data;
-  } catch (error: any) {
+  } catch {
     return {
       success: false,
       error: {
         code: "NETWORK_ERROR",
-        message: error.message || "Failed to connect to the server.",
+        message: "We could not connect. Check your internet and try again.",
       },
     };
   }

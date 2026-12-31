@@ -93,11 +93,11 @@ export function EraTimelineSection() {
           </h2>
 
           <div className="inline-flex items-center gap-2 rounded-full border border-[#E4DDD0] dark:border-[#2D2D34] bg-white dark:bg-[#141417] px-3.5 py-1.5 text-xs text-[#4D4740] dark:text-[#D4D4DC] shadow-sm tabular-nums shrink-0">
-            <Calendar className="w-3.5 h-3.5 text-[#C18B58]" />
+            <Calendar className="w-3.5 h-3.5 text-brand-ink" />
             <span className="font-semibold text-[#181716] dark:text-[#FAFAFA]">
               {tr(activeEra.ethiopian)}
             </span>
-            <span className="text-[#C18B58]">·</span>
+            <span className="text-brand-ink">·</span>
             <span>{tr(activeEra.gregorian)}</span>
           </div>
         </div>
@@ -126,7 +126,7 @@ export function EraTimelineSection() {
                         <span
                           className={`font-serif text-base font-bold ${
                             active
-                              ? "text-[#C18B58]"
+                              ? "text-brand-ink"
                               : "text-[#181716] dark:text-[#FAFAFA]"
                           }`}
                         >
@@ -137,7 +137,7 @@ export function EraTimelineSection() {
                           {tr(era.title)}
                         </span>
                       </div>
-                      <span className="text-[11px] font-mono tabular-nums text-[#6B6357] dark:text-[#9898A4]">
+                      <span className="text-[12px] font-mono tabular-nums text-[#6B6357] dark:text-[#9898A4]">
                         {tr(era.ethiopian)}
                       </span>
                     </div>
@@ -193,10 +193,10 @@ export function EraTimelineSection() {
               </AnimatePresence>
 
               <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 z-10">
-                <span className="rounded-full bg-black/60 backdrop-blur-md border border-white/20 px-3 py-1 text-[11px] font-semibold text-white tabular-nums">
+                <span className="rounded-full bg-black/60 backdrop-blur-md border border-white/20 px-3 py-1 text-[12px] font-semibold text-white tabular-nums">
                   {tr(activeEra.ethiopian)} · {tr(activeEra.gregorian)}
                 </span>
-                <span className="rounded-full bg-[#C18B58] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                <span className="rounded-full bg-brand px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
                   {tr(activeEra.title)}
                 </span>
               </div>

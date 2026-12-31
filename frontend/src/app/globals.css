@@ -1,12 +1,20 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Compact scale: text, spacing, buttons, icons and the sidebar all follow this one size */
+html {
+  font-size: 93.75%;
+}
+@media (min-width: 768px) {
+  html {
+    font-size: 87.5%;
+  }
+}
+
 :root {
-  --font-playfair: 'Fraunces', 'Noto Sans Ethiopic', Georgia, serif;
-  --font-inter: 'Plus Jakarta Sans', 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
+  --font-playfair: var(--font-fraunces), var(--font-ethiopic), Georgia, serif;
+  --font-inter: var(--font-jakarta), var(--font-ethiopic), system-ui, -apple-system, sans-serif;
   --bg-ivory: #F8F6F2;
   --gold-primary: #C18B58;
   --charcoal: #181716;
@@ -21,6 +29,8 @@
   --kk-text-secondary: #4D4740;
   --kk-text-muted: #736B5E;
   --kk-input-bg: #FFFFFF;
+  --kk-brand-ink: #96602F;
+  --kk-faint: #7A7163;
 }
 
 html.dark {
@@ -37,7 +47,45 @@ html.dark {
   --kk-text-secondary: #D4D4DC;
   --kk-text-muted: #9898A4;
   --kk-input-bg: #101013;
+  --kk-brand-ink: #D9A873;
+  --kk-faint: #9898A4;
   color-scheme: dark;
+}
+
+/*
+ * Brand text follows the surface it sits on. Sections that stay dark in light mode get the
+ * lighter gold, and any light card inside them goes back to the darker one.
+ */
+html:not(.dark) :is(
+  [class^="bg-[#0"], [class*=" bg-[#0"], [class^="bg-[#1"], [class*=" bg-[#1"], [class^="bg-[#2"], [class*=" bg-[#2"],
+  [class*=" from-[#0"], [class*=" from-[#1"], [class*=" from-[#2"],
+  [class^="bg-black"], [class*=" bg-black"], .bg-charcoal-900
+) {
+  --kk-brand-ink: #D9A873;
+  --kk-faint: #C0B5A5;
+}
+html:not(.dark) :is(
+  .bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/80, .bg-ivory-50, .bg-ivory-100,
+  [class^="bg-[#F"], [class*=" bg-[#F"], [class^="bg-[#E"], [class*=" bg-[#E"]
+) {
+  --kk-brand-ink: #96602F;
+  --kk-faint: #7A7163;
+}
+
+/* Keyboard focus is always visible, whatever the component styles say. */
+:is(a, button, summary, select, [role="button"], [role="tab"], [role="switch"], [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--kk-brand-ink);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+[role="button"],
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
 }
 
 body {
@@ -343,6 +391,17 @@ html.dark select option {
   }
 }
 
+@keyframes kk-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes kk-kenburns {
   0% {
     transform: scale(1) translate3d(0, 0, 0);
@@ -362,6 +421,9 @@ html.dark select option {
   .animate-kk-fade-up {
     animation: kk-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .animate-kk-pop {
+    animation: kk-pop 0.2s ease-out both;
+  }
   .animate-kk-kenburns {
     animation: kk-kenburns 26s ease-in-out infinite;
   }
@@ -379,3 +441,124 @@ html.dark select option {
   }
 }
 
+
+/* One-line tab rows that slide sideways on phones */
+.kk-tabs {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.kk-tabs::-webkit-scrollbar {
+  display: none;
+}
+.kk-tabs > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Onboarding: self-drawing tree lines, a moving voice wave and a borderless answer line */
+@keyframes kk-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes kk-wave {
+  0%, 100% { transform: scaleY(0.4); }
+  50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kk-draw {
+    stroke-dasharray: 1;
+    animation: kk-draw 0.9s ease-out both;
+  }
+  .kk-wave {
+    animation: kk-wave 1.3s ease-in-out infinite;
+  }
+}
+input.kk-line-input,
+html.dark input.kk-line-input {
+  background-color: transparent !important;
+  color: #F3C98B !important;
+}
+input.kk-line-input::placeholder,
+html.dark input.kk-line-input::placeholder {
+  color: #B9A892 !important;
+}
+
+/* Living tree and landing page motion */
+@keyframes kk-orbit { to { transform: rotate(360deg); } }
+@keyframes kk-breathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.8; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+@keyframes kk-ribbon { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .kk-orbit { animation: kk-orbit 160s linear infinite; }
+  .kk-orbit-back { animation: kk-orbit 220s linear infinite reverse; }
+  .kk-breathe { animation: kk-breathe 6s ease-in-out infinite; }
+  .kk-ribbon-track { animation: kk-ribbon 42s linear infinite; }
+  .kk-ribbon:hover .kk-ribbon-track { animation-play-state: paused; }
+}
+/* A soft light that follows the pointer across a card */
+.kk-spot { position: relative; }
+.kk-spot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(224, 168, 104, 0.28), transparent 70%);
+}
+.kk-spot:hover::before { opacity: 1; }
+
+/* Keeps names readable where a branch passes behind them */
+.kk-halo { text-shadow: 0 0 3px #FBF8F2, 0 0 3px #FBF8F2, 0 0 5px #FBF8F2; }
+.dark .kk-halo { text-shadow: 0 0 3px #14110E, 0 0 3px #14110E, 0 0 5px #14110E; }
+
+/* Landing page: the years slider and the date picker on dark */
+input[type="range"].kk-years { appearance: none; -webkit-appearance: none; height: 34px; background: transparent; }
+.kk-years::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, #F3C98B var(--fill), rgba(255, 255, 255, 0.28) var(--fill));
+}
+.kk-years::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.28); }
+.kk-years::-moz-range-progress { height: 4px; border-radius: 4px; background: #F3C98B; }
+.kk-years::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 30px; height: 30px; margin-top: -13px; border-radius: 50%;
+  background: #F3C98B; border: 7px solid #1D140D; box-shadow: 0 0 0 2px #F3C98B; transition: transform 0.2s;
+}
+.kk-years::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; background: #F3C98B; border: 7px solid #1D140D; box-shadow: 0 0 0 2px #F3C98B;
+}
+.kk-years:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.kk-years:focus-visible { outline: 2px solid #F3C98B; outline-offset: 6px; border-radius: 8px; }
+input.kk-date, html.dark input.kk-date { background: #2B1D12 !important; color: #fff !important; color-scheme: dark; }
+
+/*
+ * House style. The landing page sets the look; these rules carry it to onboarding, families,
+ * sign-in and the workspace so every page shares the same ink, borders, buttons and headings.
+ */
+:is(a, button, label).inline-flex:is(.rounded-md, .rounded-lg, .rounded-xl),
+:is(a, button):is(.font-medium, .font-semibold, .font-bold)[class*="px-"]:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl):not(.text-left, .justify-between),
+:is(a, button).justify-center:is(.rounded-lg, .rounded-xl),
+:is(a, button).text-center:is(.rounded-lg, .rounded-xl),
+button:is(.bg-brand, .bg-\[\#C18B58\]):is(.rounded-lg, .rounded-xl) {
+  border-radius: 9999px;
+}
+:is(a, button).bg-\[\#C18B58\] { background-color: #9C6635; }
+:is(a, button).bg-\[\#C18B58\]:hover { background-color: #7F5028; }
+.kk-banner :is(a, button):is(.bg-brand, .bg-\[\#C18B58\]) { background-color: #F3C98B; color: #22160D; }
+.kk-banner :is(a, button):is(.bg-brand, .bg-\[\#C18B58\]):hover { background-color: #FFDDA8; }
+
+:is(h1, h2, h3).font-serif { font-weight: 600; letter-spacing: -0.012em; }
+.kk-app main h1:is(.text-2xl, .text-3xl) { font-size: 2.4rem; line-height: 1.12; text-wrap: balance; }
+
+html:not(.dark) :is(.text-\[\#2B2B2B\], .text-\[\#343434\], .text-charcoal-900) { color: #181716; }
+html:not(.dark) :is(.text-\[\#5A5A5A\], .text-\[\#6B6B6B\], .text-\[\#7A7A7A\]) { color: #5F574D; }
+html:not(.dark) :is(.border-\[\#EAE3D6\], .border-border) { border-color: #E4DDD0; }
+
+/* The dark theme had two sets of surfaces, one brown and one neutral; the landing page's wins */
+html.dark :is(.dark\:bg-\[\#14110E\], .dark\:bg-\[\#0D0B0A\]) { background-color: var(--kk-bg); }
+html.dark .dark\:bg-\[\#1D1814\] { background-color: var(--kk-surface); }
+html.dark :is(.dark\:border-\[\#342B22\], .dark\:border-\[\#3D3328\]) { border-color: var(--kk-border); }

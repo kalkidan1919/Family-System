@@ -69,7 +69,7 @@ export default function AdminSupportPage() {
               }}
               className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                 statusFilter === st
-                  ? "bg-[#C18B58] text-white shadow-sm"
+                  ? "bg-brand text-white shadow-sm"
                   : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA] hover:border-[#C18B58]"
               }`}
             >
@@ -95,7 +95,7 @@ export default function AdminSupportPage() {
         </div>
 
         <div className="relative w-full lg:w-72">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-faint" />
           <input
             type="text"
             value={searchQuery}
@@ -120,7 +120,7 @@ export default function AdminSupportPage() {
       <div className="mt-6 overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-sm">
         {loading ? (
           <div className="p-10 flex justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
           </div>
         ) : tickets.length === 0 ? (
           <div className="p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
@@ -147,20 +147,20 @@ export default function AdminSupportPage() {
                     </td>
                     <td className="px-3 py-4">
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{t.subject}</p>
-                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                         {tr(t.category)} · {t.messages_count ?? 0} {tr("messages")}
                       </p>
                     </td>
                     <td className="px-3 py-4">
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{t.user_email || tr("System")}</p>
-                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">{t.family_name || tr("General")}</p>
+                      <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">{t.family_name || tr("General")}</p>
                     </td>
                     <td className="px-3 py-4">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                           t.priority === "URGENT" || t.priority === "HIGH"
                             ? "bg-[#FDF2F2] dark:bg-red-950/50 text-[#9A3B3B] dark:text-red-300"
-                            : "bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]"
+                            : "bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink"
                         }`}
                       >
                         {tr(t.priority)}
@@ -168,9 +168,9 @@ export default function AdminSupportPage() {
                     </td>
                     <td className="px-3 py-4">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                           t.status === "RESOLVED" || t.status === "CLOSED"
-                            ? "bg-[#EAF3EC] dark:bg-emerald-950/50 text-[#4A7C59] dark:text-emerald-300"
+                            ? "bg-[#EAF3EC] dark:bg-emerald-950/50 text-[#3F6B4C] dark:text-emerald-300"
                             : "bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300"
                         }`}
                       >
@@ -180,7 +180,7 @@ export default function AdminSupportPage() {
                     <td className="py-4 pl-3 pr-6 text-right">
                       <Link
                         href={`/admin/support/${t.id}`}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 font-semibold text-[#C18B58] hover:bg-[#F3E9DC]"
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1.5 font-semibold text-brand-ink hover:bg-[#F3E9DC]"
                       >
                         <span>{tr("Respond")}</span>
                         <ChevronRight className="h-3.5 w-3.5" />

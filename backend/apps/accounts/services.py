@@ -42,7 +42,15 @@ LOGIN_LOCKOUT_SECONDS = 600  # 10 minutes after 5 failed attempts
 
 
 class EmailDeliveryError(Exception):
-    """Raised when the email delivery service rejects or fails to send a message."""
+    """
+    Raised when the email delivery service rejects or fails to send a message.
+    str(exc) holds provider detail for the logs; public_message is safe to show to users.
+    """
+    public_message = "We could not send the email right now. Please try again in a few minutes."
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        logger.error("Email delivery failed: %s", self)
 
 
 class GoogleAuthError(Exception):

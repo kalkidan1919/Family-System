@@ -335,10 +335,10 @@ export default function CreateEventPage() {
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#14110E] text-[#2B2B2B] dark:text-[#F4EDE2]">
       {/* Top Header */}
-      <div className="border-b border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-6 py-5 md:px-10">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-5 py-5 sm:px-7">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/events`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#B9AA95] transition hover:bg-[#F6F1E9] dark:hover:bg-[#2A221B] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2]"
             >
@@ -365,7 +365,7 @@ export default function CreateEventPage() {
                 key={s}
                 className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition ${
                   step === s
-                    ? "bg-[#C18B58] text-white"
+                    ? "bg-brand text-white"
                     : step > s
                     ? "bg-[#4A7C59] text-white"
                     : "border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#736B5E] dark:text-[#A1A1AA]"
@@ -378,10 +378,10 @@ export default function CreateEventPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-4xl py-8">
         {isSuccess ? (
           <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm sm:p-12">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -394,14 +394,14 @@ export default function CreateEventPage() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={`/${slug}/events/${createdEventSlug}/qr`}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-5 py-2.5 text-xs font-semibold text-[#C18B58] hover:bg-[#F3EAD9]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-5 py-2.5 text-xs font-semibold text-brand-ink hover:bg-[#F3EAD9]"
               >
                 <QrCode className="h-4 w-4" />
                 <span>{tr("View & Download QR Card")}</span>
               </Link>
               <Link
                 href={`/${slug}/events/${createdEventSlug}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
               >
                 <span>{tr("Open Event Details")}</span>
               </Link>
@@ -494,10 +494,10 @@ export default function CreateEventPage() {
 
                   <div className="md:col-span-2 rounded-xl border border-[#C18B58]/30 bg-[#FAF5EE] dark:bg-[#241E17] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs">
-                      <CalendarIcon className="h-4 w-4 text-[#C18B58]" />
+                      <CalendarIcon className="h-4 w-4 text-brand-ink" />
                       <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Ethiopian Calendar Date (Auto-calculated):")}</span>
                     </div>
-                    <div className="text-xs font-bold text-[#C18B58]">
+                    <div className="text-xs font-bold text-brand-ink">
                       {ethiopianInfo
                         ? `${ethiopianInfo.formattedAmharic} · ${ethiopianInfo.formattedEnglish}`
                         : tr("Select a valid Gregorian date")}
@@ -548,7 +548,7 @@ export default function CreateEventPage() {
                   <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Event Profile / Cover Picture")}
                   </label>
-                  <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <p className="mt-0.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Upload a PNG, JPG, or WebP picture (up to 5 MB) for this event card and banner.")}
                   </p>
 
@@ -583,7 +583,7 @@ export default function CreateEventPage() {
                       type="button"
                       disabled={uploadingCover}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-5 py-4 text-xs font-semibold text-[#C18B58] transition hover:bg-[#F3EAD9] disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] px-5 py-4 text-xs font-semibold text-brand-ink transition hover:bg-[#F3EAD9] disabled:opacity-50"
                     >
                       {uploadingCover ? (
                         <>
@@ -617,7 +617,7 @@ export default function CreateEventPage() {
                     {tr("Search Real Venue / Location")} *
                   </label>
                   <div className="relative mt-1.5">
-                    <Search className="absolute left-3.5 top-3 h-4 w-4 text-[#A89F91]" />
+                    <Search className="absolute left-3.5 top-3 h-4 w-4 text-faint" />
                     <input
                       type="text"
                       placeholder={tr("Type a hotel, hall, landmark, or street...")}
@@ -626,7 +626,7 @@ export default function CreateEventPage() {
                       className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] py-2.5 pl-10 pr-10 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] focus:border-[#C18B58] focus:bg-white focus:outline-none"
                     />
                     {searchingLocation && (
-                      <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-[#C18B58]" />
+                      <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-brand-ink" />
                     )}
                   </div>
 
@@ -639,10 +639,10 @@ export default function CreateEventPage() {
                           onClick={() => handleSelectLocation(loc)}
                           className="flex w-full items-start gap-2.5 border-b border-[#F2ECE1] dark:border-[#242429] px-4 py-2.5 text-left text-xs hover:bg-[#FAF5EE] dark:hover:bg-[#241E17]"
                         >
-                          <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#C18B58]" />
+                          <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-brand-ink" />
                           <div>
                             <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{loc.name}</p>
-                            <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] line-clamp-2">{loc.display_name}</p>
+                            <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] line-clamp-2">{loc.display_name}</p>
                           </div>
                         </button>
                       ))}
@@ -693,7 +693,7 @@ export default function CreateEventPage() {
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mr-1">
+                  <span className="text-[12px] font-medium text-[#736B5E] dark:text-[#A1A1AA] mr-1">
                     {tr("Quick Ethiopia city map:")}
                   </span>
                   {ETHIOPIAN_CITIES.map((c) => (
@@ -707,9 +707,9 @@ export default function CreateEventPage() {
                         setLongitude(String(c.longitude));
                         if (!venueName.trim()) setVenueName(c.name);
                       }}
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] transition ${
+                      className={`rounded-full border px-2.5 py-0.5 text-[12px] transition ${
                         city === c.name
-                          ? "border-[#C18B58] bg-[#FAF5EE] font-semibold text-[#C18B58]"
+                          ? "border-[#C18B58] bg-[#FAF5EE] font-semibold text-brand-ink"
                           : "border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] text-[#5A5A5A] dark:text-[#A1A1AA] hover:border-[#C18B58]"
                       }`}
                     >
@@ -736,7 +736,7 @@ export default function CreateEventPage() {
                           href={navUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:underline"
+                          className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:underline"
                         >
                           <Navigation className="h-3.5 w-3.5" />
                           <span>{tr("Test Navigation Link")}</span>
@@ -752,14 +752,14 @@ export default function CreateEventPage() {
                     {tr("Event Host (Automatically linked to your account)")}
                   </label>
                   <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF5EE] dark:bg-[#241E17] px-4 py-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#C18B58] text-xs font-bold text-white">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
                       <UserCheck className="h-4 w-4" />
                     </div>
                     <div>
                       <p className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {hostUser?.full_name || "Authenticated Family Member"}
                       </p>
-                      <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                         {hostUser?.email || "Automatically assigned from your signed-in account"}
                       </p>
                     </div>
@@ -774,19 +774,19 @@ export default function CreateEventPage() {
                   3. QR Code &amp; Guest Upload Settings
                 </h2>
                 <p className="mt-0.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                  Adera automatically generates a functional, downloadable, and printable QR code for this event.
+                  {tr("Adera automatically generates a functional, downloadable, and printable QR code for this event.")}
                 </p>
 
                 <div className="mt-6 space-y-4">
                   <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4">
                     <div className="flex gap-3">
-                      <QrCode className="mt-0.5 h-5 w-5 text-[#C18B58]" />
+                      <QrCode className="mt-0.5 h-5 w-5 text-brand-ink" />
                       <div>
                         <h4 className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                          Enable Guest QR Upload Portal
+                          {tr("Enable Guest QR Upload Portal")}
                         </h4>
-                        <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                          Generates a unique QR token link so attendees can scan and upload photos.
+                        <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                          {tr("Generates a unique QR token link so attendees can scan and upload photos.")}
                         </p>
                       </div>
                     </div>
@@ -794,19 +794,19 @@ export default function CreateEventPage() {
                       type="checkbox"
                       checked={enableQrGuestUpload}
                       onChange={(e) => setEnableQrGuestUpload(e.target.checked)}
-                      className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
+                      className="h-4 w-4 rounded text-brand-ink focus:ring-[#C18B58]"
                     />
                   </div>
 
                   <div className="flex items-start justify-between rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4">
                     <div className="flex gap-3">
-                      <ShieldCheck className="mt-0.5 h-5 w-5 text-[#C18B58]" />
+                      <ShieldCheck className="mt-0.5 h-5 w-5 text-brand-ink" />
                       <div>
                         <h4 className="text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                          Require Host Moderation Before Public Stream
+                          {tr("Require Host Moderation Before Public Stream")}
                         </h4>
-                        <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                          Guest uploads wait in the review inbox until approved by a host.
+                        <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                          {tr("Guest uploads wait in the review inbox until approved by a host.")}
                         </p>
                       </div>
                     </div>
@@ -814,7 +814,7 @@ export default function CreateEventPage() {
                       type="checkbox"
                       checked={requireModeration}
                       onChange={(e) => setRequireModeration(e.target.checked)}
-                      className="h-4 w-4 rounded text-[#C18B58] focus:ring-[#C18B58]"
+                      className="h-4 w-4 rounded text-brand-ink focus:ring-[#C18B58]"
                     />
                   </div>
                 </div>
@@ -829,7 +829,7 @@ export default function CreateEventPage() {
                   onClick={() => setStep((step - 1) as 1 | 2 | 3)}
                   className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-2.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
                 >
-                  Previous Step
+                  {tr("Previous Step")}
                 </button>
               ) : (
                 <div />
@@ -838,7 +838,7 @@ export default function CreateEventPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || uploadingCover}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <span>{tr("Publishing Event...")}</span>

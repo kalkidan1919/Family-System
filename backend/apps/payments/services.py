@@ -1,7 +1,6 @@
 import uuid
 import logging
 from decimal import Decimal, InvalidOperation
-from datetime import timedelta
 from typing import Dict, Any, Tuple
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 from django.conf import settings
@@ -12,6 +11,8 @@ from apps.families.models import Family
 from apps.subscriptions.models import Plan, FamilySubscription, Invoice
 from apps.payments.models import PaymentTransaction
 from apps.payments.providers import get_payment_provider
+from apps.payments.providers.base import GatewayState
+from apps.subscriptions.services import compute_paid_period
 
 logger = logging.getLogger(__name__)
 
@@ -58,12 +59,10 @@ def initiate_subscription_checkout(
     if provider_name == 'BANK_TRANSFER':
         raise ValueError("Use the bank-transfer endpoint for manual bank transfer submissions.")
 
-    if provider_name == 'STRIPE':
-        currency = 'USD'
-        amount = plan.price_usd
-    else:
-        currency = 'ETB'
-        amount = plan.price_etb
+    # Raises ValueError for anything other than the enabled gateway (Chapa)
+    provider = get_payment_provider(provider_name)
+    currency = 'ETB'
+    amount = plan.price_etb
 
     if amount is None or amount <= 0:
         raise ValueError("Selected plan has an invalid zero amount for checkout.")
@@ -118,7 +117,6 @@ def initiate_subscription_checkout(
             idempotency_key=stored_idempotency_key,
         )
 
-        provider = get_payment_provider(provider_name)
         customer_email = user.email if user and hasattr(user, 'email') else "billing@adera.family"
         customer_name = getattr(user, 'full_name', 'Family Subscriber')
 
@@ -327,12 +325,10 @@ def _finalize_verified_payment(
     if not plan:
         plan = Plan.objects.filter(is_active=True).exclude(price_etb=0).first() or Plan.objects.first()
 
-    period_duration = (
-        timedelta(days=365)
-        if plan and plan.billing_interval == Plan.BillingInterval.ANNUAL
-        else timedelta(days=30)
-    )
-    period_end = now + period_duration
+    period_start, period_end = compute_paid_period(family, plan, now)
+
+    # A same-plan renewal bills only the added time; the subscription keeps its original start
+    billing_start = period_end - plan.period_length
 
     subscription, _ = FamilySubscription.objects.update_or_create(
         family=family,
@@ -340,7 +336,7 @@ def _finalize_verified_payment(
             'plan': plan,
             'status': FamilySubscription.SubscriptionStatus.ACTIVE,
             'currency': payment_tx.currency,
-            'current_period_start': now,
+            'current_period_start': period_start,
             'current_period_end': period_end,
             'cancel_at_period_end': False,
             'canceled_at': None,
@@ -359,7 +355,7 @@ def _finalize_verified_payment(
         status=Invoice.InvoiceStatus.PAID,
         paid_at=now,
         due_date=now,
-        billing_period_start=now,
+        billing_period_start=billing_start,
         billing_period_end=period_end,
         line_items=[
             {
@@ -377,6 +373,21 @@ def _finalize_verified_payment(
         family.status = Family.FamilyStatus.ACTIVE
         family.save(update_fields=['status'])
 
+    if payment_tx.user_id:
+        from apps.notifications.models import Notification
+        from apps.notifications.services import create_notification
+        create_notification(
+            family=family,
+            recipient=payment_tx.user,
+            category=Notification.Category.PAYMENT,
+            title="Payment Received",
+            description=(
+                f"{payment_tx.currency} {payment_tx.amount} for {plan.name} was confirmed. "
+                f"Your plan is active until {period_end:%d %b %Y}."
+            ),
+            action_url=f"/{family.slug}/billing",
+        )
+
     return True, "Payment verified and subscription activated successfully", {
         "reference": reference,
         "invoice_number": invoice_number,
@@ -384,6 +395,13 @@ def _finalize_verified_payment(
         "plan_name": plan.name,
         "plan_slug": plan.slug,
     }
+
+
+def _mark_payment_failed(payment_tx: PaymentTransaction, message: str, payload: Dict[str, Any]) -> None:
+    payment_tx.status = PaymentTransaction.TransactionStatus.FAILED
+    payment_tx.error_message = message
+    payment_tx.webhook_payload = payload
+    payment_tx.save(update_fields=['status', 'error_message', 'webhook_payload', 'updated_at'])
 
 
 def verify_and_complete_payment(
@@ -409,13 +427,22 @@ def verify_and_complete_payment(
         if payment_tx.provider == PaymentTransaction.PaymentProvider.BANK_TRANSFER:
             return False, "Bank transfers require Platform Administrator verification.", {}
 
-        provider = get_payment_provider(payment_tx.provider)
+        if payment_tx.status == PaymentTransaction.TransactionStatus.REFUNDED:
+            return False, "Refunded transactions cannot be re-activated.", {"gateway_state": GatewayState.FAILED}
+
+        try:
+            provider = get_payment_provider(payment_tx.provider)
+        except ValueError as exc:
+            return False, str(exc), {"gateway_state": GatewayState.UNREACHABLE}
         is_verified, verify_msg, provider_details = provider.verify_transaction_status(
             reference=payment_tx.reference,
             provider_tx_id=payment_tx.provider_tx_id,
         )
         if not is_verified:
-            return False, verify_msg or "Payment has not succeeded at gateway yet.", {}
+            gateway_state = (provider_details or {}).get('gateway_state', GatewayState.UNREACHABLE)
+            if gateway_state == GatewayState.FAILED:
+                _mark_payment_failed(payment_tx, verify_msg, provider_details or {})
+            return False, verify_msg or "Payment has not succeeded at gateway yet.", {"gateway_state": gateway_state}
 
         return _finalize_verified_payment(
             payment_tx=payment_tx,
@@ -433,7 +460,8 @@ def process_payment_webhook(
 ) -> Tuple[bool, str, Dict[str, Any]]:
     """
     Cryptographically verifies and idempotently processes payment notifications from
-    Chapa, Telebirr, or Stripe inside an atomic row lock.
+    Chapa inside an atomic row lock. The webhook body only identifies the transaction: the
+    outcome always comes from Chapa's verify API.
     """
     try:
         provider = get_payment_provider(provider_name)
@@ -488,22 +516,19 @@ def process_payment_webhook(
         if payment_tx.status == PaymentTransaction.TransactionStatus.COMPLETED:
             return True, "Already processed idempotently", {"reference": reference, "status": "COMPLETED"}
 
-        if reported_status in ('failed', 'cancelled', 'canceled', 'expired'):
-            payment_tx.status = PaymentTransaction.TransactionStatus.FAILED
-            payment_tx.error_message = f"Gateway reported payment status: {reported_status}"
-            payment_tx.webhook_payload = payload_dict
-            payment_tx.save(update_fields=['status', 'error_message', 'webhook_payload', 'updated_at'])
-            return False, f"Payment {reported_status} at gateway.", {"reference": reference, "status": "FAILED"}
-
         is_verified, verify_msg, provider_details = provider.verify_transaction_status(
             reference=reference, provider_tx_id=payment_tx.provider_tx_id
         )
         if not is_verified:
-            payment_tx.status = PaymentTransaction.TransactionStatus.FAILED
-            payment_tx.error_message = verify_msg
-            payment_tx.webhook_payload = payload_dict
-            payment_tx.save(update_fields=['status', 'error_message', 'webhook_payload', 'updated_at'])
-            return False, f"Server verification failed: {verify_msg}", {}
+            gateway_state = (provider_details or {}).get('gateway_state', GatewayState.UNREACHABLE)
+            reported_failure = any(word in reported_status for word in ('fail', 'cancel', 'expired'))
+            if gateway_state == GatewayState.FAILED or (
+                gateway_state == GatewayState.PENDING and reported_failure
+            ):
+                _mark_payment_failed(payment_tx, verify_msg, payload_dict)
+                return False, verify_msg, {"reference": reference, "status": "FAILED"}
+            # Still pending, or Chapa unreachable: keep the payment open so a retry can complete it
+            return False, f"Payment not confirmed yet: {verify_msg}", {"reference": reference, "status": payment_tx.status}
 
         return _finalize_verified_payment(
             payment_tx=payment_tx,

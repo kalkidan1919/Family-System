@@ -10,6 +10,7 @@ import {
   CreditCard,
   HelpCircle,
   ShieldCheck,
+  FileCheck2,
   Settings,
   Search,
   Lock,
@@ -212,7 +213,7 @@ export default function SuperAdminLayout({
     return (
       <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex items-center justify-center p-6 text-[#2B2B2B] dark:text-[#FAFAFA]">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+          <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
           <p className="text-xs font-medium text-[#736B5E] dark:text-[#A1A1AA]">
             {tr("Verifying Platform Super Admin authorization...")}
           </p>
@@ -225,7 +226,7 @@ export default function SuperAdminLayout({
     return (
       <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex items-center justify-center p-6 text-[#2B2B2B] dark:text-[#FAFAFA]">
         <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink">
             <Lock className="h-6 w-6" />
           </div>
           <h1 className="mt-4 font-serif text-2xl font-bold">
@@ -237,7 +238,7 @@ export default function SuperAdminLayout({
           <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
             <Link
               href={`/login?next=${encodeURIComponent(pathname || "/admin/dashboard")}`}
-              className="rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               {tr("Sign In to Admin Console")}
             </Link>
@@ -269,7 +270,7 @@ export default function SuperAdminLayout({
           <div className="mt-6 flex flex-col sm:flex-row justify-center gap-3">
             <Link
               href="/workspaces"
-              className="rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               {tr("Go to My Family Workspaces")}
             </Link>
@@ -325,6 +326,12 @@ export default function SuperAdminLayout({
       activeMatch: (p) => p.startsWith("/admin/support"),
     },
     {
+      label: tr("Document verification"),
+      href: "/admin/verifications",
+      icon: FileCheck2,
+      activeMatch: (p) => p.startsWith("/admin/verifications"),
+    },
+    {
       label: t("admin.auditLogs", "Audit Logs"),
       href: "/admin/audit-logs",
       icon: ShieldCheck,
@@ -343,6 +350,8 @@ export default function SuperAdminLayout({
       ? t("admin.users", "Users")
       : pathname?.startsWith("/admin/workspaces")
       ? t("admin.workspaces", "Family Workspaces")
+      : pathname?.startsWith("/admin/verifications")
+      ? tr("Document verification")
       : pathname?.startsWith("/admin/billing")
       ? tr(
           billingTab === "plans"
@@ -374,7 +383,7 @@ export default function SuperAdminLayout({
       {sidebarCollapsed && tooltip && (
         <div
           style={{ top: `${tooltip.top}px` }}
-          className="pointer-events-none fixed left-[84px] z-[60] hidden md:inline-flex -translate-y-1/2 whitespace-nowrap rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#181716] dark:bg-[#242429] px-2.5 py-1.5 text-[11px] font-medium text-white shadow-xl"
+          className="pointer-events-none fixed left-[84px] z-[60] hidden md:inline-flex -translate-y-1/2 whitespace-nowrap rounded-lg border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#181716] dark:bg-[#242429] px-2.5 py-1.5 text-[12px] font-medium text-white shadow-xl"
         >
           {tooltip.label}
         </div>
@@ -409,7 +418,7 @@ export default function SuperAdminLayout({
               title={tr("Expand sidebar")}
               aria-label={tr("Expand sidebar")}
               aria-expanded={false}
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#242429] hover:text-[#C18B58] transition-colors"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#242429] hover:text-brand-ink transition-colors"
             >
               <PanelLeftOpen className="w-4 h-4" />
             </button>
@@ -421,7 +430,7 @@ export default function SuperAdminLayout({
                   <span className="block font-serif text-lg font-bold tracking-tight text-[#2B2B2B] dark:text-[#FAFAFA] leading-none">
                     {tr("Adera")}
                   </span>
-                  <span className="block mt-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[#C18B58]">
+                  <span className="block mt-1 text-[12px] font-bold uppercase tracking-[0.18em] text-brand-ink">
                     {tr("ADMIN CONSOLE")}
                   </span>
                 </div>
@@ -433,7 +442,7 @@ export default function SuperAdminLayout({
                 title={tr("Collapse sidebar")}
                 aria-label={tr("Collapse sidebar")}
                 aria-expanded={true}
-                className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#242429] hover:text-[#C18B58] transition-colors"
+                className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF5EE] dark:hover:bg-[#242429] hover:text-brand-ink transition-colors"
               >
                 <PanelLeftClose className="w-4 h-4" />
               </button>
@@ -455,7 +464,7 @@ export default function SuperAdminLayout({
           <div className="space-y-6">
             <div>
               {!sidebarCollapsed && (
-                <p className="px-5 mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#A89F91] dark:text-[#71717A]">
+                <p className="px-5 mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-faint dark:text-[#9898A4]">
                   {tr("PLATFORM")}
                 </p>
               )}
@@ -493,13 +502,13 @@ export default function SuperAdminLayout({
                       <span className="flex items-center gap-3 min-w-0">
                         <Icon
                           className={`w-4 h-4 shrink-0 ${
-                            isActive ? "text-[#C18B58]" : "text-[#8A8174] dark:text-[#71717A] group-hover/nav:text-[#C18B58]"
+                            isActive ? "text-brand-ink" : "text-[#8A8174] dark:text-[#9898A4] group-hover/nav:text-[#C18B58]"
                           }`}
                         />
                         {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                       </span>
                       {!sidebarCollapsed && typeof item.badge === "number" && item.badge > 0 && (
-                        <span className="rounded-full bg-[#FAF5EE] dark:bg-[#242429] border border-[#EAE3D6] dark:border-[#34343C] px-2 py-0.5 text-[10px] font-mono font-semibold text-[#736B5E] dark:text-[#D4D4DC]">
+                        <span className="rounded-full bg-[#FAF5EE] dark:bg-[#242429] border border-[#EAE3D6] dark:border-[#34343C] px-2 py-0.5 text-[11px] font-mono font-semibold text-[#736B5E] dark:text-[#D4D4DC]">
                           {String(item.badge).padStart(2, "0")}
                         </span>
                       )}
@@ -512,7 +521,7 @@ export default function SuperAdminLayout({
             {/* QUICK ACTIONS matching ui_part3.pdf */}
             {!sidebarCollapsed && (
               <div className="px-3">
-                <p className="px-2 mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#A89F91] dark:text-[#71717A]">
+                <p className="px-2 mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-faint dark:text-[#9898A4]">
                   {tr("QUICK ACTIONS")}
                 </p>
                 <div className="space-y-2">
@@ -521,7 +530,7 @@ export default function SuperAdminLayout({
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-2.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5]/70 dark:bg-[#1A1A1F] px-3 py-2 text-xs font-medium text-[#2B2B2B] dark:text-[#E4E4E7] hover:border-[#C18B58] transition-colors"
                   >
-                    <Megaphone className="w-3.5 h-3.5 text-[#C18B58] shrink-0" />
+                    <Megaphone className="w-3.5 h-3.5 text-brand-ink shrink-0" />
                     <span className="truncate">{tr("Send announcement")}</span>
                   </Link>
                   <Link
@@ -532,7 +541,7 @@ export default function SuperAdminLayout({
                     }}
                     className="flex items-center gap-2.5 rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5]/70 dark:bg-[#1A1A1F] px-3 py-2 text-xs font-medium text-[#2B2B2B] dark:text-[#E4E4E7] hover:border-[#C18B58] transition-colors"
                   >
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#C18B58] shrink-0" />
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-brand-ink shrink-0" />
                     <span className="truncate">{tr("Manage plans")}</span>
                   </Link>
                 </div>
@@ -551,20 +560,20 @@ export default function SuperAdminLayout({
                 onMouseLeave={() => setTooltip(null)}
                 className="w-10 h-10 rounded-xl bg-[#FAF5EE] dark:bg-[#221C16] border border-[#EADBC8] dark:border-[#3A2F22] flex items-center justify-center"
               >
-                <ShieldCheck className="w-4 h-4 text-[#C18B58]" />
+                <ShieldCheck className="w-4 h-4 text-brand-ink" />
               </div>
             ) : (
               <>
-                <div className="rounded-2xl border border-[#EADBC8] dark:border-[#3A2F22] bg-[#FAF5EE]/90 dark:bg-[#221C16] p-3.5 text-[11px] leading-relaxed">
+                <div className="rounded-2xl border border-[#EADBC8] dark:border-[#3A2F22] bg-[#FAF5EE]/90 dark:bg-[#221C16] p-3.5 text-[12px] leading-relaxed">
                   <div className="flex items-center gap-1.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#C18B58] shrink-0" />
+                    <ShieldCheck className="h-3.5 w-3.5 text-brand-ink shrink-0" />
                     <span>{tr("Restricted admin access")}</span>
                   </div>
-                  <p className="mt-1 text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("All administrative actions are recorded in audit logs.")}
                   </p>
                 </div>
-                <p className="px-1 text-[10px] text-[#A89F91] dark:text-[#71717A] font-medium">
+                <p className="px-1 text-[11px] text-faint dark:text-[#9898A4] font-medium">
                   {tr("Adera Admin")} · v2.8
                 </p>
               </>
@@ -596,7 +605,7 @@ export default function SuperAdminLayout({
             {maintenanceMode && (
               <Link
                 href="/admin/settings"
-                className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800"
               >
                 <Wrench className="h-3 w-3 shrink-0" />
                 <span>{t("admin.maintenanceBanner")}</span>
@@ -606,7 +615,7 @@ export default function SuperAdminLayout({
 
           {/* Center Search Bar matching ui_part3.pdf (⌘ K) */}
           <form onSubmit={handleGlobalSearch} className="relative flex-1 max-w-md hidden md:block">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#A89F91]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-faint" />
             <input
               ref={searchInputRef}
               type="text"
@@ -615,7 +624,7 @@ export default function SuperAdminLayout({
               placeholder={tr("Search users, workspaces, invoices...")}
               className="w-full rounded-xl border border-[#EAE3D6] dark:border-[#2D2D34] bg-[#FAF8F5] dark:bg-[#101013] py-2 pl-9 pr-12 text-xs text-[#2B2B2B] dark:text-[#FAFAFA] placeholder-[#A89F91] focus:border-[#C18B58] focus:bg-white dark:focus:bg-[#141417] focus:outline-none"
             />
-            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[#EAE3D6] dark:border-[#34343C] bg-white dark:bg-[#1C1C22] px-1.5 py-0.5 text-[10px] font-mono text-[#A89F91]">
+            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[#EAE3D6] dark:border-[#34343C] bg-white dark:bg-[#1C1C22] px-1.5 py-0.5 text-[11px] font-mono text-faint">
               ⌘ K
             </span>
           </form>
@@ -638,7 +647,7 @@ export default function SuperAdminLayout({
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C18B58] px-1 text-[9px] font-bold text-white">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand px-1 text-[12px] font-bold text-white">
                     {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
@@ -652,7 +661,7 @@ export default function SuperAdminLayout({
                       <button
                         type="button"
                         onClick={() => handleMarkNotifRead()}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C18B58] hover:underline"
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand-ink hover:underline"
                       >
                         <CheckCheck className="h-3.5 w-3.5" />
                         <span>{t("notif.markAllRead")}</span>
@@ -677,13 +686,13 @@ export default function SuperAdminLayout({
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[10px] uppercase tracking-wider text-[#C18B58]">
+                            <span className="font-semibold text-[11px] uppercase tracking-wider text-brand-ink">
                               {n.category}
                             </span>
                             {!n.is_read && <span className="h-2 w-2 rounded-full bg-[#C18B58]" />}
                           </div>
                           <p className="mt-0.5 font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] line-clamp-1">{n.title}</p>
-                          <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA] line-clamp-2">{n.description}</p>
+                          <p className="mt-0.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA] line-clamp-2">{n.description}</p>
                         </button>
                       ))
                     )}
@@ -692,7 +701,7 @@ export default function SuperAdminLayout({
                     <Link
                       href="/notifications"
                       onClick={() => setNotifOpen(false)}
-                      className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                      className="text-[12px] font-semibold text-brand-ink hover:underline"
                     >
                       {t("common.viewDetails")} →
                     </Link>
@@ -718,7 +727,7 @@ export default function SuperAdminLayout({
                     className="h-7 w-7 rounded-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EADBC8] dark:border-[#3A2F22] text-[10px] font-bold text-[#9C6635] dark:text-[#E4BD88]">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EADBC8] dark:border-[#3A2F22] text-[11px] font-bold text-[#9C6635] dark:text-[#E4BD88]">
                     {initials}
                   </div>
                 )}
@@ -726,7 +735,7 @@ export default function SuperAdminLayout({
                   <p className="text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] leading-none">
                     {adminUser?.full_name || tr("Super Admin")}
                   </p>
-                  <p className="mt-0.5 text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {adminUser?.is_superuser ? tr("Platform administrator") : tr("Platform Staff")}
                   </p>
                 </div>
@@ -738,7 +747,7 @@ export default function SuperAdminLayout({
                     <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] truncate">
                       {adminUser?.full_name || "Super Admin"}
                     </p>
-                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA] truncate">{adminUser?.email}</p>
+                    <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA] truncate">{adminUser?.email}</p>
                   </div>
                   <Link
                     href="/profile"
@@ -746,7 +755,7 @@ export default function SuperAdminLayout({
                     className="flex items-center justify-between px-3.5 py-2 text-[#2B2B2B] dark:text-[#E4E4E7] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
                   >
                     <span>{t("nav.personalProfile", "My Account")}</span>
-                    <ChevronRight className="w-3.5 h-3.5 text-[#A89F91]" />
+                    <ChevronRight className="w-3.5 h-3.5 text-faint" />
                   </Link>
                   <Link
                     href="/admin/audit-logs"
@@ -754,7 +763,7 @@ export default function SuperAdminLayout({
                     className="flex items-center justify-between px-3.5 py-2 text-[#2B2B2B] dark:text-[#E4E4E7] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
                   >
                     <span>{tr("Review Audit Logs")}</span>
-                    <ChevronRight className="w-3.5 h-3.5 text-[#A89F91]" />
+                    <ChevronRight className="w-3.5 h-3.5 text-faint" />
                   </Link>
                   <button
                     type="button"
@@ -774,7 +783,7 @@ export default function SuperAdminLayout({
         </header>
 
         {/* Scrollable Admin Main Workspace */}
-        <main className="flex-1 overflow-y-auto overscroll-contain min-w-0">
+        <main className="flex-1 overflow-y-auto overscroll-contain min-w-0 pb-20">
           {children}
         </main>
         <FloatingAiAssistant mode="admin" />

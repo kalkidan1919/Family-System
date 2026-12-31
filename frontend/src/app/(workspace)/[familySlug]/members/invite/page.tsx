@@ -160,10 +160,10 @@ export default function InviteMemberPage() {
 
           {inviteLink && (
             <div className="max-w-md mx-auto p-3 bg-[#F6F1E9] dark:bg-[#0B0B0D] rounded-lg border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-between space-x-2 text-left">
-              <span className="text-[11px] font-mono text-[#5A5A5A] dark:text-[#A1A1AA] truncate">{inviteLink}</span>
+              <span className="text-[12px] font-mono text-[#5A5A5A] dark:text-[#A1A1AA] truncate">{inviteLink}</span>
               <button
                 onClick={handleCopyLink}
-                className="shrink-0 px-2.5 py-1 rounded bg-[#C18B58] text-white text-[11px] font-medium flex items-center space-x-1"
+                className="shrink-0 px-2.5 py-1 rounded bg-brand text-white text-[12px] font-medium flex items-center space-x-1"
               >
                 {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                 <span>{copied ? tr("Copied") : tr("Copy")}</span>
@@ -174,7 +174,7 @@ export default function InviteMemberPage() {
           {smsPreviewText && (
             <div className="max-w-md mx-auto p-3.5 bg-[#FAF5EE] dark:bg-[#231D17] rounded-xl border border-[#EAE3D6] dark:border-[#3A2F22] text-left space-y-2">
               <div className="flex items-center justify-between">
-                <span className={`text-[10px] font-bold uppercase tracking-wider ${smsDispatched ? "text-emerald-600 dark:text-emerald-400" : "text-[#C18B58]"}`}>
+                <span className={`text-[11px] font-bold uppercase tracking-wider ${smsDispatched ? "text-emerald-600 dark:text-emerald-400" : "text-brand-ink"}`}>
                   {smsDispatched
                     ? tr("SMS Notice Sent Automatically")
                     : tr("SMS Notice Text (Not Sent Automatically)")}
@@ -186,14 +186,14 @@ export default function InviteMemberPage() {
                     setSmsCopied(true);
                     setTimeout(() => setSmsCopied(false), 2000);
                   }}
-                  className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                  className="text-[12px] font-semibold text-brand-ink hover:underline"
                 >
                   {smsCopied ? tr("Copied!") : tr("Copy SMS")}
                 </button>
               </div>
-              <p className="text-[11px] text-[#4D4740] dark:text-[#D4D4DC] leading-relaxed">{smsPreviewText}</p>
+              <p className="text-[12px] text-[#4D4740] dark:text-[#D4D4DC] leading-relaxed">{smsPreviewText}</p>
               {!smsDispatched && phoneNumber.trim() && (
-                <p className="text-[11px] rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 text-amber-800 dark:text-amber-300">
+                <p className="text-[12px] rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 text-amber-800 dark:text-amber-300">
                   {smsChannel === "smsethiopia" && smsError
                     ? `${tr("SMSEthiopia could not deliver SMS:")} ${smsError}. ${tr("On free SMSEthiopia accounts, add the recipient phone number under Campaign -> Whitelist.")}`
                     : tr("Automatic SMS is waiting for SMSETHIOPIA_API_KEY on Render (or redeploying). You can also send it directly using your phone SMS app below.")}
@@ -202,7 +202,7 @@ export default function InviteMemberPage() {
               {phoneNumber.trim() && (
                 <a
                   href={`sms:${encodeURIComponent(phoneNumber.trim())}?body=${encodeURIComponent(smsPreviewText)}`}
-                  className="inline-block text-[11px] font-semibold text-[#C18B58] hover:underline"
+                  className="inline-block text-[12px] font-semibold text-brand-ink hover:underline"
                 >
                   {tr("Send via Phone SMS App")} &rarr;
                 </a>
@@ -229,7 +229,7 @@ export default function InviteMemberPage() {
             </button>
             <Link
               href={`/${slug}/members`}
-              className="px-5 py-2 rounded-md bg-[#C18B58] text-white text-xs font-semibold"
+              className="px-5 py-2 rounded-md bg-brand text-white text-xs font-semibold"
             >
               {tr("Back to Members List")}
             </Link>
@@ -238,7 +238,7 @@ export default function InviteMemberPage() {
       ) : (
         <div className="bg-white dark:bg-[#141417] rounded-2xl p-8 sm:p-10 border border-[#EAE3D6] dark:border-[#242429] shadow-[0_4px_24px_rgba(0,0,0,0.04)] space-y-6">
           <div>
-            <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#A1A1AA] font-semibold">
+            <span className="text-[11px] uppercase tracking-widest text-[#6B6B6B] dark:text-[#A1A1AA] font-semibold">
               {tr("INVITE RELATIVE")}
             </span>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-1">
@@ -336,7 +336,7 @@ export default function InviteMemberPage() {
                     ))}
                   </select>
                 </div>
-                <p className="mt-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <p className="mt-1.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                   {tr("Clarifies how this person connects to the selected relative in the family tree (never guesses from names).")}
                 </p>
               </div>
@@ -351,13 +351,13 @@ export default function InviteMemberPage() {
                 <button
                   type="button"
                   onClick={() => setShowRoleComparison((v) => !v)}
-                  className="text-[11px] font-semibold text-[#C18B58] hover:underline"
+                  className="text-[12px] font-semibold text-brand-ink hover:underline"
                 >
                   {showRoleComparison ? tr("Hide role details") : tr("Compare role permissions")}
                 </button>
               </div>
               {showRoleComparison && (
-                <div className="mb-3 rounded-lg border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] space-y-1">
+                <div className="mb-3 rounded-lg border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3 text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] space-y-1">
                   <p><strong>{tr("Admin:")}</strong> {tr("Invites members, moderates uploads, approves tree proposals/merges, manages events, private chat groups & settings.")}</p>
                   <p><strong>{tr("Editor:")}</strong> {tr("Adds/edits people & relationships, publishes stories, uploads memories, creates events, and chats in Family Groups.")}</p>
                   <p><strong>{tr("Viewer / Member:")}</strong> {tr("Read-only access to tree/heritage/memories, plus participates and creates groups in Family Group Chat.")}</p>
@@ -379,10 +379,10 @@ export default function InviteMemberPage() {
                       name="role"
                       checked={role === "FAMILY_ADMIN"}
                       onChange={() => setRole("FAMILY_ADMIN")}
-                      className="text-[#C18B58]"
+                      className="text-brand-ink"
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
+                  <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
                     {tr("Invites members, approves tree edits, manages private groups, and updates settings.")}
                   </p>
                 </label>
@@ -402,10 +402,10 @@ export default function InviteMemberPage() {
                       name="role"
                       checked={role === "FAMILY_EDITOR"}
                       onChange={() => setRole("FAMILY_EDITOR")}
-                      className="text-[#C18B58]"
+                      className="text-brand-ink"
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
+                  <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
                     {tr("Adds/edits persons, writes stories, creates events, uploads photos, and chats.")}
                   </p>
                 </label>
@@ -425,10 +425,10 @@ export default function InviteMemberPage() {
                       name="role"
                       checked={role === "FAMILY_VIEWER"}
                       onChange={() => setRole("FAMILY_VIEWER")}
-                      className="text-[#C18B58]"
+                      className="text-brand-ink"
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
+                  <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] font-light">
                     {tr("Views tree, heritage, and memories, and participates in Family Group Chat.")}
                   </p>
                 </label>
@@ -455,13 +455,13 @@ export default function InviteMemberPage() {
                   type="checkbox"
                   checked={nominateAsSteward}
                   onChange={(e) => setNominateAsSteward(e.target.checked)}
-                  className="mt-0.5 rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
+                  className="mt-0.5 rounded border-[#D5C9B8] dark:border-[#34343C] text-brand-ink focus:ring-[#C18B58]"
                 />
                 <div>
                   <span className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Nominate this person as the future Family Steward.")}
                   </span>
-                  <span className="block text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
+                  <span className="block text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5 font-light">
                     {tr("Creates a pending successor nomination linked to this invitation. They must accept the invitation first and then explicitly accept or decline stewardship.")}
                   </span>
                 </div>
@@ -472,12 +472,12 @@ export default function InviteMemberPage() {
             <OptionalMemberVerificationField value={verificationDoc} onChange={setVerificationDoc} />
 
             {/* Quick Shareable Link Box */}
-            <div className="p-3.5 bg-[#F6F1E9]/60 rounded-lg border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-between">
-              <div>
-                <p className="text-[10px] uppercase font-bold text-[#7A7A7A] dark:text-[#A1A1AA]">
+            <div className="p-3.5 bg-[#F6F1E9]/60 rounded-lg border border-[#EAE3D6] dark:border-[#242429] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] uppercase font-bold text-[#6B6B6B] dark:text-[#A1A1AA]">
                   {tr("Or share invite link directly")}
                 </p>
-                <p className="text-xs font-mono text-[#2B2B2B] dark:text-[#FAFAFA] truncate max-w-sm">
+                <p className="text-xs font-mono text-[#2B2B2B] dark:text-[#FAFAFA] break-words">
                   {inviteLink || tr("Generated securely once you send the invitation email.")}
                 </p>
               </div>
@@ -497,14 +497,14 @@ export default function InviteMemberPage() {
             <div className="pt-2 flex items-center justify-between">
               <Link
                 href={`/${slug}/members`}
-                className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
+                className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
               >
                 {tr("Cancel")}
               </Link>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-2"
+                className="px-6 py-2.5 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-2"
               >
                 {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{tr("Send Invitation Email")}</span>

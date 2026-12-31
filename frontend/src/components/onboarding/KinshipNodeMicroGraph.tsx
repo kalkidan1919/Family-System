@@ -108,12 +108,12 @@ export function KinshipNodeMicroGraph({
     >
       {/* Compact Header Pill */}
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-brand-ink">
           <GitFork className="w-3.5 h-3.5" />
           <span>{tr("Tap Any Kinship Node")}</span>
         </span>
         <span
-          className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
             darkSurface
               ? "bg-[#C18B58]/25 text-[#E4BD88]"
               : "bg-[#F3E7D7] dark:bg-[#2A2218] text-[#9A6838] dark:text-[#E4BD88]"
@@ -198,7 +198,7 @@ export function KinshipNodeMicroGraph({
                     : "bg-white dark:bg-[#1E1E24] text-[#6B6357] dark:text-[#A1A1AA] border-[#E4DDD0] dark:border-[#2D2D34]"
                 }`}
               >
-                <span className="block text-[10px] sm:text-[11px] font-semibold leading-tight whitespace-nowrap">
+                <span className="block text-[11px] sm:text-[12px] font-semibold leading-tight whitespace-nowrap">
                   {node.amharic} · {node.english}
                 </span>
               </div>
@@ -224,11 +224,11 @@ export function KinshipNodeMicroGraph({
             transition={{ duration: 0.2 }}
             className="flex items-center justify-between gap-2 w-full"
           >
-            <span className="text-xs font-semibold text-[#C18B58] shrink-0">
+            <span className="text-xs font-semibold text-brand-ink shrink-0">
               {activeNode.amharic} · {activeNode.english}
             </span>
             <span
-              className={`text-[11px] truncate ${
+              className={`text-[12px] truncate ${
                 darkSurface
                   ? "text-[#EADBC8]"
                   : "text-[#5F574D] dark:text-[#A4A4B0]"

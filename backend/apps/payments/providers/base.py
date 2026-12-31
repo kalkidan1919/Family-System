@@ -20,9 +20,17 @@ def is_payment_sandbox_mode() -> bool:
     return bool(getattr(settings, 'DEBUG', False))
 
 
+class GatewayState:
+    """Normalized outcome of a gateway verification call (returned as details['gateway_state'])."""
+    PAID = 'PAID'
+    PENDING = 'PENDING'          # Customer has not finished paying yet
+    FAILED = 'FAILED'            # Gateway definitively reports failed / cancelled
+    UNREACHABLE = 'UNREACHABLE'  # Network or gateway error: outcome unknown, safe to retry
+
+
 class BasePaymentProvider(ABC):
     """
-    Abstract interface for all Adera payment gateways (Telebirr, Chapa, Stripe, Bank Transfer).
+    Abstract interface for Adera payment methods (Chapa gateway and manual Bank Transfer).
     """
 
     @abstractmethod

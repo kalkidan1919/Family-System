@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/contexts/ConfirmContext";
 
 interface AdminWorkspace {
   id: string;
@@ -34,6 +35,7 @@ interface AdminWorkspace {
 
 export default function AdminWorkspacesPage() {
   const { tr } = useLanguage();
+  const confirm = useConfirm();
   const [workspaces, setWorkspaces] = useState<AdminWorkspace[]>([]);
   const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,7 +100,7 @@ export default function AdminWorkspacesPage() {
     const confirmMsg = approve
       ? tr("Are you sure you want to approve and activate this continuity succession claim?")
       : tr("Are you sure you want to decline this continuity succession claim?");
-    if (!window.confirm(confirmMsg)) {
+    if (!(await confirm(confirmMsg))) {
       return;
     }
     setReviewingId(requestId);
@@ -147,7 +149,7 @@ export default function AdminWorkspacesPage() {
               }}
               className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                 statusFilter === st
-                  ? "bg-[#C18B58] text-white shadow-sm"
+                  ? "bg-brand text-white shadow-sm"
                   : "border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] text-[#736B5E] dark:text-[#A1A1AA] hover:border-[#C18B58]"
               }`}
             >
@@ -173,7 +175,7 @@ export default function AdminWorkspacesPage() {
         </div>
 
         <div className="relative w-full lg:w-72">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#A89F91]" />
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-faint" />
           <input
             type="text"
             value={searchQuery}
@@ -201,7 +203,7 @@ export default function AdminWorkspacesPage() {
       {pendingSuccessions.length > 0 && (
         <div className="mt-6 rounded-3xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
           <h3 className="font-serif text-base font-bold text-amber-900">
-            Continuity Succession Requests Pending Platform Review ({pendingSuccessions.length})
+            {tr("Continuity Succession Requests Pending Platform Review")} ({pendingSuccessions.length})
           </h3>
           <div className="space-y-3">
             {pendingSuccessions.map((sr) => (
@@ -214,11 +216,11 @@ export default function AdminWorkspacesPage() {
                     {sr.family_name} · Generation {sr.generation_number} ({sr.reason_display})
                   </p>
                   <p className="text-[#736B5E] dark:text-[#A1A1AA] mt-0.5">
-                    Requested by: {sr.requested_by?.full_name} ({sr.requested_by?.email}) → Nominee:{" "}
+                    {tr("Requested by:")} {sr.requested_by?.full_name} ({sr.requested_by?.email}) → Nominee:{" "}
                     {sr.nominee?.full_name || "Pending"}
                   </p>
                   {sr.verification_note && (
-                    <p className="text-[#5A5A5A] dark:text-[#A1A1AA] mt-1">Note: {sr.verification_note}</p>
+                    <p className="text-[#5A5A5A] dark:text-[#A1A1AA] mt-1">{tr("Note:")} {sr.verification_note}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -236,7 +238,7 @@ export default function AdminWorkspacesPage() {
                     onClick={() => handleReviewSuccession(sr.id, false)}
                     className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-1.5 font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                   >
-                    Decline
+                    {tr("Decline")}
                   </button>
                 </div>
               </div>
@@ -248,11 +250,11 @@ export default function AdminWorkspacesPage() {
       {/* Workspaces Grid */}
       {loading ? (
         <div className="mt-10 flex items-center justify-center p-10">
-          <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+          <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
         </div>
       ) : workspaces.length === 0 ? (
         <div className="mt-6 rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-          No Family Workspaces matched the current filters.
+          {tr("No Family Workspaces matched the current filters.")}
         </div>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -264,45 +266,45 @@ export default function AdminWorkspacesPage() {
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink">
                       <Building2 className="h-5 w-5" />
                     </div>
                     <div>
                       <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{ws.name}</h3>
-                      <p className="font-mono text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">slug: {ws.slug}</p>
+                      <p className="font-mono text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">slug: {ws.slug}</p>
                     </div>
                   </div>
 
                   <div className="flex flex-col items-end gap-1">
-                    <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[11px] font-semibold text-[#C18B58]">
+                    <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-2.5 py-0.5 text-[12px] font-semibold text-brand-ink">
                       {ws.plan_name} ({ws.subscription_status})
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                         ws.status === "ACTIVE"
-                          ? "bg-[#EAF3EC] text-[#4A7C59]"
+                          ? "bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]"
                           : "bg-[#FDF2F2] text-[#9A3B3B]"
                       }`}
                     >
-                      {ws.status}
+                      {tr(ws.status)}
                     </span>
                   </div>
                 </div>
 
                 <div className="mt-5 grid grid-cols-2 gap-4 text-xs">
                   <div className="rounded-2xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                      <Users className="h-3.5 w-3.5 text-[#C18B58]" />
+                    <div className="flex items-center gap-1.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      <Users className="h-3.5 w-3.5 text-brand-ink" />
                       <span>{tr("Active Members")}</span>
                     </div>
                     <p className="mt-1 font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                      {ws.member_count} {tr("Members")}
+                      {ws.member_count}
                     </p>
                   </div>
 
                   <div className="rounded-2xl bg-[#FAF8F5] dark:bg-[#1A1A1F] p-3">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                      <HardDrive className="h-3.5 w-3.5 text-[#C18B58]" />
+                    <div className="flex items-center gap-1.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                      <HardDrive className="h-3.5 w-3.5 text-brand-ink" />
                       <span>{tr("Vault Storage")}</span>
                     </div>
                     <p className="mt-1 font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -318,7 +320,7 @@ export default function AdminWorkspacesPage() {
                 </span>
                 <Link
                   href={`/admin/workspaces/${ws.id}`}
-                  className="inline-flex items-center gap-1 font-semibold text-[#C18B58] hover:text-[#A97544]"
+                  className="inline-flex items-center gap-1 font-semibold text-brand-ink hover:text-[#A97544]"
                 >
                   <span>{tr("Manage")}</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -332,7 +334,7 @@ export default function AdminWorkspacesPage() {
       {pagination.total_pages > 1 && (
         <div className="mt-6 flex items-center justify-between text-xs text-[#736B5E] dark:text-[#A1A1AA]">
           <span>
-            Page {pagination.current_page} of {pagination.total_pages}
+            {tr("Page")} {pagination.current_page} of {pagination.total_pages}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -341,7 +343,7 @@ export default function AdminWorkspacesPage() {
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-1.5 font-semibold disabled:opacity-40"
             >
-              Previous
+              {tr("Previous")}
             </button>
             <button
               type="button"
@@ -349,7 +351,7 @@ export default function AdminWorkspacesPage() {
               onClick={() => setPage((p) => p + 1)}
               className="rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3.5 py-1.5 font-semibold disabled:opacity-40"
             >
-              Next
+              {tr("Next")}
             </button>
           </div>
         </div>

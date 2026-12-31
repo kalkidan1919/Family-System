@@ -56,7 +56,7 @@ export default function SendAccountNoticePage() {
   if (loading) {
     return (
       <div className="p-10 flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-6 w-6 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -64,14 +64,14 @@ export default function SendAccountNoticePage() {
   return (
     <div className="p-6 md:p-10">
       <div className="flex items-center gap-3">
-        <Link
+        <Link aria-label={tr("Go back")}
           href={`/admin/users/${userId}`}
           className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink">
             {tr("Account Communication")}
           </p>
           <h1 className="font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Send Official Notice")}</h1>
@@ -88,14 +88,14 @@ export default function SendAccountNoticePage() {
 
         {sentInfo ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm md:p-10">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]">
               <Check className="h-7 w-7" />
             </div>
             <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr("Notice Recorded")}</h2>
             <p className="mt-2 text-xs text-[#736B5E] dark:text-[#A1A1AA]">{sentInfo}</p>
             <Link
               href={`/admin/users/${userId}`}
-              className="mt-6 inline-block rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="mt-6 inline-block rounded-xl bg-brand px-6 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               {tr("Back to User Profile")}
             </Link>
@@ -144,7 +144,7 @@ export default function SendAccountNoticePage() {
               <button
                 type="submit"
                 disabled={isSending}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{isSending ? tr("Sending...") : tr("Send Official Notice")}</span>

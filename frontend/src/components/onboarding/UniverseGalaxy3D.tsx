@@ -318,7 +318,7 @@ export function UniverseGalaxy3D() {
                       <Icon className="w-5 h-5" />
                     </span>
                     {planet.isSoon && (
-                      <span className="absolute -top-0.5 -right-1 rounded-full bg-amber-300 text-[#181716] px-1.5 py-0.5 text-[8px] font-bold uppercase shadow">
+                      <span className="absolute -top-0.5 -right-1 rounded-full bg-amber-300 text-[#181716] px-1.5 py-0.5 text-[12px] font-bold uppercase shadow">
                         {tr("Soon")}
                       </span>
                     )}
@@ -336,9 +336,9 @@ export function UniverseGalaxy3D() {
                     key={planet.id}
                     type="button"
                     onClick={() => setSelectedId(planet.id)}
-                    className={`cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-medium border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88] ${
+                    className={`cursor-pointer rounded-full px-3 py-1.5 text-[12px] font-medium border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E4BD88] ${
                       active
-                        ? "bg-[#C18B58] text-white border-[#E4BD88]"
+                        ? "bg-brand text-white border-[#E4BD88]"
                         : "bg-white/5 text-white/80 border-white/15 hover:text-white hover:border-white/35"
                     }`}
                   >
@@ -377,10 +377,10 @@ export function UniverseGalaxy3D() {
                   </span>
 
                   <span
-                    className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
                       activePlanet.isSoon
                         ? "bg-amber-300 text-[#181716]"
-                        : "bg-[#C18B58] text-white"
+                        : "bg-brand text-white"
                     }`}
                   >
                     {tr(activePlanet.badge)}
@@ -399,7 +399,7 @@ export function UniverseGalaxy3D() {
                         type="button"
                         onClick={() => setVoicePlaying((v) => !v)}
                         aria-label={voicePlaying ? tr("Pause voice sample") : tr("Play voice sample")}
-                        className="w-9 h-9 rounded-full bg-[#C18B58] text-white flex items-center justify-center shrink-0 hover:bg-[#AA7345]"
+                        className="w-9 h-9 rounded-full bg-brand text-white flex items-center justify-center shrink-0 hover:bg-brand-dark"
                       >
                         {voicePlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
                       </button>
@@ -417,7 +417,7 @@ export function UniverseGalaxy3D() {
                           />
                         ))}
                       </div>
-                      <span className="text-[11px] font-mono tabular-nums text-white/90">02:14</span>
+                      <span className="text-[12px] font-mono tabular-nums text-white/90">02:14</span>
                     </div>
                   )}
 
@@ -448,7 +448,7 @@ export function UniverseGalaxy3D() {
                         <Lock className="w-3.5 h-3.5 text-[#E4BD88]" />
                         <span>{tr("Private or Discoverable Access")}</span>
                       </span>
-                      <span className="rounded-full bg-[#C18B58]/30 border border-[#C18B58]/50 px-2.5 py-0.5 text-[10px]">
+                      <span className="rounded-full bg-[#C18B58]/30 border border-[#C18B58]/50 px-2.5 py-0.5 text-[11px]">
                         {tr("Admin Approval")}
                       </span>
                     </div>
@@ -456,7 +456,7 @@ export function UniverseGalaxy3D() {
 
                   {activePlanet.id === "chat" && (
                     <div className="rounded-2xl bg-black/70 backdrop-blur-md border border-[#C18B58]/45 p-3.5 space-y-2">
-                      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#E4BD88] font-semibold">
+                      <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-[#E4BD88] font-semibold">
                         <span># {tr("Family Circle")}</span>
                         <span>{tr("Admin & Media Sharing")}</span>
                       </div>
@@ -465,7 +465,7 @@ export function UniverseGalaxy3D() {
                           <span className="text-[#E4BD88] font-semibold mr-1.5">Aster:</span>
                           {tr("Sunday coffee photos uploaded!")}
                         </div>
-                        <div className="self-end rounded-xl bg-[#C18B58]/80 px-3 py-1.5 text-white">
+                        <div className="self-end rounded-xl bg-brand/80 px-3 py-1.5 text-white">
                           <span className="font-semibold mr-1.5">Dawit:</span>
                           {tr("Viewing from Toronto now")}
                         </div>
@@ -479,7 +479,7 @@ export function UniverseGalaxy3D() {
                         <Bot className="w-4 h-4 text-[#E4BD88] shrink-0" />
                         <span>“{tr("Find 2016 Gondar photos")}”</span>
                       </div>
-                      <span className="rounded-full bg-amber-300 text-[#181716] px-2.5 py-0.5 text-[10px] font-bold uppercase shrink-0">
+                      <span className="rounded-full bg-amber-300 text-[#181716] px-2.5 py-0.5 text-[11px] font-bold uppercase shrink-0">
                         {tr("Coming Soon")}
                       </span>
                     </div>

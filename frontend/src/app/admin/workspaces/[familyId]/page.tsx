@@ -6,9 +6,11 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Loader2, AlertTriangle, Lock, CheckCircle2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useConfirm } from "@/contexts/ConfirmContext";
 
 export default function AdminWorkspaceDetailPage() {
   const { tr } = useLanguage();
+  const confirm = useConfirm();
   const params = useParams();
   const familyId = params?.familyId as string;
 
@@ -42,7 +44,7 @@ export default function AdminWorkspaceDetailPage() {
     if (!workspace) return;
     if (
       selectedStatus !== workspace.status &&
-      !window.confirm(`${tr("Confirm status change")} "${workspace.name}" (${workspace.status} -> ${selectedStatus})?`)
+      !(await confirm({ message: `${tr("Confirm status change")} "${workspace.name}" (${workspace.status} -> ${selectedStatus})?`, title: tr("Change workspace status?"), confirmLabel: tr("Change status"), danger: true }))
     ) {
       return;
     }
@@ -66,7 +68,7 @@ export default function AdminWorkspaceDetailPage() {
   if (loading) {
     return (
       <div className="p-10 flex items-center justify-center min-h-[45vh]">
-        <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+        <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
       </div>
     );
   }
@@ -95,14 +97,14 @@ export default function AdminWorkspaceDetailPage() {
   return (
     <div className="p-6 md:p-10">
       <div className="flex items-center gap-3">
-        <Link
+        <Link aria-label={tr("Go back")}
           href="/admin/workspaces"
           className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C18B58]">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-ink">
             <span>{tr("Platform")}</span>
             <span>/</span>
             <span>{tr("Workspaces")}</span>
@@ -135,19 +137,19 @@ export default function AdminWorkspaceDetailPage() {
                 ID: {workspace.id} · slug: {workspace.slug}
               </p>
               <p className="mt-1 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-                Founder: <strong>{workspace.owner_name || "Unknown"}</strong> ({workspace.owner_email || "Unrecorded"}) · Created {new Date(workspace.created_at).toLocaleDateString()}
+                {tr("Founder:")} <strong>{workspace.owner_name || "Unknown"}</strong> ({workspace.owner_email || "Unrecorded"}) · Created {new Date(workspace.created_at).toLocaleDateString()}
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-3 py-1 text-xs font-semibold text-[#C18B58]">
+              <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] border border-[#EAE3D6] dark:border-[#242429] px-3 py-1 text-xs font-semibold text-brand-ink">
                 {workspace.plan_name} ({workspace.subscription_status})
               </span>
               <span
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  workspace.status === "ACTIVE" ? "bg-[#EAF3EC] text-[#4A7C59]" : "bg-[#FDF2F2] text-[#9A3B3B]"
+                  workspace.status === "ACTIVE" ? "bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]" : "bg-[#FDF2F2] text-[#9A3B3B]"
                 }`}
               >
-                {workspace.status}
+                {tr(workspace.status)}
               </span>
             </div>
           </div>
@@ -168,7 +170,7 @@ export default function AdminWorkspaceDetailPage() {
               <p className="mt-0.5 font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {workspace.member_count} / {workspace.member_limit} {tr("Active")}
               </p>
-              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
+              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                 {tr("Tickets:")} {workspace.support_tickets_count ?? 0} {tr("total")} ({workspace.open_support_tickets_count ?? 0} {tr("open")})
               </p>
             </div>
@@ -178,7 +180,7 @@ export default function AdminWorkspaceDetailPage() {
               <p className="mt-0.5 font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {sub?.current_period_end ? new Date(sub.current_period_end).toLocaleDateString() : tr("Free Tier")}
               </p>
-              <p className="text-[10px] text-[#736B5E] dark:text-[#A1A1AA]">
+              <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
                 {sub ? `${sub.currency} · ${sub.days_remaining} ${tr("days left")}` : tr("No paid subscription")}
               </p>
             </div>
@@ -204,7 +206,7 @@ export default function AdminWorkspaceDetailPage() {
             {tr("Platform Workspace Status Control")}
           </h3>
           <p className="text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-            {tr("Suspending a workspace enforces an immediate 403 block across Family Workspace APIs while preserving all family data.")}
+            {tr("Suspending a workspace blocks its members right away. All family data is kept.")}
           </p>
 
           <form onSubmit={handleUpdateStatus} className="mt-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
@@ -237,7 +239,7 @@ export default function AdminWorkspaceDetailPage() {
               <button
                 type="submit"
                 disabled={updatingStatus}
-                className="w-full rounded-xl bg-[#C18B58] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A97544] disabled:opacity-50"
+                className="w-full rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 {updatingStatus ? tr("Updating...") : tr("Apply Status")}
               </button>
@@ -262,8 +264,8 @@ export default function AdminWorkspaceDetailPage() {
                     <span className="font-semibold">
                       {tx.amount} {tx.currency}
                     </span>
-                    <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[11px] font-semibold text-[#C18B58]">
-                      {tx.status}
+                    <span className="rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[12px] font-semibold text-brand-ink">
+                      {tr(tx.status)}
                     </span>
                   </div>
                 </div>
@@ -282,10 +284,10 @@ export default function AdminWorkspaceDetailPage() {
               {recentAuditLogs.map((l) => (
                 <div key={l.id} className="py-3 flex items-center justify-between">
                   <div>
-                    <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{l.action}</p>
-                    <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">by {l.actor_email || "System"}</p>
+                    <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{tr(l.action)}</p>
+                    <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">by {l.actor_email || "System"}</p>
                   </div>
-                  <span className="text-[11px] text-[#A89F91]">{new Date(l.created_at).toLocaleString()}</span>
+                  <span className="text-[12px] text-faint">{new Date(l.created_at).toLocaleString()}</span>
                 </div>
               ))}
             </div>
@@ -293,7 +295,7 @@ export default function AdminWorkspaceDetailPage() {
         </div>
 
         <div className="rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4 flex items-center gap-2.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-          <Lock className="h-4 w-4 text-[#4A7C59] shrink-0" />
+          <Lock className="h-4 w-4 text-[#3F6B4C] dark:text-[#7BC894] shrink-0" />
           <span>
             Strict tenant isolation active: Private genealogy trees, stories, photos, and memories inside{" "}
             <strong>{workspace.name}</strong> are intentionally excluded from Super Admin endpoints.

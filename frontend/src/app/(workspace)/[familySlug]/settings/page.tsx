@@ -225,7 +225,7 @@ export default function WorkspaceSettingsPage() {
       <div className="max-w-4xl mx-auto space-y-8 pb-16">
         <div className="pb-4 border-b border-[#EAE3D6] dark:border-[#342B22] flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#B9AA95] font-semibold">
+            <span className="text-[11px] uppercase tracking-widest text-[#6B6B6B] dark:text-[#B9AA95] font-semibold">
               {t("nav.settings", "Settings")}
             </span>
             <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mt-1">
@@ -237,9 +237,9 @@ export default function WorkspaceSettingsPage() {
           </div>
           {familyMeta && (
             <div className="inline-flex items-center gap-2 rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] px-3.5 py-2 text-xs text-[#736B5E] dark:text-[#B9AA95]">
-              <Building2 className="h-4 w-4 text-[#C18B58]" />
+              <Building2 className="h-4 w-4 text-brand-ink" />
               <span>
-                Slug: <strong className="text-[#2B2B2B] dark:text-[#F4EDE2]">{familyMeta.slug}</strong> &bull;{" "}
+                {tr("Slug:")} <strong className="text-[#2B2B2B] dark:text-[#F4EDE2]">{familyMeta.slug}</strong> &bull;{" "}
                 {familyMeta.member_count ?? 1} {t("families.membersCount", "members")}
               </span>
             </div>
@@ -248,7 +248,7 @@ export default function WorkspaceSettingsPage() {
 
         {loading ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-[#EAE3D6] dark:border-[#342B22] bg-white dark:bg-[#1D1814] p-12 text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-[#C18B58]" />
+            <Loader2 className="h-7 w-7 animate-spin text-brand-ink" />
             <p className="mt-3 text-xs text-[#736B5E] dark:text-[#B9AA95]">{t("common.loading", "Loading...")}</p>
           </div>
         ) : loadError ? (
@@ -291,12 +291,12 @@ export default function WorkspaceSettingsPage() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Camera className="w-6 h-6 text-[#C18B58]" />
+                        <Camera className="w-6 h-6 text-brand-ink" />
                       )}
                     </div>
                     <div className="flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold transition-colors">
+                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold transition-colors">
                           {uploadingCover ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                           <span>{coverImageUrl ? tr("Change Image") : tr("Upload Family Image")}</span>
                           <input
@@ -319,7 +319,7 @@ export default function WorkspaceSettingsPage() {
                           </button>
                         )}
                       </div>
-                      <p className="text-[11px] text-[#7A7A7A] dark:text-[#B9AA95]">
+                      <p className="text-[12px] text-[#6B6B6B] dark:text-[#B9AA95]">
                         {tr("Displayed on your Family Workspaces dashboard, dashboard hero banner, and navigation sidebar.")}
                       </p>
                     </div>
@@ -372,7 +372,7 @@ export default function WorkspaceSettingsPage() {
                   <div>
                     <label className="flex items-center justify-between text-xs font-medium text-[#2B2B2B] dark:text-[#F4EDE2] mb-1">
                       <span>{tr("Country")}</span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C18B58]">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink">
                         <Lock className="w-3 h-3" />
                         {tr("Fixed")}
                       </span>
@@ -434,7 +434,7 @@ export default function WorkspaceSettingsPage() {
                     <option value="RESTRICTED">{tr("Extended Kinship Discoverable (Search & Join Requests)")}</option>
                     <option value="STRICT_PRIVATE">{tr("Strict Private (Admin Approval + Masked Minors)")}</option>
                   </select>
-                  <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA] mt-1">
+                  <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA] mt-1">
                     {tr("All Adera Family Spaces are invite-only and isolated from non-members.")}
                   </p>
                 </div>
@@ -450,13 +450,13 @@ export default function WorkspaceSettingsPage() {
                         name="approval"
                         checked={approvalMode === "ADMIN_APPROVAL"}
                         onChange={() => setApprovalMode("ADMIN_APPROVAL")}
-                        className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
+                        className="mt-0.5 text-brand-ink focus:ring-[#C18B58]"
                       />
                       <div className="ml-3 text-xs">
                         <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           {tr("Require Admin Review for Tree Changes (Recommended)")}
                         </span>
-                        <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
+                        <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
                           {tr("Changes by contributors enter a review proposal queue before merging into the main tree.")}
                         </p>
                       </div>
@@ -468,13 +468,13 @@ export default function WorkspaceSettingsPage() {
                         name="approval"
                         checked={approvalMode === "IMMEDIATE"}
                         onChange={() => setApprovalMode("IMMEDIATE")}
-                        className="mt-0.5 text-[#C18B58] focus:ring-[#C18B58]"
+                        className="mt-0.5 text-brand-ink focus:ring-[#C18B58]"
                       />
                       <div className="ml-3 text-xs">
                         <span className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                           {tr("Immediate Merge (Collaborative Mode)")}
                         </span>
-                        <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
+                        <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
                           {tr("Editors can directly update the family tree without waiting for approval.")}
                         </p>
                       </div>
@@ -488,7 +488,7 @@ export default function WorkspaceSettingsPage() {
                       type="checkbox"
                       checked={maskMinors}
                       onChange={(e) => setMaskMinors(e.target.checked)}
-                      className="h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
+                      className="h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-brand-ink focus:ring-[#C18B58]"
                     />
                     <span className="text-xs text-[#2B2B2B] dark:text-[#FAFAFA] font-medium">
                       {tr("Mask exact birth dates and location for living minors from non-admin relatives")}
@@ -500,13 +500,13 @@ export default function WorkspaceSettingsPage() {
                       type="checkbox"
                       checked={allowCrossSpaceLinking}
                       onChange={(e) => setAllowCrossSpaceLinking(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
+                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-brand-ink focus:ring-[#C18B58]"
                     />
                     <div className="text-xs">
                       <span className="text-[#2B2B2B] dark:text-[#FAFAFA] font-medium block">
                         {tr("Allow Cross-Space Person Identity Linking")}
                       </span>
-                      <span className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
+                      <span className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">
                         {tr("Permits verified cross-family identity links without sharing private stories, media, or billing.")}
                       </span>
                     </div>
@@ -517,13 +517,13 @@ export default function WorkspaceSettingsPage() {
                       type="checkbox"
                       checked={allowCrossSpaceDiscovery}
                       onChange={(e) => setAllowCrossSpaceDiscovery(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-[#C18B58] focus:ring-[#C18B58]"
+                      className="mt-0.5 h-4 w-4 rounded border-[#D5C9B8] dark:border-[#34343C] text-brand-ink focus:ring-[#C18B58]"
                     />
                     <div className="text-xs">
                       <span className="text-[#2B2B2B] dark:text-[#FAFAFA] font-medium block">
                         {tr("Allow Cross-Space Family Relationship Discovery")}
                       </span>
-                      <span className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
+                      <span className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">
                         {tr("Optional cross-space path hints only between verified linked workspaces (off by default; does not expose private records).")}
                       </span>
                     </div>
@@ -558,7 +558,7 @@ export default function WorkspaceSettingsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-6 py-2.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5 disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5 disabled:opacity-50"
                 >
                   {saving ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

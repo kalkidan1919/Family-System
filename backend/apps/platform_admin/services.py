@@ -17,6 +17,7 @@ from apps.notifications.models import Notification
 from apps.payments.models import PaymentTransaction
 from apps.platform_admin.models import PlatformNotice, PlatformSetting
 from apps.subscriptions.models import FamilySubscription, Invoice, Plan
+from apps.subscriptions.services import compute_paid_period
 
 logger = logging.getLogger(__name__)
 
@@ -257,15 +258,14 @@ def reconcile_payment_transaction(
                 or tx.subscription.status != FamilySubscription.SubscriptionStatus.ACTIVE
             ):
                 # Activate or upgrade/renew the selected plan and record the PAID invoice consistently
-                period_days = 365 if tx.plan.billing_interval == Plan.BillingInterval.ANNUAL else 30
-                period_end = now + timedelta(days=period_days)
+                period_start, period_end = compute_paid_period(tx.family, tx.plan, now)
                 sub, _ = FamilySubscription.objects.update_or_create(
                     family=tx.family,
                     defaults={
                         'plan': tx.plan,
                         'status': FamilySubscription.SubscriptionStatus.ACTIVE,
                         'currency': tx.currency or FamilySubscription.Currency.ETB,
-                        'current_period_start': now,
+                        'current_period_start': period_start,
                         'current_period_end': period_end,
                         'cancel_at_period_end': False,
                         'canceled_at': None,
@@ -282,7 +282,7 @@ def reconcile_payment_transaction(
                         currency=tx.currency or 'ETB',
                         status=Invoice.InvoiceStatus.PAID,
                         paid_at=now,
-                        billing_period_start=now,
+                        billing_period_start=period_end - tx.plan.period_length,
                         billing_period_end=period_end,
                         line_items=[
                             {

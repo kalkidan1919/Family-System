@@ -100,10 +100,10 @@ export default function CreateAlbumPage() {
 
   return (
     <div className="bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#2B2B2B] dark:text-[#FAFAFA] rounded-2xl">
-      <div className="border-b border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-6 py-4 md:px-10 rounded-t-2xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
+      <div className="rounded-2xl border shadow-sm border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-5 py-4 sm:px-7">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex items-center gap-3">
-            <Link
+            <Link aria-label={tr("Go back")}
               href={`/${slug}/albums`}
               className="rounded-lg p-1.5 text-[#736B5E] dark:text-[#A1A1AA] transition hover:bg-[#F6F1E9] dark:hover:bg-[#1C1C22] hover:text-[#2B2B2B]"
             >
@@ -121,7 +121,7 @@ export default function CreateAlbumPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-4xl px-6 py-8 md:px-10">
+      <div className="mx-auto max-w-4xl py-8">
         {error && (
           <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#9A3B3B]/30 bg-[#FDF2F2] px-4 py-3 text-xs text-[#9A3B3B]">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -131,7 +131,7 @@ export default function CreateAlbumPage() {
 
         {createdAlbumId ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-10 text-center shadow-lg">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -182,7 +182,7 @@ export default function CreateAlbumPage() {
                   <label className="block text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {tr("Include Existing Vault Memories")} ({selectedMemoryIds.length} {tr("selected")})
                   </label>
-                  <p className="text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                     {tr("Optional — you can also create an empty album first and add memories later")}
                   </p>
                 </div>
@@ -190,7 +190,7 @@ export default function CreateAlbumPage() {
 
               {loadingMemories ? (
                 <div className="mt-4 flex justify-center py-6">
-                  <Loader2 className="h-5 w-5 animate-spin text-[#C18B58]" />
+                  <Loader2 className="h-5 w-5 animate-spin text-brand-ink" />
                 </div>
               ) : vaultMemories.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-dashed border-[#D5CBB9] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-6 text-center text-xs text-[#736B5E] dark:text-[#A1A1AA]">
@@ -216,14 +216,14 @@ export default function CreateAlbumPage() {
                           {preview && mem.media_type === "IMAGE" ? (
                             <img src={resolveMediaUrl(preview)} alt={mem.title} className="h-full w-full object-cover" />
                           ) : (
-                            <ImageIcon className="h-5 w-5 text-[#C18B58]" />
+                            <ImageIcon className="h-5 w-5 text-brand-ink" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                             {mem.title}
                           </p>
-                          <p className="text-[10px] text-[#C18B58]">
+                          <p className="text-[11px] text-brand-ink">
                             {isSelected ? `✓ ${tr("Included")}` : `+ ${tr("Tap to Add")}`}
                             {isCover ? ` • ${tr("Cover")}` : ""}
                           </p>
@@ -246,7 +246,7 @@ export default function CreateAlbumPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || !title.trim()}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C18B58] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark disabled:opacity-50"
               >
                 {isSubmitting ? tr("Creating Album...") : tr("Create Album")}
               </button>

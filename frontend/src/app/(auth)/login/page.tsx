@@ -103,7 +103,7 @@ export default function LoginPage() {
     >
       {/* Brand Crest & Welcome Header */}
       <div className="text-center mb-6">
-        <Link href="/" className="group inline-flex flex-col items-center gap-2 mb-3">
+        <Link href="/" aria-label="Adera" className="group inline-flex flex-col items-center gap-2 mb-3">
           <motion.span
             whileHover={shouldReduceMotion ? undefined : { rotate: [-4, 5, -2, 0] }}
             transition={{ duration: 0.45 }}
@@ -158,7 +158,7 @@ export default function LoginPage() {
                 setTotpCode("");
                 setErrorMsg(null);
               }}
-              className="text-xs font-semibold text-[#C18B58] hover:underline"
+              className="text-xs font-semibold text-brand-ink hover:underline"
             >
               {tr("Back to password sign-in")}
             </button>
@@ -171,7 +171,7 @@ export default function LoginPage() {
                 {t("auth.emailLabel", "Email Address")}
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-[#A89F91] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail className="w-4 h-4 text-faint absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="email"
                   required
@@ -189,7 +189,7 @@ export default function LoginPage() {
                 {t("auth.passwordLabel", "Password")}
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[#A89F91] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-faint absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type={showPassword ? "text" : "password"}
                   required
@@ -218,7 +218,7 @@ export default function LoginPage() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-[#D5C9B8] text-[#C18B58] focus:ring-[#C18B58]"
+                  className="h-4 w-4 rounded border-[#D5C9B8] text-brand-ink focus:ring-[#C18B58]"
                 />
                 <label htmlFor="remember" className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
                   {tr("Remember Me")}
@@ -226,7 +226,7 @@ export default function LoginPage() {
               </div>
               <Link
                 href="/forgot-password"
-                className="text-xs font-semibold text-[#C18B58] hover:underline"
+                className="text-xs font-semibold text-brand-ink hover:underline"
               >
                 {t("auth.forgotPassword", "Forgot password?")}
               </Link>
@@ -238,7 +238,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="group w-full py-3 px-4 rounded-xl bg-[#C18B58] hover:bg-[#b07d4b] text-white font-semibold text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 flex items-center justify-center space-x-2 disabled:opacity-70 disabled:hover:translate-y-0 mt-2"
+          className="group w-full py-3 px-4 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 flex items-center justify-center space-x-2 disabled:opacity-70 disabled:hover:translate-y-0 mt-2"
         >
           {loading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -256,7 +256,7 @@ export default function LoginPage() {
             <div className="w-full border-t border-[#EAE3D6] dark:border-[#242429]" />
           </div>
           <div className="relative flex justify-center text-xs">
-            <span className="bg-white dark:bg-[#141417] px-3 text-[#7A7A7A] dark:text-[#9898A4]">
+            <span className="bg-white dark:bg-[#141417] px-3 text-[#6B6B6B] dark:text-[#9898A4]">
               {t("auth.orEmail", "or sign in with")}
             </span>
           </div>
@@ -270,7 +270,7 @@ export default function LoginPage() {
           className="w-full py-2.5 px-4 rounded-xl border border-[#D5C9B8] dark:border-[#2D2D34] bg-white dark:bg-[#1A1A1F] text-[#2B2B2B] dark:text-[#FAFAFA] text-xs font-semibold hover:bg-[#F6F1E9] dark:hover:bg-[#242429] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 flex items-center justify-center space-x-2.5 disabled:opacity-70 shadow-xs"
         >
           {googleLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+            <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
           ) : (
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -307,27 +307,27 @@ export default function LoginPage() {
                     }).toString()}`
                   : "/register"
               }
-              className="font-semibold text-[#C18B58] hover:underline"
+              className="font-semibold text-brand-ink hover:underline"
             >
               {t("auth.createAccount", "Create Account")}
             </Link>
           </p>
 
-          <p className="text-[11px] text-[#7A7A7A] dark:text-[#9898A4]">
+          <p className="text-[12px] text-[#6B6B6B] dark:text-[#9898A4]">
             {tr("By signing in, you agree to our")}{" "}
-            <Link href="/terms" className="underline hover:text-[#C18B58]">
+            <Link href="/terms" className="underline hover:text-brand-ink">
               {t("pub.terms", "Terms of Service")}
             </Link>{" "}
             {tr("and")}{" "}
-            <Link href="/privacy" className="underline hover:text-[#C18B58]">
+            <Link href="/privacy" className="underline hover:text-brand-ink">
               {t("pub.privacy", "Privacy Policy")}
             </Link>
             .
           </p>
 
-          <div className="pt-2 border-t border-[#F2ECE1] dark:border-[#242429] flex items-center justify-center gap-1.5 text-[10px] text-[#736B5E] dark:text-[#9898A4]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#4A7C59]" />
-            <span>{tr("Privately hosted & tenant isolated")}</span>
+          <div className="pt-2 border-t border-[#F2ECE1] dark:border-[#242429] flex items-center justify-center gap-1.5 text-[11px] text-[#736B5E] dark:text-[#9898A4]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#3F6B4C] dark:text-[#7BC894]" />
+            <span>{tr("Private to your family")}</span>
           </div>
         </div>
       </form>

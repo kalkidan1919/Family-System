@@ -82,7 +82,7 @@ export default function WorkspaceGroupLayout({
     return (
       <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] flex items-center justify-center p-6 text-[#2B2B2B] dark:text-[#FAFAFA]">
         <div className="max-w-md w-full rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-[#C18B58]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FAF5EE] dark:bg-[#241E17] text-brand-ink">
             <ShieldAlert className="h-6 w-6" />
           </div>
           <h1 className="mt-4 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -95,7 +95,7 @@ export default function WorkspaceGroupLayout({
           <div className="mt-6 flex flex-col gap-2.5">
             <Link
               href="/admin/dashboard"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#A97544]"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white hover:bg-brand-dark"
             >
               <span>{tr("Return to Super Admin Dashboard")}</span>
               <ArrowRight className="h-3.5 w-3.5" />

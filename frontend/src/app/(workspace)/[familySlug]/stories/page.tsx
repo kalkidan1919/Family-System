@@ -132,7 +132,7 @@ export default function FamilyStoriesPage() {
 
       <div className="flex flex-col sm:flex-row sm:items-end justify-between pb-6 border-b border-[#EAE3D6] dark:border-[#342B22] gap-4">
         <div>
-          <span className="text-[10px] uppercase tracking-widest text-[#7A7A7A] dark:text-[#B9AA95] font-semibold">
+          <span className="text-[11px] uppercase tracking-widest text-[#6B6B6B] dark:text-[#B9AA95] font-semibold">
             {tr("HERITAGE ARCHIVE")}
           </span>
           <h1 className="font-serif text-3xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] mt-0.5">
@@ -146,7 +146,7 @@ export default function FamilyStoriesPage() {
         {canCreateStory && (
           <Link
             href={`/${slug}/stories/new`}
-            className="inline-flex items-center px-4 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5 shrink-0"
+            className="inline-flex items-center px-4 py-2 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors space-x-1.5 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{tr("Record or Write Story")}</span>
@@ -162,13 +162,13 @@ export default function FamilyStoriesPage() {
       )}
 
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex border-b sm:border-none border-[#EAE3D6] dark:border-[#342B22] space-x-6 text-xs font-medium w-full sm:w-auto overflow-x-auto pb-2 sm:pb-0">
+        <div className="flex border-b sm:border-none border-[#EAE3D6] dark:border-[#342B22] space-x-6 text-xs font-medium w-full sm:w-auto kk-tabs pb-2 sm:pb-0">
           <button
             onClick={() => setActiveCategory("ALL")}
             className={`transition-colors whitespace-nowrap pb-1 ${
               activeCategory === "ALL"
                 ? "text-[#2B2B2B] dark:text-[#F4EDE2] font-bold border-b-2 border-[#C18B58]"
-                : "text-[#7A7A7A] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
+                : "text-[#6B6B6B] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
             }`}
           >
             {tr("All Stories")} ({stories.length})
@@ -178,10 +178,10 @@ export default function FamilyStoriesPage() {
             className={`transition-colors whitespace-nowrap pb-1 flex items-center space-x-1 ${
               activeCategory === "AUDIO"
                 ? "text-[#2B2B2B] dark:text-[#F4EDE2] font-bold border-b-2 border-[#C18B58]"
-                : "text-[#7A7A7A] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
+                : "text-[#6B6B6B] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
             }`}
           >
-            <Mic className="w-3 h-3 text-[#C18B58]" />
+            <Mic className="w-3 h-3 text-brand-ink" />
             <span>{tr("Voice Memos")}</span>
           </button>
           <button
@@ -189,10 +189,10 @@ export default function FamilyStoriesPage() {
             className={`transition-colors whitespace-nowrap pb-1 flex items-center space-x-1 ${
               activeCategory === "RECIPE"
                 ? "text-[#2B2B2B] dark:text-[#F4EDE2] font-bold border-b-2 border-[#C18B58]"
-                : "text-[#7A7A7A] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
+                : "text-[#6B6B6B] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
             }`}
           >
-            <Coffee className="w-3 h-3 text-[#C18B58]" />
+            <Coffee className="w-3 h-3 text-brand-ink" />
             <span>{tr("Traditions & Recipes")}</span>
           </button>
           <button
@@ -200,7 +200,7 @@ export default function FamilyStoriesPage() {
             className={`transition-colors whitespace-nowrap pb-1 ${
               activeCategory === "MIGRATION"
                 ? "text-[#2B2B2B] dark:text-[#F4EDE2] font-bold border-b-2 border-[#C18B58]"
-                : "text-[#7A7A7A] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
+                : "text-[#6B6B6B] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
             }`}
           >
             {tr("Migrations")}
@@ -210,7 +210,7 @@ export default function FamilyStoriesPage() {
             className={`transition-colors whitespace-nowrap pb-1 ${
               activeCategory === "MEMOIR"
                 ? "text-[#2B2B2B] dark:text-[#F4EDE2] font-bold border-b-2 border-[#C18B58]"
-                : "text-[#7A7A7A] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
+                : "text-[#6B6B6B] dark:text-[#B9AA95] hover:text-[#2B2B2B]"
             }`}
           >
             {tr("Biographies & Memoirs")}
@@ -218,7 +218,7 @@ export default function FamilyStoriesPage() {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#7A7A7A] dark:text-[#A1A1AA]" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#6B6B6B] dark:text-[#A1A1AA]" />
           <input
             type="text"
             value={searchQuery}
@@ -230,13 +230,13 @@ export default function FamilyStoriesPage() {
       </div>
 
       {loading ? (
-        <div className="py-16 flex items-center justify-center gap-2 text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
-          <Loader2 className="w-4 h-4 animate-spin text-[#C18B58]" />
+        <div className="py-16 flex items-center justify-center gap-2 text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
+          <Loader2 className="w-4 h-4 animate-spin text-brand-ink" />
           <span>{tr("Loading stories...")}</span>
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#D5C9B8] dark:border-[#3D3328] bg-white dark:bg-[#1D1814] p-12 text-center space-y-2">
-          <BookOpen className="w-7 h-7 text-[#C18B58] mx-auto" />
+          <BookOpen className="w-7 h-7 text-brand-ink mx-auto" />
           <p className="text-sm font-semibold text-[#2B2B2B] dark:text-[#F4EDE2]">
             {stories.length === 0
               ? tr("No family stories recorded yet.")
@@ -262,27 +262,27 @@ export default function FamilyStoriesPage() {
                       <h5 className="font-semibold text-xs text-[#2B2B2B] dark:text-[#F4EDE2]">
                         {story.storyteller}
                       </h5>
-                      <span className="text-[10px] text-[#7A7A7A] dark:text-[#B9AA95]">{story.role}</span>
+                      <span className="text-[11px] text-[#6B6B6B] dark:text-[#B9AA95]">{story.role}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5">
                     {story.status === "DRAFT" && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-bold">
+                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-bold">
                         {tr("Draft")}
                       </span>
                     )}
-                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#F6F1E9] dark:bg-[#2A231B] text-[#7A7A7A] dark:text-[#B9AA95] font-medium border border-[#EAE3D6] dark:border-[#342B22]">
+                    <span className="text-[12px] px-2.5 py-0.5 rounded-full bg-[#F6F1E9] dark:bg-[#2A231B] text-[#6B6B6B] dark:text-[#B9AA95] font-medium border border-[#EAE3D6] dark:border-[#342B22]">
                       {story.durationOrReadTime}
                     </span>
                   </div>
                 </div>
 
-                <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] group-hover:text-[#C18B58] transition-colors leading-snug">
+                <h3 className="font-serif text-xl font-bold text-[#2B2B2B] dark:text-[#F4EDE2] group-hover:text-brand-ink transition-colors leading-snug">
                   {story.title}
                 </h3>
                 {story.amharicTitle && (
-                  <p className="font-serif text-xs text-[#7A7A7A] dark:text-[#B9AA95] italic mt-0.5">
+                  <p className="font-serif text-xs text-[#6B6B6B] dark:text-[#B9AA95] italic mt-0.5">
                     {story.amharicTitle}
                   </p>
                 )}
@@ -292,10 +292,10 @@ export default function FamilyStoriesPage() {
               </div>
 
               <div className="pt-3 border-t border-[#F6F1E9] dark:border-[#2B241D] flex items-center justify-between text-xs">
-                <span className="text-[10px] text-[#7A7A7A] dark:text-[#B9AA95]">{story.date}</span>
+                <span className="text-[11px] text-[#6B6B6B] dark:text-[#B9AA95]">{story.date}</span>
                 <Link
                   href={`/${slug}/stories/${story.id}`}
-                  className="inline-flex items-center font-semibold text-[#C18B58] hover:underline space-x-1"
+                  className="inline-flex items-center font-semibold text-brand-ink hover:underline space-x-1"
                 >
                   <span>{story.hasAudio ? tr("Listen & Read") : tr("Read Story")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />

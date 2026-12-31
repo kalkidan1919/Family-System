@@ -367,7 +367,7 @@ export default function PublicGuestUploadPage() {
               aria-label={tr("Go back")}
               className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#5A5A5A] transition-colors hover:border-[#C18B58] hover:text-[#2B2B2B] dark:border-[#2D2D34] dark:bg-[#1A1A1F] dark:text-[#D4D4DC] dark:hover:text-white"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-[#C18B58]" />
+              <ArrowLeft className="h-3.5 w-3.5 text-brand-ink" />
               <span>{tr("Back")}</span>
             </button>
 
@@ -377,7 +377,7 @@ export default function PublicGuestUploadPage() {
                 {tr("Adera")}
               </span>
             </Link>
-            <span className="hidden sm:inline-flex rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[10px] font-semibold text-[#C18B58]">
+            <span className="hidden sm:inline-flex rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink">
               {t("qr.guestPortal", "Guest Portal")}
             </span>
           </div>
@@ -389,7 +389,7 @@ export default function PublicGuestUploadPage() {
         <div className="mx-auto max-w-lg px-5 py-6">
         {inspectLoading ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-12 text-center shadow-lg">
-            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#C18B58]" />
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-brand-ink" />
             <p className="mt-3 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
               {t("qr.loadingEvent", "Loading event details from Adera...")}
             </p>
@@ -408,11 +408,11 @@ export default function PublicGuestUploadPage() {
           </div>
         ) : isSubmitted ? (
           <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-8 text-center shadow-xl">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#4A7C59]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF3EC] text-[#3F6B4C] dark:text-[#7BC894]">
               <CheckCircle2 className="h-8 w-8" />
             </div>
 
-            <p className="mt-4 font-serif text-xs font-semibold text-[#C18B58] uppercase tracking-wider">
+            <p className="mt-4 font-serif text-xs font-semibold text-brand-ink uppercase tracking-wider">
               እንኳን አደረሳችሁ!
             </p>
             <h2 className="mt-1 font-serif text-2xl font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
@@ -424,7 +424,7 @@ export default function PublicGuestUploadPage() {
             </p>
 
             <div className="mt-6 rounded-2xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-4 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
-              <div className="flex items-center justify-center gap-1.5 font-semibold text-[#4A7C59]">
+              <div className="flex items-center justify-center gap-1.5 font-semibold text-[#3F6B4C] dark:text-[#7BC894]">
                 <Sparkles className="h-4 w-4" />
                 <span>
                   {eventInfo.require_moderation
@@ -432,7 +432,7 @@ export default function PublicGuestUploadPage() {
                     : "Added Directly to Event Stream & Memory Vault"}
                 </span>
               </div>
-              <p className="mt-1 text-[11px]">
+              <p className="mt-1 text-[12px]">
                 {eventInfo.require_moderation
                   ? `The host can view and approve your upload right inside the ${eventInfo.event_title} Event page.`
                   : `Your photos are now visible in the ${eventInfo.event_title} memory stream.`}
@@ -447,7 +447,7 @@ export default function PublicGuestUploadPage() {
                 setBlessingMessage("");
                 setIsSubmitted(false);
               }}
-              className="mt-6 w-full rounded-xl bg-[#C18B58] py-3 text-xs font-semibold text-white shadow-sm hover:bg-[#A97544]"
+              className="mt-6 w-full rounded-xl bg-brand py-3 text-xs font-semibold text-white shadow-sm hover:bg-brand-dark"
             >
               {t("qr.uploadMore", "Upload More Moments")}
             </button>
@@ -466,7 +466,7 @@ export default function PublicGuestUploadPage() {
                 </div>
               )}
               <div className="p-6 text-center">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#C18B58]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EE] dark:bg-[#241E17] px-3 py-1 text-[12px] font-semibold uppercase tracking-wider text-brand-ink">
                   <Camera className="h-3.5 w-3.5" />
                   <span>{eventInfo.family_name}</span>
                 </span>
@@ -474,7 +474,7 @@ export default function PublicGuestUploadPage() {
                   {eventInfo.event_title}
                 </h1>
                 {eventInfo.title_amharic && (
-                  <p className="mt-1 text-xs font-medium text-[#C18B58]">
+                  <p className="mt-1 text-xs font-medium text-brand-ink">
                     {eventInfo.title_amharic}
                   </p>
                 )}
@@ -482,7 +482,7 @@ export default function PublicGuestUploadPage() {
                 <div className="mt-3 flex flex-col items-center gap-1.5 text-xs text-[#736B5E] dark:text-[#A1A1AA]">
                   {formattedGregDate && (
                     <div className="inline-flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-[#C18B58]" />
+                      <Calendar className="h-3.5 w-3.5 text-brand-ink" />
                       <span>
                         {formattedGregDate}
                         {ethLabel ? ` · ${ethLabel}` : ""}
@@ -491,7 +491,7 @@ export default function PublicGuestUploadPage() {
                   )}
                   {(eventInfo.location || eventInfo.location_city) && (
                     <div className="inline-flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-[#C18B58]" />
+                      <MapPin className="h-3.5 w-3.5 text-brand-ink" />
                       <span>
                         {[eventInfo.location, eventInfo.location_city].filter(Boolean).join(", ")}
                       </span>
@@ -519,9 +519,9 @@ export default function PublicGuestUploadPage() {
               {/* Step 1: Two Clear Options — Camera Directly OR Upload from Gallery */}
               <div className="rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white/95 dark:bg-[#141417]/95 backdrop-blur-md p-6 shadow-lg">
                 <h2 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                  1. Capture or Choose Photos ({files.length})
+                  {tr("1. Capture or Choose Photos")} ({files.length})
                 </h2>
-                <p className="mt-1 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                <p className="mt-1 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                   Take a live photo with your camera or choose existing photos &amp; videos from your gallery.
                 </p>
 
@@ -563,13 +563,13 @@ export default function PublicGuestUploadPage() {
                     onClick={handleOpenCameraOption}
                     className="flex flex-col items-center justify-center rounded-2xl border-2 border-[#C18B58] bg-[#FAF5EE] dark:bg-[#241E17] p-5 text-center transition hover:bg-[#F3EAD9]"
                   >
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#C18B58] text-white shadow-sm">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand text-white shadow-sm">
                       <Camera className="h-5 w-5" />
                     </div>
                     <p className="mt-2.5 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {t("qr.takeCamera", "Take Photo with Camera")}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    <p className="mt-0.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {t("qr.takeCameraHint", "Open camera to snap & upload now")}
                     </p>
                   </button>
@@ -580,13 +580,13 @@ export default function PublicGuestUploadPage() {
                     onClick={() => galleryInputRef.current?.click()}
                     className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#D5C9B8] dark:border-[#34343C] bg-[#FAF8F5] dark:bg-[#1A1A1F] p-5 text-center transition hover:border-[#C18B58] hover:bg-[#FAF5EE] dark:hover:bg-[#241E17]"
                   >
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white dark:bg-[#141417] text-[#C18B58] border border-[#EAE3D6] dark:border-[#242429] shadow-sm">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white dark:bg-[#141417] text-brand-ink border border-[#EAE3D6] dark:border-[#242429] shadow-sm">
                       <Upload className="h-5 w-5" />
                     </div>
                     <p className="mt-2.5 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                       {t("qr.uploadGallery", "Upload from Gallery")}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
+                    <p className="mt-0.5 text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
                       {t("qr.uploadGalleryHint", "Pick existing photos, videos, or audio")}
                     </p>
                   </button>
@@ -607,13 +607,13 @@ export default function PublicGuestUploadPage() {
                               className="h-full w-full object-cover"
                             />
                           ) : file.kind === "VIDEO" ? (
-                            <Film className="h-7 w-7 text-[#C18B58]" />
+                            <Film className="h-7 w-7 text-brand-ink" />
                           ) : file.kind === "AUDIO" ? (
-                            <Volume2 className="h-7 w-7 text-[#C18B58]" />
+                            <Volume2 className="h-7 w-7 text-brand-ink" />
                           ) : (
-                            <FileText className="h-7 w-7 text-[#C18B58]" />
+                            <FileText className="h-7 w-7 text-brand-ink" />
                           )}
-                          <button
+                          <button aria-label={tr("Remove")}
                             type="button"
                             onClick={() => handleRemoveFile(file.id)}
                             className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1 text-white hover:bg-black"
@@ -622,10 +622,10 @@ export default function PublicGuestUploadPage() {
                           </button>
                         </div>
                         <div className="p-2">
-                          <p className="truncate text-[10px] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
+                          <p className="truncate text-[11px] font-medium text-[#2B2B2B] dark:text-[#FAFAFA]">
                             {file.name}
                           </p>
-                          <p className="text-[9px] text-[#736B5E] dark:text-[#A1A1AA]">{file.sizeLabel}</p>
+                          <p className="text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">{file.sizeLabel}</p>
                         </div>
                       </div>
                     ))}
@@ -671,7 +671,7 @@ export default function PublicGuestUploadPage() {
 
                 <div>
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
-                    <MessageSquare className="h-3.5 w-3.5 text-[#C18B58]" />
+                    <MessageSquare className="h-3.5 w-3.5 text-brand-ink" />
                     <span>{tr("Blessing or Memory Caption (Optional)")}</span>
                   </label>
                   <textarea
@@ -687,12 +687,12 @@ export default function PublicGuestUploadPage() {
               <button
                 type="submit"
                 disabled={isUploading || !uploaderName.trim() || files.length === 0}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#C18B58] py-4 text-sm font-semibold text-white shadow-md hover:bg-[#A97544] disabled:opacity-50 transition"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-4 text-sm font-semibold text-white shadow-md hover:bg-brand-dark disabled:opacity-50 transition"
               >
                 {isUploading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Uploading to {eventInfo.event_title}...</span>
+                    <span>{tr("Uploading to")} {eventInfo.event_title}...</span>
                   </>
                 ) : (
                   <>
@@ -705,8 +705,8 @@ export default function PublicGuestUploadPage() {
               </button>
 
               {eventInfo.require_moderation && (
-                <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#736B5E] dark:text-[#A1A1AA]">
-                  <ImageIcon className="h-3.5 w-3.5 text-[#C18B58]" />
+                <p className="flex items-center justify-center gap-1.5 text-center text-[12px] text-[#736B5E] dark:text-[#A1A1AA]">
+                  <ImageIcon className="h-3.5 w-3.5 text-brand-ink" />
                   <span>
                     Submissions appear in the host&apos;s Event review section before public display.
                   </span>
@@ -724,12 +724,12 @@ export default function PublicGuestUploadPage() {
           <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#EAE3D6] dark:border-[#242429] px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <Camera className="h-4 w-4 text-[#C18B58]" />
+                <Camera className="h-4 w-4 text-brand-ink" />
                 <span className="font-serif text-sm font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                   {t("qr.takeCamera", "Take Photo with Camera")}
                 </span>
               </div>
-              <button
+              <button aria-label={tr("Close")}
                 type="button"
                 onClick={handleCloseCameraModal}
                 className="rounded-lg p-1 text-[#736B5E] dark:text-[#A1A1AA] hover:bg-[#FAF8F5] dark:hover:bg-[#1C1C22]"
@@ -741,7 +741,7 @@ export default function PublicGuestUploadPage() {
             <div className="relative bg-black aspect-[4/3] flex items-center justify-center">
               {cameraStarting && (
                 <div className="text-center text-white text-xs space-y-2">
-                  <Loader2 className="h-7 w-7 animate-spin mx-auto text-[#C18B58]" />
+                  <Loader2 className="h-7 w-7 animate-spin mx-auto text-brand-ink" />
                   <p>{tr("Starting camera...")}</p>
                 </div>
               )}
@@ -767,7 +767,7 @@ export default function PublicGuestUploadPage() {
                 onClick={handleFlipCamera}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-white dark:bg-[#141417] px-3 py-2 text-xs font-semibold text-[#2B2B2B] dark:text-[#FAFAFA] hover:border-[#C18B58]"
               >
-                <RefreshCw className="h-3.5 w-3.5 text-[#C18B58]" />
+                <RefreshCw className="h-3.5 w-3.5 text-brand-ink" />
                 <span>{t("qr.switchCamera", "Flip Camera")}</span>
               </button>
 
@@ -787,7 +787,7 @@ export default function PublicGuestUploadPage() {
                   type="button"
                   onClick={handleCaptureSnapshot}
                   disabled={cameraStarting}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C18B58] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#A97544] disabled:opacity-50"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-dark disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
                   <span>{t("qr.capturePhoto", "Capture Photo")}</span>

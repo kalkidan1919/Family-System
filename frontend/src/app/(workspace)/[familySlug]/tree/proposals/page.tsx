@@ -255,7 +255,7 @@ export default function TreeProposalsPage() {
           type: p.change_type,
           personName: formatted.personName,
           proposedById: p.proposed_by_id || "",
-          proposedBy: p.proposed_by_name ? `${p.proposed_by_name} (${p.proposed_by_email})` : p.proposed_by_email,
+          proposedBy: [p.proposed_by_name, p.proposed_by_email && (p.proposed_by_name ? `(${p.proposed_by_email})` : p.proposed_by_email)].filter(Boolean).join(" "),
           relationshipSummary: formatted.summary,
           details: formatted.details,
           relationships: formatted.relationships,
@@ -516,7 +516,7 @@ export default function TreeProposalsPage() {
       {pendingLinks.length > 0 && (
         <div className="bg-[#FAF5EE] dark:bg-[#241E17] rounded-xl p-5 border border-[#EAE3D6] dark:border-[#242429] space-y-3">
           <div className="flex items-center space-x-2 text-xs font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
-            <UserCheck className="w-4 h-4 text-[#C18B58]" />
+            <UserCheck className="w-4 h-4 text-brand-ink" />
             <span>{tr("Pending Account-to-Profile Link Requests")} ({pendingLinks.length})</span>
           </div>
           <div className="space-y-2.5">
@@ -528,7 +528,7 @@ export default function TreeProposalsPage() {
                 <div>
                   <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">
                     {lnk.user_name} ({lnk.user_email}) {tr("requested link to tree profile")}{" "}
-                    <span className="text-[#C18B58]">{lnk.person_name}</span>
+                    <span className="text-brand-ink">{lnk.person_name}</span>
                   </p>
                 </div>
                 {canVerifyLinks && (
@@ -545,7 +545,7 @@ export default function TreeProposalsPage() {
                       type="button"
                       disabled={busyId === lnk.id}
                       onClick={() => handleLinkAction(lnk.id, "approve")}
-                      className="px-3.5 py-1.5 rounded bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+                      className="px-3.5 py-1.5 rounded bg-brand hover:bg-brand-dark text-white text-xs font-semibold"
                     >
                       {tr("Verify Link")}
                     </button>
@@ -558,13 +558,13 @@ export default function TreeProposalsPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-[#EAE3D6] dark:border-[#242429] space-x-8 text-xs font-medium">
+      <div className="flex kk-tabs border-b border-[#EAE3D6] dark:border-[#242429] gap-6 sm:gap-8 text-xs font-medium">
         <button
           onClick={() => setActiveTab("pending")}
           className={`pb-3 transition-colors relative ${
             activeTab === "pending"
               ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+              : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           }`}
         >
           {tr("Pending Review")} ({pendingList.length})
@@ -574,7 +574,7 @@ export default function TreeProposalsPage() {
           className={`pb-3 transition-colors relative ${
             activeTab === "history"
               ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+              : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           }`}
         >
           {tr("Audit History & Merged")} ({historyList.length})
@@ -584,16 +584,16 @@ export default function TreeProposalsPage() {
           className={`pb-3 transition-colors relative ${
             activeTab === "cross_space"
               ? "text-[#2B2B2B] dark:text-[#FAFAFA] font-bold after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#C18B58]"
-              : "text-[#7A7A7A] hover:text-[#2B2B2B]"
+              : "text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B]"
           }`}
         >
-          Cross-Space Identity Links ({crossSpaceLinks.length})
+          {tr("Cross-Space Identity Links")} ({crossSpaceLinks.length})
         </button>
       </div>
 
       {loading ? (
         <div className="bg-white dark:bg-[#141417] rounded-xl p-12 border border-[#EAE3D6] dark:border-[#242429] flex flex-col items-center justify-center text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
-          <Loader2 className="w-6 h-6 animate-spin text-[#C18B58] mb-2" />
+          <Loader2 className="w-6 h-6 animate-spin text-brand-ink mb-2" />
           <span>{tr("Loading proposals...")}</span>
         </div>
       ) : activeTab === "pending" ? (
@@ -613,7 +613,7 @@ export default function TreeProposalsPage() {
                         ? "Sibling Claim (Parents Unrecorded)"
                         : "Extended Relative Claim"}
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">
                       {cl.status}
                     </span>
                   </div>
@@ -621,8 +621,8 @@ export default function TreeProposalsPage() {
                     {cl.person_a_name} &harr; {cl.person_b_name}
                   </p>
                   {cl.explanation && <p className="text-[#5A5A5A] dark:text-[#A1A1AA]">{cl.explanation}</p>}
-                  <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">
-                    Submitted by {cl.proposed_by_name} ({cl.proposed_by_email})
+                  <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">
+                    {tr("Submitted by")} {cl.proposed_by_name || cl.proposed_by_email}{cl.proposed_by_name && cl.proposed_by_email ? ` (${cl.proposed_by_email})` : ""}
                   </p>
                   {canApprove && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -651,15 +651,15 @@ export default function TreeProposalsPage() {
                             onClick={() => handleClaimAction(cl.id, "approve", "ADD_NON_BIO")}
                             className="px-3 py-1 rounded border border-[#2E6F64] text-[#2E6F64] font-semibold hover:bg-[#EBF5F2]"
                           >
-                            Keep Existing + Add as Adoptive
+                            {tr("Keep Existing + Add as Adoptive")}
                           </button>
                           <button
                             type="button"
                             disabled={busyId === cl.id}
                             onClick={() => handleClaimAction(cl.id, "approve", "REPLACE_EXISTING")}
-                            className="px-3 py-1 rounded bg-[#C18B58] text-white font-semibold hover:bg-[#b07d4b]"
+                            className="px-3 py-1 rounded bg-brand text-white font-semibold hover:bg-brand-dark"
                           >
-                            Replace Conflicting Parent
+                            {tr("Replace Conflicting Parent")}
                           </button>
                         </>
                       ) : (
@@ -667,9 +667,9 @@ export default function TreeProposalsPage() {
                           type="button"
                           disabled={busyId === cl.id}
                           onClick={() => handleClaimAction(cl.id, "approve")}
-                          className="px-3 py-1 rounded bg-[#C18B58] text-white font-semibold hover:bg-[#b07d4b]"
+                          className="px-3 py-1 rounded bg-brand text-white font-semibold hover:bg-brand-dark"
                         >
-                          Accept Claim
+                          {tr("Accept Claim")}
                         </button>
                       )}
                     </div>
@@ -680,8 +680,8 @@ export default function TreeProposalsPage() {
           )}
 
           {pendingList.length === 0 && activeClaimsList.length === 0 ? (
-            <div className="bg-white dark:bg-[#141417] rounded-xl p-12 text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA] border border-[#EAE3D6] dark:border-[#242429]">
-              No pending tree change proposals awaiting review.
+            <div className="bg-white dark:bg-[#141417] rounded-xl p-12 text-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA] border border-[#EAE3D6] dark:border-[#242429]">
+              {tr("No pending tree change proposals awaiting review.")}
             </div>
           ) : (
             pendingList.map((prop) => (
@@ -691,12 +691,12 @@ export default function TreeProposalsPage() {
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-start space-x-3.5">
-                    <div className="w-10 h-10 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#C18B58] flex items-center justify-center font-bold shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-[#F6F1E9] dark:bg-[#0B0B0D] text-brand-ink flex items-center justify-center font-bold shrink-0">
                       <GitFork className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="flex items-center space-x-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#C18B58]">
+                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F6F1E9] dark:bg-[#0B0B0D] text-brand-ink">
                           {prop.type === "ADD_PERSON"
                             ? "New Relative"
                             : prop.type === "ADD_RELATIONSHIP"
@@ -707,13 +707,13 @@ export default function TreeProposalsPage() {
                             ? "Remove Relationship"
                             : "Profile Edit"}
                         </span>
-                        <span className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">{prop.timestamp}</span>
+                        <span className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">{prop.timestamp}</span>
                       </div>
                       <h3 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA] mt-1">
                         {prop.personName}
                       </h3>
                       <p className="text-xs font-medium text-[#5A5A5A] dark:text-[#A1A1AA]">
-                        Proposed by {prop.proposedBy}
+                        {tr("Proposed by")} {prop.proposedBy}
                       </p>
                     </div>
                   </div>
@@ -861,7 +861,7 @@ export default function TreeProposalsPage() {
                         type="button"
                         disabled={busyId === prop.id}
                         onClick={() => handleProposalAction(prop.id, "reject")}
-                        className="px-4 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-medium text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-red-600 transition-colors flex items-center space-x-1"
+                        className="px-4 py-2 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-medium text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-red-600 transition-colors flex items-center space-x-1"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>{tr("Reject")}</span>
@@ -870,7 +870,7 @@ export default function TreeProposalsPage() {
                         type="button"
                         disabled={busyId === prop.id}
                         onClick={() => handleProposalAction(prop.id, "approve")}
-                        className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5"
+                        className="px-5 py-2 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors flex items-center space-x-1.5"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>
@@ -889,14 +889,14 @@ export default function TreeProposalsPage() {
       ) : activeTab === "history" ? (
         <div className="bg-white dark:bg-[#141417] rounded-xl border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] overflow-hidden">
           {historyList.length === 0 ? (
-            <p className="p-8 text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+            <p className="p-8 text-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
               {tr("No reviewed proposals recorded yet.")}
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#F6F1E9]/60 text-[11px] uppercase tracking-wider text-[#7A7A7A] dark:text-[#A1A1AA]">
+                  <tr className="border-b border-[#EAE3D6] dark:border-[#242429] bg-[#F6F1E9]/60 text-[12px] uppercase tracking-wider text-[#6B6B6B] dark:text-[#A1A1AA]">
                     <th className="py-3 px-6 font-semibold">{tr("Change")}</th>
                     <th className="py-3 px-4 font-semibold">{tr("Proposed By")}</th>
                     <th className="py-3 px-4 font-semibold">{tr("Date")}</th>
@@ -908,18 +908,18 @@ export default function TreeProposalsPage() {
                     <tr key={item.id} className="hover:bg-[#F6F1E9]/20">
                       <td className="py-3 px-6">
                         <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{item.personName}</p>
-                        <p className="text-[11px] text-[#7A7A7A] dark:text-[#A1A1AA]">{item.relationshipSummary}</p>
+                        <p className="text-[12px] text-[#6B6B6B] dark:text-[#A1A1AA]">{item.relationshipSummary}</p>
                         {item.reviewNotes && (
-                          <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] italic mt-0.5">
+                          <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] italic mt-0.5">
                             {tr("Note:")} {item.reviewNotes}
                           </p>
                         )}
                       </td>
                       <td className="py-3 px-4 text-[#5A5A5A] dark:text-[#A1A1AA]">{item.proposedBy}</td>
-                      <td className="py-3 px-4 text-[#7A7A7A] dark:text-[#A1A1AA]">{item.timestamp}</td>
+                      <td className="py-3 px-4 text-[#6B6B6B] dark:text-[#A1A1AA]">{item.timestamp}</td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
+                          className={`inline-flex items-center text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${
                             item.status === "APPROVED"
                               ? "bg-emerald-100 text-emerald-800"
                               : "bg-red-100 text-red-800"
@@ -940,7 +940,7 @@ export default function TreeProposalsPage() {
           {/* Request Cross-Space Identity Connection */}
           <div className="bg-white dark:bg-[#141417] rounded-xl p-6 border border-[#EAE3D6] dark:border-[#242429] shadow-[0_2px_8px_rgba(0,0,0,0.02)] space-y-4">
             <div className="flex items-center space-x-2 pb-2 border-b border-[#F6F1E9] dark:border-[#242429]">
-              <Link2 className="w-4 h-4 text-[#C18B58]" />
+              <Link2 className="w-4 h-4 text-brand-ink" />
               <h2 className="font-serif text-lg font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                 {tr("Request Cross-Space Person Identity Connection")}
               </h2>
@@ -950,7 +950,7 @@ export default function TreeProposalsPage() {
             </p>
 
             {myFamilies.length < 2 ? (
-              <p className="text-xs text-[#7A7A7A] dark:text-[#A1A1AA]">
+              <p className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA]">
                 {tr("You currently belong to only one Family Space. Join or create another Family Space to link shared person identities across spaces.")}
               </p>
             ) : (
@@ -1018,7 +1018,7 @@ export default function TreeProposalsPage() {
 
                 <div>
                   <label className="block font-medium text-[#2B2B2B] dark:text-[#FAFAFA] mb-1">
-                    Verification Context / Family Note
+                    {tr("Verification Context / Family Note")}
                   </label>
                   <input
                     type="text"
@@ -1033,7 +1033,7 @@ export default function TreeProposalsPage() {
                   <button
                     type="submit"
                     disabled={csSubmitting || !personAId || !personBId}
-                    className="px-5 py-2 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold disabled:opacity-50"
+                    className="px-5 py-2 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold disabled:opacity-50"
                   >
                     {csSubmitting ? "Submitting Request..." : "Request Cross-Space Connection"}
                   </button>
@@ -1045,8 +1045,8 @@ export default function TreeProposalsPage() {
           {/* Existing & Pending Cross-Space Identity Links for Current Space */}
           <div className="space-y-4">
             {crossSpaceLinks.length === 0 ? (
-              <div className="bg-white dark:bg-[#141417] rounded-xl p-10 text-center text-xs text-[#7A7A7A] dark:text-[#A1A1AA] border border-[#EAE3D6] dark:border-[#242429]">
-                No cross-space identity link requests recorded for this Family Space yet.
+              <div className="bg-white dark:bg-[#141417] rounded-xl p-10 text-center text-xs text-[#6B6B6B] dark:text-[#A1A1AA] border border-[#EAE3D6] dark:border-[#242429]">
+                {tr("No cross-space identity link requests recorded for this Family Space yet.")}
               </div>
             ) : (
               crossSpaceLinks.map((lnk) => (
@@ -1059,12 +1059,12 @@ export default function TreeProposalsPage() {
                       <h3 className="font-serif text-base font-bold text-[#2B2B2B] dark:text-[#FAFAFA]">
                         {lnk.person_a.full_name} ({lnk.family_a.name}) &harr; {lnk.person_b.full_name} ({lnk.family_b.name})
                       </h3>
-                      <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA]">
-                        Requested by {lnk.requested_by_name} · {new Date(lnk.created_at).toLocaleDateString()}
+                      <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA]">
+                        {tr("Requested by")} {lnk.requested_by_name} · {new Date(lnk.created_at).toLocaleDateString()}
                       </p>
                     </div>
                     <span
-                      className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full w-fit ${
+                      className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full w-fit ${
                         lnk.status === "APPROVED"
                           ? "bg-emerald-100 text-emerald-800"
                           : lnk.status === "REJECTED" || lnk.status === "REVOKED"
@@ -1080,7 +1080,7 @@ export default function TreeProposalsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3 rounded-lg bg-[#F6F1E9]/50 border border-[#EAE3D6] dark:border-[#242429]">
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{lnk.family_a.name}</p>
-                      <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
+                      <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
                         {lnk.approved_a
                           ? `Approved by ${lnk.approved_by_a_name || "Manager"}`
                           : "Awaiting Manager Approval"}
@@ -1088,7 +1088,7 @@ export default function TreeProposalsPage() {
                     </div>
                     <div className="p-3 rounded-lg bg-[#F6F1E9]/50 border border-[#EAE3D6] dark:border-[#242429]">
                       <p className="font-semibold text-[#2B2B2B] dark:text-[#FAFAFA]">{lnk.family_b.name}</p>
-                      <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
+                      <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] mt-0.5">
                         {lnk.approved_b
                           ? `Approved by ${lnk.approved_by_b_name || "Manager"}`
                           : "Awaiting Manager Approval"}
@@ -1097,8 +1097,8 @@ export default function TreeProposalsPage() {
                   </div>
 
                   {lnk.verification_note && (
-                    <p className="text-[11px] text-[#5A5A5A] dark:text-[#A1A1AA] italic">
-                      Note: {lnk.verification_note}
+                    <p className="text-[12px] text-[#5A5A5A] dark:text-[#A1A1AA] italic">
+                      {tr("Note:")} {lnk.verification_note}
                     </p>
                   )}
 
@@ -1109,9 +1109,9 @@ export default function TreeProposalsPage() {
                           type="button"
                           disabled={busyId === lnk.id}
                           onClick={() => handleCrossSpaceAction(lnk.id, "reject")}
-                          className="px-3.5 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-medium text-[#7A7A7A] dark:text-[#A1A1AA] hover:text-red-600"
+                          className="px-3.5 py-1.5 rounded-md border border-[#D5C9B8] dark:border-[#34343C] text-xs font-medium text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-red-600"
                         >
-                          Reject
+                          {tr("Reject")}
                         </button>
                       )}
                       {lnk.can_caller_approve && (
@@ -1119,7 +1119,7 @@ export default function TreeProposalsPage() {
                           type="button"
                           disabled={busyId === lnk.id}
                           onClick={() => handleCrossSpaceAction(lnk.id, "approve")}
-                          className="px-4 py-1.5 rounded-md bg-[#C18B58] hover:bg-[#b07d4b] text-white text-xs font-semibold"
+                          className="px-4 py-1.5 rounded-md bg-brand hover:bg-brand-dark text-white text-xs font-semibold"
                         >
                           Approve This Space&apos;s Side
                         </button>
@@ -1131,7 +1131,7 @@ export default function TreeProposalsPage() {
                           onClick={() => handleCrossSpaceAction(lnk.id, "revoke")}
                           className="px-3.5 py-1.5 rounded-md border border-red-200 text-xs font-medium text-red-700 hover:bg-red-50"
                         >
-                          Revoke Connection
+                          {tr("Revoke Connection")}
                         </button>
                       )}
                     </div>
