@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Globe, ImagePlus, Lock, Search, Trash2, Users, X } from "lucide-react";
 import { FamilyRosterItem, getInitials } from "./types";
+import { PhotoCropAdjusterModal } from "./PhotoCropAdjusterModal";
 
 interface CreateGroupWizardModalProps {
   open: boolean;
@@ -37,6 +38,7 @@ export function CreateGroupWizardModal({
   const [memberSearch, setMemberSearch] = useState("");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string>("");
+  const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -206,7 +208,7 @@ export function CreateGroupWizardModal({
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0] || null;
-                    handleSelectImage(f);
+                    if (f) setCropCandidateFile(f);
                     e.target.value = "";
                   }}
                 />
@@ -470,6 +472,18 @@ export function CreateGroupWizardModal({
           )}
         </div>
       </div>
+
+      <PhotoCropAdjusterModal
+        file={cropCandidateFile}
+        title={tr("Adjust group photo")}
+        confirmLabel={tr("Use Photo")}
+        onCancel={() => setCropCandidateFile(null)}
+        onConfirm={(cropped) => {
+          handleSelectImage(cropped);
+          setCropCandidateFile(null);
+        }}
+        tr={tr}
+      />
     </div>
   );
 }

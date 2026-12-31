@@ -1,14 +1,16 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   Archive,
   BellOff,
+  CheckCircle2,
   Crown,
   FileText,
   Globe,
   Image as ImageIcon,
   ImagePlus,
+  Loader2,
   Lock,
   Mic,
   Pin,
@@ -17,6 +19,7 @@ import {
   Trash2,
   UserMinus,
   UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { resolveMediaUrl } from "@/services/api";
@@ -29,6 +32,7 @@ import {
   formatClock,
   getInitials,
 } from "./types";
+import { PhotoCropAdjusterModal } from "./PhotoCropAdjusterModal";
 
 interface GroupInfoDrawerProps {
   open: boolean;
@@ -52,11 +56,11 @@ interface GroupInfoDrawerProps {
   setEditGroupDesc: (v: string) => void;
   editGroupVisibility: "PUBLIC" | "PRIVATE";
   setEditGroupVisibility: (v: "PUBLIC" | "PRIVATE") => void;
-  editAvatarFile: File | null;
-  setEditAvatarFile: (f: File | null) => void;
-  editRemoveAvatar: boolean;
-  setEditRemoveAvatar: (v: boolean) => void;
+  uploadingAvatar: boolean;
+  avatarNotice: string | null;
   savingGroup: boolean;
+  onUploadAvatar: (file: File) => Promise<void>;
+  onRemoveAvatar: () => Promise<void>;
   onAddMember: (userId: string) => void;
   onToggleMemberRole: (member: ChatMember) => void;
   onRemoveMember: (member: ChatMember) => void;
@@ -89,11 +93,11 @@ export function GroupInfoDrawer({
   setEditGroupDesc,
   editGroupVisibility,
   setEditGroupVisibility,
-  editAvatarFile,
-  setEditAvatarFile,
-  editRemoveAvatar,
-  setEditRemoveAvatar,
+  uploadingAvatar,
+  avatarNotice,
   savingGroup,
+  onUploadAvatar,
+  onRemoveAvatar,
   onAddMember,
   onToggleMemberRole,
   onRemoveMember,
@@ -104,6 +108,7 @@ export function GroupInfoDrawer({
   tr,
 }: GroupInfoDrawerProps) {
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [cropCandidateFile, setCropCandidateFile] = useState<File | null>(null);
   if (!open) return null;
 
   const isDirect = Boolean(activeGroup.is_direct);
@@ -394,7 +399,7 @@ export function GroupInfoDrawer({
           {effectiveTab === "SETTINGS" && canAdminActiveGroup && !isDirect && (
             <form onSubmit={onSaveGroupDetails} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold mb-1">{tr("Group Photo")}</label>
+                <label className="block font-semibold mb-1.5">{tr("Group Photo")}</label>
                 <input
                   ref={avatarInputRef}
                   type="file"
@@ -402,45 +407,63 @@ export function GroupInfoDrawer({
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0] || null;
-                    if (f) {
-                      setEditAvatarFile(f);
-                      setEditRemoveAvatar(false);
-                    }
+                    if (f) setCropCandidateFile(f);
                     e.target.value = "";
                   }}
                 />
-                <div className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1E1E24]">
-                  <span className="truncate flex-1 text-[#736B5E] dark:text-[#A1A1AA]">
-                    {editAvatarFile
-                      ? editAvatarFile.name
-                      : editRemoveAvatar
-                      ? tr("Photo will be removed")
-                      : activeGroup.avatar_url
-                      ? tr("Current group photo active")
-                      : tr("No custom photo")}
-                  </span>
+                <div className="flex items-center gap-3 p-3 rounded-xl border border-[#EAE3D6] dark:border-[#242429] bg-[#FAF8F5] dark:bg-[#1E1E24]">
+                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-[#EFE4D4] dark:bg-[#2A2016] border border-[#DDD0BE] dark:border-[#493727] flex items-center justify-center shrink-0">
+                    {activeGroup.avatar_url ? (
+                      <img
+                        src={resolveMediaUrl(activeGroup.avatar_url)}
+                        alt={activeGroup.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Users className="w-5 h-5 text-[#8E5B2D] dark:text-[#E5B88B]" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-[#181716] dark:text-[#FAFAFA] truncate">
+                      {activeGroup.avatar_url ? tr("Current group photo") : tr("No custom photo")}
+                    </p>
+                    <p className="text-[11px] text-[#736B5E] dark:text-[#9898A4] mt-0.5">
+                      {tr("Upload and adjust framing right away.")}
+                    </p>
+                  </div>
                   <button
                     type="button"
+                    disabled={uploadingAvatar}
                     onClick={() => avatarInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D8CBB8] dark:border-[#34343C] bg-white dark:bg-[#16161B] font-semibold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#C18B58] bg-white dark:bg-[#16161B] font-semibold text-[#181716] dark:text-[#FAFAFA] hover:bg-[#FAF5EE] dark:hover:bg-[#221D16] disabled:opacity-50 shrink-0"
                   >
-                    <ImagePlus className="w-3.5 h-3.5 text-[#C18B58]" />
-                    {tr("Upload")}
+                    {uploadingAvatar ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C18B58]" />
+                    ) : (
+                      <ImagePlus className="w-3.5 h-3.5 text-[#C18B58]" />
+                    )}
+                    <span>{activeGroup.avatar_url ? tr("Change") : tr("Upload")}</span>
                   </button>
-                  {(activeGroup.avatar_url || editAvatarFile) && !editRemoveAvatar && (
+                  {activeGroup.avatar_url && (
                     <button
                       type="button"
+                      disabled={uploadingAvatar}
                       onClick={() => {
-                        setEditAvatarFile(null);
-                        setEditRemoveAvatar(true);
+                        void onRemoveAvatar();
                       }}
-                      className="p-1.5 text-red-500"
+                      className="p-1.5 rounded-lg border border-[#EAE3D6] dark:border-[#2C2C34] text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
                       aria-label={tr("Remove photo")}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
+                {avatarNotice && (
+                  <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{avatarNotice}</span>
+                  </p>
+                )}
               </div>
 
               <div>
@@ -521,6 +544,19 @@ export function GroupInfoDrawer({
           )}
         </div>
       </div>
+
+      <PhotoCropAdjusterModal
+        file={cropCandidateFile}
+        title={tr("Adjust group photo")}
+        confirmLabel={tr("Upload Photo")}
+        busy={uploadingAvatar}
+        onCancel={() => setCropCandidateFile(null)}
+        onConfirm={async (croppedFile) => {
+          await onUploadAvatar(croppedFile);
+          setCropCandidateFile(null);
+        }}
+        tr={tr}
+      />
     </div>
   );
 }
