@@ -278,13 +278,26 @@ class FamilyMessagingTests(APITestCase):
             format='multipart',
         )
         self.assertEqual(grp_res.status_code, status.HTTP_201_CREATED)
-        self.assertIn('?sig=', grp_res.data['data']['avatar_url'])
+        first_avatar_url = grp_res.data['data']['avatar_url']
+        self.assertIn('sig=', first_avatar_url)
+        self.assertIn('?v=', first_avatar_url)
         new_grp_id = grp_res.data['data']['id']
 
         av_res = self.client.get(
             f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{new_grp_id}/media/avatar/'
         )
         self.assertEqual(av_res.status_code, status.HTTP_200_OK)
+
+        # Replacing avatar via PATCH returns a fresh cache-busted signed URL
+        avatar_file_2 = SimpleUploadedFile('circle2.png', png_bytes, content_type='image/png')
+        patch_av = self.client.patch(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{new_grp_id}/',
+            {'avatar': avatar_file_2},
+            format='multipart',
+        )
+        self.assertEqual(patch_av.status_code, status.HTTP_200_OK)
+        self.assertIn('sig=', patch_av.data['data']['avatar_url'])
+        self.assertNotEqual(patch_av.data['data']['avatar_url'], first_avatar_url)
 
         # Mark all read returns 200
         mark_res = self.client.post(

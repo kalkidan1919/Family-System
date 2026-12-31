@@ -208,7 +208,7 @@ class FamilyChatGroupSerializer(serializers.ModelSerializer):
             return (other or {}).get('avatar_url') or ''
         if obj.avatar_media_id:
             family = self.context.get('family') or obj.family
-            raw = f"/api/v1/families/by-slug/{family.slug}/chat/groups/{obj.id}/media/avatar/"
+            raw = f"/api/v1/families/by-slug/{family.slug}/chat/groups/{obj.id}/media/avatar/?v={str(obj.avatar_media_id)[:8]}"
             return sign_media_url(raw)
         return ''
 
