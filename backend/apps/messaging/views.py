@@ -115,6 +115,7 @@ class ChatGroupListCreateView(APIView):
                 'groups': serializer.data,
                 'can_create_group': can_create_group,
                 'family_roster': _build_family_roster_payload(family),
+                'current_user_id': str(request.user.id),
             }
         )
 
@@ -512,7 +513,7 @@ class ChatMessageListCreateView(APIView):
             )
 
         text = str(request.data.get('text') or '').strip()
-        file_obj = request.FILES.get('file')
+        file_obj = request.FILES.get('file') or request.FILES.get('attachment')
         if not text and not file_obj:
             return Response(
                 {"success": False, "error": {"code": "VALIDATION_ERROR", "message": "Write a message or attach a file to send."}},

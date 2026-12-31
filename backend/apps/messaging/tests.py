@@ -188,3 +188,35 @@ class FamilyMessagingTests(APITestCase):
         )
         self.assertEqual(pin_res.status_code, status.HTTP_200_OK)
         self.assertTrue(pin_res.data['data']['is_pinned'])
+
+    def test_frontend_attachment_key_current_user_id_and_edit_delete_flow(self):
+        self.client.force_authenticate(user=self.owner)
+        groups_res = self.client.get(f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/')
+        self.assertEqual(groups_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(groups_res.data['data']['current_user_id'], str(self.owner.id))
+        group_id = groups_res.data['data']['groups'][0]['id']
+
+        png_bytes = b'\x89PNG\r\n\x1a\n' + b'\x00' * 64
+        upload = SimpleUploadedFile('voice-or-img.png', png_bytes, content_type='image/png')
+        send_res = self.client.post(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{group_id}/messages/',
+            {'text': 'Uploaded via attachment key', 'attachment': upload},
+            format='multipart',
+        )
+        self.assertEqual(send_res.status_code, status.HTTP_201_CREATED)
+        msg_id = send_res.data['data']['id']
+        self.assertEqual(send_res.data['data']['attachment_type'], 'IMAGE')
+
+        edit_res = self.client.patch(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{group_id}/messages/{msg_id}/',
+            {'text': 'Edited chat message'},
+            format='json',
+        )
+        self.assertEqual(edit_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(edit_res.data['data']['text'], 'Edited chat message')
+        self.assertIsNotNone(edit_res.data['data']['edited_at'])
+
+        del_res = self.client.delete(
+            f'/api/v1/families/by-slug/{self.family.slug}/chat/groups/{group_id}/messages/{msg_id}/'
+        )
+        self.assertEqual(del_res.status_code, status.HTTP_200_OK)
