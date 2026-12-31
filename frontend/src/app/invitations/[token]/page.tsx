@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   Sparkles,
@@ -20,6 +20,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { clearPendingAuthNext, savePendingAuthNext } from "@/services/authRedirect";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { gregorianToEthiopian } from "@/lib/ethiopianCalendar";
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
@@ -194,6 +195,8 @@ function InvitationAcceptanceContent() {
   const [declinedDone, setDeclinedDone] = useState(false);
   const [acceptedOutcome, setAcceptedOutcome] = useState<AcceptOutcome | null>(null);
   const [docWarning, setDocWarning] = useState<string | null>(null);
+  const step2Ref = useRef<HTMLFormElement | null>(null);
+  const hasScrolledToStep2Ref = useRef(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -204,6 +207,7 @@ function InvitationAcceptanceContent() {
     ]);
 
     if (!invRes.success || !invRes.data) {
+      clearPendingAuthNext();
       setErrorMsg(invRes.error?.message || tr("Invitation link is invalid or has expired."));
       setLoading(false);
       return;
@@ -229,8 +233,14 @@ function InvitationAcceptanceContent() {
       ? (meRes.data as AuthMeUser)
       : null;
 
+    const acceptReturnPath = `/invitations/${token}?action=accept`;
     if (meRes.success && resolvedUser?.email) {
       setUser(resolvedUser);
+      const matchesInviteEmail =
+        resolvedUser.email.trim().toLowerCase() === (inv.email || "").trim().toLowerCase();
+      if (matchesInviteEmail || inv.status !== "PENDING") {
+        clearPendingAuthNext();
+      }
       if (!parsed.first && resolvedUser.full_name) {
         const fromUser = splitFullName(resolvedUser.full_name);
         setFirstName(fromUser.first);
@@ -239,6 +249,11 @@ function InvitationAcceptanceContent() {
       }
     } else {
       setUser(null);
+      if (inv.status === "PENDING") {
+        savePendingAuthNext(acceptReturnPath, inv.email);
+      } else {
+        clearPendingAuthNext();
+      }
     }
 
     setLoading(false);
@@ -247,6 +262,22 @@ function InvitationAcceptanceContent() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (
+      !loading &&
+      urlAction === "accept" &&
+      invite?.status === "PENDING" &&
+      user &&
+      (user.email || "").trim().toLowerCase() === (invite.email || "").trim().toLowerCase() &&
+      !hasScrolledToStep2Ref.current
+    ) {
+      hasScrolledToStep2Ref.current = true;
+      window.setTimeout(() => {
+        step2Ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
+    }
+  }, [loading, urlAction, invite, user]);
 
   const ethiopianBirth = useMemo(() => {
     if (!birthDate) return null;
@@ -276,6 +307,7 @@ function InvitationAcceptanceContent() {
     });
     setDeclining(false);
     if (res.success) {
+      clearPendingAuthNext();
       setDeclinedDone(true);
     } else {
       setErrorMsg(res.error?.message || tr("Could not decline invitation right now."));
@@ -283,6 +315,9 @@ function InvitationAcceptanceContent() {
   };
 
   const handleSwitchAccount = async () => {
+    if (invite) {
+      savePendingAuthNext(nextUrl, invite.email);
+    }
     await apiRequest("/api/v1/auth/logout", { method: "POST", body: JSON.stringify({}) });
     window.location.href = loginUrl;
   };
@@ -725,6 +760,7 @@ function InvitationAcceptanceContent() {
         ) : (
           /* Step 2: Full Family Tree Relative Profile Form */
           <form
+            ref={step2Ref}
             onSubmit={(e) => {
               e.preventDefault();
               submitAcceptance(false);

@@ -7,6 +7,13 @@ import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { Loader2, AlertCircle, Check, X, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import {
+  buildAuthLink,
+  clearPendingAuthNext,
+  resolveAuthNext,
+  sanitizeNextPath,
+  savePendingAuthNext,
+} from "@/services/authRedirect";
 import { startGoogleOAuth } from "@/services/googleAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { PasswordRequirements } from "@/components/common/PasswordRequirements";
@@ -33,10 +40,6 @@ export default function RegisterPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const nextParam = params.get("next");
-    if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") && !nextParam.startsWith("/\\")) {
-      setNextPath(nextParam);
-    }
     const emailParam = params.get("email");
     if (emailParam) {
       setEmail((prev) => prev || emailParam);
@@ -44,6 +47,14 @@ export default function RegisterPage() {
     const nameParam = params.get("name");
     if (nameParam) {
       setFullName((prev) => prev || nameParam);
+    }
+    const safeNext = sanitizeNextPath(params.get("next"));
+    if (safeNext) {
+      setNextPath(safeNext);
+      savePendingAuthNext(safeNext, emailParam);
+    } else {
+      const pending = resolveAuthNext(null, emailParam);
+      if (pending) setNextPath(pending);
     }
     apiRequest("/api/v1/platform-admin/status/").then((res) => {
       if (res.success && res.data && res.data.allow_registrations === false) {
@@ -114,15 +125,35 @@ export default function RegisterPage() {
       return;
     }
 
-    // Redirect to Email Verification page
-    const nextQuery = nextPath ? `&next=${encodeURIComponent(nextPath)}` : "";
-    router.push(`/verify-email?email=${encodeURIComponent(email)}${nextQuery}`);
+    const effectiveNext = resolveAuthNext(nextPath, email);
+    if (effectiveNext) {
+      savePendingAuthNext(effectiveNext, email);
+    }
+
+    if (res.data?.access_token) {
+      localStorage.setItem("kinkeep_access_token", res.data.access_token);
+      localStorage.setItem("kinkeep_refresh_token", res.data.refresh_token);
+      localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
+      window.dispatchEvent(new Event("kinkeep-auth-changed"));
+      const targetNext = resolveAuthNext(effectiveNext, res.data?.user?.email || email);
+      if (targetNext) {
+        clearPendingAuthNext();
+        router.replace(targetNext);
+        return;
+      }
+      router.push("/workspaces");
+      return;
+    }
+
+    // Redirect to Email Verification page carrying the invitation destination
+    router.push(buildAuthLink("/verify-email", { email, next: effectiveNext }));
   };
 
   const handleGoogleRegister = async () => {
     setErrorMsg(null);
     setGoogleLoading(true);
-    const err = await startGoogleOAuth("register", nextPath);
+    const effectiveNext = resolveAuthNext(nextPath, email);
+    const err = await startGoogleOAuth("register", effectiveNext);
     if (err) {
       setGoogleLoading(false);
       setErrorMsg(err);
@@ -320,14 +351,7 @@ export default function RegisterPage() {
           <p className="text-xs text-[#5A5A5A] dark:text-[#B9AA95]">
             {t("auth.haveAccount", "Already have an account?")}{" "}
             <Link
-              href={
-                nextPath || email
-                  ? `/login?${new URLSearchParams({
-                      ...(nextPath ? { next: nextPath } : {}),
-                      ...(email ? { email } : {}),
-                    }).toString()}`
-                  : "/login"
-              }
+              href={buildAuthLink("/login", { next: nextPath, email })}
               className="font-medium text-brand-ink hover:underline"
             >
               {t("common.signIn", "Sign In")}

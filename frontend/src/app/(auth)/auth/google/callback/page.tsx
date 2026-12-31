@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { clearPendingAuthNext, resolveAuthNext } from "@/services/authRedirect";
 import {
   clearStoredGoogleOAuthState,
   getStoredGoogleOAuthNext,
@@ -63,7 +64,7 @@ function GoogleCallbackContent() {
         }),
       });
 
-      const nextPath = getStoredGoogleOAuthNext();
+      const storedGoogleNext = getStoredGoogleOAuthNext();
       clearStoredGoogleOAuthState();
 
       if (!res.success || !res.data?.access_token) {
@@ -78,8 +79,15 @@ function GoogleCallbackContent() {
       localStorage.setItem("kinkeep_user", JSON.stringify(res.data.user));
       window.dispatchEvent(new Event("kinkeep-auth-changed"));
 
+      const nextPath = storedGoogleNext || resolveAuthNext(null, res.data?.user?.email);
+      if (nextPath) {
+        clearPendingAuthNext();
+        router.replace(nextPath);
+        return;
+      }
+
       const isSuperAdmin = Boolean(res.data?.user?.is_staff || res.data?.user?.is_superuser);
-      router.push(nextPath || (isSuperAdmin ? "/admin/dashboard" : "/workspaces"));
+      router.push(isSuperAdmin ? "/admin/dashboard" : "/workspaces");
     };
 
     handleCallback();
