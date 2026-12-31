@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Search, Bell, User as UserIcon, LogOut, Settings, LifeBuoy, Menu, X } from "lucide-react";
+import { Search, Bell, User as UserIcon, LogOut, Settings, LifeBuoy, Menu, X, ChevronDown } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { useWorkspaceAccess } from "@/contexts/WorkspaceAccessContext";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
@@ -340,7 +340,7 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
         <div ref={userMenuContainerRef} className="relative">
           <button
             onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-            className="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-ivory-100 dark:hover:bg-[#1C1C22] transition-colors"
+            className="flex items-center gap-2.5 py-1 px-2 sm:px-2.5 rounded-full hover:bg-ivory-100 dark:hover:bg-[#1C1C22] transition-colors border border-transparent hover:border-border dark:hover:border-[#2C241D]"
           >
             {me?.profile?.avatar_url ? (
               <img
@@ -353,9 +353,15 @@ export function WorkspaceTopBar({ familySlug }: WorkspaceTopBarProps) {
                 {me?.full_name ? initials : <UserIcon className="w-4 h-4" />}
               </div>
             )}
-            <span className="hidden sm:inline-block text-xs font-semibold text-charcoal-900 dark:text-[#FAFAFA] max-w-[120px] truncate">
-              {me?.full_name || t("nav.myAccount")}
-            </span>
+            <div className="hidden sm:flex flex-col text-left leading-tight">
+              <span className="text-xs font-semibold text-charcoal-900 dark:text-[#FAFAFA] max-w-[140px] truncate">
+                {me?.full_name || t("nav.myAccount")}
+              </span>
+              <span className="text-[11px] text-charcoal-500 dark:text-[#A1A1AA] inline-flex items-center gap-0.5">
+                <span>{t("nav.personalProfile")}</span>
+                <ChevronDown className="w-3 h-3" />
+              </span>
+            </div>
           </button>
 
           {userDropdownOpen && (

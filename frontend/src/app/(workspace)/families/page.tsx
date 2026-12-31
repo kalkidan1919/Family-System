@@ -21,8 +21,12 @@ import {
   Eye,
   X,
   ArrowRight,
+  ChevronDown,
   ChevronRight,
+  LifeBuoy,
+  LogOut,
   RotateCw,
+  User as UserIcon,
 } from "lucide-react";
 import { apiRequest, resolveMediaUrl } from "@/services/api";
 import { PreferenceControls } from "@/components/common/PreferenceControls";
@@ -71,6 +75,9 @@ interface CurrentUser {
   id: string;
   email: string;
   full_name: string;
+  profile?: {
+    avatar_url?: string | null;
+  } | null;
 }
 
 type InviteValidationStatus = "idle" | "required" | "invalid" | "expired" | "valid";
@@ -96,6 +103,8 @@ export default function FamilySelectionPage() {
   const [familySpaces, setFamilySpaces] = useState<FamilySpace[]>([]);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Embedded Discovery & Join state
   const [inviteInput, setInviteInput] = useState("");
@@ -259,6 +268,57 @@ export default function FamilySelectionPage() {
     loadDiscoveryAndRequests("");
   }, [loadWorkspaceHub, loadDiscoveryAndRequests]);
 
+  const refreshProfileHeader = useCallback(async () => {
+    const meRes = await apiRequest<{ user: CurrentUser }>("/api/v1/auth/me");
+    if (meRes.success && meRes.data?.user) {
+      setCurrentUser(meRes.data.user);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("kinkeep_user", JSON.stringify(meRes.data.user));
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onRefresh = () => void refreshProfileHeader();
+    const onOutsideClick = (e: MouseEvent) => {
+      if (userMenuRef.current && e.target instanceof Node && !userMenuRef.current.contains(e.target)) {
+        setUserDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setUserDropdownOpen(false);
+    };
+    window.addEventListener("kinkeep-auth-changed", onRefresh);
+    window.addEventListener("focus", onRefresh);
+    document.addEventListener("mousedown", onOutsideClick);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("kinkeep-auth-changed", onRefresh);
+      window.removeEventListener("focus", onRefresh);
+      document.removeEventListener("mousedown", onOutsideClick);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [refreshProfileHeader]);
+
+  const handleLogout = async () => {
+    try {
+      const refreshToken =
+        typeof window !== "undefined" ? localStorage.getItem("kinkeep_refresh_token") : null;
+      await apiRequest("/api/v1/auth/logout", {
+        method: "POST",
+        body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      });
+    } catch {
+      // Proceed with local cleanup
+    }
+    localStorage.removeItem("kinkeep_access_token");
+    localStorage.removeItem("kinkeep_refresh_token");
+    localStorage.removeItem("kinkeep_user");
+    window.dispatchEvent(new Event("kinkeep-auth-changed"));
+    router.push("/login");
+  };
+
   const handleJoinWithToken = async (e: React.FormEvent) => {
     e.preventDefault();
     const token = extractToken(inviteInput);
@@ -342,7 +402,13 @@ export default function FamilySelectionPage() {
 
   const displayName = currentUser?.full_name?.trim() || "Member";
   const firstName = displayName.split(/\s+/)[0] || "Member";
-  const initialLetter = displayName.charAt(0).toUpperCase() || "A";
+  const initials =
+    displayName
+      .split(/\s+/)
+      .map((x) => x[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "A";
 
   return (
     <div className="min-h-screen bg-[#F6F1E9] dark:bg-[#0B0B0D] text-[#181716] dark:text-[#F5EFE6] flex flex-col">
@@ -379,20 +445,64 @@ export default function FamilySelectionPage() {
             )}
           </Link>
 
-          <Link
-            href="/profile"
-            className="flex items-center gap-2.5 py-1 px-2 sm:px-2.5 rounded-full hover:bg-[#F5EFE6] dark:hover:bg-[#1E1915] transition-colors border border-transparent hover:border-[#EAE3D6] dark:hover:border-[#2C241D]"
-          >
-            <div className="w-8 h-8 rounded-full bg-brand text-white font-serif font-bold text-xs flex items-center justify-center shadow-xs">
-              {initialLetter}
-            </div>
-            <div className="hidden md:flex flex-col text-left leading-tight">
-              <span className="text-xs font-semibold text-[#181716] dark:text-[#FAF5EE]">{displayName}</span>
-              <span className="text-[11px] text-[#7A7065] dark:text-[#A19587]">
-                {t("nav.personalProfile")} ⌄
-              </span>
-            </div>
-          </Link>
+          <div ref={userMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setUserDropdownOpen((v) => !v)}
+              className="flex items-center gap-2.5 py-1 px-2 sm:px-2.5 rounded-full hover:bg-[#F5EFE6] dark:hover:bg-[#1E1915] transition-colors border border-transparent hover:border-[#EAE3D6] dark:hover:border-[#2C241D]"
+            >
+              {currentUser?.profile?.avatar_url ? (
+                <img
+                  src={resolveMediaUrl(currentUser.profile.avatar_url)}
+                  alt={displayName}
+                  className="w-8 h-8 rounded-full object-cover border border-[#D8CBB8] dark:border-[#2D2D34] shadow-xs"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-gold-200 dark:bg-[#362A1D] text-gold-800 dark:text-[#E4BD88] font-bold text-xs flex items-center justify-center shadow-xs">
+                  {currentUser?.full_name ? initials : <UserIcon className="w-4 h-4" />}
+                </div>
+              )}
+              <div className="hidden md:flex flex-col text-left leading-tight">
+                <span className="text-xs font-semibold text-[#181716] dark:text-[#FAF5EE] max-w-[140px] truncate">
+                  {displayName}
+                </span>
+                <span className="text-[11px] text-[#7A7065] dark:text-[#A19587] inline-flex items-center gap-0.5">
+                  <span>{t("nav.personalProfile")}</span>
+                  <ChevronDown className="w-3 h-3" />
+                </span>
+              </div>
+            </button>
+
+            {userDropdownOpen && (
+              <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-[#141417] rounded-xl shadow-lg border border-[#EAE3D6] dark:border-[#2D2D34] py-1 z-50">
+                <Link
+                  href="/profile"
+                  onClick={() => setUserDropdownOpen(false)}
+                  className="flex items-center px-4 py-2 text-xs text-[#4D4740] dark:text-[#D4D4D8] hover:bg-[#FAF6F0] dark:hover:bg-[#1C1C22] hover:text-[#181716] dark:hover:text-[#FAFAFA]"
+                >
+                  <UserIcon className="w-4 h-4 mr-2 text-[#736B5E] dark:text-[#9898A4]" />
+                  <span>{t("nav.personalProfile")}</span>
+                </Link>
+                <Link
+                  href="/support"
+                  onClick={() => setUserDropdownOpen(false)}
+                  className="flex items-center px-4 py-2 text-xs text-[#4D4740] dark:text-[#D4D4D8] hover:bg-[#FAF6F0] dark:hover:bg-[#1C1C22] hover:text-[#181716] dark:hover:text-[#FAFAFA]"
+                >
+                  <LifeBuoy className="w-4 h-4 mr-2 text-[#736B5E] dark:text-[#9898A4]" />
+                  <span>{t("nav.support")}</span>
+                </Link>
+                <div className="border-t border-[#EAE3D6] dark:border-[#2D2D34] my-1" />
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full flex items-center px-4 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 text-left"
+                >
+                  <LogOut className="w-4 h-4 mr-2" />
+                  <span>{t("common.signOut")}</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
