@@ -6,6 +6,14 @@ import { useState, useRef, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Loader2, AlertCircle, CheckCircle, ShieldCheck } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import {
+  buildAuthLink,
+  clearPendingAuthNext,
+  resolveAuthNext,
+  sanitizeNextPath,
+  savePendingAuthNext,
+} from "@/services/authRedirect";
+import { clearStoredGoogleOAuthState } from "@/services/googleAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function maskEmail(email: string): string {
@@ -24,13 +32,7 @@ function VerifyEmailContent() {
   const { t, tr } = useLanguage();
   const rawEmailParam = searchParams.get("email");
   const rawNextParam = searchParams.get("next");
-  const safeNext =
-    rawNextParam &&
-    rawNextParam.startsWith("/") &&
-    !rawNextParam.startsWith("//") &&
-    !rawNextParam.startsWith("/\\")
-      ? rawNextParam
-      : null;
+  const safeNext = sanitizeNextPath(rawNextParam);
   const tokenParam = searchParams.get("token");
   const emailParam = rawEmailParam || "";
 
@@ -40,10 +42,25 @@ function VerifyEmailContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [resendSuccessMsg, setResendSuccessMsg] = useState<string | null>(null);
   const [verifiedSuccess, setVerifiedSuccess] = useState(false);
+  const [autoRedirectTarget, setAutoRedirectTarget] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(45);
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const autoVerifyAttemptedRef = useRef(false);
+
+  useEffect(() => {
+    if (safeNext) {
+      savePendingAuthNext(safeNext, rawEmailParam);
+    }
+  }, [safeNext, rawEmailParam]);
+
+  useEffect(() => {
+    if (!verifiedSuccess || !autoRedirectTarget) return;
+    const timer = window.setTimeout(() => {
+      router.replace(autoRedirectTarget);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [verifiedSuccess, autoRedirectTarget, router]);
 
   useEffect(() => {
     if (countdown > 0) {
@@ -117,6 +134,14 @@ function VerifyEmailContent() {
       window.dispatchEvent(new Event("kinkeep-auth-changed"));
     }
 
+    const verifiedEmail = res.data?.user?.email || rawEmailParam;
+    const redirectTarget = resolveAuthNext(safeNext, verifiedEmail);
+    if (redirectTarget) {
+      clearPendingAuthNext();
+      clearStoredGoogleOAuthState();
+      setAutoRedirectTarget(redirectTarget);
+    }
+
     setVerifiedSuccess(true);
   };
 
@@ -173,7 +198,9 @@ function VerifyEmailContent() {
               {tr("Email Verified")}
             </h2>
             <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-[#A1A1AA] mt-2 max-w-sm mx-auto font-light leading-relaxed">
-              {tr("One more connection, safely kept. Your email is verified and your family's story can begin.")}
+              {autoRedirectTarget
+                ? tr("Your email is verified! Taking you back to complete your family invitation automatically...")
+                : tr("One more connection, safely kept. Your email is verified and your family's story can begin.")}
             </p>
           </div>
 
@@ -183,14 +210,17 @@ function VerifyEmailContent() {
 
           <div className="space-y-3 pt-2">
             <Link
-              href={safeNext || "/workspaces"}
-              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
+              href={autoRedirectTarget || safeNext || "/workspaces"}
+              className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-flex items-center justify-center gap-2 shadow-sm"
             >
-              {safeNext ? tr("Continue to Your Invitation") : tr("Continue to Adera")}
+              {autoRedirectTarget && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>
+                {autoRedirectTarget || safeNext ? tr("Continue to Your Invitation") : tr("Continue to Adera")}
+              </span>
             </Link>
             <div>
               <Link
-                href="/login"
+                href={buildAuthLink("/login", { next: autoRedirectTarget || safeNext, email: emailParam })}
                 className="text-xs font-medium text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] dark:hover:text-white transition-colors"
               >
                 {tr("Return to Login")}

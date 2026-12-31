@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { Loader2, AlertCircle, Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import {
+  buildAuthLink,
+  clearPendingAuthNext,
+  resolveAuthNext,
+  sanitizeNextPath,
+  savePendingAuthNext,
+} from "@/services/authRedirect";
 import { startGoogleOAuth } from "@/services/googleAuth";
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -30,13 +37,17 @@ export default function LoginPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const nextParam = params.get("next");
-    if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") && !nextParam.startsWith("/\\")) {
-      setNextPath(nextParam);
-    }
     const emailParam = params.get("email");
     if (emailParam) {
       setEmail((prev) => prev || emailParam);
+    }
+    const safeNext = sanitizeNextPath(params.get("next"));
+    if (safeNext) {
+      setNextPath(safeNext);
+      savePendingAuthNext(safeNext, emailParam);
+    } else {
+      const pending = resolveAuthNext(null, emailParam);
+      if (pending) setNextPath(pending);
     }
   }, []);
 
@@ -44,6 +55,11 @@ export default function LoginPage() {
     e.preventDefault();
     setErrorMsg(null);
     setLoading(true);
+
+    const effectiveNext = resolveAuthNext(nextPath, email);
+    if (effectiveNext) {
+      savePendingAuthNext(effectiveNext, email);
+    }
 
     const res = twoFactorChallenge
       ? await apiRequest("/api/v1/auth/2fa/verify", {
@@ -59,8 +75,7 @@ export default function LoginPage() {
 
     if (!res.success) {
       if (res.error?.code === "EMAIL_NOT_VERIFIED") {
-        const nextQuery = nextPath ? `&next=${encodeURIComponent(nextPath)}` : "";
-        router.push(`/verify-email?email=${encodeURIComponent(email)}${nextQuery}`);
+        router.push(buildAuthLink("/verify-email", { email, next: effectiveNext }));
         return;
       }
       setErrorMsg(tr(res.error?.message || "Incorrect email or password. Please try again."));
@@ -80,14 +95,23 @@ export default function LoginPage() {
       window.dispatchEvent(new Event("kinkeep-auth-changed"));
     }
 
+    const authenticatedEmail = res.data?.user?.email || email;
+    const targetNext = resolveAuthNext(nextPath, authenticatedEmail);
+    if (targetNext) {
+      clearPendingAuthNext();
+      router.replace(targetNext);
+      return;
+    }
+
     const isSuperAdmin = Boolean(res.data?.user?.is_staff || res.data?.user?.is_superuser);
-    router.push(nextPath || (isSuperAdmin ? "/admin/dashboard" : "/workspaces"));
+    router.push(isSuperAdmin ? "/admin/dashboard" : "/workspaces");
   };
 
   const handleGoogleLogin = async () => {
     setErrorMsg(null);
     setGoogleLoading(true);
-    const err = await startGoogleOAuth("login", nextPath);
+    const effectiveNext = resolveAuthNext(nextPath, email);
+    const err = await startGoogleOAuth("login", effectiveNext);
     if (err) {
       setGoogleLoading(false);
       setErrorMsg(tr(err));
@@ -225,7 +249,7 @@ export default function LoginPage() {
                 </label>
               </div>
               <Link
-                href="/forgot-password"
+                href={buildAuthLink("/forgot-password", { next: nextPath, email })}
                 className="text-xs font-semibold text-brand-ink hover:underline"
               >
                 {t("auth.forgotPassword", "Forgot password?")}
@@ -299,14 +323,7 @@ export default function LoginPage() {
           <p className="text-xs text-[#5A5A5A] dark:text-[#A1A1AA]">
             {t("auth.noAccount", "New to Adera?")}{" "}
             <Link
-              href={
-                nextPath || email
-                  ? `/register?${new URLSearchParams({
-                      ...(nextPath ? { next: nextPath } : {}),
-                      ...(email ? { email } : {}),
-                    }).toString()}`
-                  : "/register"
-              }
+              href={buildAuthLink("/register", { next: nextPath, email })}
               className="font-semibold text-brand-ink hover:underline"
             >
               {t("auth.createAccount", "Create Account")}

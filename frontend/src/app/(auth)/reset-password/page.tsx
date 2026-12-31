@@ -6,6 +6,7 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Loader2, AlertCircle, CheckCircle, Check, AlertTriangle, Eye, EyeOff } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { buildAuthLink, resolveAuthNext } from "@/services/authRedirect";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { PasswordRequirements } from "@/components/common/PasswordRequirements";
 
@@ -14,6 +15,8 @@ function ResetPasswordContent() {
   const searchParams = useSearchParams();
   const { tr } = useLanguage();
   const token = searchParams.get("token") || "";
+  const emailParam = searchParams.get("email") || "";
+  const resolvedNext = resolveAuthNext(searchParams.get("next"), emailParam);
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -109,7 +112,7 @@ function ResetPasswordContent() {
           </div>
 
           <Link
-            href="/login"
+            href={buildAuthLink("/login", { next: resolvedNext, email: emailParam })}
             className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
           >
             {tr("Go to Login")}
@@ -152,7 +155,7 @@ function ResetPasswordContent() {
             </Link>
             <div>
               <Link
-                href="/login"
+                href={buildAuthLink("/login", { next: resolvedNext, email: emailParam })}
                 className="text-xs text-[#6B6B6B] dark:text-[#A1A1AA] hover:text-[#2B2B2B] transition-colors"
               >
                 {tr("Back to Login")}

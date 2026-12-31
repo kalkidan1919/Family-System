@@ -2,17 +2,31 @@
 
 import { KinKeepLogoMark } from "@/components/common/KinKeepLogoMark";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyRound, Mail, Loader2, AlertCircle, ArrowLeft } from "lucide-react";
 import { apiRequest } from "@/services/api";
+import { buildAuthLink, resolveAuthNext, savePendingAuthNext } from "@/services/authRedirect";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function ForgotPasswordPage() {
   const { t, tr } = useLanguage();
   const [email, setEmail] = useState("");
+  const [nextPath, setNextPath] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const emailParam = params.get("email");
+    if (emailParam) setEmail((prev) => prev || emailParam);
+    const resolved = resolveAuthNext(params.get("next"), emailParam);
+    if (resolved) {
+      setNextPath(resolved);
+      savePendingAuthNext(resolved, emailParam);
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +85,7 @@ export default function ForgotPasswordPage() {
 
           <div className="space-y-3 pt-2">
             <Link
-              href="/login"
+              href={buildAuthLink("/login", { next: nextPath, email })}
               className="w-full py-2.5 px-4 rounded-md bg-brand hover:bg-brand-dark text-white font-medium text-sm transition-colors text-center inline-block shadow-sm"
             >
               {tr("Back to Login")}
@@ -146,7 +160,7 @@ export default function ForgotPasswordPage() {
 
             <div className="pt-2 text-center">
               <Link
-                href="/login"
+                href={buildAuthLink("/login", { next: nextPath, email })}
                 className="text-xs text-[#6B6B6B] dark:text-[#B9AA95] hover:text-[#2B2B2B] dark:hover:text-[#F4EDE2] transition-colors"
               >
                 {t("common.back", "Back")} · {t("common.signIn", "Sign In")}

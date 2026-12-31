@@ -1,4 +1,5 @@
 import { apiRequest } from "@/services/api";
+import { sanitizeNextPath, savePendingAuthNext } from "@/services/authRedirect";
 
 const GOOGLE_OAUTH_STATE_KEY = "kinkeep_google_oauth_state";
 const GOOGLE_OAUTH_NEXT_KEY = "kinkeep_google_oauth_next";
@@ -24,8 +25,10 @@ export async function startGoogleOAuth(
     if (res.data.state) {
       sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, res.data.state);
     }
-    if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") && !nextPath.startsWith("/\\")) {
-      sessionStorage.setItem(GOOGLE_OAUTH_NEXT_KEY, nextPath);
+    const safeNext = sanitizeNextPath(nextPath);
+    if (safeNext) {
+      sessionStorage.setItem(GOOGLE_OAUTH_NEXT_KEY, safeNext);
+      savePendingAuthNext(safeNext);
     } else {
       sessionStorage.removeItem(GOOGLE_OAUTH_NEXT_KEY);
     }
@@ -42,8 +45,7 @@ export function getStoredGoogleOAuthState(): string | null {
 
 export function getStoredGoogleOAuthNext(): string | null {
   if (typeof window === "undefined") return null;
-  const val = sessionStorage.getItem(GOOGLE_OAUTH_NEXT_KEY);
-  return val && val.startsWith("/") && !val.startsWith("//") && !val.startsWith("/\\") ? val : null;
+  return sanitizeNextPath(sessionStorage.getItem(GOOGLE_OAUTH_NEXT_KEY));
 }
 
 export function clearStoredGoogleOAuthState(): void {
