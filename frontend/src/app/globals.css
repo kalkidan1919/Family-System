@@ -13,8 +13,8 @@ html {
 }
 
 :root {
-  --font-playfair: var(--font-fraunces), var(--font-ethiopic), Georgia, serif;
-  --font-inter: var(--font-jakarta), var(--font-ethiopic), system-ui, -apple-system, sans-serif;
+  --font-playfair: var(--font-fraunces), Georgia, serif;
+  --font-inter: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   --bg-ivory: #F8F6F2;
   --gold-primary: #C18B58;
   --charcoal: #181716;
@@ -31,6 +31,17 @@ html {
   --kk-input-bg: #FFFFFF;
   --kk-brand-ink: #96602F;
   --kk-faint: #7A7163;
+}
+
+html[lang="am"] {
+  --font-playfair: var(--font-fraunces), var(--font-ethiopic), Georgia, serif;
+  --font-inter: var(--font-jakarta), var(--font-ethiopic), system-ui, -apple-system, sans-serif;
+}
+
+/* Defer layout and paint for off-screen landing sections */
+.kk-defer-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 680px;
 }
 
 html.dark {
@@ -70,6 +81,17 @@ html:not(.dark) :is(
 ) {
   --kk-brand-ink: #96602F;
   --kk-faint: #7A7163;
+}
+
+html[lang="am"] {
+  --font-playfair: var(--font-fraunces), var(--font-ethiopic), Georgia, serif;
+  --font-inter: var(--font-jakarta), var(--font-ethiopic), system-ui, -apple-system, sans-serif;
+}
+
+/* Defer layout and paint for off-screen landing sections */
+.kk-defer-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 680px;
 }
 
 /* Keyboard focus is always visible, whatever the component styles say. */
@@ -424,8 +446,10 @@ html.dark select option {
   .animate-kk-pop {
     animation: kk-pop 0.2s ease-out both;
   }
-  .animate-kk-kenburns {
-    animation: kk-kenburns 26s ease-in-out infinite;
+  @media (min-width: 768px) {
+    .animate-kk-kenburns {
+      animation: kk-kenburns 26s ease-in-out infinite;
+    }
   }
   .hover-kk-wiggle:hover {
     animation: kk-wiggle 0.42s ease-in-out;

@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiRequest } from "@/services/api";
-import { SupportedLanguage, TRANSLATIONS, translateText } from "@/lib/i18n";
+import { loadAmharicBundle, SupportedLanguage, TRANSLATIONS, translateText } from "@/lib/i18n";
 
 export type { SupportedLanguage };
 
@@ -32,6 +32,13 @@ function applyHtmlLang(lang: SupportedLanguage) {
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLangState] = useState<SupportedLanguage>("en");
+  const [amReady, setAmReady] = useState(0);
+
+  const ensureAmharic = useCallback((lang: SupportedLanguage) => {
+    if (lang === "am") {
+      loadAmharicBundle().then(() => setAmReady((v) => v + 1));
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -41,6 +48,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       const saved = localStorage.getItem("kinkeep_language");
       if (saved) {
         const normalized = normalizeLanguage(saved);
+        ensureAmharic(normalized);
         setLangState(normalized);
         applyHtmlLang(normalized);
       }
@@ -50,6 +58,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           const userObj = res.data?.user || res.data;
           if (userObj?.preferred_language) {
             const backendLang = normalizeLanguage(userObj.preferred_language);
+            ensureAmharic(backendLang);
             setLangState(backendLang);
             applyHtmlLang(backendLang);
             localStorage.setItem("kinkeep_language", backendLang);
@@ -71,9 +80,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         window.removeEventListener("storage", syncFromAccount);
       }
     };
-  }, []);
+  }, [ensureAmharic]);
 
   const setLanguage = useCallback(async (next: SupportedLanguage) => {
+    if (next === "am") {
+      await loadAmharicBundle();
+      setAmReady((v) => v + 1);
+    }
     setLangState(next);
     applyHtmlLang(next);
     if (typeof window !== "undefined") {
@@ -89,16 +102,18 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback(
     (key: string, fallback?: string) => {
+      void amReady;
       return TRANSLATIONS[language][key] || TRANSLATIONS.en[key] || fallback || key;
     },
-    [language]
+    [language, amReady]
   );
 
   const tr = useCallback(
     (englishText: string) => {
+      void amReady;
       return translateText(language, englishText);
     },
-    [language]
+    [language, amReady]
   );
 
   return (
