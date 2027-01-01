@@ -99,18 +99,7 @@ export function Navbar() {
   ];
 
   return (
-    <motion.header
-      initial={shouldReduceMotion ? false : { y: -12, opacity: 0 }}
-      animate={
-        shouldReduceMotion
-          ? { y: 0, opacity: 1 }
-          : {
-              y: [-12, 3, -2, 1, 0],
-              rotate: [0, -0.55, 0.5, -0.25, 0],
-              opacity: 1,
-            }
-      }
-      transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+    <header
       className={`sticky top-0 z-50 transition-colors duration-300 border-b origin-top ${
         scrolled
           ? "bg-[#F6F1E9]/95 dark:bg-[#0B0B0D]/95 backdrop-blur-lg border-[#E4DDD0] dark:border-[#242429] shadow-[0_8px_30px_rgba(24,23,22,0.06)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.45)]"
@@ -413,6 +402,6 @@ export function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.header>
+    </header>
   );
 }

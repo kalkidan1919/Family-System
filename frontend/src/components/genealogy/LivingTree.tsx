@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MotionConfig, motion } from "framer-motion";
 import { ArrowLeft, Maximize2, Minimize2, Minus, Pause, Play, Plus, Scan, User, UserPlus } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { resolveMediaUrl } from "@/services/api";
@@ -37,7 +36,7 @@ const COLOR: Record<Branch, string> = {
   CHILD: "#C9683F",
   SIBLING: "#6E7FB0",
 };
-const GLIDE = { type: "spring", stiffness: 90, damping: 18, mass: 0.9 } as const;
+const TREE_TRANSITION = "transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease";
 const RANGES = [
   { label: "Close family", depth: 2 },
   { label: "Wider family", depth: 3 },
@@ -77,9 +76,15 @@ export function LivingTree({ persons, focusId, onFocus, myId, highlightIds, onOp
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
+    let raf = requestAnimationFrame(() => {
+      setBox({ w: el.clientWidth, h: el.clientHeight });
+    });
     const watch = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
     watch.observe(el);
-    return () => watch.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      watch.disconnect();
+    };
   }, []);
 
   // Fit everyone in view, then add whatever the person dragged or zoomed
@@ -166,7 +171,6 @@ export function LivingTree({ persons, focusId, onFocus, myId, highlightIds, onOp
     "flex h-9 w-9 items-center justify-center text-[#5C5346] transition-colors hover:bg-[#F6F1E9] disabled:opacity-35 dark:text-[#CDBEA6] dark:hover:bg-[#2A221B]";
 
   return (
-    <MotionConfig reducedMotion="user">
       <div
         className={
           showcase
@@ -248,12 +252,13 @@ export function LivingTree({ persons, focusId, onFocus, myId, highlightIds, onOp
           }`}
         >
           {box.w > 0 && (
-            <motion.div
-              className="absolute left-0 top-0 h-0 w-0"
-              initial={false}
-              animate={{ x: originX, y: originY, scale: zoom }}
-              transition={dragging ? { duration: 0 } : GLIDE}
-              style={{ transformOrigin: "0 0" }}
+            <div
+              className="absolute left-0 top-0 h-0 w-0 will-change-transform"
+              style={{
+                transformOrigin: "0 0",
+                transform: `translate3d(${originX}px, ${originY}px, 0) scale(${zoom})`,
+                transition: dragging ? "none" : TREE_TRANSITION,
+              }}
             >
               <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1" fill="none" aria-hidden="true">
                 <defs>
@@ -285,23 +290,20 @@ export function LivingTree({ persons, focusId, onFocus, myId, highlightIds, onOp
                   const lit = thread.has(n.id);
                   const faded = (hovered && !lit) || !born(n.id) || !born(n.via) || (highlightIds && !highlightIds.has(n.id));
                   return (
-                    <motion.path
+                    <path
                       key={n.id}
                       stroke={COLOR[n.branch]}
                       strokeLinecap="round"
-                      initial={{ d: `M 0 0 Q 0 0 0 0`, opacity: 0, strokeWidth: 1 }}
-                      animate={{
-                        d: `M ${from.x} ${from.y} Q ${bendX} ${bendY} ${n.x} ${n.y}`,
-                        opacity: faded ? 0.12 : lit ? 1 : 0.6,
-                        strokeWidth: (lit ? 2.5 : 0) + Math.max(2, 7 - n.depth * 2),
-                      }}
-                      transition={GLIDE}
+                      d={`M ${from.x} ${from.y} Q ${bendX} ${bendY} ${n.x} ${n.y}`}
+                      strokeOpacity={faded ? 0.12 : lit ? 1 : 0.6}
+                      strokeWidth={(lit ? 2.5 : 0) + Math.max(2, 7 - n.depth * 2)}
+                      style={{ transition: "stroke-opacity 380ms ease, stroke-width 380ms ease" }}
                     />
                   );
                 })}
               </svg>
 
-              {nodes.map((n, i) => {
+              {nodes.map((n) => {
                 const p = byId.get(n.id)!;
                 const name = nameOf(p);
                 const isFocus = n.id === focusId;
@@ -310,12 +312,14 @@ export function LivingTree({ persons, focusId, onFocus, myId, highlightIds, onOp
                 const from = p.birthYear && p.birthYear !== "Unknown" ? p.birthYear : "";
                 const years = p.isLiving ? from : [from || "?", p.deathYear || "?"].join(" – ");
                 return (
-                  <motion.div
+                  <div
                     key={n.id}
                     className={`absolute left-0 top-0 h-0 w-0 ${isFocus ? "z-10" : ""}`}
-                    initial={{ x: 0, y: 0, opacity: 0, scale: 0.3 }}
-                    animate={{ x: n.x, y: n.y, opacity: visible ? (quiet ? 0.28 : 1) : 0.06, scale: visible ? 1 : 0.6 }}
-                    transition={{ ...GLIDE, delay: i < 40 ? n.depth * 0.05 : 0 }}
+                    style={{
+                      transform: `translate3d(${n.x}px, ${n.y}px, 0) scale(${visible ? 1 : 0.6})`,
+                      opacity: visible ? (quiet ? 0.28 : 1) : 0.06,
+                      transition: TREE_TRANSITION,
+                    }}
                   >
                     <button
                       type="button"
@@ -354,10 +358,10 @@ export function LivingTree({ persons, focusId, onFocus, myId, highlightIds, onOp
                         {!isFocus && hovered === n.id && years ? ` · ${years}` : ""}
                       </span>
                     </button>
-                  </motion.div>
+                  </div>
                 );
               })}
-            </motion.div>
+            </div>
           )}
 
           {year !== null && (
@@ -462,6 +466,5 @@ export function LivingTree({ persons, focusId, onFocus, myId, highlightIds, onOp
           </div>
         )}
       </div>
-    </MotionConfig>
   );
 }

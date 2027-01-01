@@ -53,9 +53,22 @@ export function PlatformStatusGate({ children }: { children: React.ReactNode }) 
       }
     }
 
-    verifyPlatformAvailability();
+    const win = typeof window !== "undefined" ? (window as any) : null;
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+    if (win && typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(() => verifyPlatformAvailability(), { timeout: 1500 });
+    } else if (win) {
+      timerId = win.setTimeout(() => verifyPlatformAvailability(), 600);
+    }
     return () => {
       active = false;
+      if (win && idleId !== null && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleId);
+      }
+      if (win && timerId !== null) {
+        win.clearTimeout(timerId);
+      }
     };
   }, [pathname, router]);
 

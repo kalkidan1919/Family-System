@@ -5,13 +5,13 @@ import { PlatformStatusGate } from "@/components/platform/PlatformStatusGate";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ConfirmProvider } from "@/contexts/ConfirmContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
-import { VisitorChatbotWidget } from "@/components/common/VisitorChatbotWidget";
+import { DeferredVisitorChatbot } from "@/components/common/DeferredVisitorChatbot";
 import { AutoScrollOnError } from "@/components/common/AutoScrollOnError";
 
 // Fonts are downloaded at build time and served by this site, so a slow connection to
 // Google never holds up a page.
-const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], variable: "--font-fraunces", display: "swap", adjustFontFallback: false });
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap", adjustFontFallback: false });
+const fraunces = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], variable: "--font-fraunces", display: "swap" });
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
 const ethiopic = Noto_Sans_Ethiopic({ subsets: ["ethiopic"], variable: "--font-ethiopic", display: "swap", preload: false, adjustFontFallback: false });
 
 export const metadata: Metadata = {
@@ -62,7 +62,7 @@ export default function RootLayout({
             <PlatformStatusGate>
               <AutoScrollOnError />
               {children}
-              <VisitorChatbotWidget />
+              <DeferredVisitorChatbot />
             </PlatformStatusGate>
             </ConfirmProvider>
           </LanguageProvider>

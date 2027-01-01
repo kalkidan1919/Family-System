@@ -20,6 +20,7 @@ export function YearsSlider() {
   const { tr } = useLanguage();
   const calm = useReducedMotion();
   const ref = useRef<HTMLElement | null>(null);
+  const nearViewport = useInView(ref, { once: true, margin: "450px" });
   const seen = useInView(ref, { once: true, amount: 0.5 });
   const touched = useRef(false);
   const [year, setYear] = useState(FIRST);
@@ -53,7 +54,9 @@ export function YearsSlider() {
     <section id="era-timeline" ref={ref} className="relative flex min-h-[88vh] scroll-mt-16 items-end overflow-hidden bg-[#120D0A] text-white">
       {ERAS.map((era, i) => (
         <div key={era.photo} className="absolute inset-0" style={{ opacity: shown[i] }} aria-hidden="true">
-          <Image src={`/assets/onboarding/${era.photo}.jpg`} alt="" fill sizes="100vw" className="object-cover object-[center_25%]" />
+          {(i === 0 || nearViewport) && (
+            <Image src={`/assets/onboarding/${era.photo}.jpg`} alt="" fill quality={70} sizes="100vw" className="object-cover object-[center_25%]" />
+          )}
         </div>
       ))}
       <div className="absolute inset-0 bg-gradient-to-t from-[#120D0A] via-[#120D0A]/45 to-[#120D0A]/20" />

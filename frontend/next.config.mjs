@@ -98,8 +98,24 @@ const securityHeaders = [
 const nextConfig = {
   skipTrailingSlashRedirect: true,
   poweredByHeader: false,
+  images: {
+    formats: ["image/webp"],
+    minimumCacheTTL: 31536000,
+  },
+  experimental: {
+    optimizePackageImports: ["lucide-react", "framer-motion"],
+  },
   async headers() {
     return [
+      {
+        source: "/assets/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
       {
         source: "/:path*",
         headers: securityHeaders,
